@@ -35,6 +35,11 @@ function renderDialog(onConfirm: () => void | Promise<void>) {
 }
 
 describe('ConfirmDialog', () => {
+  it('keeps a title that fills the line clear of the close button', () => {
+    renderDialog(vi.fn())
+    expect(screen.getByRole('heading')).toHaveClass('pr-8')
+  })
+
   it('closes when the action lands', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn().mockResolvedValue(undefined)

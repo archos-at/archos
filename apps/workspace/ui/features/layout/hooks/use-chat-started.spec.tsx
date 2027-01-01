@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
+import { markConversationErased } from '@/features/chat/erased-conversations'
 import type { Conversation } from '@/features/chat/types'
 import { useChatStarted, useLinkedChatPending } from './use-chat-started'
 import { ChatArrivalProvider, type ChatArrival } from './use-thread-phase'
@@ -40,6 +41,13 @@ describe('useChatStarted', () => {
     search = new URLSearchParams('session=c-linked')
     expect(renderHook(() => useLinkedChatPending()).result.current).toBe(true)
     expect(renderHook(() => useChatStarted()).result.current).toBe(true)
+  })
+
+  test('the address of a chat that was just deleted waits for nothing, so no skeleton stands over the new chat', () => {
+    search = new URLSearchParams('session=c-erased')
+    markConversationErased('c-erased')
+    expect(renderHook(() => useLinkedChatPending()).result.current).toBe(false)
+    expect(renderHook(() => useChatStarted()).result.current).toBe(false)
   })
 
   test('a linked chat keeps the started layout while its messages load', () => {

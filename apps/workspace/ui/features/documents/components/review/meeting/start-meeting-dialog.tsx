@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { reviewMeetingsCopy } from '@/i18n/namespaces/review-meetings'
 import { AnnotationRequestError } from '@/lib/annotations/client'
 import type { MeetingProposal } from '@/lib/review-meetings/wire'
@@ -69,6 +70,7 @@ export function StartMeetingDialog({
     }
   }
 
+  useBackCloses(open, () => onOpenChange(false))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg" data-testid="start-meeting-dialog">

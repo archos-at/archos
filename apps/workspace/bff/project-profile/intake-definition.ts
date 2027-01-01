@@ -31,7 +31,7 @@ export const projectIntakeDefinitionV1: ProjectIntakeDefinition = {
       title: 'Zusammenfassung',
       scope: 'project',
       description:
-        'Ihre Angaben im Überblick. Prüfen Sie alles, bevor das Projektprofil an ' + PRODUCT_NAME + ' übergeben wird.',
+        'Ihre Angaben im Überblick. Prüfen Sie alles, bevor der Steckbrief an ' + PRODUCT_NAME + ' übergeben wird.',
       questions: [],
     },
   ],

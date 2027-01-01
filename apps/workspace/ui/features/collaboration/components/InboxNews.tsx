@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useState } from 'react'
 import type { ArrivingUpload } from '@/adapters/api/upload-batches-client'
 import { Button } from '@/components/ui/button'
@@ -28,13 +28,15 @@ export function InboxNews({ arriving, blocks, openId, onPick, onPickUpload }: In
   return (
     <div className="flex flex-col gap-5">
       {arriving.length > 0 && (
-        <ul className="-mx-3 flex flex-col" data-testid="inbox-arriving">
-          {arriving.map((upload) => (
-            <li key={upload.id}>
-              <Arriving upload={upload} current={openId === upload.id} onPick={() => onPickUpload(upload)} />
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col -mx-3">
+          <ul className="flex flex-col" data-testid="inbox-arriving">
+            {arriving.map((upload) => (
+              <li key={upload.id}>
+                <Arriving upload={upload} current={openId === upload.id} onPick={() => onPickUpload(upload)} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {blocks.map((block) => (
         <NewsBlock key={block.projectId ?? ''} block={block} openId={openId} onPick={onPick} />
@@ -63,14 +65,14 @@ function Arriving({ upload, current, onPick }: { upload: ArrivingUpload; current
   )
 }
 
-function NewsBlock({ block, openId, onPick }: { block: InboxProjectNews; openId: string | null; onPick: (item: InboxItemView) => void }): JSX.Element {
+function NewsBlock({ ref, block, openId, onPick }: { ref?: Ref<HTMLElement>; block: InboxProjectNews; openId: string | null; onPick: (item: InboxItemView) => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const [all, setAll] = useState(false)
   const isOpen = (matter: InboxMatter): boolean => matter.news.some((item) => item.id === openId)
   const shown = block.matters.filter((matter, index) => all || index < SHOWN || isOpen(matter))
   const folded = block.matters.length - shown.length
   return (
-    <section data-testid="inbox-news-block">
+    <section ref={ref} data-testid="inbox-news-block">
       <h3 className="text-muted-foreground truncate pb-1 text-sm">{block.projectName ?? t('inbox.page.personal')}</h3>
       <ul className="-mx-3 flex flex-col">
         {shown.map((matter) => (

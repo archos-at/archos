@@ -22,6 +22,7 @@ class ConversationState(BaseModel):
     data_sources: list[str] | None = None
     available_documents: list[AvailableDocument] | None = None
     in_flight_documents: list[str] | None = None
+    attachments_still_reading: list[str] | None = None
     still_reading_documents: list[str] | None = None
     collection_scope: list[str] | None = None
     focus_file_name: str | None = None
@@ -53,6 +54,7 @@ class ConversationState(BaseModel):
     workspace_block: str | None = None
     verified_sources: list[dict[str, Any]] | None = None
     read_sources: list[dict[str, Any]] | None = None
+    files_not_read: list[dict[str, Any]] | None = None
     retrieval_ledger: list[dict[str, Any]] | None = None
     quote_stamps: list[dict[str, Any]] | None = None
     confidence_pending: bool = False

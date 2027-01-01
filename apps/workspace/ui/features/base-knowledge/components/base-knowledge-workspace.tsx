@@ -18,7 +18,6 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
 import { BackControl } from '@/components/shell/back-link'
-import { Skeleton } from '@/components/ui/skeleton'
 import { SectionPlaceScope } from '@/components/shell/section-place'
 import { SectionToolRowScope } from '@/components/shell/section-tool-row'
 import {
@@ -42,9 +41,10 @@ import { MAX_BULK_ENTRIES, MAX_RECOGNIZE_DOCUMENTS, type BulkEntriesBody } from 
 import { cn } from '@/lib/utils'
 import { useBaseKnowledge, type BaseKnowledgeFilters } from '../hooks/use-base-knowledge'
 import { useNormRecognition } from '../hooks/use-norm-recognition'
+import { useDropUnknownFolder } from '../hooks/use-drop-unknown-folder'
 import { NormDialog } from './norm-dialog'
-import { EntryList } from './entry-list'
-import { EntryPage } from './entry-page'
+import { EntryList, EntryListSkeleton } from './entry-list'
+import { EntryPage, EntryPageSkeleton } from './entry-page'
 import { StandardFile } from './standard-file'
 import { Guide } from './guide'
 import { NormsToolRow } from './norms-tool-row'
@@ -165,6 +165,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
   useEffect(() => {
     if (location.folderId !== filters.folderId) setFilters({ folderId: location.folderId })
   }, [location.folderId, filters.folderId, setFilters])
+  useDropUnknownFolder(location.folderId, folders, state.failed, () => go({ folderId: null }, { replace: true }))
 
   const tree: FolderItem[] = useMemo(
     () =>
@@ -282,7 +283,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
 
   const body = (): ReactNode => {
     if (state.failed && !list) return <LoadError title={t('loadError')} onRetry={() => reload()} />
-    if (!list || !folders) return <Skeleton className="h-64 w-full" />
+    if (!list || !folders) return <EntryListSkeleton />
     if (location.entryId) {
       if (open.failed) {
         return (
@@ -292,7 +293,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
           </div>
         )
       }
-      if (!openEntry) return <Skeleton className="h-64 w-full" />
+      if (!openEntry) return <EntryPageSkeleton />
       return (
         <EntryPage
           entry={openEntry}
@@ -373,7 +374,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
         data-testid="base-knowledge-scroll"
       >
         <div className="listing-container flex flex-col gap-8 px-4 pb-8 pt-6 md:px-8">
-          <Arrival>{list && !location.entryId && guideOpen && <Guide onClose={() => setGuideChoice(false)} />}</Arrival>
+          {list && folders && !location.entryId && <Arrival>{guideOpen && <Guide onClose={() => setGuideChoice(false)} />}</Arrival>}
           {body()}
         </div>
       </div>

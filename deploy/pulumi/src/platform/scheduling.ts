@@ -2,6 +2,7 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { cpuUtilizationTarget } from "../config/cpu-requests";
 import type { CpuScaledTier } from "../config/resources";
+import type { DeployConfig } from "../config";
 import { NODE_GROUP_LABEL } from "../constants";
 
 export function spreadAcrossNodes(
@@ -20,6 +21,12 @@ export function spreadAcrossNodes(
 
 export function onNodeGroup(group: string | undefined): { nodeSelector?: { [k: string]: string } } {
   return group ? { nodeSelector: { [NODE_GROUP_LABEL]: group } } : {};
+}
+
+// IPAX cannot taint a node group: once the release machine exists, what a chart leaves unplaced goes to the app nodes.
+export function offReleaseMachine(cfg: DeployConfig): { nodeSelector: { [k: string]: string } } | undefined {
+  const group = cfg.ciReleaseRunners.enabled ? cfg.nodeGroups.app : undefined;
+  return group ? { nodeSelector: { [NODE_GROUP_LABEL]: group } } : undefined;
 }
 
 export function installPdb(

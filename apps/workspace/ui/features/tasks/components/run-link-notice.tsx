@@ -26,7 +26,9 @@ export function RunLinkNotice({ resolving, onBack }: { resolving: boolean; onBac
         {t('board.allRuns')}
       </Button>
       <div className="flex flex-col gap-2">
-        <h2 className="text-page-title">{resolving ? t('detail.loadingTitle') : t('detail.goneTitle')}</h2>
+        <h2 className="text-page-title">
+          {resolving ? t('detail.loadingTitle') : t('detail.goneTitle')}
+        </h2>
         {resolving ? (
           <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <Spinner size="sm" aria-hidden />

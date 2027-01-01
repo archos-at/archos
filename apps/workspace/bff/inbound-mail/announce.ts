@@ -22,7 +22,8 @@ import {
 import { findProjectInOrg } from '@/lib/projects/repository'
 import type { MailThreadFollowEndReason } from '@/lib/mail-thread/mail-thread-vocabulary'
 import { findThreadRow } from '@/lib/mail-thread/write-repository'
-import { holds, projectManagers, projectWriters, writes } from './notice-recipients'
+import { holds, projectManagers } from '@/lib/sharing/project-managers'
+import { projectWriters, writes } from './notice-recipients'
 import { filedFolderIds, projectNoticeState } from './notice-repository'
 import { findLiveFolders } from './repository'
 

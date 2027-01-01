@@ -14,6 +14,7 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FileServersView } from '@/lib/file-server/wire'
 import { useLoaded } from '../hooks/use-loaded'
 import { useOfficeEvents } from '../hooks/use-office-events'
+import { kindsOffered } from '../lib/installer'
 import { ConnectDialog } from './connect-dialog'
 import { MatchingCard } from './matching-card'
 import { OpenInvitations } from './open-invitations'
@@ -34,7 +35,7 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
   if (!data) {
     return problem ? <LoadError title={t('loadError')} onRetry={reload} /> : <Skeleton role="status" aria-label={t('loading')} className="h-48 w-full" />
   }
-  const connect = (): void => setConnecting(data)
+  const connect = kindsOffered(data).length > 0 ? (): void => setConnecting(data) : null
   const openLinks = <OpenInvitations open={data.invitations} onChanged={reload} />
   return (
     <div ref={root} tabIndex={-1} className="flex flex-col gap-6 outline-none!" data-testid="office-file-servers">
@@ -48,9 +49,15 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
                 title={t('intro.title')}
                 description={t('intro.description')}
                 action={
-                  <Button type="button" onClick={connect} data-attr="file-server-connect-start" data-testid="file-server-connect-start">
-                    {t('intro.connect')}
-                  </Button>
+                  connect ? (
+                    <Button type="button" onClick={connect} data-attr="file-server-connect-start" data-testid="file-server-connect-start">
+                      {t('intro.connect')}
+                    </Button>
+                  ) : (
+                    <p className="text-muted-foreground max-w-prose text-sm text-pretty" data-testid="file-server-not-offered">
+                      {t('intro.notOffered')}
+                    </p>
+                  )
                 }
                 data-testid="file-server-intro"
               />
@@ -64,7 +71,9 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
             <ServerCard
               key={server.id}
               server={server}
-              onGone={() => {
+              onConnect={connect}
+              onDisconnected={reload}
+              onRemoved={() => {
                 replace({ ...data, servers: data.servers.filter(({ id }) => id !== server.id) })
                 root.current?.focus()
                 void reload()
@@ -73,10 +82,12 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
           ))}
           {openLinks}
           <MatchingCard ref={matching} servers={data.servers} picked={picked} onPick={setPicked} onChanged={reload} />
-          <Button type="button" variant="ghost" className="text-muted-foreground -mt-2 self-start" onClick={connect} data-attr="file-server-connect-another" data-testid="file-server-connect-another">
-            <Plus aria-hidden />
-            {t('connectAnother')}
-          </Button>
+          {connect && (
+            <Button type="button" variant="ghost" className="text-muted-foreground -mt-2 self-start" onClick={connect} data-attr="file-server-connect-another" data-testid="file-server-connect-another">
+              <Plus aria-hidden />
+              {t('connectAnother')}
+            </Button>
+          )}
         </>
       )}
       <WhileOpen value={connecting}>

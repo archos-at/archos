@@ -1,4 +1,5 @@
 import { isRecord } from '@/lib/agent-api/json-record'
+import type { CadPiece } from './states/piece'
 
 export const FIELDS_SENT_WHEN_ACCEPTED: Readonly<Record<string, readonly string[]>> = { show: ['bringsIntoView'] }
 
@@ -7,3 +8,9 @@ export function inputItReads(kind: string, input: unknown, accepts: readonly str
   if (!named || !isRecord(input)) return input
   return Object.fromEntries(Object.entries(input).filter(([field]) => !named.includes(field) || accepts.includes(`${kind}.${field}`)))
 }
+
+const TAKES_ACCEPTED = 'takes'
+export const PIECE_FIELDS_TAKEN = ['classifications'] as const satisfies readonly (keyof CadPiece)[]
+
+export const takesToldTo = (accepts: readonly string[]): { takes?: readonly string[] } =>
+  accepts.includes(TAKES_ACCEPTED) ? { takes: PIECE_FIELDS_TAKEN.map((field) => `piece.${field}`) } : {}

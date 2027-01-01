@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -50,6 +50,11 @@ function panelLeft(panel: HTMLElement): number {
   return panels.slice(0, panels.indexOf(panel)).reduce((left, before) => left + panelWidth(before), 0)
 }
 
+function seamLeft(seam: Element): number {
+  const before = seam.previousElementSibling
+  return before instanceof HTMLElement ? panelLeft(before) + panelWidth(before) : 0
+}
+
 const offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
 const offsetLeft = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetLeft')
 
@@ -64,6 +69,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, 'offsetLeft', {
     configurable: true,
     get(this: HTMLElement) {
+      if (this.hasAttribute('data-separator')) return seamLeft(this)
       return this.hasAttribute('data-panel') ? panelLeft(this) : 0
     },
   })
@@ -190,6 +196,79 @@ describe('DockedSplit with the real panel library', () => {
     deliverResizes()
 
     expect(widthOf('file-ask-panel')).toBe(320)
+  })
+})
+
+function layRowOut(): void {
+  // jsdom reflects no ARIA; the library reads this to skip a disabled seam.
+  Object.defineProperty(HTMLElement.prototype, 'ariaDisabled', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.getAttribute('aria-disabled')
+    },
+  })
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const element = this as HTMLElement
+    if (element.hasAttribute('data-group')) return new DOMRect(0, 0, groupWidth(element), 800)
+    if (element.hasAttribute('data-panel')) return new DOMRect(panelLeft(element), 0, panelWidth(element), 800)
+    if (element.hasAttribute('data-separator')) return new DOMRect(seamLeft(element), 0, 1, 800)
+    return new DOMRect()
+  })
+}
+
+function drag(from: number, to: number): void {
+  const at = (type: string, clientX: number, buttons: number): void => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY: 400, buttons })
+    const target = document.getElementById('file-ask-page') ?? document.body
+    act(() => void target.dispatchEvent(event))
+  }
+  at('pointerdown', from, 1)
+  at('pointermove', to, 1)
+  at('pointerup', to, 0)
+}
+
+describe('DockedSplit dragged at the window’s edge', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    delete (HTMLElement.prototype as { ariaDisabled?: unknown }).ariaDisabled
+  })
+
+  function dock(open: boolean) {
+    const onWidthChange = vi.fn()
+    rootWidths.set('file-ask', 1280)
+    layRowOut()
+    render(<DockedSplit {...filePeek(open)} onWidthChange={onWidthChange} />)
+    deliverResizes()
+    return onWidthChange
+  }
+
+  it('cannot be dragged open while nothing is docked', () => {
+    const onWidthChange = dock(false)
+
+    drag(1278, 850)
+
+    expect(widthOf('file-ask-panel')).toBe(0)
+    expect(widthOf('file-ask-page')).toBe(1280)
+    expect(onWidthChange).not.toHaveBeenCalled()
+  })
+
+  it('raises the seam over both panels, so a double-click beside its line reaches it and resets the width', () => {
+    const onWidthChange = dock(true)
+    const seam = document.querySelector<HTMLElement>('[data-slot="resizable-handle"]')!
+
+    fireEvent.doubleClick(seam)
+
+    expect(seam.className).toContain('z-10')
+    expect(onWidthChange).toHaveBeenLastCalledWith(filePeek(true).defaultWidth())
+  })
+
+  it('is dragged wider at its seam once something is', () => {
+    const onWidthChange = dock(true)
+
+    drag(960, 800)
+
+    expect(widthOf('file-ask-panel')).toBe(480)
+    expect(onWidthChange.mock.lastCall?.[0]).toBeCloseTo(480, 1)
   })
 })
 

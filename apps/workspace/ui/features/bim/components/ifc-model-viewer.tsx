@@ -9,6 +9,7 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { cn } from '@/lib/utils'
 import { useModelViewport, type ModelViewport, type UseModelViewportOptions } from '../hooks/use-model-viewport'
 import { formatDownloadProgress } from '../lib/format-value'
+import { hasNothingToDraw } from '../lib/model-index'
 import { ViewerLegend, ViewerNotice, ViewerProgress } from './viewer'
 
 export const IfcViewerCanvasLazy = dynamic(
@@ -37,37 +38,32 @@ export function IfcModelViewer({
   const notice = viewportNotice(viewport, t)
   if (notice) return <div className={shell}>{notice}</div>
 
-  if (!viewport.canvasProps) {
-    return (
-      <div className={shell}>
-        <ModelViewportProgress phase="downloading" percent={null} />
-      </div>
-    )
-  }
-
+  const { canvasProps } = viewport
   return (
     <div className={shell}>
-      <IfcViewerCanvasLazy {...viewport.canvasProps} className="size-full" />
+      {canvasProps ? <IfcViewerCanvasLazy {...canvasProps} className="size-full" /> : null}
       <ModelViewportProgress
-        phase={viewport.status.phase}
-        percent={viewport.status.percent}
-        bytes={viewport.status.bytes}
-        onCancel={viewport.download.cancel}
+        phase={canvasProps ? viewport.status.phase : 'downloading'}
+        percent={canvasProps ? viewport.status.percent : null}
+        bytes={canvasProps ? viewport.status.bytes : undefined}
+        onCancel={canvasProps ? viewport.download.cancel : undefined}
       />
-      <ViewerLegend
-        className="absolute bottom-2 left-2"
-        entries={viewport.highlights.map((highlight) => ({
-          status: highlight.status,
-          label: highlight.label,
-          count: highlight.expressIds.length,
-        }))}
-      />
+      {canvasProps ? (
+        <ViewerLegend
+          className="absolute bottom-2 left-2"
+          entries={viewport.highlights.map((highlight) => ({
+            status: highlight.status,
+            label: highlight.label,
+            count: highlight.expressIds.length,
+          }))}
+        />
+      ) : null}
     </div>
   )
 }
 
 export function viewportNotice(
-  viewport: Pick<ModelViewport, 'webGpu' | 'status' | 'download'>,
+  viewport: Pick<ModelViewport, 'webGpu' | 'status' | 'download'> & { canvasProps?: ModelViewport['canvasProps'] },
   t: ReturnType<typeof useTranslations>,
   onSeeElements?: () => void
 ): JSX.Element | null {
@@ -116,6 +112,11 @@ export function viewportNotice(
         description={t('stage.download.cancelled.description')}
         action={<ViewerRetry onClick={viewport.download.restart} label={t('stage.download.restart')} />}
       />
+    )
+  }
+  if (hasNothingToDraw(viewport.status) && !viewport.canvasProps?.newerSourceUrl) {
+    return (
+      <ViewerNotice icon={Boxes} title={t('viewer.noGeometry.title')} description={t('viewer.noGeometry.description')} action={withoutPicture} />
     )
   }
   return null

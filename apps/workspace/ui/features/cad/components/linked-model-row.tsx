@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useState, type JSX, type Ref } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -24,11 +24,13 @@ import { Arrival } from '@/components/motion/height-arrival'
 
 /** One open model: its project, how far the copy there is, and the switch that stops the copying. */
 export function LinkedModelRow({
+  ref,
   model,
   sharesModels,
   onChanged,
   onUnlink,
 }: {
+  ref?: Ref<HTMLLIElement>
   model: CadModelView
   sharesModels: boolean
   onChanged: () => unknown
@@ -56,6 +58,7 @@ export function LinkedModelRow({
 
   return (
     <li
+      ref={ref}
       className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')}
       data-testid="cad-linked-model"
       data-copying={shared?.standing.copying.kind}

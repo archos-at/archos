@@ -212,6 +212,7 @@ describe('searchConversations', () => {
           id: 's_open',
           title: 'Brandschutz Stiege',
           excerpt: null,
+          messageId: null,
           projectId: null,
           projectName: null,
           updatedAt: '2026-10-01T00:00:00.000Z',
@@ -223,10 +224,10 @@ describe('searchConversations', () => {
   it('quotes the message that matched when the title does not say why', async () => {
     vi.mocked(lockedConversationIds).mockResolvedValue(new Set())
     vi.mocked(searchConversationRows).mockResolvedValue([
-      { ...row('s_open', 'Stiegenhaus'), matchedMessage: 'Welche Türbreite gilt\nim Fluchtweg?' },
+      { ...row('s_open', 'Stiegenhaus'), matchedMessage: { id: 'm_7', content: 'Welche **Türbreite** gilt\nim Fluchtweg?' } },
     ])
     const found = await searchConversations(session, reach(), 'Fluchtweg', { limit: 10, offset: 0 })
-    expect(found.hits[0]).toMatchObject({ title: 'Stiegenhaus', excerpt: 'Welche Türbreite gilt im Fluchtweg?' })
+    expect(found.hits[0]).toMatchObject({ title: 'Stiegenhaus', excerpt: 'Welche Türbreite gilt im Fluchtweg?', messageId: 'm_7' })
   })
 
   it('says there may be more once the candidates stopped at the cap', async () => {

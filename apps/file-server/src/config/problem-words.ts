@@ -53,18 +53,19 @@ const german: Record<ProblemKind, Say> = {
   proxy: () => ({ title: 'Der Proxy Ihres Büros lässt die Verbindung nicht zu.', hint: `Erlauben Sie dort die Adresse von ${PRODUCT_NAME}. Verlangt er eine Anmeldung, setzen Sie HTTPS_PROXY mit Name und Kennwort.` }),
   not_workspace: ({ host }) => ({ title: `Unter ${host ?? 'dieser Adresse'} antwortet etwas anderes als ${PRODUCT_NAME}.`, hint: 'Prüfen Sie die Adresse und ob eine Anmeldeseite des Netzes dazwischenliegt.' }),
   workspace_busy: () => ({ title: `${PRODUCT_NAME} antwortet gerade nicht.`, hint: 'Versuchen Sie es in einigen Minuten noch einmal. Ihre Auswahl bleibt erhalten.' }),
-  outdated: () => ({ title: 'Diese Fassung des Programms ist zu alt.', hint: `Laden Sie in ${PRODUCT_NAME} unter Organisation, Büroserver die neue herunter.` }),
+  outdated: () => ({ title: 'Diese Version des Programms ist zu alt.', hint: `Laden Sie in ${PRODUCT_NAME} unter Organisation, Büroserver die neue herunter.` }),
   not_connected: () => ({ title: `Dieser Server ist nicht mit ${PRODUCT_NAME} verbunden.`, hint: 'Verbinden Sie ihn mit: file-server' }),
   already_running: ({ pid }) => ({ title: 'Das Programm läuft auf diesem Server schon.', hint: `Es ist der Prozess ${pid}. Seinen Stand zeigt: file-server status` }),
   no_service_manager: ({ command }) => ({ title: 'Dieses System startet Programme nicht auf dem üblichen Weg.', hint: `Es fehlt: ${command}. Lassen Sie „file-server run“ selbst mit dem Server starten.` }),
   service_refused: ({ said }) => ({ title: 'Das System hat es abgelehnt, das Programm einzurichten.', hint: said ? `Seine Antwort: ${said}` : 'Versuchen Sie es als Administrator noch einmal.' }),
   service_account: ({ account }) => ({ title: `Mit dem Konto ${quoted.de(account)} lässt sich das Programm nicht starten.`, hint: 'Prüfen Sie Name und Kennwort. Ein Konto der Domäne schreiben Sie als BUERO\\name. Ein Konto vom NAS kennt Windows nicht: Legen Sie hier ein Windows-Konto mit demselben Namen und Kennwort an.' }),
+  service_shut_out: ({ names }) => ({ title: `Das Programm läuft, kann ${quoted.de(names)} aber nicht öffnen.`, hint: 'Ist das Gerät im Netz an, fehlt dem Konto des Programms dort das Recht. Geben Sie ihm ein anderes: beim Einrichten im Fenster, oder mit install.ps1 -Account BUERO\\name.' }),
   not_started: ({ log }) => ({ title: 'Das Programm ist eingerichtet, startet aber nicht.', hint: `Was es daran hindert, steht in ${log}. Manchmal hält ein Virenschutz ein neues Programm fest.` }),
-  not_installable: () => ({ title: 'Diese Fassung des Programms lässt sich nicht einrichten.', hint: `Laden Sie in ${PRODUCT_NAME} unter Organisation, Büroserver das fertige Programm herunter. Diese hier startet mit: file-server run` }),
+  not_installable: () => ({ title: 'Diese Version des Programms lässt sich nicht einrichten.', hint: `Laden Sie in ${PRODUCT_NAME} unter Organisation, Büroserver das fertige Programm herunter. Diese hier startet mit: file-server run` }),
   another_service: ({ served }) => ({ title: 'Auf diesem Server läuft der Dienst schon, mit anderen Einstellungen.', hint: `Sie liegen in ${served}. Nichts wurde geändert. Rufen Sie das Programm ohne FILE_SERVER_DATA auf, dann ist dieser Dienst gemeint.` }),
   closed: ({ command }) => ({ title: 'Das darf hier nur ein Administrator.', hint: command ? `Rufen Sie auf: ${command}` : 'Öffnen Sie die Eingabeaufforderung als Administrator, und versuchen Sie es dort noch einmal.' }),
-  update_untrusted: ({ reason }) => ({ title: 'Die neue Fassung ist nicht die, die veröffentlicht wurde.', hint: `Sie wurde verworfen, die bisherige läuft weiter. Prüft Ihre Firewall Downloads, nehmen Sie diesen aus. Angabe für die Hilfe: ${reason}` }),
-  update_failed: ({ host, reason }) => ({ title: host ? `${host} gibt die neue Fassung nicht heraus.` : 'Die neue Fassung ließ sich nicht ablegen oder starten.', hint: `Die bisherige läuft weiter, und das Programm versucht es von selbst wieder. Angabe für die Hilfe: ${reason}` }),
+  update_untrusted: ({ reason }) => ({ title: 'Die neue Version ist nicht die, die veröffentlicht wurde.', hint: `Sie wurde verworfen, die bisherige läuft weiter. Prüft Ihre Firewall Downloads, nehmen Sie diesen aus. Angabe für die Hilfe: ${reason}` }),
+  update_failed: ({ host, reason }) => ({ title: host ? `${host} gibt die neue Version nicht heraus.` : 'Die neue Version ließ sich nicht speichern oder starten.', hint: `Die bisherige läuft weiter, und das Programm versucht es von selbst wieder. Angabe für die Hilfe: ${reason}` }),
   usage: ({ text }) => ({ title: text ?? 'So lässt sich das Programm nicht aufrufen.', hint: 'Alle Befehle zeigt: file-server help' }),
   internal: ({ reason }) => ({ title: 'Im Programm ist ein Fehler aufgetreten.', hint: `Versuchen Sie es noch einmal. Bleibt es dabei, hilft diese Angabe weiter: ${reason}` }),
 }
@@ -113,6 +114,7 @@ const english: Record<ProblemKind, Say> = {
   no_service_manager: ({ command }) => ({ title: 'This system does not start programs the usual way.', hint: `Missing: ${command}. Have “file-server run” started with the server yourself.` }),
   service_refused: ({ said }) => ({ title: 'The system refused to set the program up.', hint: said ? `It said: ${said}` : 'Try again as an administrator.' }),
   service_account: ({ account }) => ({ title: `The program cannot be started with the account ${quoted.en(account)}.`, hint: 'Check the name and the password. An account of the domain is written OFFICE\\name. Windows does not know an account of the NAS: create a Windows account here with the same name and password.' }),
+  service_shut_out: ({ names }) => ({ title: `The program is running, but it cannot open ${quoted.en(names)}.`, hint: 'If the device in the network is on, the program’s account has no right there. Give it another one: in the setup window, or with install.ps1 -Account OFFICE\\name.' }),
   not_started: ({ log }) => ({ title: 'The program is set up but does not start.', hint: `What keeps it from starting is written in ${log}. Sometimes a virus scanner holds a new program back.` }),
   not_installable: () => ({ title: 'This copy of the program cannot be set up as a service.', hint: `Download the finished program in ${PRODUCT_NAME} under Organization, Office server. This one is started with: file-server run` }),
   another_service: ({ served }) => ({ title: 'The service already runs on this server, with other settings.', hint: `They are in ${served}. Nothing was changed. Call the program without FILE_SERVER_DATA to mean that service.` }),
@@ -126,3 +128,7 @@ const english: Record<ProblemKind, Say> = {
 const dictionaries = { de: german, en: english }
 
 export const wordsFor = ({ kind, details }: Pick<Problem, 'kind' | 'details'>, language: Language): Words => dictionaries[language][kind](details)
+
+/** What another version of the program wrote down may be of a kind this one has no words for. */
+export const wordsForReported = ({ kind, details }: { kind: string; details: Record<string, string> }, language: Language): Words | null =>
+  Object.hasOwn(dictionaries[language], kind) ? wordsFor({ kind: kind as ProblemKind, details }, language) : null

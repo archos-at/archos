@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -36,17 +37,19 @@ export function FindingFilterBar({ review }: { review: DocumentReview }): JSX.El
           ))}
         </SelectContent>
       </Select>
-      {metHidden > 0 && (
-        <button
-          type="button"
-          data-attr="review-finding-show-met"
-          data-testid="review-finding-met-hidden"
-          className="text-muted-foreground hover:text-foreground self-start text-[11px] underline underline-offset-2"
-          onClick={() => review.setFindingFilter('met')}
-        >
-          {t('review.finding.metHidden', { count: metHidden })}
-        </button>
-      )}
+      <Arrival>
+        {metHidden > 0 && (
+          <button
+            type="button"
+            data-attr="review-finding-show-met"
+            data-testid="review-finding-met-hidden"
+            className="text-muted-foreground hover:text-foreground self-start text-[11px] underline underline-offset-2"
+            onClick={() => review.setFindingFilter('met')}
+          >
+            {t('review.finding.metHidden', { count: metHidden })}
+          </button>
+        )}
+      </Arrival>
     </div>
   )
 }

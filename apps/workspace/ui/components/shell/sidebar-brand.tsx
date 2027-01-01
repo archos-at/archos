@@ -5,6 +5,7 @@ import { PanelLeft } from 'lucide-react'
 
 import { Logo } from '@/components/brand/logo'
 import { useSidebar } from '@/components/ui/sidebar'
+import { KEEPS_DRAWER_OPEN } from '@/components/ui/sidebar-drawer'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { TOUR_ANCHORS } from '@/lib/onboarding/product-tour'
@@ -26,6 +27,7 @@ export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
       data-tour={TOUR_ANCHORS.projects}
       data-focus-inset=""
       data-rail-wide=""
+      {...KEEPS_DRAWER_OPEN}
       className="text-foreground rounded-control pointer-coarse:py-2.5"
     >
       <Logo size="small" />
@@ -57,7 +59,7 @@ export function RailFoldButton({ className }: { className?: string }) {
       aria-label={folded ? (peek ? t('pinSidebar') : t('expandSidebar')) : t('collapseSidebar')}
       aria-expanded={!folded}
       className={cn(
-        'text-muted-foreground hover:bg-selected hover:text-foreground flex shrink-0 items-center justify-center rounded-control transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:size-11',
+        'text-muted-foreground hover:bg-selected hover:text-foreground active:bg-pressed flex shrink-0 items-center justify-center rounded-control transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:size-11',
         strip ? 'size-8' : 'size-7',
         className
       )}

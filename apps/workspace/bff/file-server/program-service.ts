@@ -24,12 +24,15 @@ import { codeHashOf, serverTokens } from './credential'
 import { lostCall, notConnected } from './errors'
 import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { currentOffer, offeredUpdate, openInstaller, withCodeInName } from './release'
-import { exchangeCode, findOpenCode, findServerBySelector, isConnected, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected } from './server-repository'
-import { toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type FileServerInvitation, type OfficeResponse, type SyncRequest, type SyncResponse } from './wire'
+import { exchangeCode, findOpenCode, findServerBySelector, isConnected, isUsedCode, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected } from './server-repository'
+import { outageOver, tellWhenReadThrough } from './standing-notices'
+import { saidOrByHand } from './server-update'
+import { LINK_USED, toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type FileServerInvitation, type OfficeResponse, type SyncRequest, type SyncResponse } from './wire'
 
 const FILE_TYPE = 'application/octet-stream'
 
 const codeUsedUp = () => new UnauthorizedError('This code is used up, too old or mistyped. Make a new one.')
+const linkUsed = () => new ConflictError('A server was connected with this link.', { reason: LINK_USED })
 const notJustNow = () => new ServiceUnavailableError('The code could not be checked just now. Try again shortly.')
 const nobodyWaits = () => new NotFoundError('Nobody waits for this call any more.')
 
@@ -62,6 +65,12 @@ async function openCode(typed: string, now: Date): Promise<{ codeHash: string; o
   return { codeHash, organizationId, expiresAt: made.expiresAt, administrator: await administratorOf(organizationId, made.createdBy) }
 }
 
+async function wasUsed(typed: string): Promise<boolean> {
+  const codeHash = codeHashOf(typed)
+  const organizationId = codeHash && (await officeOfCode(codeHash))
+  return organizationId ? isUsedCode(organizationId, codeHash) : false
+}
+
 /** Whoever holds a code reads whose it is before anything connects. The code stays as good as it was. */
 export async function whoseCode(request: Request, now = new Date()): Promise<OfficeResponse> {
   const { administrator } = await openCode(bearerOf(request), now)
@@ -70,7 +79,9 @@ export async function whoseCode(request: Request, now = new Date()): Promise<Off
 }
 
 export async function invitationOf(request: Request, now = new Date()): Promise<FileServerInvitation> {
-  const { expiresAt, administrator } = await openCode(bearerOf(request), now)
+  const code = bearerOf(request)
+  if (await wasUsed(code)) throw linkUsed()
+  const { expiresAt, administrator } = await openCode(code, now)
   const { organizationName, name, email } = administrator
   if (!organizationName || !email) throw notJustNow()
   const { installers, containerImage } = await currentOffer()
@@ -106,6 +117,7 @@ export async function connect(arriving: ConnectRequest, request: Request, now = 
     request,
   })
   if (byLink) await tellWhoMadeTheLink(server)
+  await outageOver(server)
   return { token: minted.token, organizationName: administrator.organizationName ?? null }
 }
 
@@ -125,22 +137,23 @@ export async function leave(server: FileServer, request: Request): Promise<void>
   })
 }
 
-const sameJson = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
-
 async function tellWhatChanged(before: FileServer, after: FileServer, now: Date): Promise<void> {
-  if (!isConnected(before, now) || before.version !== after.version || !sameJson(before.folders, after.folders)) await tellOffice(after.organizationId)
+  const shows = ({ version, folders, reportedUpdate }: FileServer) => JSON.stringify([version, folders, reportedUpdate])
+  if (!isConnected(before, now) || shows(before) !== shows(after)) await tellOffice(after.organizationId)
+  if (!isConnected(before, now)) await outageOver(after)
+  await tellWhenReadThrough(before, after, now)
 }
 
 const wireCall = ({ id, tool, arguments: asked, deadlineAt }: FileServerCall): SyncResponse['calls'][number] => ({ id, name: tool, arguments: asked, deadlineAt: deadlineAt.toISOString() })
 
 export async function sync(server: FileServer, report: SyncRequest, signal: AbortSignal, now = new Date()): Promise<SyncResponse> {
-  const current = await recordSync(server, report, now)
+  const update = await offeredUpdate(report.version)
+  const current = await recordSync(server, report, saidOrByHand(report.update, update), now)
   if (!current) throw notConnected()
   await tellWhatChanged(server, current, now)
   const lost = await settleLost(server, report.workingOn, now, lostCall)
   await forgetBlobs(server.organizationId, lost.leftFiles)
   await Promise.all(lost.failed.map((callId) => wake(callTopic(callId))))
-  const update = await offeredUpdate(report.version)
 
   const nextCalls = async (): Promise<{ claimed: FileServerCall[]; abandoned: string[] } | 'ended' | null> => {
     const abandoned = await abandonedAmong(server, report.workingOn)

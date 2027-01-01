@@ -19,6 +19,7 @@ const body = z.strictObject({
   faces: z.array(face),
 })
 
+const classification = z.strictObject({ system: name, edition: name, code: name, name })
 const property = z.strictObject({ set: name, name, valueType: name, value: z.string().max(10_000), enumerated: z.boolean() })
 
 export const cadPiece = z.strictObject({
@@ -35,6 +36,7 @@ export const cadPiece = z.strictObject({
   host: guid.nullable(),
   surfaces: z.array(guid).max(2000),
   bodies: z.array(body).max(20_000),
+  classifications: z.array(classification).max(200).optional().describe('Absent where the machine did not read them.'),
 })
 export type CadPiece = z.output<typeof cadPiece>
 

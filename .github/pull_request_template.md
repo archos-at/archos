@@ -19,6 +19,6 @@
 
 <!-- Use Closes / Fixes / Resolves / Relates to when applicable, one keyword per issue:
      "Fixes #1, fixes #2". A single keyword before several issue numbers closes
-     only the first (the Closing keywords check rejects that list form). -->
+     only the first (the PR workflow rejects that list form). -->
 
 - Relates to #

@@ -8,11 +8,15 @@ import { XIcon } from 'lucide-react'
 import { cn, twMerge } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { dragAway } from '@/components/ui/drag-away'
 import { useSheetPull } from '@/components/ui/sheet-pull'
 import { ClosingContent, WindowOpenProvider, useOpenWithin, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
-import { focusPanelUnderFinger, openerOfOverlay, returnLostFocus, type TouchFocus } from '@/components/ui/overlay-focus'
+import { focusPanelUnderFinger, useReturnedFocus, type TouchFocus } from '@/components/ui/overlay-focus'
+import { useOverlayLayer } from '@/components/ui/overlay-layer'
+import { useWindowTop } from '@/components/ui/window-top'
 
 const Dialog = (props: React.ComponentProps<typeof DialogPrimitive.Root>) => {
   const open = useOpenWithin(props.open)
@@ -42,15 +46,18 @@ const DialogOverlay = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay> & {
     instant?: boolean
   }
->(({ className, instant = false, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    data-slot="dialog-overlay"
-    data-instant={instant || undefined}
-    className={cn('bg-overlay fixed inset-0 z-50 backdrop-blur-sm', !instant && SCRIM_MOTION, className)}
-    {...props}
-  />
-))
+>(({ className, instant = false, ...props }, forwarded) => {
+  const { ref } = useOverlayLayer(forwarded)
+  return (
+    <DialogPrimitive.Overlay
+      ref={ref}
+      data-slot="dialog-overlay"
+      data-instant={instant || undefined}
+      className={cn('bg-overlay fixed inset-0 z-50 backdrop-blur-sm', !instant && SCRIM_MOTION, className)}
+      {...props}
+    />
+  )
+})
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 export type DialogMobilePresentation = 'sheet' | 'fullscreen' | 'none'
@@ -77,10 +84,10 @@ function unlessCallerSets(rules: ReadonlyArray<readonly [string, string]>, reach
 const GEOMETRY_PROBES = ['top-0', 'bottom-0', 'translate-y-0', 'h-0'] as const
 
 const PHONE_SHEET_MOTION =
-  'phone:data-[state=open]:slide-in-from-bottom phone:data-[state=open]:zoom-in-100 phone:data-[state=open]:fade-in-100 phone:data-[state=open]:duration-deliberate phone:data-[state=closed]:slide-out-to-bottom phone:data-[state=closed]:zoom-out-100 phone:data-[state=closed]:fade-out-100 phone:data-[state=closed]:duration-base'
+  'phone:data-[state=open]:slide-in-from-bottom phone:data-[state=open]:zoom-in-100 phone:data-[state=open]:fade-in-100 phone:data-[state=open]:duration-deliberate phone:data-[state=open]:ease-travel phone:data-[state=closed]:slide-out-to-bottom phone:data-[state=closed]:zoom-out-100 phone:data-[state=closed]:fade-out-100 phone:data-[state=closed]:duration-base phone:data-[state=closed]:ease-travel'
 
 const SHEET_GEOMETRY =
-  'phone:top-auto phone:bottom-0 phone:translate-y-0 phone:max-h-[calc(100dvh-max(1.5rem,env(safe-area-inset-top)+0.75rem))] max-sm:max-w-none'
+  'phone:top-auto phone:bottom-[calc(100dvh-var(--visual-viewport-bottom,100dvh))] phone:transition-[bottom] phone:translate-y-0 phone:max-h-[calc(var(--visual-viewport-bottom,100dvh)-max(1.5rem,env(safe-area-inset-top)+0.75rem))] max-sm:max-w-none'
 
 const SHEET_CHROME: ReadonlyArray<readonly [string, string]> = [
   ['phone:rounded-overlay', 'rounded-t-none'],
@@ -89,7 +96,7 @@ const SHEET_CHROME: ReadonlyArray<readonly [string, string]> = [
 ]
 
 const FULLSCREEN_GEOMETRY =
-  'phone:inset-0 phone:h-dvh phone:max-h-dvh phone:max-w-none phone:translate-x-0 phone:translate-y-0 phone:content-start'
+  'phone:inset-x-0 phone:top-0 phone:bottom-auto phone:h-[var(--visual-viewport-bottom,100dvh)] phone:max-h-none phone:max-w-none phone:translate-x-0 phone:translate-y-0 phone:content-start'
 
 const FULLSCREEN_CHROME: ReadonlyArray<readonly [string, string]> = [
   ['phone:rounded-none', 'rounded-none'],
@@ -192,13 +199,16 @@ const DialogContent = React.forwardRef<
       touchFocus,
       onOpenAutoFocus,
       onCloseAutoFocus,
+      onInteractOutside,
+      onTouchStart,
       ...props
     },
-    ref
+    forwarded
   ) => {
     const t = useTranslations(commonCopy)
     const open = useWindowOpen()
-    const opener = React.useRef<HTMLElement | null>(null)
+    const returned = useReturnedFocus()
+    const layer = useOverlayLayer(useWindowTop<HTMLDivElement>(forwarded), onInteractOutside)
     const closeName = closeLabel ?? t('actions.close')
     const closeRef = React.useRef<HTMLButtonElement>(null)
     const dismiss = React.useCallback(() => closeRef.current?.click(), [])
@@ -216,24 +226,28 @@ const DialogContent = React.forwardRef<
 
     return (
       <DialogPortal data-slot="dialog-portal">
-        <DialogOverlay instant={instant} />
+        <DialogOverlay ref={returned.noteOpener} instant={instant} />
         <DialogPrimitive.Content
-          ref={ref}
+          {...layer}
+          onTouchStart={(event) => {
+            onTouchStart?.(event)
+            if (grabber && window.matchMedia(PHONE_QUERY).matches) dragAway(event, 'down', dismiss)
+          }}
           data-slot="dialog-content"
           inert={!open}
           data-mobile-presentation={presentation}
           data-instant={instant || undefined}
           onOpenAutoFocus={(event) => {
-            opener.current = openerOfOverlay()
+            returned.onOpenAutoFocus()
             onOpenAutoFocus?.(event)
             focusPanelUnderFinger(event, touchFocus)
           }}
           onCloseAutoFocus={(event) => {
             onCloseAutoFocus?.(event)
-            if (!event.defaultPrevented) returnLostFocus(opener.current)
+            returned.onCloseAutoFocus(event)
           }}
           className={cn(
-            'bg-popover text-popover-foreground fixed left-[50%] top-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] grid-cols-1 gap-4 overflow-y-auto overscroll-contain rounded-overlay p-6 shadow-lg sm:max-w-lg',
+            'bg-popover text-popover-foreground fixed left-[50%] top-(--window-top,50%) z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-(--window-shift,-50%) grid-cols-1 gap-4 overflow-y-auto overscroll-contain rounded-overlay p-6 shadow-lg sm:max-w-lg',
             !instant && CARD_MOTION,
             phoneClasses,
             className
@@ -253,6 +267,7 @@ const DialogContent = React.forwardRef<
               {grabber && (
                 <div
                   data-slot="dialog-grabber"
+                  data-owns-drag=""
                   aria-hidden
                   className="phone:flex absolute inset-x-14 top-0 hidden h-6 cursor-grab touch-none select-none justify-center pt-2 active:cursor-grabbing"
                   {...pull}

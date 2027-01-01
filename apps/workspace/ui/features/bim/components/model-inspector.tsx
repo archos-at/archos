@@ -1,10 +1,11 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { EyeOff, MessageSquarePlus, Scan } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { elementQuestionHref } from '../lib/element-question'
@@ -36,6 +37,8 @@ export interface ModelInspectorProps {
   sheet: { placement: 'bottom' | 'side'; collapse: ViewerSheetCollapse }
 }
 
+const HELD = 'duration-base transition-opacity ease-out inert:delay-200 inert:opacity-50 motion-reduce:transition-none'
+
 export function ModelInspector({
   element,
   isLoading,
@@ -52,15 +55,20 @@ export function ModelInspector({
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
 
-  const missing = !isLoading && !error && !element
-  const title = element ? elementName(element) : t(missing ? 'element.notFound' : 'stage.selection.loading')
+  const [last, setLast] = useState(element)
+  if (!isLoading && element !== last) setLast(element)
+  const held = !element && isLoading && !error ? last : null
+  const shown = element ?? held
 
-  const subtitle = element
-    ? [humaniseIfcType(element.ifcType), element.storeyName].filter(Boolean).join(' · ')
+  const missing = !isLoading && !error && !element
+  const title = shown ? elementName(shown) : t(missing ? 'element.notFound' : 'stage.selection.loading')
+
+  const subtitle = shown
+    ? [humaniseIfcType(shown.ifcType), shown.storeyName].filter(Boolean).join(' · ')
     : undefined
 
-  const footer = element && (
-    <div className="space-y-1">
+  const footer = shown && (
+    <div className={cn('space-y-1', HELD)} inert={held !== null}>
       {/*
               Two verbs, and they are different verbs: hiding takes THIS out
               of the way, isolating takes everything else. Side by side
@@ -106,10 +114,10 @@ export function ModelInspector({
             href={elementQuestionHref(
               projectId,
               {
-                globalId: element.globalId,
-                ifcType: element.ifcType,
-                name: element.name,
-                storeyName: element.storeyName,
+                globalId: shown.globalId,
+                ifcType: shown.ifcType,
+                name: shown.name,
+                storeyName: shown.storeyName,
               },
               { modelFilename }
             )}
@@ -125,52 +133,49 @@ export function ModelInspector({
     <>
       {error && <p className="text-destructive text-xs">{t('properties.loadFailed')}</p>}
 
-      {!error && !element && (
+      {!error && !shown && (
         <div className="text-muted-foreground flex items-center gap-2 text-xs">
           {isLoading && <Spinner className="size-3" />}
           {isLoading ? t('stage.selection.loading') : t('element.notFound')}
         </div>
       )}
 
-      {element && (
-        <>
-          <ViewerFieldGroup label={t('stage.selection.about')}>
-            <ViewerField label={t('properties.ifcType')}>
-              {humaniseIfcType(element.ifcType)}
-            </ViewerField>
-            {element.storeyName && (
-              <ViewerField label={t('properties.storey')}>{element.storeyName}</ViewerField>
-            )}
-            {element.tag && <ViewerField label={t('properties.tag')}>{element.tag}</ViewerField>}
-            {element.materials.length > 0 && (
-              <ViewerField label={t('properties.materials')}>
-                {element.materials.join(', ')}
+      {shown && (
+        <div className={HELD} inert={held !== null} aria-busy={held !== null || undefined}>
+          <div key={shown.globalId} className="arrives">
+            <ViewerFieldGroup label={t('stage.selection.about')}>
+              <ViewerField label={t('properties.ifcType')}>
+                {humaniseIfcType(shown.ifcType)}
               </ViewerField>
-            )}
-          </ViewerFieldGroup>
-
-          {/*
-            Quantities are the one part of a schema an architect reads
-            unprompted — an area, a volume, a length. They stay above the fold
-            for that reason, while the property sets that describe HOW the
-            exporter modelled the thing go below it.
-          */}
-          {Object.entries(element.quantities).map(([setName, quantities]) => (
-            <ViewerFieldGroup key={setName} label={isBaseQuantities(setName) ? t('properties.quantities') : setName}>
-              {Object.entries(quantities).map(([name, value]) => (
-                <ViewerField key={name} label={isNamedQuantity(name) ? t(`takeoff.quantityName.${name}`) : name}>
-                  <span className="tabular-nums">{formatQuantity(name, value, units, locale)}</span>
+              {shown.storeyName && (
+                <ViewerField label={t('properties.storey')}>{shown.storeyName}</ViewerField>
+              )}
+              {shown.tag && <ViewerField label={t('properties.tag')}>{shown.tag}</ViewerField>}
+              {shown.materials.length > 0 && (
+                <ViewerField label={t('properties.materials')}>
+                  {shown.materials.join(', ')}
                 </ViewerField>
-              ))}
+              )}
             </ViewerFieldGroup>
-          ))}
 
-          <ModelInspectorDetails
-            element={element}
-            locale={locale}
-            label={t('stage.selection.technical')}
-          />
-        </>
+            {/* Above the fold: an area, a volume, a length are what an architect reads unprompted. */}
+            {Object.entries(shown.quantities).map(([setName, quantities]) => (
+              <ViewerFieldGroup key={setName} label={isBaseQuantities(setName) ? t('properties.quantities') : setName}>
+                {Object.entries(quantities).map(([name, value]) => (
+                  <ViewerField key={name} label={isNamedQuantity(name) ? t(`takeoff.quantityName.${name}`) : name}>
+                    <span className="tabular-nums">{formatQuantity(name, value, units, locale)}</span>
+                  </ViewerField>
+                ))}
+              </ViewerFieldGroup>
+            ))}
+
+            <ModelInspectorDetails
+              element={shown}
+              locale={locale}
+              label={t('stage.selection.technical')}
+            />
+          </div>
+        </div>
       )}
     </>
   )

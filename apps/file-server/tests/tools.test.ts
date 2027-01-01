@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -8,6 +8,10 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { HelperPool } from '../src/helpers/pool.ts'
 import type { FileServer, Transfer } from '../src/server.ts'
 import contract from '../../../contracts/file-server.json' with { type: 'json' }
+import { identityOf } from '../src/folders/anchored.ts'
+import { TextReader } from '../src/text/reader.ts'
+import { Texts, TextsToRead, textsPath } from '../src/text/store.ts'
+import type { Located } from '../src/tools/look.ts'
 import { inputSchemas, outputSchemas, type ToolName } from '../src/tools/schemas.ts'
 import { madePdf, madeWord, wordParagraph } from './made-files.ts'
 import { failsWith, office, put, temporaryFolder } from './office.ts'
@@ -55,6 +59,56 @@ describe('list', () => {
     })
     expect((await call('list', { folder: 'Projekte/Lindengasse', depth: 3 })).entries.map(({ path: at }) => at)).toEqual(['Pläne', 'Pläne/Alt', 'Pläne/Alt/b.pdf', 'Pläne/a.pdf', 'S-9.pdf', 'S-10.pdf'])
     expect((await call('list', { folder: 'Projekte/Lindengasse', path: 'Pläne' })).entries).toMatchObject([{ path: 'Pläne/Alt', files: 1 }, { path: 'Pläne/a.pdf' }])
+  })
+
+  it('gives a folder the date of the newest file below it, not of the last change to its own names', async () => {
+    const { projects, call } = office()
+    put(projects, { 'Lindengasse/Pläne/Schnitte/S-1.dwg': 'a' }, '2026-12-11T15:40:00Z')
+    put(projects, { 'Lindengasse/Pläne/alt.pdf': 'b', 'Mühlgasse/b.pdf': 'b', 'Mühlgasse/Kamera.jpg': 'c' }, '2019-03-01T12:00:00Z')
+    put(projects, { 'Mühlgasse/falsch.pdf': 'd' }, '2098-01-01T00:00:00Z')
+    mkdirSync(path.join(projects, 'Leer'))
+    utimesSync(path.join(projects, 'Leer'), new Date('2021-05-05T00:00:00Z'), new Date('2021-05-05T00:00:00Z'))
+    const dates = async (args: object) => Object.fromEntries((await call('list', { folder: 'Projekte', ...args })).entries.filter(({ kind }) => kind === 'folder').map(({ path: at, modified }) => [at, modified.slice(0, 10)]))
+    expect(await dates({})).toEqual({ Leer: '2021-05-05', Lindengasse: '2026-12-11', Mühlgasse: '2019-03-01' })
+    expect(await dates({ depth: 3 })).toMatchObject({ Lindengasse: '2026-12-11', 'Lindengasse/Pläne': '2026-12-11', 'Lindengasse/Pläne/Schnitte': '2026-12-11' })
+  })
+
+  it('remembers the dates it met while reading ahead, for folders too large to look through at once', async () => {
+    const { projects, data, server } = office({ readAhead: true })
+    put(projects, { 'Lindengasse/Pläne/S-1.dwg': 'a' }, '2026-12-11T15:40:00Z')
+    await server.stop()
+    const again = office({ folders: [{ name: 'Projekte', path: projects, saves: false }], dataFolder: data, readAhead: true })
+    await expect.poll(() => again.server.reading(), { timeout: 20_000 }).not.toBeNull()
+    const texts = new TextsToRead(textsPath(data))
+    const newest = Date.parse('2026-12-11T15:40:00Z')
+    await expect.poll(() => [texts.newestBelow(path.join(projects, 'Lindengasse')), texts.newestBelow(path.join(projects, 'Lindengasse/Pläne'))]).toEqual([newest, newest])
+    texts.close()
+  })
+
+  it('knows a folder by its id after it was renamed and moved, and never takes a new one for it', async () => {
+    const { projects, call } = office()
+    put(projects, { 'Lindengasse/a.pdf': 'a', 'Archiv/2024/Mühlgasse/b.pdf': 'b' })
+    const { id, entries } = await call('list', { folder: 'Projekte', with_ids: true })
+    const known = entries.find((entry) => entry.path === 'Lindengasse')?.id
+    expect(known).toMatch(/^[0-9a-f]{32}$/)
+    expect(new Set([id, ...entries.map((entry) => entry.id)]).size).toBe(3)
+    expect((await call('list', { folder: 'Projekte/Lindengasse', with_ids: true })).id).toBe(known)
+    expect(JSON.stringify(await call('list', { folder: 'Projekte' }))).not.toContain('"id"')
+
+    renameSync(path.join(projects, 'Lindengasse'), path.join(projects, 'Archiv/2024/Lindengasse 12'))
+    put(projects, { 'Lindengasse/c.pdf': 'c' })
+    expect(await call('list', { folder: 'Projekte', id: known, depth: 5 })).toMatchObject({ entries: [{ path: 'Archiv/2024/Lindengasse 12', kind: 'folder', id: known }], total: 1, complete: true })
+    expect((await call('list', { folder: 'Projekte', id: known, depth: 2 })).entries).toEqual([])
+    rmSync(path.join(projects, 'Archiv/2024/Lindengasse 12'), { recursive: true })
+    expect(await call('list', { folder: 'Projekte', id: known, depth: 5 })).toMatchObject({ entries: [], total: 0, complete: true })
+  })
+
+  it('does not find a hidden folder by its id', async () => {
+    const { projects, call } = office()
+    put(projects, { 'Lindengasse/a.pdf': 'a' })
+    const known = (await call('list', { folder: 'Projekte/Lindengasse', with_ids: true })).id
+    renameSync(path.join(projects, 'Lindengasse'), path.join(projects, '@eaDir'))
+    expect((await call('list', { folder: 'Projekte', id: known, depth: 5 })).entries).toEqual([])
   })
 
   it('narrows to files, newest first, page by page', async () => {
@@ -279,6 +333,26 @@ describe('reading ahead', () => {
     await expect.poll(() => again.server.reading(), { timeout: 20_000 }).toEqual({ files: 3, read: 2, withoutText: 1, waiting: 0 })
     expect(call).toBeTypeOf('function')
   })
+})
+
+it('holds nothing against files whose disk went away before they were read', async () => {
+  const root = temporaryFolder()
+  put(root, { 'Projekte/Protokoll.txt': 'Tür T04' })
+  const real = path.join(root, 'Projekte', 'Protokoll.txt')
+  const { size, mtimeMs } = lstatSync(real)
+  const file: Located = { path: real, shown: 'Protokoll.txt', size, modified: Math.round(mtimeMs), identity: identityOf(lstatSync(real)), kind: 'plain' }
+  const [texts, look] = [new Texts(path.join(root, 'data')), new HelperPool('look', { most: 1 })]
+  const reader = new TextReader({ texts, folders: [], hidden: [], look, log: () => {} })
+  const { signal } = new AbortController()
+  try {
+    renameSync(path.join(root, 'Projekte'), path.join(root, 'away'))
+    await expect(reader.textOf(file, signal)).resolves.toBeNull()
+    renameSync(path.join(root, 'away'), path.join(root, 'Projekte'))
+    await expect(reader.textOf(file, signal)).resolves.toMatchObject({ state: 'text' })
+  } finally {
+    await Promise.all([reader.stop(), look.stop()])
+    texts.close()
+  }
 })
 
 it('looks through the folders once for all that is to be read', async () => {

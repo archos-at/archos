@@ -156,8 +156,8 @@ function OperationInput({
                   onClick={() => onToggle(key)}
                 >
                   {open
-                    ? t('cards.operationProposal.showLess')
-                    : t('cards.operationProposal.showAll', { length: row.value.length })}
+                      ? t('cards.operationProposal.showLess')
+                      : t('cards.operationProposal.showAll', { length: row.value.length })}
                 </Button>
               )}
             </dd>

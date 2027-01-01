@@ -61,6 +61,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'the person’s own look into the office’s server; an agent asks the same service with files-browse and a path under /server/',
   },
+  'GET /api/projects/[id]/server-files/destination': {
+    category: 'ui-state',
+    reason: 'names the folder a copy will go into before the person presses the button; an agent reads `filedIn` in the answer of document-upload `as: server`, which picks the same folder',
+  },
+  'DELETE /api/projects/[id]/server-files/keep-runs/[runId]': {
+    category: 'ui-state',
+    reason: 'puts the line about an ended copy away on the person’s own page; the copies stay and nothing else reads the line. An agent stops a running copy with file-run-change `act: stop-server`',
+  },
   'POST /api/projects/[id]/server-files/newer': {
     category: 'ui-state',
     reason: 'the mark on the documents of an open list whose file on the office’s server is newer; an agent sees the same on each row of files-browse there, and in document-get `view: status`',
@@ -289,6 +297,8 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
   'POST /api/organization/invitations': 'access',
+  'POST /api/organization/invitations/[id]/resend': 'access',
+  'DELETE /api/organization/invitations/[id]': 'access',
   'POST /api/connectors': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',

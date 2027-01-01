@@ -10,6 +10,8 @@ from typing import Any
 
 from agent.common import file_service
 from agent.common import files_contract
+from agent.common.file_access import note_opened
+from agent.common.file_access import note_unopened
 from agent.common.pinned_versions import pinned_version
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import current_collection
@@ -200,16 +202,24 @@ async def read_stored(
     except TimeoutError:
         logger.info("stored_pages: the lookup of a document did not finish")
         if version is not None:
+            note_unopened(file_name, "read_failed")
             message = f"'{file_name}@{version.shown()}' could not be read right now; try again."
             raise StoredReadRefused(message) from None
         return None
     except StoredFileUnavailable as unavailable:
         if version is None and unavailable.reason in INDEX_FALLBACK_REASONS:
             return None
+        note_unopened(file_name, unavailable.reason)
         raise _refused(file_name, version, unavailable.reason) from unavailable
     if stored is None:
         return None
-    return await asyncio.to_thread(_served, stored, wanted, opening)
+    try:
+        served = await asyncio.to_thread(_served, stored, wanted, opening)
+    except Exception:
+        note_unopened(file_name, "read_failed")
+        raise
+    note_opened(file_name)
+    return served
 
 
 async def rebuild(

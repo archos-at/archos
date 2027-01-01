@@ -14,6 +14,7 @@ export const nameConflictSchema = z.object({
   existingName: z.string(),
   suggestedName: z.string(),
   choices: z.array(z.enum(NAME_CONFLICT_RESOLUTIONS)).readonly().optional(),
+  samePlan: z.literal(true).optional().describe('The names differ: the existing document is another state of the same plan.'),
 })
 export type NameConflict = z.infer<typeof nameConflictSchema>
 

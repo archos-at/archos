@@ -21,6 +21,7 @@ def open_office(shared_office):
     archicad.gdl_parameters.clear()
     archicad.project_info.clear()
     archicad.view_folders.clear()
+    archicad.saves.clear()
 
 
 def step(command: str, params: dict, note: str | None = NOTE) -> dict:
@@ -125,6 +126,24 @@ def test_a_batch_that_rests_on_what_was_not_rehearsed_waits_for_the_real_run(ope
     assert (result["verified"], result["unverified"]) == (2, 0)
     (made,) = (one for one in result["changes"] if one["type"] == "Wall")
     assert archicad.elements[made["guid"]].element_id in archicad.view_folders
+
+
+SAVE = "project_save_project"
+
+
+def test_the_project_is_saved_where_it_is_after_the_change(open_office):
+    archicad = open_office.archicad
+    found, wanted = previewed(open_office, widening(), step(SAVE, {}, "Das Projekt wird gespeichert."))
+    assert ([one["command"] for one in found["unrehearsed"]], archicad.saves) == ([MODIFY_DOORS, SAVE], [])
+    result = open_office.workspace.result("apply", wanted)
+    assert (result["verified"], result["unverified"], result["answered"]) == (2, 0, 1)
+    assert archicad.saves == [archicad.project.path]
+
+
+@pytest.mark.parametrize("params", [{"projectPath": "C:\\Büro\\Kopie.pln"}, {"overwrite": True}])
+def test_the_project_is_saved_under_no_other_name(open_office, params):
+    error = open_office.workspace.error("rehearse", change(steps=(step(SAVE, params),)))
+    assert (error["code"], open_office.archicad.saves) == ("invalid", [])
 
 
 def test_what_only_changes_the_view_runs_at_once(open_office):

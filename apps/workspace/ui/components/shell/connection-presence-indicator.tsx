@@ -26,15 +26,18 @@ export interface ConnectionPresenceIndicatorProps {
   compact?: boolean
   presence: ShownPresence
   iconSlot?: boolean
+  /** Says more than the state alone, where no tooltip can. */
+  label?: string
 }
 
 export function ConnectionPresenceIndicator({
   compact = false,
   presence,
   iconSlot = false,
+  label: given,
 }: ConnectionPresenceIndicatorProps) {
   const t = useTranslations(presenceCopy)
-  const label = t(`status.${presence}`)
+  const label = given ?? t(`status.${presence}`)
   const StateIcon = STATE_ICON[presence]
   const tooltip = t(`tooltip.${presence}`)
 
@@ -58,7 +61,9 @@ export function ConnectionPresenceIndicator({
               <span className="bg-success relative inline-flex size-2 rounded-full" />
             </span>
           )}
-          {!compact && <span className={cn('min-w-0', !iconSlot && 'truncate')}>{label}</span>}
+          {!compact && (
+            <span className={cn('min-w-0', !iconSlot && 'truncate')}>{label}</span>
+          )}
         </div>
       </TooltipTrigger>
       <TooltipContent className="motion-reduce:animate-none">{tooltip}</TooltipContent>

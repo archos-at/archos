@@ -69,3 +69,12 @@ def test_what_changes_while_it_is_being_read_is_read_once_more():
     assert copy.being_read == {"A"}
     assert copy.next_to_read(40) == ["B", "A"]
     assert copy.being_read == {"A", "B"}
+
+
+def test_a_layer_hidden_for_a_moment_is_no_news_and_one_left_hidden_is():
+    copy = settled(piece("A"))
+    copy.stands_on("a layer is hidden", noticed_at=500)
+    assert copy.moment(500 + CALM_SECONDS - 1) is None
+    assert copy.moment(500 + CALM_SECONDS) == Moment("calm")
+    copy.stands_on("frame", noticed_at=700)
+    assert copy.moment(LONG_CALM) is None

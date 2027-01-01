@@ -10,26 +10,37 @@ import { useTranslations } from '@/i18n'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import type { InvitationRefusal } from '@/lib/organizations/invitation-wire'
+import type { ProjectRole } from './member-types'
 
-export function InviteToOffice({ email }: { email: string }): JSX.Element {
+interface InviteToOfficeProps {
+  email: string
+  projectId: string
+  roleSlug: ProjectRole
+  onSending: (sending: boolean) => void
+}
+
+export function InviteToOffice({ email, projectId, roleSlug, onSending }: InviteToOfficeProps): JSX.Element {
   const t = useTranslations(membersCopy)
   const tOffice = useTranslations(organizationCopy)
-  const [state, setState] = useState<'offered' | 'sending' | 'sent' | InvitationRefusal | 'failed'>('offered')
+  const [state, setState] = useState<'offered' | 'sending' | 'opens' | 'sent' | InvitationRefusal | 'failed'>('offered')
 
   const send = async (): Promise<void> => {
     setState('sending')
+    onSending(true)
     try {
-      await sendInvitation({ email })
-      setState('sent')
+      const { projects } = await sendInvitation({ email, project: { id: projectId, roleSlug } })
+      setState(projects.some(({ id }) => id === projectId) ? 'opens' : 'sent')
     } catch (error) {
       setState(invitationRefusalOf(error))
+    } finally {
+      onSending(false)
     }
   }
 
-  if (state === 'sent' || state === 'already-invited') {
+  if (state === 'opens' || state === 'sent') {
     return (
       <p role="status" className="text-sm" data-testid="office-invitation-sent">
-        {t(state === 'sent' ? 'invite.office.sent' : 'invite.office.alreadyInvited', { email })}
+        {t(`invite.office.${state}`, { email, role: t(`roles.${roleSlug}`) })}
       </p>
     )
   }
@@ -37,7 +48,7 @@ export function InviteToOffice({ email }: { email: string }): JSX.Element {
   return (
     <div className="bg-muted flex flex-col gap-3 rounded-control p-3 sm:flex-row sm:items-center" data-testid="office-invitation-offer">
       <div className="min-w-0 flex-1 text-sm">
-        <p>{t('invite.office.offer', { email })}</p>
+        <p>{t('invite.office.offer', { email, role: t(`roles.${roleSlug}`) })}</p>
         <Arrival>
           {refused && <FieldError>{tOffice(`invite.errors.${state}`)}</FieldError>}
         </Arrival>

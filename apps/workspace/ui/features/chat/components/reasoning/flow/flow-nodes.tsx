@@ -1,5 +1,6 @@
 import { type FC, useId } from 'react'
 import { Check, ChevronDown, ChevronUp, Circle } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { FOCUS_RING, FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -43,6 +44,7 @@ const SpineMark: FC<{ children?: React.ReactNode; filled?: boolean }> = ({
     data-spine-mark=""
     className={cn(
       'absolute flex size-5 items-center justify-center rounded-full text-[11px] leading-none font-medium tabular-nums',
+      'transition-colors duration-quick ease-out motion-reduce:transition-none',
       filled
         ? 'bg-foreground text-background'
         : 'bg-desk border-base text-muted-foreground border'
@@ -287,7 +289,9 @@ const UncitedFoldCard: FC<{
 const FindingsFlowNode: FC<{ data: FindingsData }> = ({ data }) => (
   <div className={SPINE_NODE} style={{ paddingLeft: GUTTER }}>
     <SpineMark filled={!data.pending}>
-      {data.pending ? null : <Check className="size-3" strokeWidth={2.5} />}
+      <GlyphSwap name={data.pending ? 'pending' : 'done'}>
+        {data.pending ? null : <Check className="size-3" strokeWidth={2.5} />}
+      </GlyphSwap>
     </SpineMark>
     <Eyebrow>{data.label}</Eyebrow>
     {data.pendingNote && (

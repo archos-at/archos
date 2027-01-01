@@ -78,6 +78,11 @@ export const ALL_TYPES = [
   'document.mentioned',
   'cad.computer_outdated',
   'file_server.connected_by_link',
+  'file_server.away',
+  'file_server.read_through',
+  'file_server.newer_state',
+  'file_server.folder_requested',
+  'file_server.project_folder_linked',
   'decision.confirm_requested',
   'decision.answered',
 ] as const satisfies readonly InboxItemType[]
@@ -132,6 +137,11 @@ export const OPERATIONAL_TYPES = [
   'document.mentioned',
   'cad.computer_outdated',
   'file_server.connected_by_link',
+  'file_server.away',
+  'file_server.read_through',
+  'file_server.newer_state',
+  'file_server.folder_requested',
+  'file_server.project_folder_linked',
 ] as const satisfies readonly InboxItemType[]
 
 export const at = new Date('2026-07-29T10:00:00.000Z')

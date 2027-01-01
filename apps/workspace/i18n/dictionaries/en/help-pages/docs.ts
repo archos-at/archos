@@ -296,6 +296,7 @@ export const docs = {
     steps: [
       'Choose [[files.actions.download]] in a file’s menu.',
       'For Word and similar files the menu also offers [[files.actions.downloadPdf]].',
+      '[[files.actions.print]] sends a drawing straight to the printer; with the file open, Ctrl+P does the same.',
       'Select several files and choose [[files.zipDownload.action]].',
     ],
   },

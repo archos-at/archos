@@ -66,6 +66,27 @@ describe('the three shelves share one head (ShelfHead)', () => {
     })
   }
 
+  it('on a phone stands the places above the search row, their rule clear of the field', () => {
+    media.phone = true
+    const band = show('office', false)
+    const places = within(band).getByTestId('shelf-head-places')
+    const row = within(band).getByTestId('files-tool-row')
+    expect(within(places).getByRole('navigation', { name: 'places' })).toBeInTheDocument()
+    expect(places.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(places).toHaveClass('pb-3')
+    expect(row).toHaveClass('mt-4', 'max-md:mt-0')
+    expect(row).not.toHaveClass('mt-3')
+  })
+
+  it('takes the places away in a folder on a phone, where the bar holds the way back', () => {
+    media.phone = true
+    expect(within(show('office', true)).queryByTestId('shelf-head-places')).toBeNull()
+    cleanup()
+
+    media.phone = false
+    expect(within(show('office', true)).getByTestId('shelf-head-places')).toBeInTheDocument()
+  })
+
   it('Meine Ablage stands still in a folder: its crumb, its title and count, its tool row, the folder on the path line under the head', () => {
     const band = show('personal', true)
     expect(within(band).getByTestId('page-header-crumb')).toHaveTextContent(/^Personal · Only you$/)

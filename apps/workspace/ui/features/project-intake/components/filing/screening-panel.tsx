@@ -90,7 +90,11 @@ export function ScreeningSummary(props: ScreeningSummaryProps): JSX.Element {
       <SummaryBlock
         testId="filing-screening"
         icon={<ShieldCheck className={held > 0 ? 'text-warning' : 'text-muted-foreground'} aria-hidden />}
-        title={<span data-testid="filing-held">{title}</span>}
+        title={
+          <span data-testid="filing-held">
+            {title}
+          </span>
+        }
         body={body}
         action={
           screening.canManage ? (

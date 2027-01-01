@@ -175,7 +175,7 @@ export function IfcCompliancePanel({
         )}
 
         {measured.length > 0 && (
-          <ul className="divide-y border-y" data-testid="model-check-measured">
+          <ul className="arrives divide-y border-y" data-testid="model-check-measured">
             {measured.map((subject) => (
               <SubjectRow
                 key={subject.ruleId}

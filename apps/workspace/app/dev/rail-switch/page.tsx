@@ -6,12 +6,16 @@ import { notFound, useSearchParams } from 'next/navigation'
 
 import { AppSidebar } from '@/components/shell/app-sidebar'
 import { projectIdFromPathname } from '@/components/shell/org-sections'
-import { recordRecentProject } from '@/components/shell/recent-projects'
+import { isOverviewHref } from '@/components/shell/project-overview-entry'
+import { ProjectOverviewWindow } from '@/components/shell/project-overview-window'
+import { RECENT_PROJECTS_STORAGE_KEY, recordRecentProject } from '@/components/shell/recent-projects'
 import { useRailSide } from '@/components/shell/rail-side'
 import { useShellOverlays } from '@/components/shell/shell-overlays'
 import { I18nProvider } from '@/i18n'
 import { installConnectionHealthFake } from '../_fixtures/connection-health'
 import { installInboxBadgeFake } from '../_fixtures/inbox-badge'
+import { toOverviewProject } from '@/lib/projects/overview-project'
+import { PROJECTS as OVERVIEW_PROJECTS } from '../_fixtures/overview-projects'
 import { DevRailChats } from '../_fixtures/rail-chats'
 
 installInboxBadgeFake(2)
@@ -25,7 +29,11 @@ const USER = { name: 'Anna Berger', email: 'a.berger@huber-architektur.at' }
 const ORGANIZATION = 'Huber Architektur ZT GmbH'
 const ROUTE_LOAD_MS = 250
 
-if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') recordRecentProject('p-1')
+// ?recent=none: a person who has opened no project yet, so „Projekt“ opens the overview.
+if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
+  if (new URLSearchParams(window.location.search).get('recent') === 'none') window.localStorage.removeItem(RECENT_PROJECTS_STORAGE_KEY)
+  else recordRecentProject('p-1')
+}
 
 function RailSwitchPreview(): JSX.Element {
   const params = useSearchParams()
@@ -39,7 +47,7 @@ function RailSwitchPreview(): JSX.Element {
 
   const stayInPreview = (event: MouseEvent): void => {
     const href = (event.target as Element).closest('a')?.getAttribute('href')
-    if (!href?.startsWith('/app/')) return
+    if (!href?.startsWith('/app/') || isOverviewHref(href)) return
     event.preventDefault()
     navigate(href)
   }
@@ -69,6 +77,7 @@ function RailSwitchPreview(): JSX.Element {
             {path}
           </p>
         </main>
+        <ProjectOverviewWindow projects={OVERVIEW_PROJECTS.map(toOverviewProject)} viewerActivity={{}} />
       </div>
     </DevRailChats>
   )

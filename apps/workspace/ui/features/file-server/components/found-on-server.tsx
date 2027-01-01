@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { LoadMore } from '@/components/ui/load-more'
 import { SectionLabel } from '@/components/ui/section-label'
 import { WhileOpen } from '@/components/ui/while-open'
-import { NameConflictDialog } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
@@ -22,6 +21,7 @@ import { folderOf, lastStep } from '../lib/address'
 import { standingOf } from '../lib/keeping'
 import { isAway, troubleOf } from '../lib/place'
 import { stepsAround } from '../lib/shown'
+import { KeepQuestions } from './keep-questions'
 import { ServerEntries } from './server-entries'
 import { ServerFileViewer } from './server-file-viewer'
 
@@ -60,7 +60,7 @@ export function FoundOnServer({ words, folders, ...rest }: FoundOnServerProps): 
   )
 }
 
-function Headed({ count, children }: { count?: string; children?: ReactNode }): JSX.Element {
+function Headed({ count, quiet = false, children }: { count?: string; quiet?: boolean; children?: ReactNode }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   return (
     <>
@@ -69,7 +69,7 @@ function Headed({ count, children }: { count?: string; children?: ReactNode }): 
           {t('place.heading')}
         </SectionLabel>
         {count && (
-          <span role="status" className="text-muted-foreground text-xs tabular-nums">
+          <span role="status" className={quiet ? 'sr-only' : 'text-muted-foreground text-xs tabular-nums'}>
             {count}
           </span>
         )}
@@ -104,17 +104,19 @@ function Hits({ projectId, words, below, mayKeep }: HitsProps): JSX.Element {
     )
   }
   if (!data) return <Headed count={t('place.searching')} />
+  const ask = (
+    <Button asChild variant="inline" className="touch-target" data-attr="server-search-ask">
+      <Link href={askHref(projectId, t('elsewhere.question', { query: words }))} data-testid="server-search-ask">
+        {t('place.askSearch', { productName: PRODUCT_NAME })}
+      </Link>
+    </Button>
+  )
   if (data.entries.length === 0) {
     return (
       <Headed count={searching ? t('place.searching') : undefined}>
         {!searching && (
           <Line>
-            {t('elsewhere.nothing')}{' '}
-            <Button asChild variant="inline" className="touch-target" data-attr="server-search-ask">
-              <Link href={askHref(projectId, t('elsewhere.question', { query: words }))} data-testid="server-search-ask">
-                {t('place.askSearch', { productName: PRODUCT_NAME })}
-              </Link>
-            </Button>
+            {t('elsewhere.nothing')} {ask}
           </Line>
         )}
       </Headed>
@@ -123,7 +125,7 @@ function Hits({ projectId, words, below, mayKeep }: HitsProps): JSX.Element {
   const shown = all ? data.entries : data.entries.slice(0, FIRST_ROWS)
   const openedEntry = data.entries.find(({ path }) => path === opened)
   return (
-    <Headed count={searching ? t('place.searching') : t('place.found', { count: data.total, formatted: count(data.total) })}>
+    <Headed count={searching ? t('place.searching') : t('elsewhere.found', { count: data.total, formatted: count(data.total) })} quiet={!searching}>
       <div className={cn('duration-quick transition-opacity ease-out motion-reduce:transition-none', stale && 'opacity-50')} aria-busy={searching || undefined}>
         <ServerEntries
           projectId={projectId}
@@ -142,7 +144,10 @@ function Hits({ projectId, words, below, mayKeep }: HitsProps): JSX.Element {
         </Button>
       )}
       {all && <LoadMore hasMore={more.has} loading={more.loading} failed={more.failed} onLoadMore={more.load} loadMoreLabel={t('place.more')} loadingLabel={t('place.loadingMore')} failedLabel={t('place.moreError')} />}
-      <NameConflictDialog prompt={keeping.conflicts} />
+      {!searching && (
+        <p className="mt-2 text-sm">{ask}</p>
+      )}
+      <KeepQuestions projectId={projectId} asked={keeping} />
       <WhileOpen value={opened}>
         {(path, open) => (
           <ServerFileViewer

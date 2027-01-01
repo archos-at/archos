@@ -42,6 +42,7 @@ import {
   revisionTag,
   latestAct,
   numberOfVersion,
+  ownNewestRow,
   versionActs,
   type RevisionTag,
   type HeadRow,
@@ -63,6 +64,7 @@ import { DocumentVersionStateBadge } from './document-version-badge'
 import { VersionOpenAction } from './version-open-action'
 import { useRevisionCompare, type SourceLoader } from './revision-compare'
 import { captureRevisionCompared } from './revision-compare/lib/compare-analytics'
+import { compareKindOf, type CompareKind } from './revision-compare/lib/compare-kind'
 import type { CompareFile } from './revision-compare/types'
 import { SuggestionNotice } from './revision-notices'
 import { RevisionHeader } from './revision-header'
@@ -94,6 +96,11 @@ const NOTABLE_ROW_STATES: ReadonlySet<DocumentVersionView['state']> = new Set([
   'rejected',
   'discarded',
 ])
+
+/** An office file's earlier version has no pages to lay over the current ones, only its text. */
+const VERSION_KINDS_DRAWN: ReadonlySet<CompareKind> = new Set(['pdf', 'image'])
+
+const hasArrived = ({ state }: Pick<DocumentVersionView, 'state'>): boolean => state === 'published' || state === 'superseded'
 
 export function DocumentRevisions({
   file,
@@ -242,7 +249,12 @@ export function DocumentRevisions({
   )
 
   if (viewer !== undefined && loading && listing === null) {
-    return <Skeleton className={cn('h-16 w-full rounded-surface', className)} />
+    return (
+      <div className={cn('flex flex-col gap-2', className)} aria-hidden="true" data-testid="document-revisions-loading">
+        <Skeleton className="mx-3 h-5 w-32" />
+        <Skeleton className="h-16 w-full rounded-surface" />
+      </div>
+    )
   }
 
   const newestRead = isModelRead(file.inFlight) ? 'readable' : documentReadFamily(file.status)
@@ -306,12 +318,29 @@ export function DocumentRevisions({
   const decisions = viewer !== undefined && listing !== null ? availableLifecycleGestures(newest, lifecycle, viewer).filter((gesture) => gesture !== 'archive') : []
   const offersApprove = decisions.includes('approve')
 
+  const own = ownNewestRow(rows)
+  const before = own && !supersededBy && !file.mailThread && !isIfcFilename(file.filename) ? (rows[rows.indexOf(own) + 1] ?? null) : null
+  const compareWithBefore = own && before ? comparisonOf(own, before) : null
+
+  function comparisonOf(newer: VersionRow | HeadRow, older: TimelineRow): (() => void) | null {
+    if (older.kind === 'linked') return () => openRevisionCompare({ id: older.entry.id, filename: older.entry.filename }, { id: file.id, filename: file.filename })
+    if (older.kind !== 'version' || newer.kind !== 'version') return null
+    if ([older, newer].some(({ version }) => version.bytesReadable === false)) return null
+    const side = ({ version, number }: VersionRow): CompareFile => ({ id: file.id, filename: file.filename, versionId: version.id, label: numberLabel(number) })
+    const drawn = VERSION_KINDS_DRAWN.has(compareKindOf(file.filename)) && [older, newer].every(({ version }) => hasArrived(version))
+    if (drawn) return () => openRevisionCompare(side(older), side(newer))
+    return () => {
+      setOpen(true)
+      void compareText(newer.key, older.version, newer.version, { from: older.number, to: newer.number })
+    }
+  }
+
   const textComparisonRow = (row: TimelineRow) =>
     textComparison?.rowKey === row.key ? <TextComparisonView comparison={textComparison} /> : null
 
   const renderVersionRow = (row: VersionRow, index: number): JSX.Element => {
     const { version } = row
-    const everArrived = version.state === 'published' || version.state === 'superseded'
+    const everArrived = hasArrived(version)
     const openable = version.bytesReadable !== false
     const acts = row.newest && versionActs(version).length > 0 ? versionActs(version) : [latestAct(version)]
     const predecessorNumber = row.predecessor ? numberOfVersion(rows, row.predecessor.id) : null
@@ -430,15 +459,9 @@ export function DocumentRevisions({
       </RowAction>
     ) : null
 
-  const previousKey = rows.find((candidate) => candidate.kind === 'linked')?.key ?? null
-
   const renderLinkedRow = (row: LinkedRow, index: number): JSX.Element => {
     const { entry } = row
-    const previous = row.key === previousKey
-    const openEntry: ActionMenuEntry[] = onOpenDocument
-      ? [{ type: 'item', id: 'open', label: t('preview.revision.open'), onSelect: () => onOpenDocument(entry.id), testId: 'revision-open' }]
-      : []
-    const menu: ActionMenuEntry[] = [compareEntry({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename }), ...(previous ? openEntry : [])]
+    const menu: ActionMenuEntry[] = row === before ? [] : [compareEntry({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename })]
     if (canManage && row.direct) {
       menu.push({
         type: 'item',
@@ -462,19 +485,7 @@ export function DocumentRevisions({
         changeHint={row.key === firstChangeKey ? t('preview.revision.changeHint') : null}
         last={index === rows.length - 1}
         dataset={{ kind: 'linked', id: entry.id, number: String(row.number) }}
-        action={
-          previous ? (
-            <RowAction
-              onClick={() => openRevisionCompare({ id: entry.id, filename: entry.filename }, { id: file.id, filename: file.filename })}
-              data-testid="revision-compare-previous"
-              data-attr="revision-compare-open"
-            >
-              {t('preview.revision.compare')}
-            </RowAction>
-          ) : (
-            openAction(entry.id)
-          )
-        }
+        action={openAction(entry.id)}
         menu={menu}
         menuLabel={t('preview.revision.rail.rowMenu', { number: row.number })}
       >
@@ -515,7 +526,7 @@ export function DocumentRevisions({
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className={cn('flex flex-col gap-2', className)}
+      className={cn('arrives flex flex-col gap-2', className)}
       data-testid="document-revisions"
       data-attention={attention || undefined}
       asChild
@@ -562,7 +573,13 @@ export function DocumentRevisions({
         {/* Outside the content, on purpose: this is what the section says when
             it is shut, and it is the reason somebody opens it. */}
         <div className="p-3">
-          <RevisionHeader standing={standing} modelCopy={file.modelCopy ?? null} person={person} headerAct={headerAct} />
+          <RevisionHeader standing={standing} modelCopy={file.modelCopy ?? null} person={person} headerAct={headerAct} action={
+            compareWithBefore && before && (
+              <RowAction onClick={compareWithBefore} aria-label={t('preview.revision.compareWith', { number: before.number })} title={t('preview.revision.compareWith', { number: before.number })} data-testid="revision-compare-previous" data-attr="revision-compare-open">
+                {t('preview.revision.compare')}
+              </RowAction>
+            )
+          } />
         </div>
 
         {/* `empty:hidden`: open with nothing to say (no viewer, no suggestion,

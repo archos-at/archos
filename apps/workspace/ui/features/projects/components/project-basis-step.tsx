@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { DOCUMENT_ROLE_DEFINITIONS, recommendedRoles } from '@/lib/project-profile/document-roles'
@@ -168,11 +169,13 @@ function CollapsedSlot({
           className="hover:bg-hover flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-quick ease-out motion-reduce:transition-none"
         >
           <span className="min-w-0 flex-1 truncate text-sm">{slot.label}</span>
-          {open ? (
-            <ChevronDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
-          ) : (
-            <Plus className="text-muted-foreground size-4 shrink-0" aria-hidden />
-          )}
+          <GlyphSwap name={open ? 'open' : 'closed'}>
+            {open ? (
+              <ChevronDown className="text-muted-foreground size-4" aria-hidden />
+            ) : (
+              <Plus className="text-muted-foreground size-4" aria-hidden />
+            )}
+          </GlyphSwap>
         </CollapsibleTrigger>
         {/* Mounted only once opened: an upload control per optional slot is a wall of controls. */}
         <CollapsibleContent className="border-t px-4 py-3.5">

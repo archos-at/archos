@@ -11,6 +11,7 @@ import {
   FileOutput,
   MessageSquareText,
   Pencil,
+  Printer,
   RotateCcw,
   Trash2,
   Ban,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { isRenditionSource } from '@/lib/documents/preview-types'
+import { isPrintable } from '../../lib/printable'
 import { isPageFile, type ListedDocument } from '../../document-kind'
 import { isCitableStatus, isFailedStatus, isSettlingStatus } from '../document-status'
 import { sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
@@ -34,6 +36,7 @@ export type DocumentActionKind =
   | 'select'
   | 'download'
   | 'downloadPdf'
+  | 'print'
   | 'rename'
   | 'move'
   | 'moveIntoPage'
@@ -57,6 +60,7 @@ export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'select',
   'download',
   'downloadPdf',
+  'print',
   'rename',
   'move',
   'moveIntoPage',
@@ -79,6 +83,7 @@ export const READ_ONLY_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'ask',
   'download',
   'downloadPdf',
+  'print',
   'copyTo',
   'copyLink',
   'copyOriginPath',
@@ -91,6 +96,7 @@ export interface DocumentActionLabels {
   select: string
   download: string
   downloadPdf: string
+  print?: string
   rename: string
   move: string
   moveIntoPage?: string
@@ -132,6 +138,7 @@ export interface DocumentActionEntriesInput {
   onPickCopyTarget?: () => void
   onDownload: () => void
   onDownloadPdf?: () => void
+  onPrint?: () => void
   onRename: () => void
   onDelete: () => void
   onReingest: () => void
@@ -190,6 +197,7 @@ export function documentActionEntries({
   onPickCopyTarget,
   onDownload,
   onDownloadPdf,
+  onPrint,
   onRename,
   onDelete,
   onReingest,
@@ -206,6 +214,7 @@ export function documentActionEntries({
     if (kind === 'download') return true
     if (kind === 'readOnly') return Boolean(labels.readOnly)
     if (kind === 'downloadPdf') return Boolean(onDownloadPdf) && isRenditionSource(document)
+    if (kind === 'print') return Boolean(onPrint && labels.print) && isPrintable(document)
     if (kind === 'open') return Boolean(onOpen)
     if (kind === 'tags') return canManage && Boolean(onEditTags && labels.tags)
     if (kind === 'copyLink') return Boolean(onCopyLink && labels.copyLink)
@@ -327,7 +336,7 @@ export function documentActionEntries({
     })
   }
 
-  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('moveIntoPage') || offers('takeOutOfPage') || offers('duplicate') || offers('copyTo') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
+  if (offers('download') || offers('downloadPdf') || offers('print') || offers('rename') || offers('move') || offers('moveIntoPage') || offers('takeOutOfPage') || offers('duplicate') || offers('copyTo') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
     pushSep()
   }
 
@@ -355,12 +364,24 @@ export function documentActionEntries({
       attr: 'document-download-pdf',
     })
   }
+  if (offers('print') && onPrint && labels.print) {
+    entries.push({
+      type: 'item',
+      id: 'print',
+      label: labels.print,
+      icon: Printer,
+      onSelect: onPrint,
+      testId: 'document-action-print',
+      attr: 'document-print',
+    })
+  }
   if (offers('rename')) {
     entries.push({
       type: 'item',
       id: 'rename',
       label: labels.rename,
       icon: Pencil,
+      shortcut: 'rename',
       onSelect: onRename,
       testId: 'document-action-rename',
     })
@@ -460,6 +481,7 @@ export function documentActionEntries({
       label: labels.delete,
       icon: Trash2,
       variant: 'destructive',
+      shortcut: 'delete',
       onSelect: onDelete,
       testId: 'document-action-delete',
     })

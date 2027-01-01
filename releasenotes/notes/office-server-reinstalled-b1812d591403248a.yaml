@@ -1,0 +1,12 @@
+---
+# area: administration
+# date: 2026-12-31
+improvements:
+  - >
+    The office server's card now says when the program on it is too old to
+    update itself, with a button to fetch the new version.
+fixes:
+  - >
+    When you remove the office server's program and set it up again on the
+    same computer, its folders are back in their projects. Before, it appeared
+    as a second server and every folder had to be linked again.

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -13,10 +14,11 @@ export interface BusyButtonProps extends Omit<ButtonProps, 'loading' | 'children
   children: string
   busyLabel: string
   icon?: React.ReactNode
+  labelClassName?: string
 }
 
 export const BusyButton = React.forwardRef<HTMLButtonElement, BusyButtonProps>(
-  ({ busy = false, blocked = false, busyLabel, icon, children, className, onClick, ...props }, ref) => {
+  ({ busy = false, blocked = false, busyLabel, icon, children, className, labelClassName, onClick, ...props }, ref) => {
     const showBusy = useDelayedFlag(busy)
     const dimmed = useDelayedFlag(blocked && !busy)
     const waiting = busy || blocked
@@ -36,8 +38,12 @@ export const BusyButton = React.forwardRef<HTMLButtonElement, BusyButtonProps>(
           onClick?.(event)
         }}
       >
-        {showBusy ? <Spinner size="sm" aria-hidden="true" className={icon ? undefined : 'hidden'} /> : icon}
-        <StackedLabel busy={showBusy} idle={children} working={busyLabel} className={icon ? 'text-start' : undefined} />
+        {icon ? (
+          <GlyphSwap name={showBusy ? 'busy' : 'idle'}>{showBusy ? <Spinner size="sm" aria-hidden="true" /> : icon}</GlyphSwap>
+        ) : (
+          showBusy && <Spinner size="sm" aria-hidden="true" className="hidden" />
+        )}
+        <StackedLabel busy={showBusy} idle={children} working={busyLabel} className={cn(icon && 'text-start', labelClassName)} />
       </Button>
     )
   }

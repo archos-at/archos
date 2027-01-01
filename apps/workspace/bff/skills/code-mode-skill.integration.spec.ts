@@ -30,7 +30,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
     await withPlatformAccess('code-mode skill integration spec', async () => {
       expect(await findPlatformSkillRowByName('execute')).toBeNull()
-      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms', 'model-stamps', 'build-up-catalogue', 'plan-revision', 'project-history', 'mail-filing', 'detail-review', 'detail-returns', 'detail-model-match', 'office-server-files']) {
+      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms', 'model-stamps', 'build-up-catalogue', 'plan-revision', 'project-history', 'mail-filing', 'detail-review', 'detail-returns', 'detail-model-match', 'office-server-files', 'tender-brief', 'programme-rooms']) {
         const row = await findPlatformSkillRowByName(name)
         const files = await listPlatformSkillFiles(row!.id)
         const folder = validateSkillFolder({ name, files: files.map((file) => ({ path: file.path, bytes: file.content })) }, { holder: 'platform' })
@@ -68,7 +68,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
     await withPlatformAccess('open model skills integration spec', async () => {
-      for (const [name, allowed] of [['model-lists', ['read']], ['office-rooms', ['read', 'change']], ['model-stamps', ['read', 'change']], ['build-up-catalogue', ['read', 'change']], ['plan-revision', ['read']], ['detail-review', ['read', 'change']], ['detail-returns', ['read', 'change']], ['detail-model-match', ['read', 'change']]] as const) {
+      for (const [name, allowed] of [['model-lists', ['read']], ['office-rooms', ['read', 'change']], ['model-stamps', ['read', 'change']], ['build-up-catalogue', ['read', 'change']], ['plan-revision', ['read']], ['detail-review', ['read', 'change']], ['detail-returns', ['read', 'change']], ['detail-model-match', ['read', 'change']], ['programme-rooms', ['read', 'change']]] as const) {
         const files = await listPlatformSkillFiles((await findPlatformSkillRowByName(name))!.id)
         const named = files.flatMap((file) => Buffer.from(file.content).toString('utf8').match(NAMES_A_COMMAND) ?? [])
         expect(named.length).toBeGreaterThan(3)

@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import Link from 'next/link'
 import { Bot, CircleAlert, Hourglass, LoaderCircle, ShieldAlert } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -19,6 +19,7 @@ import { SenderTrustGlyph } from './sender-trust'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
 export interface InboundMailRowProps {
+  ref?: Ref<HTMLLIElement>
   mail: InboundMailSummaryView
   href: string
   open: boolean
@@ -35,7 +36,7 @@ export interface InboundMailRowProps {
 const dayMonth = (iso: string, locale: string): string => new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' }).format(new Date(iso))
 
 /** Two lines, as every list row: the subject and its time, then who sent it and the one thing that decides it. */
-export function InboundMailRow({ mail, href, open, focused, checked, onCheckedChange, selecting, onFocusRow, inGroup = false, groupThread, now }: InboundMailRowProps): JSX.Element {
+export function InboundMailRow({ ref, mail, href, open, focused, checked, onCheckedChange, selecting, onFocusRow, inGroup = false, groupThread, now }: InboundMailRowProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const { locale } = useLocale()
   const shown = displaySubject(mail.subject)
@@ -64,6 +65,7 @@ export function InboundMailRow({ mail, href, open, focused, checked, onCheckedCh
   return (
     <Item
       as="li"
+      ref={ref as Ref<HTMLElement>}
       className={cn('group/row items-start rounded-control px-3 py-2 hover:bg-hover pointer-coarse:min-h-11 data-current:bg-selected data-current:hover:bg-selected data-current:inset-ring-0 [--row-end:12px] [--row-text:12px]', ROW_HAIRLINE_LINE, checked && 'bg-selected hover:bg-hover [&:has(+[data-checked])]:rounded-b-none [[data-checked]+&]:rounded-t-none', open && !checked && '[&:has(+[data-checked])]:mb-1 [[data-checked]+&]:mt-1')}
       data-checked={checked || undefined}
       data-filled={checked || open || undefined}
@@ -74,7 +76,7 @@ export function InboundMailRow({ mail, href, open, focused, checked, onCheckedCh
       data-current={open || undefined}
       data-cursor={(focused && !open) || undefined}
     >
-      <div className={cn('relative z-10 flex h-[21px] w-4 shrink-0 items-center', !(waiting && selecting) && 'hidden')}>
+      <div className={cn('relative z-10 flex h-[21px] w-4 shrink-0 items-center arrives', !(waiting && selecting) && 'hidden')}>
         {waiting && selecting && bulkSelectable(mail) && (
           <Checkbox
             checked={checked}
@@ -122,7 +124,7 @@ export function InboundMailRow({ mail, href, open, focused, checked, onCheckedCh
               {status.tone === 'busy' && <LoaderCircle className="size-3 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />}
               {status.tone === 'danger' && <ShieldAlert className="size-3 shrink-0" aria-hidden />}
               {status.tone === 'warning' && <CircleAlert className="size-3 shrink-0" aria-hidden />}
-              <span className="truncate">{status.text}</span>
+              <span className="block min-w-0 truncate">{status.text}</span>
             </span>
           )}
         </span>

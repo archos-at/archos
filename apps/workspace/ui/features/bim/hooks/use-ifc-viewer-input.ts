@@ -39,6 +39,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & StageGlide & IfcViewe
     placeMeasureAnchor,
     placeMeasurePoint,
     endMeasureChain,
+    takeBackMeasure,
     raycastAt,
     ready,
     letThePersonTakeOver,
@@ -472,6 +473,11 @@ export function useIfcViewerInput(viewer: IfcViewerState & StageGlide & IfcViewe
         event.preventDefault()
         const cursor = cursorRef.current ?? seedMeasureCursor()
         if (cursor) placeMeasureAnchor(cursor)
+        return
+      }
+      if ((event.key === 'Backspace' || event.key === 'Delete') && measuringRef.current) {
+        event.preventDefault()
+        takeBackMeasure()
         return
       }
       if (event.key === 'Escape' && measuringRef.current && anchorRef.current) {

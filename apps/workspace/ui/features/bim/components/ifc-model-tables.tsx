@@ -135,7 +135,7 @@ export function IfcRoomSchedule({
             </p>
           )}
 
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="arrives overflow-x-auto rounded-lg border">
             <table className="w-full text-sm">
               <thead className="bg-desk text-xs">
                 <tr>
@@ -378,7 +378,7 @@ export function IfcQuantityTakeoff({
               {t('takeoff.missing', { count: incomplete })}
             </p>
           )}
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="arrives overflow-x-auto rounded-lg border">
             <table className="w-full text-sm">
               <thead className="bg-desk text-xs">
                 <tr>

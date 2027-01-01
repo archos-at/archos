@@ -113,7 +113,7 @@ export function MinutesPage(props: MinutesPageProps): JSX.Element {
   return (
     <div className="bg-muted flex min-h-dvh flex-col print:bg-white">
       <style>{PRINT_PAGE}</style>
-      <header className="bg-background flex min-h-16 items-center gap-4 border-b px-4 print:hidden">
+      <header data-title-bar="" className="bg-background flex min-h-16 items-center gap-4 border-b px-4 print:hidden">
         {backHref && (
           <Link
             href={backHref}

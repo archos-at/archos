@@ -24,6 +24,9 @@ const TITLE_ROW_CLASS =
 
 const TITLE_COLUMN_CLASS = 'min-w-0 sm:min-w-56'
 
+/** As tall as any control yet only a title line in the row, so its middle is the title's and the title stays put. */
+const ON_TITLE_LINE = 'sm:-my-2 sm:grid sm:min-h-11 sm:content-center'
+
 /** Under `[data-titled-above]` a phone reads the title in the bar over the page or on the open tab. */
 const TITLED_ABOVE = 'in-[[data-titled-above]]:max-md:sr-only'
 
@@ -52,7 +55,7 @@ export function PageHeader({
     </h1>
   )
   return (
-    <header className={cn('min-w-0', TITLE_ROW_CLASS, actionInline && 'flex-row items-center justify-between', className, onlyTitle && TITLED_ABOVE)} {...props}>
+    <header data-slot="page-header" className={cn('min-w-0', TITLE_ROW_CLASS, actionInline && 'flex-row items-center justify-between', className, onlyTitle && TITLED_ABOVE)} {...props}>
       <div className={TITLE_COLUMN_CLASS}>
         {/* On a phone the title is one compact line and the description is
             gone: the tab bar and the page already say where this is, and the
@@ -77,7 +80,7 @@ export function PageHeader({
         )}
       </div>
       {/* Inline, a 44px ⋯ hangs into the title's line height (-8px each side), so it costs the header no height. */}
-      {action ? <div className={cn('min-w-0', actionInline && '-my-2 shrink-0')}>{action}</div> : null}
+      {action ? <div className={cn('min-w-0', actionInline ? '-my-2 shrink-0' : !subtitle && ON_TITLE_LINE)}>{action}</div> : null}
     </header>
   )
 }

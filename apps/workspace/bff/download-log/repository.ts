@@ -1,6 +1,6 @@
 import 'server-only'
 import type { ProjectStatus } from '@/lib/projects/project-status'
-import { and, desc, eq, ilike, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, ilike, isNotNull, sql, type SQL } from 'drizzle-orm'
 import type { DayInZone } from '@/lib/day-bound'
 import { getDb } from '@/lib/db'
 import { fromDayOn, throughDayOn } from '@/lib/db/predicates'
@@ -30,6 +30,7 @@ export interface AccessLogFilter {
   from?: DayInZone
   to?: DayInZone
   kind?: DownloadLogKind
+  onServer?: true
   readable?: ReadableFolders
 }
 
@@ -90,6 +91,7 @@ function likePattern(text: string): string {
 
 function conditions(filter: AccessLogFilter, cursor: AccessLogCursor | null): SQL[] {
   const found: SQL[] = [eq(documentAccessLog.organizationId, filter.organizationId)]
+  if (filter.onServer) found.push(isNotNull(documentAccessLog.serverPath))
   if (filter.userId) found.push(eq(documentAccessLog.userId, filter.userId))
   if (filter.documentId) found.push(eq(documentAccessLog.documentId, filter.documentId))
   if (filter.documentName) found.push(ilike(documentAccessLog.documentName, likePattern(filter.documentName)))

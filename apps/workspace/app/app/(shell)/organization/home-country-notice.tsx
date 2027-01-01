@@ -56,7 +56,7 @@ export function HomeCountryNotice(): JSX.Element {
               ))}
             </SelectContent>
           </Select>
-          <Button type="button" size="sm" onClick={() => void save()} disabled={!country || saving}>
+          <Button type="button" size="field" onClick={() => void save()} disabled={!country || saving}>
             {t('overview.homeCountryMissing.save')}
           </Button>
         </span>

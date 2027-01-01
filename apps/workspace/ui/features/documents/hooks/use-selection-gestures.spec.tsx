@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createPortal } from 'react-dom'
 import { fireEvent, render, screen } from '@/test-utils'
@@ -24,6 +25,22 @@ function Harness({ selection, openId = null }: { selection: GestureSelection; op
         </button>
       ))}
     </div>
+  )
+}
+
+function Picking({ openId = null, onReplace = () => undefined }: { openId?: string | null; onReplace?: GestureSelection['onReplace'] }) {
+  const [picked, setPicked] = useState<GestureSelection['selectedKeys']>(new Set())
+  const replace: GestureSelection['onReplace'] = (keys) => {
+    onReplace(keys)
+    setPicked(new Set(keys))
+  }
+  return (
+    <>
+      <button type="button" onClick={() => replace(['document:a', 'document:b', 'folder:c', 'document:d', 'document:e'])}>
+        all
+      </button>
+      <Harness openId={openId} selection={{ active: picked.size > 0, selectedKeys: picked, onReplace: replace, onClear: () => replace([]) }} />
+    </>
   )
 }
 
@@ -56,6 +73,56 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
     rerender(<Harness selection={{ active: true, selectedKeys: new Set(['document:a', 'document:e']), onReplace }} />)
     fireEvent.click(screen.getByText('c'), { shiftKey: true })
     expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:e', 'document:b', 'folder:c'])
+  })
+
+  it('a second Shift-click shortens the range, from the same start and over the earlier picks', () => {
+    const onReplace = vi.fn()
+    render(<Picking onReplace={onReplace} />)
+    fireEvent.click(screen.getByText('e'), { ctrlKey: true })
+    fireEvent.click(screen.getByText('a'), { ctrlKey: true })
+    fireEvent.click(screen.getByText('c'), { shiftKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['document:e', 'document:a', 'document:b', 'folder:c'])
+    fireEvent.click(screen.getByText('b'), { shiftKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['document:e', 'document:a', 'document:b'])
+  })
+
+  it('a Shift-click after „Alle auswählen“ keeps what that picked', () => {
+    const onReplace = vi.fn()
+    render(<Picking onReplace={onReplace} openId="a" />)
+    fireEvent.click(screen.getByText('c'), { shiftKey: true })
+    fireEvent.click(screen.getByText('all'))
+    fireEvent.click(screen.getByText('b'), { shiftKey: true })
+    expect(onReplace.mock.lastCall?.[0]).toHaveLength(5)
+  })
+
+  it('Shift+Arrow and Shift-click work on one range', () => {
+    const onReplace = vi.fn()
+    render(<Picking onReplace={onReplace} openId="a" />)
+    fireEvent.click(screen.getByText('d'), { shiftKey: true })
+    screen.getByText('c').focus()
+    fireEvent.keyDown(screen.getByText('d'), { key: 'ArrowUp', shiftKey: true })
+    expect(onReplace).toHaveBeenLastCalledWith(['document:a', 'document:b', 'folder:c'])
+  })
+
+  it('Escape ends the selection wherever the focus went, and leaves it to an open menu or a field', () => {
+    const onClear = vi.fn()
+    const selection: GestureSelection = { active: true, selectedKeys: new Set(['document:a']), onReplace: vi.fn(), onClear }
+    const view = (menu: boolean) => (
+      <>
+        <button type="button">header</button>
+        <input aria-label="search" />
+        {menu && <div role="menu" />}
+        <Harness selection={selection} />
+      </>
+    )
+    const { rerender } = render(view(true))
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    rerender(view(false))
+    fireEvent.keyDown(screen.getByLabelText('search'), { key: 'Escape' })
+    expect(onClear).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByText('header'), { key: 'Escape' })
+    expect(onClear).toHaveBeenCalledTimes(2)
   })
 
   it('Ctrl- or Cmd-click adds a file, and a second one takes it out again', () => {
@@ -154,7 +221,7 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
 
   it('Shift+Arrow extends the selection from where it started, and shrinks it again on the way back', () => {
     const onReplace = vi.fn()
-    render(<Harness selection={{ active: false, selectedKeys: new Set(), onReplace }} />)
+    render(<Picking onReplace={onReplace} />)
     const press = (from: string, to: string) => {
       screen.getByText(to).focus()
       fireEvent.keyDown(screen.getByText(from), { key: 'ArrowDown', shiftKey: true })
@@ -205,7 +272,7 @@ describe('selecting files like in Finder or Explorer (useSelectionGestures)', ()
       return (
         <div ref={gestures.ref} {...gestures.handlers}>
           <button type="button" data-select-key="document:a">a</button>
-          {createPortal(<button type="button">Cancel</button>, document.body)}
+          {createPortal(<div role="dialog"><button type="button">Cancel</button></div>, document.body)}
         </div>
       )
     }

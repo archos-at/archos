@@ -14,7 +14,7 @@ concurrency:
 jobs:
   close:
     name: Close idle pull requests
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       pull-requests: write # label, comment, close

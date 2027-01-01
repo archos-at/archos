@@ -1,15 +1,23 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { withPageSession } from '@/lib/auth/require-auth'
+import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { canViewDownloadLog } from '@/lib/authz/organizations'
 import { getDownloadLogRetentionDays } from '@/lib/download-log/service'
 import { listOrganizationMembers } from '@/lib/organizations/service'
-import { NoAccessCard } from '@/components/settings/no-access-card'
 import { PageHeader } from '@/components/ui/page-header'
 import { DownloadLogView, type DownloadLogPerson } from '@/features/organization/components/download-log-view'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { noOfficeAccess } from '../no-office-access'
 
-export default async function OrganizationDownloadLogPage(): Promise<JSX.Element> {
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.downloads.title') }
+}
+
+export default async function OrganizationDownloadLogPage({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }): Promise<JSX.Element> {
+  const { source } = await searchParams
   return withPageSession(async (session) => {
     const t = await getTranslations(organizationCopy)
 
@@ -17,7 +25,7 @@ export default async function OrganizationDownloadLogPage(): Promise<JSX.Element
       return (
         <div className="flex flex-col gap-6">
           <PageHeader title={t('sections.downloads.title')} subtitle={t('sections.downloads.subtitle')} />
-          <NoAccessCard title={t('notAdmin.title')} description={t('notAdmin.description')} />
+          {await noOfficeAccess(session)}
         </div>
       )
     }
@@ -31,8 +39,8 @@ export default async function OrganizationDownloadLogPage(): Promise<JSX.Element
 
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title={t('sections.downloads.title')} subtitle={t('sections.downloads.subtitle')} />
-        <DownloadLogView people={people} keptForDays={await getDownloadLogRetentionDays(session.organizationId).catch(() => null)} />
+        <PageHeader title={t('sections.downloads.title')} subtitle={t(source === 'server' ? 'sections.downloads.subtitleWithServer' : 'sections.downloads.subtitle')} />
+        <DownloadLogView people={people} hasServer={isFileServerEnabled(session)} initial={source === 'server' ? { source } : undefined} keptForDays={await getDownloadLogRetentionDays(session.organizationId).catch(() => null)} />
       </div>
     )
   })

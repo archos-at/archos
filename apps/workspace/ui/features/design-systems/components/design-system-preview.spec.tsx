@@ -60,3 +60,12 @@ it('asks to save first while the form holds edits', () => {
   expect(screen.getByText('Speichern Sie zuerst, dann können Sie eine Beispieldatei laden.')).toBeTruthy()
   expect(screen.getByTestId('design-preview-docx').hasAttribute('disabled')).toBe(true)
 })
+
+it('puts the buttons side by side only where their words fit', () => {
+  renderPreview()
+
+  const row = screen.getByTestId('design-preview-docx').parentElement
+  expect(row?.className).toContain('grid-cols-1')
+  expect(row?.className).toContain('@xs:grid-cols-2')
+  expect(row?.parentElement?.className).toContain('@container')
+})

@@ -79,6 +79,14 @@ describe('ConversationPrivacyLine', () => {
     expect(screen.queryByTestId('conversation-temporary-line')).not.toBeInTheDocument()
   })
 
+  test('on a phone a row that says nothing takes no room, before the first message as after it, so sending never moves the composer', () => {
+    open(conversation())
+    const { rerender } = render(<ConversationPrivacyLine conversationId="c-1" canCollaborate statesTemporary={false} />)
+    expect(screen.getByTestId('conversation-privacy-line')).toHaveClass('max-md:hidden')
+    rerender(<ConversationPrivacyLine conversationId="c-1" canCollaborate />)
+    expect(screen.getByTestId('conversation-privacy-line')).toHaveClass('max-md:hidden')
+  })
+
   test('in a started chat, before the server has answered, the row is kept but claims nothing about access', () => {
     open(conversation())
     render(<ConversationPrivacyLine conversationId="c-1" canCollaborate />)

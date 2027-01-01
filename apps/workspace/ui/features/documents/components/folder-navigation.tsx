@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Folder } from 'lucide-react'
 
 import { Input } from '@/components/ui/input'
@@ -15,6 +15,7 @@ import { FolderPlaceInHeader, folderPath } from './folder-trail'
 import { FolderName } from './file-name'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { findRovingItem, rovingKey } from '../hooks/use-roving-focus'
 import { useFolderDragProps, useFolderDropTarget, type DropDocuments, type FileDropAim } from '../hooks/use-document-drag'
 import { folderKey, type SelectionKey } from '../lib/selection-key'
 import { SelectionMark } from './selection-mark'
@@ -100,7 +101,7 @@ export function FolderBreadcrumbRow({
     </>
   ) : null
 
-  if (currentFolderId === null || searching) return inRow
+  if (path.length === 0 || searching) return inRow
   return (
     <>
       <FolderPlaceInHeader path={path} onNavigate={onNavigate} itemCount={itemCount} wrapStep={(folderId, label, step) => crumb(folderId, label, step)} />
@@ -215,6 +216,13 @@ export function FolderNameEditor({
   const t = useTranslations(filesCopy)
   const [value, setValue] = useState(folder.name)
   const [isRenaming, setIsRenaming] = useState(false)
+  const endedByKey = useRef(false)
+  useEffect(
+    () => () => {
+      if (endedByKey.current) requestAnimationFrame(() => findRovingItem(rovingKey('folder', folder.id))?.focus())
+    },
+    [folder.id]
+  )
 
   const commit = async (): Promise<void> => {
     const name = value.trim()
@@ -241,8 +249,10 @@ export function FolderNameEditor({
         onChange={(event) => setValue(event.target.value)}
         onBlur={() => void commit()}
         onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== 'Escape') return
+          endedByKey.current = true
           if (event.key === 'Enter') void commit()
-          if (event.key === 'Escape') onDone()
+          else onDone()
         }}
         aria-label={t('folders.renameLabel', { name: folder.name })}
         aria-busy={isRenaming}
@@ -394,7 +404,7 @@ export function FolderCardSkeleton(): JSX.Element {
 
 export function FolderRowSkeleton(): JSX.Element {
   return (
-    <Item className="w-full gap-2 px-2 py-1.5" data-testid="folder-row-skeleton">
+    <Item className="h-14 w-full gap-2 px-2 py-0 @xl/filelist:h-10" data-testid="folder-row-skeleton">
       <span className="flex w-8 shrink-0 items-center">
         <Folder className="text-muted-foreground/40 size-4" aria-hidden />
       </span>

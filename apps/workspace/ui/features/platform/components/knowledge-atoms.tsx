@@ -48,7 +48,11 @@ export function KnowledgeStateBadge({
   hint?: 'none' | 'tooltip'
 }): JSX.Element {
   const tk = useTranslations(knowledgeCopy)
-  const badge = <Badge variant={STATE_VARIANT[state]}>{tk(`states.${state}`)}</Badge>
+  const badge = (
+    <Badge variant={STATE_VARIANT[state]}>
+      {tk(`states.${state}`)}
+    </Badge>
+  )
   if (hint === 'none') return badge
   return (
     <Tooltip>

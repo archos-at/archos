@@ -37,11 +37,13 @@ export function ShowButton({ label, onClick }: { label: string; onClick: () => v
 export function UndoMessages({ notice, error }: { notice: string | null; error: string | null }): JSX.Element {
   return (
     <>
-      {notice && (
-        <p className="card-caption text-muted-foreground" role="status" data-testid="canvas-activity-notice">
-          {notice}
-        </p>
-      )}
+      <Arrival>
+        {notice && (
+          <p className="card-caption text-muted-foreground" role="status" data-testid="canvas-activity-notice">
+            {notice}
+          </p>
+        )}
+      </Arrival>
       <Arrival>
         {error && (
           <p className="card-caption text-destructive" role="alert">

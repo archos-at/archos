@@ -11,7 +11,7 @@ export interface InboxMarkClient {
   update: typeof updateAnnotation
 }
 
-const OUTLIVES_THE_PAGE: AnnotationFetch = (path, init) => fetch(path, { ...init, keepalive: true })
+export const OUTLIVES_THE_PAGE: AnnotationFetch = (path, init) => fetch(path, { ...init, keepalive: true })
 
 export const MARK_CLIENT: InboxMarkClient = {
   reply: replyToAnnotation,

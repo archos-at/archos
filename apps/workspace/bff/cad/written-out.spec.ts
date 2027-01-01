@@ -28,9 +28,16 @@ describe('what a change writes out', () => {
     expect(properties.map(({ guid }) => guid)).toEqual([guidAt(1), guidAt(3)])
   })
 
+  it('reaches every element a line matches, over as many pages as they fill', async () => {
+    const walls = Array.from({ length: 1200 }, (_, at) => wall(at + 1, 'AW 25'))
+    const inPages = async ({ limit, offset }: Record<string, unknown>) => ({ rows: walls.slice(Number(offset), Number(offset) + Number(limit)), total: walls.length })
+    const properties = await writtenOut(given({ sets: [NEW_BUILD] }), inPages)
+    expect(new Set(properties.map(({ guid }) => guid)).size).toBe(1200)
+  })
+
   it('is refused when a line matches nothing or more than one change holds, or two lines set the same value', async () => {
     await expect(writtenOut(given({ sets: [NEW_BUILD] }), doors())).rejects.toThrow('No element matches')
-    await expect(writtenOut(given({ sets: [NEW_BUILD] }), async () => ({ rows: [wall(1, 'AW 25')], total: 900 }))).rejects.toThrow('900 match')
+    await expect(writtenOut(given({ sets: [NEW_BUILD] }), async () => ({ rows: [wall(1, 'AW 25')], total: 2900 }))).rejects.toThrow('2900 match')
     const properties = [{ guid: B, property: 'General_ElementID', value: 'T-1' }]
     await expect(writtenOut(given({ properties, numbering: [numbering] }), doors(A, B))).rejects.toThrow('properties[0] and numbering[0] both set General_ElementID')
   })

@@ -11,8 +11,8 @@ export const office = {
     steps: [
       'From your account menu, open [[nav.userMenu.organization]].',
       'Under [[organization.nav.access]] you see everyone and their roles.',
-      'Enter an email address there, choose the role and then [[organization.invite.submit]].',
-      'Afterwards, open projects to the new person in the project settings under members.',
+      'Enter an email address there, choose the role and, if you like, a project that opens to the person when they join. Then choose [[organization.invite.submit]].',
+      'Open further projects to the new person in the project settings under members.',
       'This is only open to administrators or people with the matching role.',
     ],
   },

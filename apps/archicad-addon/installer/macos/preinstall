@@ -35,3 +35,4 @@ if is_any_archicad_running && ! wait_until_closed; then
     echo "Archicad is running, so nothing was changed."
     exit 1
 fi
+note_earlier_version

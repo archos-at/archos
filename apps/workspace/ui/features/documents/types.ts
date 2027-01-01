@@ -2,6 +2,7 @@ import type { DocumentFileStatus, FileInfo } from '@/adapters/api/documents-sche
 import type { FileItem } from './components/project-file-workspace'
 import type { InFlight } from '@/lib/documents/in-flight'
 import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
+import type { OtherProject } from '@/lib/projects/belongs-elsewhere-types'
 import type { SentConflictChoice } from './lib/name-conflict'
 
 export type { DocumentFileStatus, FileInfo } from '@/adapters/api/documents-schemas'
@@ -36,6 +37,7 @@ export interface TrackedFile {
   unchanged?: boolean
   collectionName?: string
   uploadedAt?: string | null
+  mayBelongTo?: OtherProject
 }
 
 export function mayRetryUpload(file: Pick<TrackedFile, 'status' | 'retryable'>): boolean {
@@ -83,7 +85,6 @@ export interface DocumentsState {
   loadedSessionId: string | null
   recentlyDeletedIds: Set<string>
   error: string | null
-  errorToasts: boolean
   nameStopped: { count: number; uploadAnyway: () => void } | null
 }
 
@@ -103,7 +104,7 @@ export interface DocumentsActions {
   setPolling: (polling: boolean) => void
   setLoadingFiles: (loading: boolean) => void
 
-  setError: (error: string | null, options?: { toast: boolean }) => void
+  setError: (error: string | null) => void
   clearError: () => void
   setNameStopped: (stopped: DocumentsState['nameStopped']) => void
 

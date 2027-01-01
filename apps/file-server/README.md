@@ -24,7 +24,7 @@ With the folders in the line it asks nothing: `--folder Projekte=/srv/projekte -
 
 **NAS.** Paste the text the workspace shows (`build/container/compose.yaml`), set the user and the folders (Synology: `/volume1/…`, QNAP: `/share/…`), start it. The user itself needs the right to read; a right it has through a group counts only when `group_add` names that group. With a path that does not exist nothing starts. Every folder mounted under `/folders` is shared by that name, `FILE_SERVER_HIDE` takes names with commas between them. A container never updates itself: pull the new image. To connect it again, put in a new code.
 
-**Folders on another machine (Windows).** The service signs in as LocalSystem, which other machines know only as this computer's account. Either give `OFFICE\SERVER$` read access to the share, or name an account that has it: `-Account OFFICE\files` asks for the password; `file-server install --account` takes it from `FILE_SERVER_PASSWORD`.
+**Folders on another machine (Windows).** The service signs in as LocalSystem, which other machines know only as this computer's account. Either give `OFFICE\SERVER$` read access to the share, or name an account that has it: `-Account OFFICE\files` asks for the password; `file-server install --account` takes it from `FILE_SERVER_PASSWORD`. A drive letter belongs to whoever is signed in, so it is kept as the address of its share.
 
 **macOS.** One app for Intel and Apple silicon. When the administrator question is refused, it runs for the person; `sudo ~/.local/lib/file-server/file-server install` then has it serve the computer, with the connection and the folders it has. Folders on a second disk or a network volume need Full Disk Access (System Settings, Privacy & Security) for `/usr/local/lib/file-server/file-server`.
 
@@ -41,7 +41,7 @@ Changes take effect within seconds. The service is started anew only when the fo
 
 ## Update
 
-The workspace offers a version; the program takes it only if it is later, the release is signed by a key pinned in `contracts/file-server-release.json` and the file has the hash the release names. The installed program supervises: it starts the new version beside the old one and goes back if that one does not reach the workspace within ten minutes or ends three times. A version that failed is left alone for a week. The signature and the hash are checked again at every start, by the installed program with the keys it was built with: after a key is rotated, an office that is to follow runs the installer once.
+The workspace offers a version; the program takes it only if it is later, the release is signed by a key pinned in `contracts/file-server-release.json` and the file has the hash the release names. The installed program supervises: it starts the new version beside the old one and goes back if that one does not reach the workspace within ten minutes or ends three times. A version that failed is left alone for a week. How it stands with the offered version goes to the workspace with every sync, and the server's card shows it. The signature and the hash are checked again at every start, by the installed program with the keys it was built with: after a key is rotated, an office that is to follow runs the installer once.
 
 ## Remove
 
@@ -61,7 +61,15 @@ Programs are Node.js 24 single executables; the archives they are made from are 
 
 ## Release
 
-`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. The container image goes to `ghcr.io` beside it; `release.json` names it as `image`. What it needs, in the environment `file-server-release`:
+`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. A pull request runs what Linux can, plus the tests on one Windows and one Mac machine (Windows installs it too); everything runs once a night on develop if the program changed since the last run that passed, or when started by hand, and only that publishes ([`ci/native_builds.py`](../../ci/native_builds.py)). The container image goes to `ghcr.io` beside it; `release.json` names it as `image`.
+
+The first release takes one command, by somebody who administers the repository and is signed in to `gh`:
+
+```bash
+task file-server:release-key -- --backup ~/file-server-release-key.pem
+```
+
+It makes the key, hands it to GitHub, switches publishing on and pins the public half in the contract and in `apps/workspace/bff/file-server/release-keys.ts`. Move the backup to a password safe, then merge the two changed files: the next nightly run, or one started by hand on develop, builds, signs and publishes. What the workflow reads, in the environment `file-server-release`:
 
 | Name | What | Without it |
 | --- | --- | --- |

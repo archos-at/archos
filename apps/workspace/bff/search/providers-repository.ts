@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
@@ -277,19 +277,25 @@ export interface ConversationSearchRow {
   createdBy: string
   personalShelfUsedAt: Date | null
   connectorsUsedAt: Date | null
-  matchedMessage: string | null
+  matchedMessage: { id: string; content: string } | null
 }
 
 const MESSAGE_TERM_MIN = 3
 
-function matchingMessage(text: string): SQL<string | null> {
-  if (text.length < MESSAGE_TERM_MIN) return sql<string | null>`null::text`
-  return sql<string | null>`(
-    select ${messages.content} from ${messages}
+const holdsEveryWord = (column: SQLWrapper, text: string): SQL =>
+  sql.join(
+    text.split(/\s+/).filter(Boolean).map((word) => sql`${column} ILIKE ${likeContains(word)}`),
+    sql` and `
+  )
+
+function matchingMessage(text: string): SQL<ConversationSearchRow['matchedMessage']> {
+  if (text.length < MESSAGE_TERM_MIN) return sql<null>`null::json`
+  return sql<ConversationSearchRow['matchedMessage']>`(
+    select json_build_object('id', ${messages.id}, 'content', ${messages.content}) from ${messages}
     where ${messages.conversationId} = ${conversations.id}
       and ${messages.organizationId} = ${conversations.organizationId}
       and ${messages.role} in ('user', 'assistant')
-      and ${messages.content} ILIKE ${likeContains(text)}
+      and ${holdsEveryWord(messages.content, text)}
     order by ${messages.receivedSeq} desc
     limit 1
   )`
@@ -303,12 +309,12 @@ export async function searchConversationRows(
   tagKeys: readonly string[]
 ): Promise<ConversationSearchRow[]> {
   if (where.projectIds.length === 0 && !where.withoutContainer) return []
-  const byTitle = sql<boolean>`coalesce(${conversations.title} ILIKE ${likeContains(text)}, false)`
+  const byTitle = sql<boolean>`coalesce(${holdsEveryWord(conversations.title, text)}, false)`
   const message = matchingMessage(text)
   const rows = await withTenant({ organizationId, userId }, () =>
     getDb()
       .select({
-        matchedMessage: sql<string | null>`case when ${byTitle} then null else ${message} end`,
+        matchedMessage: sql<ConversationSearchRow['matchedMessage']>`case when ${byTitle} then null else ${message} end`,
         id: conversations.id,
         projectId: conversations.projectId,
         title: conversations.title,

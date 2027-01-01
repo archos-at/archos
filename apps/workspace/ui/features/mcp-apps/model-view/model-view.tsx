@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
@@ -88,7 +89,7 @@ function Model({ app, answer, hostContext }: { app: HostApp; answer: ModelAnswer
           />
         )}
         <div className="flex min-w-0 flex-col gap-5">
-          {picked && <Picked key={picked.globalId} app={app} answer={answer} element={picked} />}
+          <Arrival>{picked && <Picked key={picked.globalId} app={app} answer={answer} element={picked} />}</Arrival>
           {answer.groups.map((group) => (
             <Group key={group.key} group={group} areaUnit={answer.areaUnit} picked={picked?.globalId ?? null} onPick={(element) => pick(picked?.globalId === element.globalId ? null : element)} />
           ))}
@@ -203,7 +204,7 @@ function Picked({ app, answer, element }: { app: HostApp; answer: ModelAnswer; e
       ) : facts.length === 0 ? (
         <Notice>{t('modelView.noFacts')}</Notice>
       ) : (
-        <dl aria-label={t('modelView.facts')} className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-4 gap-y-2 text-xs">
+        <dl aria-label={t('modelView.facts')} className="animate-arrive grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-4 gap-y-2 text-xs">
           {facts.map(words.fact).map((fact) => (
             <div key={fact.name} className="min-w-0">
               <dt className="text-muted-foreground break-words">{fact.name}</dt>

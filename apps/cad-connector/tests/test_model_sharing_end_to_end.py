@@ -2,6 +2,7 @@ import time
 
 import pytest
 
+from cad_connector.wire import TAKES_CLASSIFICATIONS
 from cad_simulator.archicad import Project
 from cad_simulator.building import FIRST_DOOR
 
@@ -37,6 +38,8 @@ def test_a_linked_model_reaches_its_project_by_itself_and_then_only_what_changed
         for key, value in one.items()
         if key != "enumerated"
     } == {"set": "Brandschutz", "name": "Feuerwiderstand", "valueType": "IfcLabel", "value": "REI 60"}
+    door_class = {"system": "Kostengruppen", "edition": "2018", "code": "344", "name": "Innentüren"}
+    assert (elements[FIRST_DOOR]["classifications"], slab["classifications"]) == ([door_class], [])
     settled = office.workspace.wait_for(lambda request: request.instances[0].state_hash is not None)
     pieces = len(office.workspace.pieces)
 
@@ -51,6 +54,22 @@ def test_a_linked_model_reaches_its_project_by_itself_and_then_only_what_changed
     assert second["occasion"] == "saved"
     assert differing(first, second) == {FIRST_DOOR, wall}
     assert len(office.workspace.pieces) == pieces + 2
+
+
+def test_the_copy_carries_classifications_only_once_the_workspace_takes_them(office):
+    office.workspace.takes = None
+    office.workspace.share()
+    first = office.workspace.elements_of(office.workspace.wait_for_state())
+    assert first.keys() == office.archicad.elements.keys()
+    assert not any("classifications" in one for one in first.values())
+    settled = office.workspace.wait_for(lambda request: request.instances[0].state_hash is not None)
+    office.workspace.takes = [TAKES_CLASSIFICATIONS]
+    office.workspace.share()
+    office.workspace.wait_for(
+        lambda request: request.instances[0].state_hash not in (None, settled.request.instances[0].state_hash)
+    )
+    classified = [one for one in office.workspace.pieces.values() if "classifications" in one]
+    assert {one["guid"] for one in classified} == first.keys()
 
 
 def test_nothing_is_read_or_sent_for_a_model_nobody_linked_or_somebody_paused(office):
@@ -86,3 +105,22 @@ def test_no_name_or_value_of_the_model_is_logged(office):
         time.sleep(0.2)
     log = office.connector.log()
     assert not any(word in log for word in ("Lindengasse", "Schlafzimmer", "REI 60", FIRST_DOOR))
+
+
+def test_a_layer_somebody_hides_changes_the_state_though_no_element_did(office):
+    office.workspace.share()
+    office.workspace.wait_for_state()
+    told = office.workspace.wait_for(lambda request: request.instances[0].state_hash is not None)
+    pieces = len(office.workspace.pieces)
+    before = told.request.instances[0].state_hash
+    office.archicad.person_hides(FIRST_DOOR)
+    office.workspace.wait_for(lambda request: request.instances[0].state_hash not in (None, before), 60)
+    assert len(office.workspace.pieces) == pieces
+
+
+def test_an_element_on_a_hidden_layer_is_sent_and_named_as_hidden(office):
+    office.archicad.person_hides(FIRST_DOOR)
+    office.workspace.share()
+    state = office.workspace.wait_for_state()
+    assert FIRST_DOOR in state["elements"]
+    assert state["frame"]["hidden"] == [FIRST_DOOR]

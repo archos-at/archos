@@ -57,6 +57,14 @@
         "jemanden an eine offene Zuweisung erinnern"
       ]
     },
+    "assignment-change#ask-server-folder": {
+      "en": [
+        "ask an administrator to link the project's server folder"
+      ],
+      "de": [
+        "die Administration bitten, den Serverordner zu verknüpfen"
+      ]
+    },
     "base-knowledge-change#bulk": {
       "en": [
         "check or move many base knowledge entries at once"
@@ -685,6 +693,14 @@
         "welche Dateinamen hat die Ablage schon"
       ]
     },
+    "document-find#on-server": {
+      "en": [
+        "find files on the office server across all projects"
+      ],
+      "de": [
+        "Dateien nach Dateinamen auf dem Büroserver finden"
+      ]
+    },
     "document-find#quotes": {
       "en": [
         "check a quote against its document"
@@ -1248,6 +1264,14 @@
         "neuen Planstand hochladen"
       ]
     },
+    "document-upload#web": {
+      "en": [
+        "file the documents behind a link into a project"
+      ],
+      "de": [
+        "Unterlagen hinter einem Link ins Projekt holen"
+      ]
+    },
     "document-upload#server": {
       "en": [
         "keep the files from the office's server in the project"
@@ -1795,6 +1819,14 @@
       "de": [
         "Ordnerstruktur des Projekts anzeigen",
         "Ordner der persönlichen Ablage anzeigen"
+      ]
+    },
+    "folder-list#server-copies": {
+      "en": [
+        "which files were copied from the file server into our projects"
+      ],
+      "de": [
+        "welche Dateien wurden vom Server in unsere Projekte kopiert"
       ]
     },
     "folder-list#server-choices": {
@@ -3796,6 +3828,54 @@
       "de": [
         "Wie funktioniert das in der App"
       ]
+    },
+    "file-run-start#server": {
+      "en": [
+        "copy a whole folder from the office's server into the project"
+      ],
+      "de": [
+        "einen ganzen Ordner vom Server des Büros ins Projekt kopieren"
+      ]
+    },
+    "file-run-get#server": {
+      "en": [
+        "status of the copy from the office's server"
+      ],
+      "de": [
+        "Stand der Kopie vom Server des Büros"
+      ]
+    },
+    "file-run-get#server-list": {
+      "en": [
+        "list my copies from the office's server"
+      ],
+      "de": [
+        "meine Kopien vom Server des Büros auflisten"
+      ]
+    },
+    "file-run-get#server-plan": {
+      "en": [
+        "how many files would copying this server folder bring"
+      ],
+      "de": [
+        "wie viele Dateien brächte das Kopieren dieses Serverordners"
+      ]
+    },
+    "file-run-change#continue-server": {
+      "en": [
+        "go on with the stopped copy from the office's server"
+      ],
+      "de": [
+        "die angehaltene Kopie vom Server des Büros fortsetzen"
+      ]
+    },
+    "file-run-change#stop-server": {
+      "en": [
+        "stop the copy from the office's server"
+      ],
+      "de": [
+        "das Kopieren vom Server des Büros stoppen"
+      ]
     }
   },
   "persons": {
@@ -3861,6 +3941,22 @@
       ],
       "de": [
         "Kollegin ins Büro einladen"
+      ]
+    },
+    "organization-change#invitation-resend": {
+      "en": [
+        "send an open invitation again"
+      ],
+      "de": [
+        "Einladung erneut senden"
+      ]
+    },
+    "organization-change#invitation-withdraw": {
+      "en": [
+        "withdraw an open invitation"
+      ],
+      "de": [
+        "Einladung zurückziehen"
       ]
     },
     "access-change#role-create": {

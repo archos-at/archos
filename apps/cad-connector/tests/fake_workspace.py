@@ -11,7 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from cad_connector.state_wire import ModelState, Pieces, PiecesWanted, hash_of, state_hash
-from cad_connector.wire import EnrollRequest, ReportRequest, SyncRequest
+from cad_connector.wire import TAKES_CLASSIFICATIONS, EnrollRequest, ReportRequest, SyncRequest
 
 CODE, TOKEN = "one-time-code", "token-" + "x" * 58
 PERSON, OFFICE = "Anna Berger", "Berger Architekten"
@@ -45,10 +45,12 @@ class FakeWorkspace:
         self.syncs: list[SeenSync] = []
         self.reports: list[ReportRequest] = []
         self.enrolled: list[EnrollRequest] = []
+        self.enroll_answer: str | None = None
         self.polls = 0
         self.requests: list[tuple[str, str]] = []
         self.faults: list[str] = []
         self.refusals: list[tuple[str, int]] = []
+        self.answers_in_between: list[int] = []
         self.bindings: list[dict] = []
         self.clock_shift = clock_shift
         self.pieces: dict[str, dict] = {}
@@ -56,6 +58,7 @@ class FakeWorkspace:
         self.before_delivery: Callable[[], None] = lambda: None
         self.before_file: Callable[[], object] = lambda: None
         self.update: dict | None = None
+        self.takes: list[str] | None = [TAKES_CLASSIFICATIONS]
         self.downloads: dict[str, bytes] = {}
         self.fetched: list[tuple[str, str | None]] = []
         self.failing_downloads = 0
@@ -123,10 +126,6 @@ class FakeWorkspace:
                 assert left > 0, f"No such sync came; the last was {self.syncs[-1:] or 'none'}"
                 self.changed.wait(left)
 
-    def syncs_so_far(self) -> int:
-        with self.changed:
-            return len(self.syncs)
-
     def first_since(self, start: int, holds, seconds: float = 30) -> SeenSync:
         ends = time.monotonic() + seconds
         with self.changed:
@@ -156,14 +155,17 @@ class FakeWorkspace:
     def elements_of(self, state: dict) -> dict[str, dict]:
         return {guid: self.pieces[one] for guid, one in state["elements"].items()}
 
-    def take_state(self, path: str, body: bytes) -> dict:
+    def take_state(self, path: str, body: bytes) -> dict | None:
         with self.changed:
             if path.endswith("/missing"):
                 wanted = PiecesWanted.model_validate_json(body)
                 return {"missing": [one for one in wanted.hashes if one not in self.pieces]}
             if path.endswith("/pieces"):
                 texts = Pieces.model_validate_json(body).pieces
-                self.pieces |= {hash_of(one): json.loads(one) for one in texts}
+                pieces = {hash_of(one): json.loads(one) for one in texts}
+                if self.takes is None and any("classifications" in one for one in pieces.values()):
+                    return None
+                self.pieces |= pieces
                 return {"kept": len(texts)}
             state = ModelState.model_validate_json(body)
             missing = sorted(set(state.elements.values()) - self.pieces.keys())
@@ -219,6 +221,9 @@ class _Handler(BaseHTTPRequestHandler):
     def _route(self, method: str, body: bytes) -> None:
         workspace = self.workspace
         workspace.requests.append((method, self.path))
+        if self.path.endswith("/sync") and workspace.answers_in_between:
+            self._send_text(workspace.answers_in_between.pop(0), "<html>Sign in to the Wi-Fi</html>", "text/html")
+            return
         for at, (part, status) in enumerate(workspace.refusals):
             if part in self.path:
                 del workspace.refusals[at]
@@ -236,7 +241,8 @@ class _Handler(BaseHTTPRequestHandler):
             workspace.tokens.discard(token)
             self._send(200, {})
         elif self.path.startswith(STATE_PATH):
-            self._send(200, workspace.take_state(self.path, body))
+            answer = workspace.take_state(self.path, body)
+            self._send(400 if answer is None else 200, answer or {"error": "unrecognized key"})
         elif self.path.endswith("/sync"):
             self._sync(SyncRequest.model_validate_json(body), token)
         elif self.path.endswith("/reports"):
@@ -248,8 +254,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._settle(body)
 
     def _enroll(self, request: EnrollRequest) -> None:
+        if self.workspace.enroll_answer is not None:
+            self._send_text(200, self.workspace.enroll_answer)
+            return
         if request.code not in self.workspace.codes:
-            self._send(410, {"error": "the code is spent"})
+            self._send(401, {"error": "the code is spent"})
             return
         self.workspace.codes.discard(request.code)
         self.workspace.enrolled.append(request)
@@ -289,6 +298,8 @@ class _Handler(BaseHTTPRequestHandler):
         answer = {"call": call.document if call else None, "bindings": workspace.bindings}
         if "update" in request.accepts:
             answer["update"] = workspace.update
+        if "takes" in request.accepts and workspace.takes is not None:
+            answer["takes"] = workspace.takes
         self._send(200, answer)
 
     def _next_call(self, request: SyncRequest) -> PlacedCall | None:
@@ -315,10 +326,13 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, {})
 
     def _send(self, status: int, document: dict) -> None:
-        body = json.dumps(document).encode()
+        self._send_text(status, json.dumps(document))
+
+    def _send_text(self, status: int, text: str, kind: str = "application/json") -> None:
+        body = text.encode()
         self.send_response_only(status)
         self.send_header("Date", format_datetime(self.workspace.now(), usegmt=True))
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self._headers_buffer.append(b"\r\n" + body)
         try:

@@ -3,7 +3,7 @@ export const references = {
   basis: {
     title: 'Compared by',
     fact: '{label}: {value}',
-    missing: 'Still missing from the brief: {facts}.',
+    missing: 'Still missing from the project profile: {facts}.',
   },
   empty: {
     title: 'No closed projects in the office yet.',

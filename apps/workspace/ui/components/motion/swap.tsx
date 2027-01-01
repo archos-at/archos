@@ -42,15 +42,15 @@ export const ReceiptGlyph = ({
   </GlyphSwap>
 )
 
-const WORD = 'duration-quick col-start-1 row-start-1 transition-opacity ease-out motion-reduce:transition-none'
+const WORD = 'duration-quick col-start-1 row-start-1 transition-[opacity,translate] ease-out motion-reduce:transition-none'
 
 /** The word of a control that answers a press: both keep their room, so the control does not change its width. */
 export const ReceiptWord = ({ done, word, doneWord }: { done: boolean; word: ReactNode; doneWord: ReactNode }) => (
   <span className="inline-grid">
-    <span aria-hidden={done || undefined} className={cn(WORD, done && 'opacity-0')}>
+    <span aria-hidden={done || undefined} className={cn(WORD, done && '-translate-y-1 opacity-0')}>
       {word}
     </span>
-    <span aria-hidden={!done || undefined} className={cn(WORD, !done && 'opacity-0')}>
+    <span aria-hidden={!done || undefined} className={cn(WORD, !done && 'translate-y-1 opacity-0')}>
       {doneWord}
     </span>
   </span>

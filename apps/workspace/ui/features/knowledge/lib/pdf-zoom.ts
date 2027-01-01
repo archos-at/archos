@@ -31,6 +31,12 @@ export function stepZoom(zoom: number, direction: 1 | -1, max: number = MAX_ZOOM
   return [...ZOOM_STEPS].reverse().find((step) => step < current - epsilon) ?? MIN_ZOOM
 }
 
+/** A step for a thumb: on a phone's narrow fit the fine steps take six presses to a title block that can be read. */
+export const thumbStepZoom = (zoom: number, direction: 1 | -1, max: number = MAX_ZOOM): number => {
+  const next = clampZoom(clampZoom(zoom, max) * (direction > 0 ? 2 : 0.5), max)
+  return direction < 0 && zoom > 1 ? Math.max(1, next) : next
+}
+
 export const DOUBLE_TAP_FACTOR = 2.5
 
 export function doubleTapZoom(zoom: number, max: number = MAX_ZOOM): number {
@@ -121,6 +127,12 @@ export function viewerKeyAction(
     default:
       return null
   }
+}
+
+/** What a key pressed beside the pages, in the same window, still does to them: arrows, and paging inside another list, stay where they were pressed. */
+export function reachesPagesFromOutside(action: ViewerKeyAction, options: { key: string; aroundPages: boolean }): boolean {
+  if (action.kind !== 'page') return true
+  return options.aroundPages && !options.key.startsWith('Arrow')
 }
 
 export function pageWidthWithin(options: { targetWidth: number; pageWidth: number | null; zoom: number }): number {

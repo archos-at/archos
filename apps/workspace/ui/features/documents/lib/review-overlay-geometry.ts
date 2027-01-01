@@ -33,7 +33,7 @@ export interface CardAnchor {
 
 export function placeCard(
   mark: { x: number; y: number; w: number | null; h?: number | null },
-  layer: { width: number; height: number },
+  layer: { width: number; height: number; reach?: number },
   span = CARD_SPAN
 ): CardAnchor {
   const left = mark.x
@@ -42,10 +42,11 @@ export function placeCard(
     const flip = 1 - right < left
     return { x: flip ? left : right, y: mark.y, placement: flip ? 'left' : 'right' }
   }
-  if ((1 - right) * layer.width >= span) return { x: right, y: mark.y, placement: 'right' }
-  if (left * layer.width >= span) return { x: left, y: mark.y, placement: 'left' }
-  const cardWidth = span - (CARD_SPAN - CARD_WIDTH)
-  const x = Math.max(0, Math.min(left * layer.width, layer.width - cardWidth)) / layer.width
+  const reach = Math.min(layer.width, layer.reach ?? layer.width)
+  const gap = CARD_SPAN - CARD_WIDTH
+  if (reach - right * layer.width >= span) return { x: right, y: mark.y, placement: 'right' }
+  if (left * layer.width >= span && left * layer.width - gap <= reach) return { x: left, y: mark.y, placement: 'left' }
+  const x = Math.max(0, Math.min(left * layer.width, reach - (span - gap))) / layer.width
   return { x, y: mark.y + (mark.h ?? 0), placement: 'below' }
 }
 

@@ -1,15 +1,11 @@
 import 'server-only'
 
-import { PERMISSION_CHECKS_AT_ONCE, userHoldsProjectPermission, userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
+import { PERMISSION_CHECKS_AT_ONCE, userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { getCached } from '@/lib/cache'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { holds, projectManagers } from '@/lib/sharing/project-managers'
 import { inPool } from '@/lib/utils/in-pool'
-
-type AskedPermission = 'project:view' | 'project:manage' | (typeof DOCUMENT_WRITE_PERMISSIONS)[number]
-
-export const holds = (organizationId: string, projectId: string, userId: string, permission: AskedPermission) =>
-  userHoldsProjectPermission({ organizationId }, projectId, userId, permission).catch(() => false)
 
 export async function writes(organizationId: string, projectId: string, userId: string): Promise<boolean> {
   for (const permission of DOCUMENT_WRITE_PERMISSIONS) {
@@ -67,13 +63,4 @@ async function writesStrictly(organizationId: string, projectId: string, userId:
     if (await userHoldsProjectPermissionStrict({ organizationId }, projectId, userId, permission)) return true
   }
   return false
-}
-
-export async function projectManagers(organizationId: string, projectId: string, label: string): Promise<string[]> {
-  const directory = await loadOrganizationDirectory(organizationId)
-  if (directory.size === 0) console.warn(`[inbound-mail] nobody to tell about ${label}: the directory is empty`)
-  const verdicts = await inPool([...directory.keys()], PERMISSION_CHECKS_AT_ONCE, async (userId) =>
-    (await holds(organizationId, projectId, userId, 'project:manage')) ? userId : null,
-  )
-  return verdicts.filter((userId): userId is string => userId !== null)
 }

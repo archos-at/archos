@@ -28,6 +28,7 @@ interface RoundQuestionProps {
   onDone: (value: string) => void
   onPutOff: () => void
   after?: ReactNode
+  arrives?: string
 }
 
 const emptyDraft = (need: Need): ProjectPrimitiveValue => (need.type === 'multi_select' ? [] : '')
@@ -115,6 +116,7 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
       description={need.why}
       footer={props.footer}
       after={props.after}
+      arrives={props.arrives}
       actions={{
         canDecide: props.canDecide,
         busy: props.busy,
@@ -187,6 +189,7 @@ export function ContradictionQuestion({
       description={t('contradiction.description')}
       footer={props.footer}
       after={props.after}
+      arrives={props.arrives}
       actions={{
         canDecide: props.canDecide,
         busy: props.busy,

@@ -10,6 +10,7 @@ const sort = z.enum(['name', 'newest']).default('name').describe('`newest` puts 
 const offset = z.number().int().min(0).default(0).describe('Rows to skip: `next_offset` of the answer before.')
 const limit = z.number().int().min(1).max(LIMITS.rows).default(500)
 const day = z.union([z.iso.date(), z.iso.datetime({ offset: true }), z.iso.datetime({ local: true })])
+const folderId = z.string().regex(/^[0-9a-f]{32}$/)
 const pagesWritten = z.string().max(400).regex(/^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/, 'Pages are written as 3, 3-5 or 3,7,11.')
 
 export const inputSchemas = {
@@ -19,6 +20,8 @@ export const inputSchemas = {
     depth: z.number().int().min(1).max(20).default(1).describe('1 is the folder itself, 20 everything below it.'),
     name_contains: z.string().max(400).optional().describe('Only files with every one of these words in their name, in any order; case, accents and two-letter umlauts do not matter.'),
     changed_since: day.optional().describe('Only files changed since this date (YYYY-MM-DD) or moment.'),
+    with_ids: z.boolean().optional().describe('Also answer the `id` of each folder, which stays the same when it is renamed or moved.'),
+    id: folderId.optional().describe('Only the folder with this `id`, wherever it lies down to `depth`.'),
     sort,
     offset,
     limit,
@@ -87,8 +90,10 @@ export const outputSchemas = {
         size: count.optional(),
         files: count.optional().describe('Files below a folder at any depth. Left out when counting would have taken too long.'),
         modified: moment,
+        id: folderId.optional(),
       }),
     ),
+    id: folderId.optional().describe('Of the listed folder itself, with `with_ids`.'),
     total: count,
     complete,
     next_offset: nextOffset,
@@ -130,7 +135,7 @@ export const descriptions: Record<ToolName, { title: string; description: string
   list: {
     title: 'List a folder',
     description:
-      'What is in a folder of the office’s file server: subfolders with how many files lie below them, files with size and date. `depth` goes deeper, folder by folder. With `name_contains`, `changed_since` or `sort: newest` only files are answered, as one list. Dates are when a file was last changed, which copying to another disk can alter. System and temporary files are left out, and so are folders the office keeps to itself.',
+      'What is in a folder of the office’s file server: subfolders with how many files lie below them, files with size and date. `depth` goes deeper, folder by folder. With `name_contains`, `changed_since` or `sort: newest` only files are answered, as one list. Dates are when a file was last changed, which copying to another disk can alter; a folder has the date of the newest file below it. System and temporary files are left out, and so are folders the office keeps to itself.',
     readOnly: true,
   },
   glob: {

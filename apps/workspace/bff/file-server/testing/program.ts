@@ -28,13 +28,16 @@ export class FakeProgram {
   readonly updates: unknown[] = []
   folders: SharedFolder[] = [{ name: 'Projekte', saves: true, problem: null }]
   reading: SyncRequest['reading'] = null
+  update: SyncRequest['update'] = null
   token = ''
   version = '0.1.0'
   knowsFingerprints = true
+  knowsFolders = true
   /** Runs before a call is answered; what it returns is answered instead. */
   before: (call: FileServerCallRequest) => Promise<CallResult | void> = async () => undefined
   sentAs: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (bytes) => bytes
-  private readonly stopped = new AbortController()
+  private stopped = new AbortController()
+  private listening = false
   private readonly working = new Map<string, Promise<void>>()
   private line: Promise<void> = Promise.resolve()
 
@@ -46,6 +49,26 @@ export class FakeProgram {
 
   write(path: string, text: string, modified = '2026-11-20T08:00:00.000Z'): this {
     this.disk.set(path, { bytes: new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>, modified })
+    return this
+  }
+
+  private readonly ids = new Map<string, string>()
+
+  private idOf(folder: string): string {
+    const id = this.ids.get(folder) ?? sha256(Buffer.from(`${this.machine} ${this.ids.size}`)).slice(0, 32)
+    this.ids.set(folder, id)
+    return id
+  }
+
+  rename(from: string, to: string): this {
+    const now = (at: string): string => (at === from || at.startsWith(`${from}/`) ? `${to}${at.slice(from.length)}` : at)
+    const moved = <Value>(entries: Map<string, Value>): void => {
+      const all = [...entries].map(([at, value]) => [now(at), value] as const)
+      entries.clear()
+      for (const [at, value] of all) entries.set(at, value)
+    }
+    moved(this.disk)
+    moved(this.ids)
     return this
   }
 
@@ -63,19 +86,26 @@ export class FakeProgram {
   leave = () => this.send('DELETE', '/connection', { headers: this.asItself() })
 
   syncing(over: Partial<SyncRequest> = {}): Promise<Response> {
-    const { version, folders, reading } = this
-    const report = { protocol: 1, version, waitSeconds: 0, free: 8 - this.working.size, workingOn: [...this.working.keys()], folders, reading, ...over }
+    const { version, folders, reading, update } = this
+    const report = { protocol: 1, version, waitSeconds: 0, free: 8 - this.working.size, workingOn: [...this.working.keys()], folders, reading, update, ...over }
     return this.send('POST', '/sync', { body: JSON.stringify(report), headers: this.asItself(), signal: this.stopped.signal })
   }
 
   async once(over: Partial<SyncRequest> = {}): Promise<SyncResponse> {
-    const response = await this.syncing(over)
-    if (!response.ok) throw new Error(`sync answered ${response.status}`)
-    return (await response.json()) as SyncResponse
+    const { listening } = this
+    if (listening) await this.endReportOnTheLine()
+    try {
+      const response = await this.syncing(over)
+      if (!response.ok) throw new Error(`sync answered ${response.status}`)
+      return (await response.json()) as SyncResponse
+    } finally {
+      if (listening) this.start()
+    }
   }
 
-  /** Works until `stop`, side by side as the real one does. */
+  /** Works until `stop`, as the real one does: one report on the line at a time, the calls side by side. */
   start(): this {
+    this.listening = true
     this.line = (async () => {
       while (!this.stopped.signal.aborted) {
         const response = await this.syncing({ waitSeconds: 5 })
@@ -89,7 +119,14 @@ export class FakeProgram {
     return this
   }
 
+  private async endReportOnTheLine(): Promise<void> {
+    this.stopped.abort()
+    await this.line
+    this.stopped = new AbortController()
+  }
+
   async stop(): Promise<void> {
+    this.listening = false
     this.stopped.abort()
     await Promise.allSettled([this.line, ...this.working.values()])
   }
@@ -128,17 +165,27 @@ export class FakeProgram {
 
   private readonly tools: Record<FileServerCallRequest['name'], (asked: Json, callId: string) => Json | Promise<Json>> = {
     list: (asked) => {
+      if (asked.id !== undefined && this.knowsFolders) {
+        const at = [...this.ids].find(([folder, id]) => id === asked.id && [...this.disk.keys()].some((at) => at.startsWith(`${folder}/`)) && folder.startsWith(`${String(asked.folder)}/`))?.[0]
+        const entries = at ? [{ path: at.slice(String(asked.folder).length + 1), kind: 'folder', id: asked.id }] : []
+        return { entries, total: entries.length, complete: true }
+      }
+      const withId = (path: string) => (asked.with_ids && this.knowsFolders ? { id: this.idOf(below(String(asked.folder), path)) } : {})
       const all = this.inside(String(asked.folder), asked.path)
       const start = asked.path ? `${String(asked.path)}/` : ''
       const wantsFiles = asked.name_contains !== undefined
-      const files = all.filter(({ path }) => (wantsFiles ? path.toLowerCase().includes(String(asked.name_contains).toLowerCase()) : !path.slice(start.length).includes('/')))
-      const folders = wantsFiles ? [] : [...new Set(all.map(({ path }) => path.slice(start.length)).filter((path) => path.includes('/')).map((path) => path.split('/')[0]))]
+      const levels = Number(asked.depth ?? 1)
+      const files = all.filter(({ path }) => (wantsFiles ? path.toLowerCase().includes(String(asked.name_contains).toLowerCase()) : path.slice(start.length).split('/').length <= levels))
+      const folders = wantsFiles ? [] : [...new Set(all.map(({ path }) => path.slice(start.length)).flatMap((path) => {
+        const steps = path.split('/').slice(0, -1)
+        return steps.slice(0, levels).map((_, at) => steps.slice(0, at + 1).join('/'))
+      }))]
       const entries = [
-        ...folders.map((name) => ({ path: `${start}${name}`, kind: 'folder', files: all.filter(({ path }) => path.startsWith(`${start}${name}/`)).length })),
+        ...folders.map((name) => ({ path: `${start}${name}`, kind: 'folder', files: all.filter(({ path }) => path.startsWith(`${start}${name}/`)).length, ...withId(`${start}${name}`) })),
         ...files.map((file) => ({ ...file, kind: 'file' })),
       ]
       const { shown, ...page } = this.page(entries, asked)
-      return { entries: shown, ...page }
+      return { entries: shown, ...withId(String(asked.path ?? '')), ...page }
     },
     glob: (asked) => {
       const pattern = String(asked.pattern)
@@ -153,15 +200,16 @@ export class FakeProgram {
       const holds = all.filter(({ path }) => this.textOf(below(String(asked.folder), path)).includes(String(asked.pattern)))
       const linesOf = (path: string) => (asked.output_mode === 'content' ? { lines: [{ page: 1, text: this.textOf(below(String(asked.folder), path)) }] } : {})
       const { shown, ...page } = this.page(holds.map((file) => ({ ...file, count: 1, pages: [1], ...linesOf(file.path) })), asked)
-      return { files: shown, ...page, searched: all.length, without_text: { count: 1, paths: ['Scan 1972.pdf'] }, not_read_yet: { count: 0, paths: [] } }
+      return { files: shown, ...page, searched: all.length, without_text: { count: 1, paths: ['Scan 1972.pdf'] }, partly_read: { count: 1, paths: ['Plansatz.pdf'] }, not_read_yet: { count: 0, paths: [] } }
     },
-    read: (asked) => ({
+    read: (asked) => this.inside(String(asked.folder), undefined) && ({
       files: (asked.paths as string[]).map((path) => {
         const file = this.disk.get(below(String(asked.folder), path))
         return file ? { path, size: file.bytes.length, modified: file.modified, pages: 1, text: [{ page: 1, text: new TextDecoder().decode(file.bytes) }], cut: false } : { path, problem: 'not_found' }
       }),
     }),
     send: async (asked, callId) => {
+      this.inside(String(asked.folder), undefined)
       const { path } = asked
       const file = this.disk.get(below(String(asked.folder), path))
       if (!file) return { path, problem: 'not_found' }

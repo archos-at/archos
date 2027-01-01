@@ -78,11 +78,10 @@ def test_a_later_genuine_connector_is_staged_and_the_add_on_is_asked_to_start_it
     assert (folder / "cad-connector" / "_internal" / "cad_connector" / "build_number").read_text() == "148"
     assert (folder / "cad-connector" / "cad-connector").stat().st_mode & 0o111
     assert workspace.fetched == [(f"cad-connector-linux-{LATER}.zip", None)]
-    before_the_restart = workspace.syncs_so_far()
     again = started(tmp_path, workspace, key)
     try:
         again.reaches("connected")
-        assert [(one.version, one.part, one.reason) for one in told(workspace, "staged", before_the_restart)] == [
+        assert [(one.version, one.part, one.reason) for one in told(workspace, "staged")] == [
             (LATER, "connector", None)
         ]
         time.sleep(2)

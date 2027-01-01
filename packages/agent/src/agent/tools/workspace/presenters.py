@@ -16,6 +16,7 @@ from agent.common.tool_facts import Awaited
 from agent.common.tool_facts import note_awaited
 from agent.common.tool_facts import note_citations
 from agent.common.tool_facts import note_links
+from agent.common.tool_facts import note_looked_at
 from agent.common.tool_facts import note_proposed
 from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import record_lane_hit
@@ -297,9 +298,18 @@ DRAWING_MEASURE = "drawing-measure"
 DOCUMENT_LOOK = "document-look"
 
 
+def _note_pages_shown(asked: dict[str, Any], result: ToolResult) -> None:
+    [look, *_] = result.records.get(door_records.LOOKS_KEY) or [{}]
+    known = (look.get("document") or {}).get("name")
+    document = known or asked.get("document") or asked.get("run_file") or "the open document"
+    note_looked_at(str(document), asked.get("page") or 1, result.text)
+
+
 async def _look_present(result: ToolResult, arguments: dict[str, Any], observed: dict[str, Any]) -> str:
     if not result.is_error:
         note_citations(hits_from_door_sources(result.records))
+        if result.images:
+            _note_pages_shown(input_in_slots(arguments) or {}, result)
     return await door_records.present(result, arguments, observed)
 
 

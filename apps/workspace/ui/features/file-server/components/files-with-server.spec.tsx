@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { existing, findFileButton, inProjectFrame, resetPreviewStore } from '@/features/documents/components/project-file-workspace.fixtures'
 import { server } from '@/mocks/server'
-import { render, screen } from '@/test-utils'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@/test-utils'
 import type { LinkedFolder } from '@/lib/file-server/wire'
 import { linkedFolder } from '../fixtures'
 import { FilesWithServer } from './files-with-server'
 
-const api = vi.hoisted(() => ({ listLinkedFolders: vi.fn(), askNewerOnServer: vi.fn() }))
+const api = vi.hoisted(() => ({ listLinkedFolders: vi.fn(), askNewerOnServer: vi.fn(), fileIntoProject: vi.fn(), listKeepRuns: vi.fn(async () => ({ runs: [] })) }))
 vi.mock('@/adapters/api/file-server-client', () => api)
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
 vi.mock('@/shared/context', () => ({
@@ -22,10 +23,10 @@ vi.mock('next/navigation', () => ({
 
 const FOLDERS = [{ id: 'f-plans', parentId: null, name: 'Pläne', path: 'Pläne' }]
 
-async function filesNextTo(folders: LinkedFolder[]): Promise<void> {
+async function filesNextTo(folders: LinkedFolder[], mayKeep = true): Promise<void> {
   api.listLinkedFolders.mockResolvedValue({ folders })
   render(
-    inProjectFrame(<FilesWithServer projectId="proj-1" projectName="Test" collectionName="test-coll" initialFolders={FOLDERS} place={{ folders, mayLink: false, mayKeep: true, serverName: null }} />)
+    inProjectFrame(<FilesWithServer projectId="proj-1" projectName="Test" collectionName="test-coll" initialFolders={FOLDERS} place={{ folders, mayLink: false, mayKeep, serverName: null, mayConnect: false, request: null, askedBy: [] }} />)
   )
   await findFileButton(/EG\.pdf/)
 }
@@ -46,6 +47,48 @@ describe('the project’s own files next to the office’s server', () => {
     const own = screen.getByRole('heading', { name: 'In the project' })
     const onServer = screen.getByRole('heading', { name: 'On the office server' })
     expect(onServer.compareDocumentPosition(own)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('say in one line which copies are older, and bring the chosen ones up to date', async () => {
+    const at = '/server/2024_017 Lindengasse/02 Pläne'
+    const one = (documentId: string, name: string, path: string, isNextIndex = false) => ({ documentId, name, path: `${at}/${path}`, modified: '2026-12-21T08:00:00.000Z', isNextIndex })
+    api.askNewerOnServer.mockResolvedValueOnce({ documents: [one('d1', 'EG.pdf', 'EG.pdf'), one('d2', 'OG.pdf', 'OG.pdf'), one('d3', 'S-101_D.pdf', 'S-101_E.pdf', true)] })
+    api.fileIntoProject.mockImplementation((_project: string, { paths }: { paths: string[] }) => Promise.resolve({ files: paths.map((path) => ({ path, name: path, status: 'new_version', documentId: 'd' })) }))
+    await filesNextTo([linkedFolder()])
+    expect(await screen.findByTestId('older-copies')).toHaveTextContent('3 copies are newer on the office server.')
+    await userEvent.click(screen.getByTestId('older-copies-open'))
+    const dialog = await screen.findByTestId('older-copies-dialog')
+    expect(dialog).toHaveTextContent('S-101_D.pdf becomes S-101_E.pdf')
+    await userEvent.click(within(dialog).getAllByTestId('older-copy')[1])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Update 2 copies' }))
+    await waitFor(() => expect(screen.queryByTestId('older-copies')).toBeNull())
+    expect(api.fileIntoProject.mock.calls).toEqual([
+      ['proj-1', { paths: [`${at}/EG.pdf`] }],
+      ['proj-1', { paths: [`${at}/S-101_E.pdf`], documentId: 'd3' }],
+    ])
+  })
+
+  it('name the next index, and file a change of the copied one before it', async () => {
+    const at = '/server/2024_017 Lindengasse/02 Pläne'
+    api.askNewerOnServer.mockResolvedValueOnce({ documents: [{ documentId: 'd3', name: 'S-101_C.pdf', path: `${at}/S-101_D.pdf`, modified: '2026-12-21T08:00:00.000Z', isNextIndex: true, changed: `${at}/S-101_C.pdf` }] })
+    api.fileIntoProject.mockReset().mockImplementation((_project: string, { paths }: { paths: string[] }) => Promise.resolve({ files: paths.map((path) => ({ path, name: path, status: 'new_version', documentId: 'd3' })) }))
+    await filesNextTo([linkedFolder()])
+    expect(await screen.findByTestId('older-copies')).toHaveTextContent('S-101_D.pdf, the next index of S-101_C.pdf')
+    await userEvent.click(screen.getByTestId('older-copies-open'))
+    expect(await screen.findByTestId('older-copies-dialog')).toHaveTextContent('S-101_C.pdf is updated, then becomes S-101_D.pdf')
+    await userEvent.click(screen.getByTestId('older-copies-update'))
+    await waitFor(() => expect(screen.queryByTestId('older-copies')).toBeNull())
+    expect(api.fileIntoProject.mock.calls).toEqual([
+      ['proj-1', { paths: [`${at}/S-101_C.pdf`] }],
+      ['proj-1', { paths: [`${at}/S-101_D.pdf`], documentId: 'd3' }],
+    ])
+  })
+
+  it('offer no update to who may not copy', async () => {
+    api.askNewerOnServer.mockResolvedValue({ documents: [{ documentId: existing.id, name: 'EG.pdf', path: '/server/L/EG.pdf', modified: '2026-12-21T08:00:00.000Z', isNextIndex: false }] })
+    await filesNextTo([linkedFolder()], false)
+    expect(await screen.findByTestId('newer-on-server')).toBeVisible()
+    expect(screen.queryByTestId('older-copies')).toBeNull()
   })
 
   it('need no name where no folder does', async () => {

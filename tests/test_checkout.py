@@ -88,6 +88,20 @@ def test_a_borrowed_venv_is_refused_with_the_fix(checkout, tmp_path):
     assert "task setup" in done.stderr
 
 
+def test_the_venv_ci_borrows_from_the_runner_image_passes_the_guard(checkout, tmp_path):
+    baked = tmp_path / "baked"
+    (baked / "bin").mkdir(parents=True)
+    (baked / "lib").mkdir()
+    (baked / "pyvenv.cfg").write_text("version_info = 3.14.0\n")
+    action = yaml.safe_load((ROOT / ".github/actions/setup-python-env/action.yml").read_text(encoding="utf-8"))
+    (step,) = [step for step in action["runs"]["steps"] if "/opt/ci/venv" in step.get("run", "")]
+
+    run(checkout, "bash", "-euc", step["run"].replace("/opt/ci/venv", str(baked)), PYTHON_VERSION="3.14.0")
+
+    assert (checkout / ".venv" / "lib").resolve() == baked / "lib"
+    assert launcher(checkout, "run", "true").returncode == 0
+
+
 def test_setup_drops_borrowed_installs_and_leaves_what_they_point_at(checkout, tmp_path):
     other = tmp_path / "other"
     (other / "kept").mkdir(parents=True)

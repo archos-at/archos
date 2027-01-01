@@ -1,6 +1,9 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -19,13 +22,12 @@ export interface OtherWaysProps {
   code: string | null
   /** Where there is a session, a download makes a code of its own. */
   downloadsWithCode?: boolean
-  /** Its download stands above already. */
-  shownAbove?: ServerKind
+  downloadFailed?: boolean
   onRetry?: (() => void) | null
   onTaken: (what: 'program' | 'line') => void
 }
 
-export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false, shownAbove, onRetry, onTaken }: OtherWaysProps): JSX.Element {
+export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false, downloadFailed = false, onRetry, onTaken }: OtherWaysProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const installer = offer.installers.find(({ system }) => system === kind)
   const notes: ComposeNotes = { user: t('connect.nasNotes.user'), group: t('connect.nasNotes.group'), hide: t('connect.nasNotes.hide'), folders: t('connect.nasNotes.folders') }
@@ -38,17 +40,35 @@ export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      {installer?.href && kind !== shownAbove && (
+      {installer?.href && (
         <DownloadButton key={kind} installer={installer} code={downloadsWithCode ? (code ?? undefined) : undefined} onTaken={() => onTaken('program')} />
       )}
-      {code ? (
-        <Pasted kind={kind} text={textFor(offer.containerImage, installer, { code, workspace: window.location.origin }, notes)} code={installer?.href ? code : null} onCopied={() => onTaken('line')} />
-      ) : onRetry ? (
-        <LoadError title={t('connect.codeError')} onRetry={onRetry} />
-      ) : (
-        <Skeleton className="h-24 w-full" />
-      )}
+      <InsteadOfDownload folds={downloadsWithCode && Boolean(installer?.href)} open={downloadFailed}>
+        {code ? (
+          <Pasted kind={kind} text={textFor(offer.containerImage, installer, { code, workspace: window.location.origin }, notes)} code={installer?.href ? code : null} onCopied={() => onTaken('line')} />
+        ) : onRetry ? (
+          <LoadError title={t('connect.codeError')} onRetry={onRetry} />
+        ) : (
+          <Skeleton className="h-24 w-full" />
+        )}
+      </InsteadOfDownload>
     </div>
+  )
+}
+
+function InsteadOfDownload({ folds, open, children }: { folds: boolean; open: boolean; children: ReactNode }): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  if (!folds) return <>{children}</>
+  return (
+    <Collapsible defaultOpen={open} className="flex flex-col gap-4">
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground group -my-2 self-center" data-attr="file-server-by-line" data-testid="file-server-by-line">
+          {t('connect.byLine')}
+          <ChevronDown className="duration-quick transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-4">{children}</CollapsibleContent>
+    </Collapsible>
   )
 }
 

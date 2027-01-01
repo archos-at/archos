@@ -23,7 +23,7 @@ export interface ProjectAccess {
   readsBecauseClosed: boolean
 }
 
-async function projectPermissions(session: AuthorizedSession, projectId: string, strict: boolean): Promise<ReadonlySet<string>> {
+export async function projectPermissions(session: AuthorizedSession, projectId: string, strict: boolean): Promise<ReadonlySet<string>> {
   const resource = {
     organizationMembershipId: session.organizationMembershipId,
     organizationId: session.organizationId,

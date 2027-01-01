@@ -11,6 +11,7 @@ import type { InboxItemView } from '@/lib/inbox/types'
 import { isOpenRequest, outlastsDone } from '../lib/inbox-queue'
 import { formatReturn } from '../lib/inbox-return-time'
 import type { UseInboxListResult } from './use-inbox'
+import { ISSUE_CLIENT, issueOf, type InboxIssueClient } from './use-inbox-issue'
 import { markOf } from './use-inbox-mark'
 import type { InboxMarkClient } from './use-mark-answer'
 
@@ -24,11 +25,11 @@ export interface InboxMoves {
   leaving: ReadonlySet<string>
 }
 
-/** An annotation given to the reader is theirs to close, so finishing it closes the annotation too. */
+/** An annotation or open point given to the reader is theirs to close, so finishing the entry closes it too. */
 export const finishesAtSource = (item: InboxItemView): boolean =>
-  item.type === 'annotation.assigned_to_you' && isOpenRequest(item) && item.answerIn === 'row' && markOf(item) !== null
+  item.type === 'annotation.assigned_to_you' && isOpenRequest(item) && item.answerIn === 'row' && (markOf(item) !== null || issueOf(item) !== null)
 
-export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkClient): InboxMoves {
+export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkClient, issueClient: InboxIssueClient = ISSUE_CLIENT): InboxMoves {
   const t = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   const { archive, unarchive, unarchiveAll, archiveMany, snooze, unsnooze, refresh } = list
@@ -42,17 +43,21 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
   )
   const putAway = useUndoableArchive(
     useCallback((itemId: string) => orSay(archive(itemId)), [orSay, archive]),
-    { takeBack: useCallback((itemId: string) => orSay(unarchive(itemId)), [orSay, unarchive]) }
+    { delayMs: 0, takeBack: useCallback((itemId: string) => orSay(unarchive(itemId)), [orSay, unarchive]) }
   )
   const resolving = useRef(new Map<string, InboxItemView>())
   const [postponing, setPostponing] = useState<ReadonlySet<string>>(new Set())
 
-  const setMark = useCallback(
+  const setSource = useCallback(
     async (itemId: string, status: 'open' | 'resolved', expectedStatus: 'open' | 'resolved'): Promise<boolean> => {
       const target = resolving.current.get(itemId)
       const mark = target ? markOf(target) : null
-      if (!mark) return false
-      const written = await markClient.update(mark.documentId, mark.annotationId, { status, expectedStatus }).then(
+      const issue = target ? issueOf(target) : null
+      const write = mark
+        ? markClient.update(mark.documentId, mark.annotationId, { status, expectedStatus })
+        : issue && issueClient.update(issue.projectId, issue.issueId, { status, expectedStatus })
+      if (!write) return false
+      const written = await write.then(
         () => true,
         (cause: unknown) => (status === 'resolved' && cause instanceof AnnotationRequestError && cause.status === 409 ? 'closed-already' : false)
       )
@@ -61,14 +66,14 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
         return false
       }
       if (!written) toast.error(t('inbox.mark.failed'))
-      refresh()
+      void refresh()
       return written
     },
-    [archive, markClient, orSay, refresh, t]
+    [archive, issueClient, markClient, orSay, refresh, t]
   )
   const close = useUndoableArchive(
-    useCallback((itemId: string) => setMark(itemId, 'resolved', 'open'), [setMark]),
-    { takeBack: useCallback((itemId: string) => setMark(itemId, 'open', 'resolved'), [setMark]) }
+    useCallback((itemId: string) => setSource(itemId, 'resolved', 'open'), [setSource]),
+    { takeBack: useCallback((itemId: string) => setSource(itemId, 'open', 'resolved'), [setSource]) }
   )
 
   const finish = useCallback(
@@ -78,7 +83,7 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
       if (atSource) resolving.current.set(item.id, item)
       via.request(item.id)
       const staysOpen = !atSource && outlastsDone(item)
-      toast(t(atSource ? 'inbox.moved.closed' : 'inbox.moved.done'), {
+      toast(t(!atSource ? 'inbox.moved.done' : markOf(item) ? 'inbox.moved.closed' : 'inbox.moved.pointClosed'), {
         ...undoable(t('inbox.undo'), () => via.undo(item.id)),
         ...(staysOpen ? { description: t('inbox.moved.staysOpen') } : {}),
       })

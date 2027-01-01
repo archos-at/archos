@@ -1,5 +1,6 @@
 import { discriminatedOptions } from '@/lib/api/zod-union'
 import { answerCardSchema } from '@/shared/cards/schemas'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export const SYSTEM_CARD_TYPES = [
   'memory_proposal',
@@ -56,11 +57,5 @@ export function formatPreferredCardTypes(types: readonly string[]): string {
 }
 
 export function searchCardCatalog(query: string): readonly CardCatalogEntry[] {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return CARD_CATALOG
-  return CARD_CATALOG.filter(
-    (entry) =>
-      entry.type.toLowerCase().includes(needle) ||
-      entry.description.toLowerCase().includes(needle)
-  )
+  return CARD_CATALOG.filter((entry) => matchesEveryWord([entry.type, entry.description], query))
 }

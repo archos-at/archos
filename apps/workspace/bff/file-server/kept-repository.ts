@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import { and, asc, desc, eq, gt, inArray, isNotNull, lt, notExists } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, lt, ne, notExists } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { documentVersions } from '@/lib/db/schema/document-versions'
@@ -80,6 +80,16 @@ export async function originOf(organizationId: string, documentId: string): Prom
   return row ?? null
 }
 
+export async function documentsKept(organizationId: string, projectId: string, documentIds: readonly string[]): Promise<ReadonlySet<string>> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .selectDistinct({ documentId: fileServerKeptFiles.documentId })
+      .from(fileServerKeptFiles)
+      .where(and(eq(fileServerKeptFiles.organizationId, organizationId), eq(fileServerKeptFiles.projectId, projectId), inArray(fileServerKeptFiles.documentId, [...documentIds])))
+  )
+  return new Set(rows.map(({ documentId }) => documentId))
+}
+
 export async function lastKeptIn(organizationId: string, projectId: string, limit: number): Promise<FileServerKeptFile[]> {
   const latest = await withTenant({ organizationId }, () =>
     getDb()
@@ -89,6 +99,17 @@ export async function lastKeptIn(organizationId: string, projectId: string, limi
       .orderBy(fileServerKeptFiles.documentId, desc(fileServerKeptFiles.keptAt), desc(fileServerKeptFiles.id))
   )
   return latest.toSorted((one, other) => other.keptAt.getTime() - one.keptAt.getTime()).slice(0, limit)
+}
+
+export async function latestCopiesFrom(organizationId: string, serverId: string): Promise<FileServerKeptFile[]> {
+  const latest = await withTenant({ organizationId }, () =>
+    getDb()
+      .selectDistinctOn([fileServerKeptFiles.documentId])
+      .from(fileServerKeptFiles)
+      .where(and(eq(fileServerKeptFiles.organizationId, organizationId), eq(fileServerKeptFiles.serverId, serverId), ne(fileServerKeptFiles.keptBy, RECOGNISED)))
+      .orderBy(fileServerKeptFiles.documentId, desc(fileServerKeptFiles.keptAt), desc(fileServerKeptFiles.id))
+  )
+  return latest.toSorted((one, other) => other.keptAt.getTime() - one.keptAt.getTime())
 }
 
 export type FiledDocument = Pick<Document, 'id' | 'filename' | 'fileSize' | 'contentHash'>

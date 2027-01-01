@@ -83,49 +83,47 @@ export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, documen
       data-layout={single ? 'receipt' : 'choice'}
       className="w-full"
     >
+      {(isLoading ? documents.length > 1 : !error && !single && cells.length > 1) && (
+        <p className="text-muted-foreground mb-2 px-0.5 text-[11px] font-medium">
+          {title || t('documentAnswer.choose')}
+        </p>
+      )}
       {isLoading ? (
-        <FileGrid className="max-w-[220px]">
-          {Array.from({ length: Math.min(documents.length, 3) }).map((_, i) => (
+        <FileGrid className={documents.length === 1 ? 'max-w-[220px]' : undefined}>
+          {Array.from({ length: documents.length }).map((_, i) => (
             <FileCardSkeleton key={i} />
           ))}
         </FileGrid>
       ) : error ? (
         <ResolveErrorState onRetry={retry} />
       ) : (
-        <>
-          {!single && cells.length > 1 && (
-            <p className="text-muted-foreground mb-2 px-0.5 text-[11px] font-medium">
-              {title || t('documentAnswer.choose')}
-            </p>
+        <FileGrid className={single ? 'max-w-[220px]' : undefined}>
+          {cells.map(({ entry, file }) =>
+            file ? (
+              <FileCard
+                key={entry.key}
+                file={file}
+                isSelected={false}
+                locale={locale}
+                onSelect={() => peekFile(file, entry.docSource, projectId)}
+                source={entry.docSource}
+                sourceLabel={entry.docSource ? t(`documentAnswer.source.${entry.docSource}`) : undefined}
+                hideFooter
+                ariaLabel={t('documentAnswer.openAria', { label: documentTitle(file) })}
+              />
+            ) : (
+              <UnresolvedCard key={entry.key} entry={entry} projectId={projectId} />
+            ),
           )}
-          <FileGrid className={single ? 'max-w-[220px]' : undefined}>
-            {cells.map(({ entry, file }) =>
-              file ? (
-                <FileCard
-                  key={entry.key}
-                  file={file}
-                  isSelected={false}
-                  locale={locale}
-                  onSelect={() => peekFile(file, entry.docSource, projectId)}
-                  source={entry.docSource}
-                  sourceLabel={entry.docSource ? t(`documentAnswer.source.${entry.docSource}`) : undefined}
-                  hideFooter
-                  ariaLabel={t('documentAnswer.openAria', { label: documentTitle(file) })}
-                />
-              ) : (
-                <UnresolvedCard key={entry.key} entry={entry} projectId={projectId} />
-              ),
-            )}
-          </FileGrid>
-          {search && (
-            <Button asChild size="sm" variant="ghost" className="mt-2">
-              <Link href={withSearchOrigin(documentAnswerSearchHref(search, projectId ?? null), { pathname, search: query ? `?${query}` : '' })} data-testid="document-answer-open-search">
-                <Search className="size-3.5" aria-hidden="true" />
-                {t('documentAnswer.openInSearch')}
-              </Link>
-            </Button>
-          )}
-        </>
+        </FileGrid>
+      )}
+      {search && !error && (
+        <Button asChild size="sm" variant="ghost" className="mt-2">
+          <Link href={withSearchOrigin(documentAnswerSearchHref(search, projectId ?? null), { pathname, search: query ? `?${query}` : '' })} data-testid="document-answer-open-search">
+            <Search className="size-3.5" aria-hidden="true" />
+            {t('documentAnswer.openInSearch')}
+          </Link>
+        </Button>
       )}
     </section>
   )

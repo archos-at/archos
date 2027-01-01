@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto'
 import { ApiError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordServerFileAccess } from '@/lib/download-log/service'
-import { ask } from './ask'
 import { badQuestion, folderGone, shareAway, unknownPlace } from './errors'
+import { askIn, followingFolders } from './follow-folder'
 import { withInProject } from './in-project'
 import { mergedRows, type Part } from './merged-rows'
 import { mountPath, placeOf, type MountPlace } from './mount'
 import { browsingOf, pathsAsked, requireFewPaths, toolArguments } from './question'
-import { asLogged, linkedFolderOf, requireMounted, requireReachable, type Mounted } from './reach'
+import { asLogged, linkedFolderOf, requireReachable, type Mounted } from './reach'
 import { FILE_SERVER_LIMITS, SERVER_MOUNT, type ToolResult } from './wire'
 
 type Searching = 'list' | 'glob' | 'grep'
@@ -47,12 +47,13 @@ const rowsOnMount = <One extends { path: string }>(mounted: Mounted, rows: reado
 const someOnMount = (mounted: Mounted, some: { count: number; paths: string[] } | undefined) => some && { ...some, paths: onMount(mounted, some.paths) }
 
 function writtenOnMount(mounted: Mounted, how: Searching, result: ToolResult<Searching>): Row {
-  const { unopened, without_text, not_read_yet, entries, files, ...rest } = result as Partial<ToolResult<'list'>> & Partial<ToolResult<'grep'>>
+  const { unopened, without_text, partly_read, not_read_yet, entries, files, id: _, ...rest } = result as Partial<ToolResult<'list'>> & Partial<ToolResult<'grep'>>
   return {
-    ...(how === 'list' ? { entries: rowsOnMount(mounted, entries ?? []) } : { files: rowsOnMount(mounted, files ?? []) }),
+    ...(how === 'list' ? { entries: rowsOnMount(mounted, (entries ?? []).map(({ id: _id, ...entry }) => entry)) } : { files: rowsOnMount(mounted, files ?? []) }),
     ...rest,
     ...(unopened ? { unopened: onMount(mounted, unopened) } : {}),
     ...(without_text ? { without_text: someOnMount(mounted, without_text) } : {}),
+    ...(partly_read ? { partly_read: someOnMount(mounted, partly_read) } : {}),
     ...(not_read_yet ? { not_read_yet: someOnMount(mounted, not_read_yet) } : {}),
   }
 }
@@ -61,7 +62,7 @@ async function searchIn(session: AuthorizedSession, how: Searching, place: Mount
   const { mounted, below } = place
   requireReachable(mounted)
   try {
-    const { result } = await ask(session, mounted.server, { tool: how, arguments: { ...asked, folder: mounted.folder, ...(below ? { path: below } : {}) }, timeoutMs: longestFor(how, patience), questionId }, patience.signal)
+    const { result } = await askIn(session, mounted, { tool: how, arguments: { ...asked, ...(below ? { path: below } : {}) }, timeoutMs: longestFor(how, patience), questionId }, patience.signal)
     return writtenOnMount(mounted, how, result)
   } catch (error) {
     throw aboutTheFolder(error, place)
@@ -111,7 +112,7 @@ const unreadBecause = (path: string, problem: string, reason: string): Row => ({
 async function readTogether(session: AuthorizedSession, files: readonly FileAsked[], asked: Asked, questionId: string, patience: Patience): Promise<(Row | null)[]> {
   const { mounted } = files[0].place
   requireReachable(mounted)
-  const { result } = await ask(session, mounted.server, { tool: 'read', arguments: { ...asked, folder: mounted.folder, paths: files.map(({ place }) => place.below) }, timeoutMs: longestFor('read', patience), questionId }, patience.signal)
+  const { result } = await askIn(session, mounted, { tool: 'read', arguments: { ...asked, paths: files.map(({ place }) => place.below) }, timeoutMs: longestFor('read', patience), questionId }, patience.signal)
   return result.files.map((file) => onMountOnly(mounted, file))
 }
 
@@ -154,23 +155,26 @@ const quotedIn = (rows: readonly Row[], mounted: readonly Mounted[]) =>
     return place === null || place === 'root' ? [] : [asLogged(place)]
   })
 
+export type ReadBy = 'agent' | 'person' | 'page'
+
 /** One question about a project’s folders on the office’s server. Answers records with `/server/…` paths; a server given less time answers with what it has by then. */
-export async function browseServer(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal, withinMs?: number): Promise<Row> {
+export async function browseServer(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal, withinMs?: number, by: ReadBy = 'agent'): Promise<Row> {
   const patience = { signal, withinMs }
-  const mounted = await requireMounted(session, projectId)
   const how = browsingOf(question.how)
   const asked = toolArguments(how, question)
   const paths = pathsAsked(question)
-  if (how === 'read') {
-    const answer = await readFiles(session, mounted, paths, asked, patience)
-    await recordServerFileAccess(session, quotedIn(answer.files, mounted), 'text')
-    return { files: await withInProject(session, projectId, mounted, answer.files) }
-  }
-  if (paths.length > 1) throw badQuestion(`\`${how}\` takes one \`path\`; \`paths\` belongs to \`read\`.`)
-  const answer = await search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, patience)
+  if (how !== 'read' && paths.length > 1) throw badQuestion(`\`${how}\` takes one \`path\`; \`paths\` belongs to \`read\`.`)
+  const { mounted, result: answer } = await followingFolders(
+    session,
+    projectId,
+    (mounted): Promise<Row> => (how === 'read' ? readFiles(session, mounted, paths, asked, patience) : search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, patience))
+  )
   const listed = how === 'list' ? 'entries' : 'files'
   if (!Array.isArray(answer[listed])) return answer
   const rows = answer[listed] as Row[]
-  await recordServerFileAccess(session, quotedIn(rows, mounted), 'text')
+  const quoted = quotedIn(rows, mounted)
+  if (by === 'person') await recordServerFileAccess(session, quoted, 'pdf')
+  else if (by === 'page') await recordServerFileAccess(session, quoted, 'beginning')
+  else await recordServerFileAccess(session, quoted, 'text')
   return { ...answer, [listed]: await withInProject(session, projectId, mounted, rows) }
 }

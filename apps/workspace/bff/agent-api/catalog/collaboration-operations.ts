@@ -1,6 +1,7 @@
 import { mergeOperations } from '../variants'
 import { collaborationOperations } from './collaboration'
 import { conversationsOperations } from './conversations'
+import { fileServerOperations } from './file-servers'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
@@ -19,6 +20,7 @@ const ROUTES = [
   ...projectDecisionOperations,
   ...organizationOperations,
   ...organizationInvitationOperations,
+  ...fileServerOperations,
   ...foldersOperations,
   ...projectIssueOperations,
   ...reviewOperations,
@@ -81,6 +83,9 @@ export const assignmentChange = mergeOperations({
     `Who is responsible for a resource: ${RESOURCE}. \`act\`: \`add\` assigns \`userId\` (from ` +
     'people-list `of: assignee-candidates`), which needs the collaborator role and gives no access; `remove` releases ' +
     '`userId` (from `of: assignees`). Both answer the assignees. `remind` asks again for what the person asked of others (`id` from inbox-get `view: waiting-on`).',
+  valueText: {
+    'ask-server-folder': '`ask-server-folder` asks the administrators to link the project’s folder on the office’s server (`projectId`).',
+  },
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['assignment-change']),
 })

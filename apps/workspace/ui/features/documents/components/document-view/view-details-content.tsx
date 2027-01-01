@@ -51,8 +51,10 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
     <ServerOriginSection
       {...serverOrigin}
       projectId={projectId}
+      documentId={file.id}
       documentName={file.filename}
       mayTake={canManage === true}
+      planDate={file.revisionFacts?.revisionDate ?? null}
       mayHaveSuccessor={state.holdsDrawing || namedAsDrawing(file)}
       className={outdated ? 'mb-5' : 'mt-5'}
     />
@@ -135,7 +137,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                       <AssignmentFaces assignees={file.assignees} />
                       <ItemContent>
                         <ItemTitle className="text-name">
-                          {responsibleNames || t('assignment.unassigned')}
+                          <span className="block truncate">{responsibleNames || t('assignment.unassigned')}</span>
                         </ItemTitle>
                         <ItemDescription className="text-meta">{t('assignment.responsible')}</ItemDescription>
                       </ItemContent>
@@ -279,9 +281,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                         disabled={actions.isReingesting}
                       >
                         <RotateCcw className="size-4" aria-hidden />
-                        {actions.isReingesting
-                          ? t('preview.retryingIngestion')
-                          : t('preview.retryIngestion')}
+                        {actions.isReingesting ? t('preview.retryingIngestion') : t('preview.retryIngestion')}
                       </Button>
                     )
                   )}

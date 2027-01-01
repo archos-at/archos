@@ -52,34 +52,40 @@ export function openFiledInPlace(event: MouseEvent<HTMLAnchorElement>, target: F
 export const DraftConflictNotice: FC<{ filing: DraftFiling }> = ({ filing }) => {
   const t = useTranslations(chatCopy)
   const { conflict, projectId, isFiling, personal } = filing
-  if (!conflict || filing.shownFiled) return null
-  const conflictHref = projectId
-    ? documentFilesHref(projectId, conflict.documentId)
-    : `${PERSONAL_SHELF_PATH}?doc=${encodeURIComponent(conflict.documentId)}`
+  const shown = filing.shownFiled ? null : conflict
+  const conflictHref = !shown
+    ? ''
+    : projectId
+      ? documentFilesHref(projectId, shown.documentId)
+      : `${PERSONAL_SHELF_PATH}?doc=${encodeURIComponent(shown.documentId)}`
   return (
-    <div className="flex flex-col gap-1" data-testid="document-draft-conflict">
-      <p className="card-caption text-muted-foreground">
-        {personal ? t('cards.documentDraft.personal.fileConflict') : t('cards.documentDraft.fileConflict')}
-      </p>
-      <p className="card-caption flex flex-wrap items-center gap-x-3 text-muted-foreground">
-        <a href={conflictHref} className={DRAFT_ACTION} data-testid="document-draft-conflict-open">
-          {conflict.displayName}
-        </a>
-        <button
-          type="button"
-          className={DRAFT_ACTION}
-          aria-disabled={isFiling || undefined}
-          aria-busy={isFiling || undefined}
-          onClick={() => void filing.file(true)}
-        >
-          <StackedLabel
-            busy={isFiling}
-            idle={personal ? t('cards.documentDraft.personal.fileAnyway') : t('cards.documentDraft.fileAnyway')}
-            working={t('cards.documentDraft.filing')}
-          />
-        </button>
-      </p>
-    </div>
+    <Arrival>
+      {shown && (
+        <div className="flex flex-col gap-1" data-testid="document-draft-conflict">
+          <p className="card-caption text-muted-foreground">
+            {personal ? t('cards.documentDraft.personal.fileConflict') : t('cards.documentDraft.fileConflict')}
+          </p>
+          <p className="card-caption flex flex-wrap items-center gap-x-3 text-muted-foreground">
+            <a href={conflictHref} className={DRAFT_ACTION} data-testid="document-draft-conflict-open">
+              {shown.displayName}
+            </a>
+            <button
+              type="button"
+              className={DRAFT_ACTION}
+              aria-disabled={isFiling || undefined}
+              aria-busy={isFiling || undefined}
+              onClick={() => void filing.file(true)}
+            >
+              <StackedLabel
+                busy={isFiling}
+                idle={personal ? t('cards.documentDraft.personal.fileAnyway') : t('cards.documentDraft.fileAnyway')}
+                working={t('cards.documentDraft.filing')}
+              />
+            </button>
+          </p>
+        </div>
+      )}
+    </Arrival>
   )
 }
 
@@ -160,8 +166,8 @@ export const ProjectChangeNotice: FC<{ filing: DraftFiling; name: string; onFile
 }) => {
   const t = useTranslations(chatCopy)
   const { projectChange, isFiling } = filing
-  if (!projectChange) return null
   return (
+    projectChange && (
     <div className="flex flex-col gap-1" role="alert" data-testid="draft-project-change">
       <p className="card-caption text-foreground">
         {projectChange.versionNumber === null
@@ -190,6 +196,7 @@ export const ProjectChangeNotice: FC<{ filing: DraftFiling; name: string; onFile
         </button>
       </p>
     </div>
+  )
   )
 }
 

@@ -1,9 +1,10 @@
 'use client'
 
-import { memo, useCallback, type ReactNode } from 'react'
+import { memo, useCallback, useMemo, type ReactNode } from 'react'
 import type { FileItem } from '../file-types'
 import { FileCard, type FileCardProps } from './file-card'
 import { AssignmentFaces } from './assignment-faces'
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 import { documentKey, type SelectionKey } from '../lib/selection-key'
 
 export type FileCardRenderer = (
@@ -48,12 +49,14 @@ export const FileTile = memo(function FileTile({
     () => (selecting ? onToggle(documentKey(file.id)) : onSelectFile(file.id)),
     [selecting, onToggle, onSelectFile, file.id]
   )
+  const onAuxClick = useMemo(() => opensInNewTabOnMiddleClick({ folderId: file.folderId, documentId: file.id }), [file.folderId, file.id])
   const onWhere = useCallback(() => onShowInFolder?.(file), [onShowInFolder, file])
   const card = (
     <FileCard
       file={file}
       isSelected={isSelected}
       onSelect={onSelect}
+      onAuxClick={onAuxClick}
       locale={locale}
       match={match}
       footerLead={showAssignment && file.assignees?.length ? <AssignmentFaces assignees={file.assignees} /> : undefined}

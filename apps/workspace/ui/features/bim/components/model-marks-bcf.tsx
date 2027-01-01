@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type JSX } from 'react'
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowLeftRight, Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -105,7 +105,7 @@ export function ModelMarksBcf({ marks }: { marks: ModelMarks }): JSX.Element | n
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
               {going[scope] === 0 && (
-                <p className="text-muted-foreground px-2 py-1 text-xs" data-testid="marks-bcf-scope-empty">
+                <p className="text-muted-foreground px-2.5 py-1 text-xs" data-testid="marks-bcf-scope-empty">
                   {t('marks.bcf.scopeEmpty')}
                 </p>
               )}
@@ -115,6 +115,7 @@ export function ModelMarksBcf({ marks }: { marks: ModelMarks }): JSX.Element | n
                 data-testid="marks-bcf-export-2.1"
                 data-attr="model-marks-bcf-export"
               >
+                <Download aria-hidden />
                 {t('marks.bcf.download21')}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -123,6 +124,7 @@ export function ModelMarksBcf({ marks }: { marks: ModelMarks }): JSX.Element | n
                 data-testid="marks-bcf-export-3.0"
                 data-attr="model-marks-bcf-export"
               >
+                <Download aria-hidden />
                 {t('marks.bcf.download30')}
               </DropdownMenuItem>
             </>
@@ -134,6 +136,7 @@ export function ModelMarksBcf({ marks }: { marks: ModelMarks }): JSX.Element | n
               data-testid="marks-bcf-import"
               data-attr="model-marks-bcf-import"
             >
+              <Upload aria-hidden />
               {t('marks.bcf.import')}
             </DropdownMenuItem>
           )}

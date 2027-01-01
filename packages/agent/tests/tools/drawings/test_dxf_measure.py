@@ -152,8 +152,10 @@ async def test_a_drawing_that_cannot_be_parsed_leaves_no_lock_behind(
 
     monkeypatch.setattr(source, "read_dxf", broken)
 
-    assert "could not be read as DXF" in await _run(operation="overview")
+    with collecting_facts() as facts:
+        assert "could not be read as DXF" in await _run(operation="overview")
     assert source._PARSING == {}
+    assert facts.file_access == [(FILE, "unread")]
 
 
 async def test_a_resolved_document_is_located_by_its_id_beside_its_name(

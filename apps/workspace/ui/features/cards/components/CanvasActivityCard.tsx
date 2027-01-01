@@ -104,6 +104,8 @@ export function CanvasActivityCard({
         ? 'dismissed'
         : 'accepted'
 
+  const marksRead = proposedItems.every((item) => live.lookup(item.annotation_id) !== undefined)
+
   const firstId = items.map(annotationIdOf).find((id) => id !== null) ?? null
 
   const mayAct = !decisionsMustPersist || Boolean(messageId)
@@ -149,7 +151,7 @@ export function CanvasActivityCard({
   }
 
   return (
-    <ProposalShell tone={tone}>
+    <ProposalShell tone={tone} reading={!marksRead}>
       <div ref={cardRef} className="flex flex-col gap-3" data-testid="canvas-activity-card">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <AgentGlyph size="xs" />
@@ -182,7 +184,8 @@ export function CanvasActivityCard({
           )}
         </div>
 
-        {showBatch && (
+        {marksRead && (
+          showBatch && (
           <div className="flex flex-wrap items-center gap-2" data-testid="canvas-activity-batch">
             <Button
               type="button"
@@ -214,6 +217,7 @@ export function CanvasActivityCard({
               />
             </Button>
           </div>
+        )
         )}
         <Arrival>
           {batchError && (

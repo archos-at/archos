@@ -43,6 +43,7 @@ export function QuestionShell({
   handIn,
   footer,
   after,
+  arrives,
 }: {
   testId: string
   position: QuestionPosition
@@ -54,6 +55,7 @@ export function QuestionShell({
   handIn?: ReactNode
   footer: RoundFooter
   after?: ReactNode
+  arrives?: string
 }): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
   const mobile = useIsMobileOnceKnown()
@@ -92,36 +94,38 @@ export function QuestionShell({
       data-testid={testId}
       className="md:bg-card md:border-border w-full min-w-0 md:max-w-[640px] md:self-start md:rounded-[12px] md:border md:px-9 md:py-8"
     >
-      <p className="text-muted-foreground text-[13px] tabular-nums">
-        <span className="hidden md:inline">
-          {t('card.position', { index: position.index, total: position.total })} · {position.why}
-        </span>
-        <span className="block first-letter:uppercase md:hidden">{position.why}</span>
-      </p>
-      <h2
-        id={`${testId}-title`}
-        className="mt-2 text-[22px] leading-[1.3] font-medium break-words hyphens-auto md:mt-2.5"
-      >
-        {title}
-      </h2>
-      {description && (
-        <p className="text-muted-foreground mt-3 text-[15px] leading-normal hyphens-auto md:mt-2.5 md:text-sm">
-          {description}
+      <div className={arrives}>
+        <p className="text-muted-foreground text-[13px] tabular-nums">
+          <span className="hidden md:inline">
+            {t('card.position', { index: position.index, total: position.total })} · {position.why}
+          </span>
+          <span className="block first-letter:uppercase md:hidden">{position.why}</span>
         </p>
-      )}
-      {meta && <p className="text-muted-foreground mt-1.5 text-xs">{meta}</p>}
+        <h2
+          id={`${testId}-title`}
+          className="mt-2 text-[22px] leading-[1.3] font-medium break-words hyphens-auto md:mt-2.5"
+        >
+          {title}
+        </h2>
+        {description && (
+          <p className="text-muted-foreground mt-3 text-[15px] leading-normal hyphens-auto md:mt-2.5 md:text-sm">
+            {description}
+          </p>
+        )}
+        {meta && <p className="text-muted-foreground mt-1.5 text-xs">{meta}</p>}
 
-      <div className="mt-6">{children}</div>
+        <div className="mt-6">{children}</div>
 
-      <DesktopLayoutOnly>
-        <div className="mt-7 flex items-center gap-2.5" data-testid="question-actions">
-          {submit}
-          {skip('text-muted-foreground h-[42px] px-3.5 font-normal')}
-        </div>
-      </DesktopLayoutOnly>
+        <DesktopLayoutOnly>
+          <div className="mt-7 flex items-center gap-2.5" data-testid="question-actions">
+            {submit}
+            {skip('text-muted-foreground h-[42px] px-3.5 font-normal')}
+          </div>
+        </DesktopLayoutOnly>
 
-      {handIn && <div className="mt-6 md:mt-7">{handIn}</div>}
-      {after && <div className="mt-6 flex flex-col items-start gap-1 md:hidden">{after}</div>}
+        {handIn && <div className="mt-6 md:mt-7">{handIn}</div>}
+        {after && <div className="mt-6 flex flex-col items-start gap-1 md:hidden">{after}</div>}
+      </div>
 
       {mobile === true && <StepFooter primary={submit} aside={skip(ASIDE_ACTION_CLASS)} progress={footer.progress} />}
       {mobile === false && <StepFooter primary={footer.desk} progress={footer.progress} />}

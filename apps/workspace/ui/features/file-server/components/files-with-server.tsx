@@ -8,8 +8,10 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { useLinkedFolders } from '../hooks/use-linked-folders'
 import { useNewerOnServer } from '../hooks/use-newer-on-server'
 import type { ServerPlace } from '../lib/place'
+import { CopyRuns } from './copy-runs'
 import { FoundOnServer } from './found-on-server'
 import { LinkedFolders } from './linked-folders'
+import { OlderCopies } from './older-copies'
 
 export interface FilesWithServerProps extends Omit<ComponentProps<typeof ProjectFileWorkspace>, 'officeServer' | 'beside'> {
   place: ServerPlace
@@ -22,10 +24,16 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
   const now = useLinkedFolders(projectId, place)
   const newer = useNewerOnServer(projectId, now.folders)
   return (
-    <NewerOnServerProvider newer={newer}>
+    <NewerOnServerProvider newer={newer} linked={now.folders.length > 0}>
     <ProjectFileWorkspace
       {...workspace}
-      officeServer={<LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />}
+      officeServer={
+        <>
+          {place.mayKeep && <CopyRuns projectId={projectId} onFiles />}
+          {place.mayKeep && newer.size > 0 && <OlderCopies projectId={projectId} newer={[...newer.values()]} />}
+          <LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />
+        </>
+      }
       beside={
         now.folders.length > 0
           ? {

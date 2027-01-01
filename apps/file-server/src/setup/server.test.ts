@@ -146,7 +146,7 @@ describe('from the window to the office', () => {
     const first = (await get()).page
     expect(first).toMatch(new RegExp(`Berger Architekten</p><h1>Wo darf ${PRODUCT_NAME} nachsehen\\?`))
     expect(ticks(first, 'folder')).toEqual([`[x] ${projects}`, `[ ] ${archive}`, `[ ] ${accounts}`])
-    expect(ticks(first, 'saves')).toEqual([`[ ] ${projects}`, `[ ] ${archive}`, `[ ] ${accounts}`])
+    expect(first, 'saving is settled later, on the page of the connected server').not.toContain('name="saves"')
     expect(first).toContain('3 Ordner, zuletzt ')
     expect(step(await post('folders', { do: 'next', folder: projects! }))).toBe('hidden')
 
@@ -191,7 +191,7 @@ describe('from the window to the office', () => {
 
   test('without shares it asks where the projects are, and a folder found there is chosen', async () => {
     const { root, get, post } = await opened()
-    expect((await get()).page).toMatch(new RegExp(`Wo liegen die Projekte Ihres Büros\\?</h1><p class="lead">${PRODUCT_NAME} sieht nur in Ordner, die Sie auswählen\\.`))
+    expect((await get()).page).toMatch(new RegExp(`Wo liegen die Projekte Ihres Büros\\?</h1><p class="lead">${PRODUCT_NAME} sieht nur, was Sie auswählen\\.`))
     expect((await get(`browse?folder=${encodeURIComponent(root)}`)).page).toMatch(/Archiv[\s\S]*Projekte/)
     expect(step(await post('browse', { path: `"${join(root, 'Archiv')}"` }))).toBe('folders')
     expect(ticks((await get()).page, 'folder')).toEqual([`[x] ${join(root, 'Archiv')}`])
@@ -210,9 +210,9 @@ describe('from the window to the office', () => {
     const { page } = await post('folders', { do: 'next', folder: [all!, one!], saves: one! })
     expect(page).toContain('liegen ineinander')
     expect(ticks(page, 'folder')).toEqual([`[x] ${all}`, `[x] ${one}`, `[ ] ${archive}`])
-    expect(ticks(page, 'saves')).toEqual([`[ ] ${all}`, `[x] ${one}`, `[ ] ${archive}`])
+    expect(page.match(/name="saves" value="[^"]+"/g)).toEqual([`name="saves" value="${one}"`])
     expect(step(await post('folders', { do: 'browse', folder: archive!, saves: archive! }))).toBe('browse')
-    expect(ticks((await get()).page, 'saves')).toEqual([`[ ] ${all}`, `[ ] ${one}`, `[x] ${archive}`])
+    expect((await get()).page.match(/name="saves" value="[^"]+"/g)).toEqual([`name="saves" value="${archive}"`])
     expect((await post('browse', { path: join(root, 'Projekt') })).page).toContain('gibt es auf diesem Server nicht')
   })
 
@@ -414,7 +414,7 @@ describe('what stays unseen', () => {
     expect(step(await post('hidden', { do: 'add', seen: 'yes', hide: '99_Intern', name: ' Modelle ' }))).toBe('hidden')
     const { page } = await get('hidden')
     expect(ticks(page)).toEqual(['[x] 99_Intern', '[x] Modelle', '[ ] Pläne &amp; Skizzen'])
-    expect(page).toMatch(/Modelle&ensp;<span class="muted small">nicht gefunden/)
+    expect(page).toMatch(/Modelle&ensp;<span class="muted small">noch keiner da/)
 
     let whenItAsked: string[] | undefined
     workspace.intercept = () => {
@@ -480,6 +480,74 @@ test('afterwards the same page shows how it is doing, changes folders and discon
   expect((await get('remove')).page).toContain('Programm entfernen?')
   expect(first.workspace.left).toBe(true)
   expect(readConfig(first.dataFolder).connection).toBeNull()
+})
+
+describe('how it is doing, on the page of a connected server', () => {
+  async function connectedBefore(over: object) {
+    const { dataFolder, root } = await opened()
+    writeConfig(dataFolder, { ...readConfig(dataFolder), folders: [{ name: 'Projekte', path: join(root, 'Projekte'), saves: false }], connection: { workspace: 'https://office.example', organizationName: 'Berger Architekten', token: 'x'.repeat(43), connectedAt: status.since } })
+    writeFileSync(join(dataFolder, 'status.json'), JSON.stringify({ ...status, at: new Date().toISOString(), ...over }))
+    return { ...(await opened({ dataFolder })), dataFolder }
+  }
+
+  test('what keeps it away is named with what to do, not only that it is away', async () => {
+    const { get } = await connectedBefore({ state: 'away', problem: { kind: 'proxy', details: {} } })
+    const { page } = await get('doing')
+    expect(page).toContain('Der Proxy Ihres Büros lässt die Verbindung nicht zu.')
+    expect(page).toContain('versucht es von selbst weiter')
+    expect(page).not.toContain('Zugang zum Internet')
+  })
+
+  test('a cause only a later version knows falls back to the usual words', async () => {
+    const { get } = await connectedBefore({ state: 'away', problem: { kind: 'sunspots', details: {} } })
+    expect((await get('doing')).page).toContain('Hat der Server Zugang zum Internet?')
+  })
+
+  test('settings nobody can read are not called a program that stands still', async () => {
+    const { get } = await connectedBefore({ state: 'config', problem: { kind: 'config_broken', details: { path: '/data/config.json' } } })
+    expect((await get('doing')).page).toContain('Die Einstellungen des Programms sind nicht lesbar.')
+  })
+
+  test('it shows how far the reading is, and either that there is nothing to do or which folder it cannot open', async () => {
+    const reading = { files: 100, read: 40, withoutText: 0, waiting: 60 }
+    const shown = async (problem: 'unreachable' | null): Promise<string> => (await (await connectedBefore({ folders: [{ name: 'Archiv', saves: false, problem }], reading })).get('doing')).page
+    const [open, closed] = [await shown(null), await shown('unreachable')]
+    for (const page of [open, closed]) expect(page).toContain('40 von 100 Dateien gelesen')
+    expect(open).toContain('Hier ist nichts zu tun.')
+    expect(open).not.toContain('nicht öffnen')
+    expect(closed).toContain('kann „Archiv“ nicht öffnen')
+    expect(closed).not.toContain('nichts zu tun')
+  })
+
+  test('a running program that is shut out of a network folder is given another account', async () => {
+    const { dataFolder } = await connectedBefore({ folders: [{ name: 'Projekte', saves: false, problem: 'unreachable' }] })
+    const folders = [{ name: 'Projekte', path: '\\\\NAS\\Projekte\\', saves: false }]
+    expect((await (await opened({ platform: 'win32', dataFolder })).get('doing')).page).not.toContain('href="/account"')
+    writeConfig(dataFolder, { ...readConfig(dataFolder), folders })
+    const { keeper, get, post } = await opened({ platform: 'win32', dataFolder })
+    expect((await get('doing')).page).toContain('href="/account"')
+    expect((await get('account')).page).toContain('href="/"')
+    expect(await post('account', { do: 'next', name: 'BUERO\\dateien', password: 'x' })).toMatchObject({ status: 303, location: '/' })
+    expect(keeper.install).toHaveBeenCalledExactlyOnceWith({ name: 'BUERO\\dateien', password: 'x' })
+  })
+
+  test('what left the server stands apart from what was only looked up, newest first, and a name cannot pose as a line', async () => {
+    const { dataFolder, get } = await connectedBefore({})
+    expect((await get('looked')).page).toContain('Noch keine Datei und kein Text.')
+    const looks = [
+      { at: '2026-12-28T18:00:00Z', did: 'read', place: 'Projekte', files: ['alt.pdf'] },
+      { at: '2026-12-28T18:01:00Z', did: 'sent', place: 'Projekte/<b>neu.dwg', bytes: 9 },
+      { at: '2026-12-28T18:02:00Z', did: 'searched', place: 'Projekte', wording: 'T30', found: 0 },
+      { at: '2026-12-28T18:03:00Z', did: 'listed', place: 'Projekte/a\nb' },
+    ]
+    mkdirSync(join(dataFolder, 'log'), { recursive: true })
+    writeFileSync(join(dataFolder, 'log', 'looked-at.log'), looks.map((look) => `${JSON.stringify(look)}\n`).join(''))
+    const { page } = await get('looked')
+    const at = (words: string): number => page.indexOf(words)
+    const order = ['&lt;b&gt;neu.dwg', 'Projekte/alt.pdf', 'Nachgesehen oder neu abgelegt', 'Projekte/a&lt;U+000A&gt;b', '„T30“'].map(at)
+    expect(order).toEqual(order.toSorted((one, other) => one - other))
+    expect(order[0]).toBeGreaterThan(0)
+  })
 })
 
 describe('a later program opened on a connected server', () => {

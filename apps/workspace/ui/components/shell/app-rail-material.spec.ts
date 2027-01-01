@@ -14,7 +14,7 @@ const shell = vi.hoisted(() => ({ pathname: '/app/projects/p1/chat', phone: fals
 
 vi.mock('next/navigation', () => ({
   usePathname: () => shell.pathname,
-  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }))
 
 vi.mock('next/link', () => ({

@@ -1,8 +1,9 @@
 'use client'
 
 import type { JSX } from 'react'
-import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { useUpdateThatKeepsServerPage } from '@/hooks/use-hydrated'
 import { cn } from '@/lib/utils'
 
 const TabActionsContext = createContext<((node: ReactNode, newFolder?: () => void) => void) | null>(null)
@@ -93,15 +94,16 @@ export function SectionToolRow({ className, children }: { className?: string; ch
 function useToolTier(): { ref: (element: HTMLDivElement | null) => void; value: SectionToolTier } {
   const [value, setValue] = useState<SectionToolTier>('wide')
   const observer = useRef<ResizeObserver | null>(null)
+  const update = useUpdateThatKeepsServerPage()
   const ref = useCallback((element: HTMLDivElement | null) => {
     observer.current?.disconnect()
     observer.current = null
     if (!element) return
-    const read = (): void => setValue(tierFor(element.getBoundingClientRect().width))
+    const read = (): void => update(() => setValue(tierFor(element.getBoundingClientRect().width)))
     read()
     if (typeof ResizeObserver === 'undefined') return
     observer.current = new ResizeObserver(read)
     observer.current.observe(element)
-  }, [])
-  return { ref, value }
+  }, [update])
+  return useMemo(() => ({ ref, value }), [ref, value])
 }

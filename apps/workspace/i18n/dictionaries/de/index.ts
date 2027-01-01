@@ -23,6 +23,7 @@ import { jobs } from './jobs'
 import { tasks } from './tasks'
 import { runs } from './runs'
 import { members } from './members'
+import { membersWidget } from './members-widget'
 import { onboarding } from './onboarding'
 import { organization } from './organization'
 import { platform } from './platform'
@@ -101,6 +102,7 @@ export const de: Dictionary = {
   tasks,
   runs,
   members,
+  membersWidget,
   onboarding,
   organization,
   platform,

@@ -8,7 +8,7 @@ export const memoryTopics = {
   mergeHint: 'If that topic exists, the two are merged.',
   officeKeepsTopic: "The office's notes keep their topic.",
   removeTopic: 'Remove topic and all its notes',
-  removeTopicConfirm: '{count, plural, one {# note in "{name}" is} other {# notes in "{name}" are}} removed for good.',
+  removeTopicConfirm: '{count, plural, one {# note in “{name}” is} other {# notes in “{name}” are}} removed for good.',
   ungroup: 'Ungroup',
   topicTooLong: 'At most 40 characters.',
   filterLabel: 'Topic',

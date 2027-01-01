@@ -144,7 +144,7 @@ export const profile = {
       documents: 'Read, upload, file and share documents',
       shares: 'Submit revisions for approval and approve them',
       annotations: 'Read and write annotations',
-      tasks: 'Create and update tasks',
+      tasks: 'Create and update automations',
       inbox: 'Read and work through your inbox',
     },
     stays: {

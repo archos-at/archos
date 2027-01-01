@@ -4,7 +4,7 @@ import type { KeptFile } from '@/lib/file-server/wire'
 import { serverHref } from '@/shared/navigation/server-href'
 import { ago, linkedFolder, listing, PLANS, serverFixture } from '../fixtures'
 import { placeOfAddress, placesAbove, wayTo } from './address'
-import { standingOf, toldOf, type Keeping } from './keeping'
+import { keptInTurn, standingOf, toldOf, whereaboutsOf, type Keeping } from './keeping'
 import { knownServers, newlyConnected } from './new-server'
 import { namedLike } from './named-like'
 import { isAway, linkOf, troubleOf } from './place'
@@ -84,7 +84,7 @@ describe('where a file stands in the project', () => {
   const before = { path: '/server/L/S-101.pdf', kind: 'file' as const, size: 10, modified: '2026-12-01T08:00:00Z' }
   const after = { ...before, size: 12, modified: '2026-12-20T08:00:00Z', in_project: { document_id: 'd1', newer: true } }
   const filed: KeptFile = { path: before.path, name: 'S-101.pdf', status: 'kept', documentId: 'd1' }
-  const keeping = (file?: KeptFile): Keeping => ({ running: new Set(), results: new Map(file ? [[file.path, { file, size: before.size, modified: before.modified }]] : []), keep: () => Promise.resolve() })
+  const keeping = (file?: KeptFile): Keeping => ({ running: new Set(), results: new Map(file ? [[file.path, { file, size: before.size, modified: before.modified }]] : []), keep: () => Promise.resolve(true), keepFolder: () => Promise.resolve(), chooseFor: () => undefined })
 
   it('is what this page filed, until the server has another state of the file', () => {
     expect(standingOf(before, keeping(filed))).toMatchObject({ inProject: { document_id: 'd1', newer: false }, keep: null })
@@ -92,12 +92,21 @@ describe('where a file stands in the project', () => {
   })
 
   it('is what the server says for who may not file anything', () => {
-    expect(standingOf(after, null)).toEqual({ inProject: after.in_project, running: false, failed: false, keep: null })
+    expect(standingOf(after, null)).toEqual({ inProject: after.in_project, running: false, problem: null, keep: null, keepElsewhere: null })
   })
 
   it('is a failure only of the state that failed', () => {
-    const failed = keeping({ ...filed, status: 'failed', documentId: null })
-    expect([standingOf(before, failed).failed, standingOf(after, failed).failed]).toEqual([true, false])
+    const failed = keeping({ ...filed, status: 'failed', documentId: null, problem: 'empty' })
+    expect([standingOf(before, failed).problem, standingOf(after, failed).problem]).toEqual(['empty', null])
+  })
+
+  it('is what it was before once the copy was taken back, also in a list read meanwhile', () => {
+    const { results, ...rest } = keeping(filed)
+    const undone = { ...rest, results: new Map([...results].map(([path, one]) => [path, { ...one, undone: true }])) }
+    for (const entry of [before, { ...before, in_project: { document_id: 'd1', newer: false } }]) {
+      expect(standingOf(entry, undone)).toMatchObject({ inProject: null, keep: expect.any(Function), keepElsewhere: expect.any(Function) })
+    }
+    expect(standingOf({ ...before, in_project: { document_id: 'd2', newer: false } }, undone).inProject).toMatchObject({ document_id: 'd2' })
   })
 })
 
@@ -106,6 +115,44 @@ describe('the rows shown while the server still searches', () => {
     expect(namedLike(listing(PLANS), 'index schnitt')?.entries.map(({ path }) => path.slice(-11))).toEqual(['Index-D.pdf', 'Index-C.pdf'])
     expect(namedLike(listing(PLANS), 'Fassade')).toBeNull()
   })
+})
+
+describe('copying many', () => {
+  const answer = (paths: string[]): KeptFile[] => paths.map((path) => ({ path, name: path, status: 'kept', documentId: path }))
+  const PATHS = Array.from({ length: 23 }, (_, at) => `${at}`)
+
+  it('goes a few at a time', async () => {
+    const asked: number[] = []
+    const copy = async (some: string[]) => {
+      asked.push(some.length)
+      return answer(some)
+    }
+    expect(await keptInTurn(PATHS, copy)).toHaveLength(23)
+    expect(asked).toEqual([10, 10, 3])
+  })
+
+  it('keeps what arrived when the rest does not, and is a failure where nothing did', async () => {
+    let asked = 0
+    const breaksOff = async (some: string[]) => {
+      if ((asked += 1) > 1) throw new Error('offline')
+      return answer(some)
+    }
+    const files = await keptInTurn(PATHS, breaksOff)
+    expect(files.map(({ status }) => status)).toEqual([...Array(10).fill('kept'), ...Array(13).fill('failed')])
+    await expect(keptInTurn(PATHS, breaksOff)).rejects.toThrow('offline')
+  })
+})
+
+describe('where copies went', () => {
+  const copy = (folderId: string | null, path: string, isNew = false): KeptFile => ({ path, name: 'a', status: 'kept', documentId: 'd', filedIn: { folderId, path, isNew } })
+  it.each([
+    ['nothing new', [{ ...copy('f', 'Pläne'), status: 'new_version' as const }], undefined, null],
+    ['one folder', [copy('f', 'Pläne'), copy('f', 'Pläne')], undefined, { at: 'folder', folder: 'Pläne' }],
+    ['a new folder', [copy('f', 'Pläne', true)], undefined, { at: 'newFolder', folder: 'Pläne' }],
+    ['the top', [copy(null, '')], undefined, { at: 'top' }],
+    ['several', [copy('f', 'Pläne'), copy('g', 'Statik')], undefined, { at: 'several', count: 2 }],
+    ['the chosen one', [{ ...copy('f', ''), filedIn: undefined }], 'Einreichung', { at: 'folder', folder: 'Einreichung' }],
+  ])('is said for %s', (_, files, chosen, expected) => expect(whereaboutsOf(files, chosen)).toEqual(expected))
 })
 
 describe('what became of the files', () => {

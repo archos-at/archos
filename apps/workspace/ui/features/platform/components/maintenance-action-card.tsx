@@ -221,10 +221,12 @@ export function MaintenanceActionCard<R>({
             </Arrival>
 
             {lastResult && resultOutcome ? (
-              <div className="flex flex-col gap-3" data-testid={`${idPrefix}-result`}>
+              <div className="arrives flex flex-col gap-3" data-testid={`${idPrefix}-result`}>
                 <Alert variant={resultOutcome.changed ? 'info' : 'success'}>
                   <CheckCircle2 aria-hidden />
-                  <AlertTitle className="line-clamp-none">{resultOutcome.title}</AlertTitle>
+                  <AlertTitle className="line-clamp-none">
+                    {resultOutcome.title}
+                  </AlertTitle>
                   {resultOutcome.detail ? (
                     <AlertDescription>{resultOutcome.detail}</AlertDescription>
                   ) : null}

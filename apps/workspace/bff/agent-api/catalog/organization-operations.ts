@@ -8,6 +8,7 @@ import { foldersOperations } from './folders'
 import { knowledgeOperations } from './knowledge'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
+import { organizationInvitationOperations } from './organization-invitations'
 import { projectsOperations } from './projects'
 import { helpOperations } from './help'
 import { releaseNotesOperations } from './release-notes'
@@ -16,6 +17,7 @@ import { savedSearchOperations } from './saved-searches'
 
 const ROUTES = [
   ...organizationOperations,
+  ...organizationInvitationOperations,
   ...baseKnowledgeOperations,
   ...foldersOperations,
   ...fileServerOperations,
@@ -92,11 +94,24 @@ export const organizationChange = mergeOperations({
     '`cad-updates` chooses when the office’s computers take a new version of the Archicad connection, or says yes to one; needs org:settings:manage. ' +
     '`cad-reports` chooses what those computers report on how the connection is used (`level` on, errors or off); needs org:settings:manage.',
   valueText: {
-    'file-server-end': '`file-server-end` disconnects a file server (`serverId` from organization-get `view: file-servers`); every project loses its folders on it.',
+    'file-server-end': '`file-server-end` disconnects a file server (`serverId` from organization-get `view: file-servers`); its folders keep their projects for when it is connected again, unless `forgetFolders` is true.',
     'file-server-link-end': '`file-server-link-end` withdraws a link that could still connect a file server (`invitationId` from the same view).',
+    'invitation-resend': '`invitation-resend` mails an invitation to the office again (`id` from people-list `of: invitations`); an expired one is replaced by a new one with the same role and projects.',
+    'invitation-withdraw': '`invitation-withdraw` ends such an invitation, so its link stops working.',
   },
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['organization-change']),
+})
+
+export const organizationModelChange = mergeOperations({
+  name: 'organization-model-change',
+  domain: 'organization',
+  summary: 'Choose which models the agent runs on for the office',
+  description:
+    '`act`: `set` saves the model of each agent group as a new version; `activate` goes back to an earlier version. ' +
+    'Needs org:models:manage.',
+  discriminator: 'act',
+  variants: routesNamed(ROUTES, MERGED_ROUTES['organization-model-change']),
 })
 
 export const designSystemGet = mergeOperations({
@@ -200,6 +215,7 @@ export const organizationMergedOperations = [
   organizationGet,
   organizationSettingsGet,
   organizationChange,
+  organizationModelChange,
   designSystemGet,
   designSystemChange,
   preferenceGet,

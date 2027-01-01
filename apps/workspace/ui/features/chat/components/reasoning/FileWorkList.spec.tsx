@@ -55,6 +55,12 @@ describe('FileWorkList', () => {
     expect(screen.getByTestId('file-work-toggle')).toHaveAttribute('aria-expanded', 'true')
   })
 
+  test('the headline stays in the running text, so a long file name wraps beside the running dot', () => {
+    render(<FileWorkList works={[made]} />)
+    expect(screen.getByText('Raumbuch.xlsx erstellt')).toHaveClass('inline')
+    expect(screen.getByText('Raumbuch.xlsx erstellt')).not.toHaveClass('inline-block')
+  })
+
   test('a retry is the same phase going on, with no error in sight', () => {
     render(
       <FileWorkList

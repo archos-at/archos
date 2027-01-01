@@ -1,15 +1,18 @@
 import { join } from 'node:path'
 import { z } from 'zod'
 import { readIfThere, writePrivateFile } from '../config/private-file.ts'
-import { readingSchema, syncFolderSchema } from './wire.ts'
+import { readingSchema, type ReportedUpdate, syncFolderSchema, UPDATE_STATES } from './wire.ts'
 
 const STILL_RUNNING_MS = 90_000
 
 const problemSchema = z.object({ kind: z.string(), details: z.record(z.string(), z.string()) })
 
 /** A later version the workspace offers: on its way, not to be had, given up on after it failed here, or for somebody to put in by hand. */
-const updateNewsSchema = z.object({ version: z.string(), state: z.enum(['coming', 'stuck', 'failed', 'by_hand']), problem: problemSchema.nullable() })
+const updateNewsSchema = z.object({ version: z.string(), state: z.enum(UPDATE_STATES), problem: problemSchema.nullable() })
 export type UpdateNews = z.infer<typeof updateNewsSchema>
+
+export const updateWithoutPaths = (news: UpdateNews | null | undefined): ReportedUpdate | null =>
+  news ? { version: news.version, state: news.state, problem: news.problem?.kind ?? null, host: news.problem?.details.host?.slice(0, 255) ?? null } : null
 
 export const statusSchema = z.object({
   state: z.enum(['connecting', 'connected', 'away', 'revoked', 'not_connected', 'config']),

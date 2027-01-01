@@ -30,8 +30,8 @@ export const settings: typeof en.settings = {
       about: 'Projekt',
       sections: 'Bereiche',
       name: 'Name',
-      briefing: 'Briefing',
-      briefingEmpty: 'Noch keines',
+      briefing: 'Steckbrief',
+      briefingEmpty: 'Noch keiner',
       openSetup: 'Einrichtung fortsetzen',
       unreadable: 'Nicht geladen',
       activity: {
@@ -98,10 +98,10 @@ export const settings: typeof en.settings = {
         'Den indexierten Inhalt aller Dokumente dieses Projekts neu aufbauen. Ihre Dateien bleiben, wie sie sind.',
       reindexAction: 'Projekt neu indizieren',
       reindexConfirmTitle: 'Alle Dokumente dieses Projekts neu indizieren?',
-      reindexBusy: 'Wird neu indiziert…',
+      reindexBusy: 'Wird neu indiziert …',
       reindexStarted:
         'Die Neuindizierung läuft im Hintergrund und setzt sich nach einem Neustart fort. Der Status jedes Dokuments aktualisiert sich, sobald es fertig ist.',
-      reindexFailed: 'Neuindizierung konnte nicht gestartet werden',
+      reindexFailed: 'Neuindizierung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
       knowledgeTitle: 'Wissensbasis',
       knowledgeDescription: 'Was {productName} aus den Dokumenten dieses Projekts gelesen hat.',
       knowledgeLink: 'Wissensbasis öffnen',

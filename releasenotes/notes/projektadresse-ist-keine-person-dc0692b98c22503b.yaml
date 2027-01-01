@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-31
+fixes:
+  - >
+    You can no longer invite the email address of a project to the office by
+    mistake. ARCHOS says so and asks for the person's own address, so no
+    sign-in code ends up in a project's mail.

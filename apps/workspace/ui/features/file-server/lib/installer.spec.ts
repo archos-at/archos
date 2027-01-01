@@ -12,6 +12,7 @@ const ENTRANCE = { code: '7K3QD-M9XTB-4RWHZ-P2VCE', workspace: 'https://office.e
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
 const LINUX = 'Mozilla/5.0 (X11; Linux x86_64)'
+const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9)'
 const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'
 
 describe('the program to install', () => {
@@ -21,7 +22,7 @@ describe('the program to install', () => {
     expect(kindsOffered({ installers: [], containerImage: null })).toEqual([])
   })
 
-  it.each([[MAC, 'macos'], [WINDOWS, 'windows'], [LINUX, 'windows'], [PHONE, 'windows']])('is offered with one button for the machine that can open it: %s', (agent, system) => {
+  it.each([[MAC, 'macos'], [WINDOWS, 'windows'], [LINUX, 'linux'], [ANDROID, 'windows'], [PHONE, 'windows']])('is offered with one button for the machine that can open it: %s', (agent, system) => {
     expect(likelyServer(agent, INSTALLERS)?.system).toBe(system)
   })
 

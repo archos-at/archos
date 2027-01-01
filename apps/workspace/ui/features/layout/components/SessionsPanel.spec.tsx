@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { vi, describe, test, expect, beforeEach } from 'vitest'
+import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { SessionsPanel } from './SessionsPanel'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
@@ -96,7 +96,7 @@ describe('SessionsPanel', () => {
 
     await user.type(screen.getByRole('textbox', { name: /search chats/i }), 'zzzzz')
 
-    expect(screen.getByText('No matching chats')).toBeInTheDocument()
+    expect(await screen.findByText('No matching chats')).toBeInTheDocument()
     expect(screen.getByText(/zzzzz/)).toBeInTheDocument()
   })
 
@@ -106,7 +106,7 @@ describe('SessionsPanel', () => {
 
     await user.type(screen.getByRole('textbox', { name: /search chats/i }), 'First')
 
-    expect(screen.getByText('1 of 2 chats')).toBeInTheDocument()
+    expect(await screen.findByText(/^1 of 2 chats/)).toBeInTheDocument()
   })
 
   test('clearing the search restores the full list', async () => {
@@ -279,5 +279,49 @@ describe('SessionsPanel', () => {
     await user.click(screen.getByRole('radio', { name: new RegExp(`By ${PRODUCT_NAME}`) }))
     await waitFor(() => expect(chat(/Chat: My question/)).not.toBeInTheDocument())
     expect(chat(/Chat: Aufgabe/)).toBeInTheDocument()
+  })
+})
+
+describe('searching what was said', () => {
+  const sessions = [
+    { id: 's1', title: 'Stiegenhaus', date: new Date() },
+    { id: 's2', title: 'Fassade', date: new Date() },
+  ]
+  const answers = (response: () => Promise<Response>) => vi.spyOn(globalThis, 'fetch').mockImplementation(response)
+  const found = (hits: unknown[]) => async () => Response.json({ sections: { conversation: { hits, total: hits.length } } })
+
+  beforeEach(() => setupChatStoreMock())
+  afterEach(() => vi.restoreAllMocks())
+
+  test('finds a chat by its messages, quotes the place and opens it there', async () => {
+    const asked = answers(found([{ kind: 'conversation', id: 's1', excerpt: 'Die Parapethöhe beträgt 85 cm.', messageId: 'm7' }]))
+    const onSelectSession = vi.fn()
+    render(<SessionsPanel sessions={sessions} projectId="p1" onSelectSession={onSelectSession} />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search chats and messages' }), 'Parapet')
+
+    expect(await screen.findByTestId('session-excerpt')).toHaveTextContent('Die Parapethöhe beträgt 85 cm.')
+    expect(screen.queryByText('Fassade')).not.toBeInTheDocument()
+    expect(String(asked.mock.calls[0]?.[0])).toContain('projectId=p1')
+    await userEvent.click(screen.getByRole('button', { name: /Stiegenhaus$/ }))
+    expect(onSelectSession).toHaveBeenCalledWith('s1', 'm7')
+  })
+
+  test('does not say nothing was found before the messages were searched', async () => {
+    let answer: (response: Response) => void = () => {}
+    answers(() => new Promise((resolve) => (answer = resolve)))
+    render(<SessionsPanel sessions={sessions} projectId="p1" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search chats and messages' }), 'Parapet')
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled())
+    expect(screen.getByText('Searching the messages…')).toBeInTheDocument()
+    expect(screen.queryByText('No matching chats')).not.toBeInTheDocument()
+    answer(await found([])())
+    expect(await screen.findByText('No matching chats')).toBeInTheDocument()
+  })
+
+  test('says so when only the titles could be searched', async () => {
+    answers(async () => new Response(null, { status: 500 }))
+    render(<SessionsPanel sessions={sessions} projectId="p1" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search chats and messages' }), 'Fassade')
+    expect(await screen.findByText(/^1 of 2 chats, titles only/)).toBeInTheDocument()
   })
 })

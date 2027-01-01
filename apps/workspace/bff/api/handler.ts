@@ -26,7 +26,7 @@ import {
 import { requestBodyLimitBytes } from '@/shared/config/request-body-limit'
 import { REQUEST_ID_HEADER, resolveRequestId } from './request-id'
 import { tagSpanWithBrowserSession } from './trace-session'
-import { databaseUnavailableCode } from '@/lib/db/errors'
+import { databaseUnavailableCode, isInvalidUuidQueryError } from '@/lib/db/errors'
 import { FilesRefusal, filesUnreachable } from '@/lib/files/refusal'
 import { captureUpstreamError, upstreamContext } from '@/lib/analytics/upstream-error'
 import {
@@ -224,16 +224,6 @@ function findPostgresCode(error: unknown): string | undefined {
     current = current instanceof Error ? current.cause : undefined
   }
   return undefined
-}
-
-function isInvalidUuidQueryError(error: unknown): boolean {
-  let current: unknown = error
-  for (let depth = 0; depth < 4 && current; depth += 1) {
-    const message = current instanceof Error ? current.message : ''
-    if (/invalid input syntax for type uuid/i.test(message)) return true
-    current = current instanceof Error ? current.cause : undefined
-  }
-  return false
 }
 
 export async function resolveParams(

@@ -12,6 +12,7 @@ from cad_connector.step_schema import REFERENCE
 from cad_connector.undo_history import EXECUTE, History
 from cad_connector.values_after import NOTHING_READ, Computed, ValuesAfter
 from cad_connector.wire import CallFailed
+from cad_connector.zone_updates import UPDATE as UPDATE_ZONES, update_named_rooms
 
 SPARE_SECONDS = 2.0
 OUTCOME_UNKNOWN = "The change was sent to Archicad, but no answer came back. Look at the model or its undo list."
@@ -217,9 +218,12 @@ async def run_stage(
             return
         (step,) = stage
         params = None if step.bare else with_references(step.params, partial(at_path, ran.answers))
-        found = await instance.archicad.send(step.command, params, None, remaining())
+        if step.command == UPDATE_ZONES:
+            answer = await update_named_rooms(instance, params or {}, remaining)
+        else:
+            answer = dict((await instance.archicad.send(step.command, params, None, remaining())).content)
     ran.alone += 1
-    ran.answers[step.number] = dict(found.content)
+    ran.answers[step.number] = answer
     ran.refused += _refusals(step, ran.answers[step.number])
 
 

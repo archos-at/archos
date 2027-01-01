@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { act, screen, waitFor } from '@/test-utils'
+import { act, screen, waitFor, within } from '@/test-utils'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { requestRevisionLink } from '../lib/revision-request'
 import {
@@ -72,8 +72,7 @@ describe('DocumentRevisions — links between documents', () => {
     await renderOpen({ file: fileFixture({ revision: twoOlder }), canManage: false })
 
     const rows = await screen.findAllByTestId('revision-timeline-row')
-    await openRowMenu(rows[1])
-    expect(screen.queryByTestId('revision-unlink')).toBeNull()
+    expect(within(rows[1]).queryByTestId('revision-row-menu')).toBeNull()
   })
 
   it('reports the facts of BOTH documents after an unlink, and keeps only the document’s own Fassung', async () => {

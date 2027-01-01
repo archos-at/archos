@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { useId } from 'react'
 import { ArrowDownNarrowWide, ArrowUpNarrowWide, SlidersHorizontal } from 'lucide-react'
 
+import { GlyphSwap } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { CountPill } from '@/components/ui/count-pill'
@@ -148,7 +149,9 @@ export function FileFilterMenu({
               }
               data-testid="file-filter-direction"
             >
-              <DirectionIcon className="size-3.5" aria-hidden />
+              <GlyphSwap name={sort.direction}>
+                <DirectionIcon className="size-3.5" aria-hidden />
+              </GlyphSwap>
               {t(sort.direction === 'asc' ? 'filters.ascending' : 'filters.descending')}
             </Button>
           </FilterSection>

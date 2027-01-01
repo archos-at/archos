@@ -61,6 +61,7 @@ from agent.core.envelope_cards import register_answer_cards
 from agent.core.ledger import answer_fields
 from agent.core.ledger import record_answer
 from agent.core.models import ResearchAgentState
+from agent.core.not_read import files_not_read
 from agent.core.quote_patch import QuotePatchFn
 from agent.core.quote_patch import quote_patcher
 from agent.core.retrieval_attempts import _source_lookup_attempted
@@ -142,6 +143,11 @@ class AnswerSettleMiddleware(AgentMiddleware):
             turn_measurements=list(get_measurement_captures()),
             measurement_grounded=any(is_measured(message) for message in this_turn(messages)),
         )
+        fields["files_not_read"] = files_not_read(
+            with_full_results(this_turn(messages)),
+            turn_sources,
+            getattr(asked, "attachments_still_reading", None) or (),
+        )
         record_answer(settled.final, ResearchAgentState(messages=[], **fields), turn_sources=turn_sources)
         kept = messages[index].model_copy(update={"content": settled.kept, **_with_looks(messages[index], settled)})
         result = {
@@ -173,7 +179,7 @@ async def settle_answer(
     read = await read_settled_input(content_to_text(messages[index].content), turn, card_repair)
     sources = registry.all_sources()
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
-    dialect = _held_to_dialect(grounding.content, read.meta)
+    dialect = _held_to_dialect(grounding.content)
     sanitized = sanitize_report(dialect.text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)

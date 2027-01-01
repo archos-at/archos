@@ -238,7 +238,7 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
   it('outlines the discriminator first, one line per value, and shelf as optional where a kind takes one', () => {
     const outline = outlineSchemaOf(fileRunStart, Object.keys(fileRunStart.variants)) as Schema
     expect(Object.keys(outline.properties)[0]).toBe('kind')
-    expect(outline.properties.kind?.enum).toEqual(['move', 'copy', 'bin', 'bin-entries', 'root-sort'])
+    expect(outline.properties.kind?.enum).toEqual(['move', 'copy', 'server', 'bin', 'bin-entries', 'root-sort'])
     expect(outline.required).toEqual(['kind'])
     expect(outline.properties.shelf?.description).toContain('with kind bin-entries or root-sort only')
   })

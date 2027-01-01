@@ -9,14 +9,14 @@ import { researchCopy } from '@/i18n/namespaces/research'
 const COPY = {
   file: {
     title: 'deleteModals.file.title',
-    unnamed: 'deleteModals.file.thisFile',
-    suffix: 'deleteModals.file.suffix',
+    named: 'deleteModals.file.named',
+    unnamed: 'deleteModals.file.unnamed',
     confirm: 'deleteModals.file.confirm',
   },
   session: {
     title: 'deleteModals.session.title',
-    unnamed: 'deleteModals.session.thisSession',
-    suffix: 'deleteModals.lossSuffix',
+    named: 'deleteModals.session.named',
+    unnamed: 'deleteModals.session.unnamed',
     confirm: 'deleteModals.session.confirm',
   },
 } as const
@@ -47,22 +47,10 @@ export const DeleteConfirmationModal: FC<DeleteConfirmationModalProps> = ({
       onOpenChange={onOpenChange}
       tone="warning"
       title={t(copy.title)}
-      description={
-        <>
-          {t('deleteModals.aboutToDelete')}{' '}
-          {trimmedName ? (
-            <span className="font-medium text-foreground">&ldquo;{trimmedName}&rdquo;</span>
-          ) : (
-            t(copy.unnamed)
-          )}
-          {t(copy.suffix)}
-        </>
-      }
+      description={trimmedName ? t(copy.named, { name: trimmedName }) : t(copy.unnamed)}
       confirmLabel={t(copy.confirm)}
       cancelLabel={tc('actions.cancel')}
       onConfirm={onConfirm}
-    >
-      <p className="text-sm">{t('deleteModals.cannotReverse')}</p>
-    </ConfirmDialog>
+    />
   )
 }

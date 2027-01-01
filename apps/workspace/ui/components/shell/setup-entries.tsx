@@ -3,14 +3,15 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { ArrowRight, ClipboardList } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ChevronRight, ClipboardList } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Progress } from '@/components/ui/progress'
-import { useTranslations, type Translator } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { cn } from '@/lib/utils'
 import { SETUP_RESUME, setupHref } from './setup-address'
-import { useShownSetup, type SetupProgress, type ShownSetup } from './setup-progress'
+import { useShownSetup, type ShownSetup } from './setup-progress'
 
 function useResumeHref({ projectId, progress }: ShownSetup): string {
   const pathname = usePathname()
@@ -20,8 +21,11 @@ function useResumeHref({ projectId, progress }: ShownSetup): string {
 
 export function SetupRailEntry({ projectId }: { projectId: string | null }): JSX.Element | null {
   const shown = useShownSetup(projectId)
-  if (shown === null) return null
-  return <RailEntry shown={shown} />
+  return (
+    <Arrival key={projectId} className="shrink-0">
+      {shown && <RailEntry shown={shown} />}
+    </Arrival>
+  )
 }
 
 function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
@@ -69,49 +73,30 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
   )
 }
 
-export function setupResumeDetails(progress: SetupProgress, tShell: Translator): string[] {
-  const details = progress.start
-    ? [tShell('resume.startNote')]
-    : [tShell('resume.position', { current: progress.position, total: progress.total })]
-  if (progress.openQuestions > 0) details.push(tShell('resume.questions', { count: progress.openQuestions }))
-  if (progress.documents && progress.documents.read < progress.documents.total) {
-    details.push(tShell('resume.documents', { read: progress.documents.read, total: progress.documents.total }))
-  }
-  return details
-}
-
-export function SetupResumeCard({ projectId }: { projectId: string | null | undefined }): JSX.Element | null {
+/** One quiet line under the greeting. How far the setup is stands in the setup itself. */
+export function SetupResumeLine({ projectId }: { projectId: string | null | undefined }): JSX.Element | null {
   const shown = useShownSetup(projectId)
-  if (shown === null) return null
-  return <ResumeCard shown={shown} />
+  return shown && <ResumeLine shown={shown} />
 }
 
-function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
+function ResumeLine({ shown }: { shown: ShownSetup }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const href = useResumeHref(shown)
-  const { progress } = shown
+  const start = shown.progress?.start
   return (
-    <div
-      data-testid="setup-resume-card"
+    <Link
+      href={href}
+      scroll={false}
+      data-testid="setup-resume-line"
+      data-attr="setup-resume-continue"
       className={cn(
-        'bg-card mt-6 flex w-full max-w-md items-center gap-3 rounded-surface px-4 py-3 shadow-xs',
+        'text-muted-foreground hover:text-foreground rounded-inline touch-target mt-2 flex items-center gap-1 text-sm',
+        FOCUS_RING,
         'md:[body:has([data-slot=sidebar][data-state=expanded]_[data-slot=setup-rail-entry])_&]:hidden'
       )}
     >
-      <div className="min-w-0 flex-1">
-        <p className="text-foreground truncate text-sm font-medium">
-          {progress?.start ? tShell(`resume.${progress.start}`) : progress ? tShell('resume.paused', { step: tShell(`steps.${progress.step}`) }) : tShell('resume.open')}
-        </p>
-        <p className="text-muted-foreground text-pretty text-[13px]">
-          {progress ? setupResumeDetails(progress, tShell).join(' · ') : tShell('resume.openNote')}
-        </p>
-      </div>
-      <Button asChild size="sm" variant="secondary" className="shrink-0" data-attr="setup-resume-continue">
-        <Link href={href} scroll={false}>
-          {tShell(progress?.start ? 'resume.start' : 'resume.continue')}
-          <ArrowRight aria-hidden />
-        </Link>
-      </Button>
-    </div>
+      {start ? tShell(`resume.${start}`) : tShell('entry.ariaResume')}
+      <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+    </Link>
   )
 }

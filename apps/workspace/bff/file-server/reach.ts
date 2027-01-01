@@ -2,6 +2,7 @@ import 'server-only'
 import { ApiError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isFileServerEnabled } from '@/lib/authz/feature-flags'
+import { isOrgAdmin } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { FileServer, FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import type { LoggedServerFile } from '@/lib/download-log/service'
@@ -10,6 +11,7 @@ import { linksOfProject, type ProjectLink } from './link-repository'
 import { folded, joined, mountPath, spelled, stepsOf, type MountPlace } from './mount'
 import { pathKeyOf } from './kept-repository'
 import { isConnected } from './server-repository'
+import { serversMissed } from './standing-notices'
 import type { FolderProblem, LinkedFolder, SharedFolder } from './wire'
 
 export interface Mounted extends ProjectLink {
@@ -34,7 +36,10 @@ export async function mountedIn(organizationId: string, projectId: string): Prom
 export async function mountedFor(session: AuthorizedSession, projectId: string): Promise<Mounted[]> {
   requireFileServer(session)
   const { readsBecauseClosed } = await requireProjectAccess(session, projectId, 'project:view')
-  return readsBecauseClosed ? [] : mountedIn(session.organizationId, projectId)
+  if (readsBecauseClosed) return []
+  const mounted = await mountedIn(session.organizationId, projectId)
+  serversMissed(mounted.map(({ server }) => server))
+  return mounted
 }
 
 /** The linked folders this person sees, none where they may not or the office has no server. */
@@ -53,13 +58,14 @@ export function placeIn(mounted: readonly Mounted[], { path, pathKey }: FileServ
 
 export async function requireMounted(session: AuthorizedSession, projectId: string): Promise<Mounted[]> {
   const mounted = await mountedFor(session, projectId)
-  if (mounted.length === 0) throw nothingLinked()
+  if (mounted.length === 0) throw nothingLinked(isOrgAdmin(session))
   return mounted
 }
 
-function problemOf({ share }: Mounted): FolderProblem | null {
+function problemOf({ share, missingSince }: Mounted): FolderProblem | null {
   if (share === null) return 'not_shared'
-  return share.problem === null ? null : 'unreachable'
+  if (share.problem !== null) return 'unreachable'
+  return missingSince ? 'missing' : null
 }
 
 export function linkedFolderOf(mounted: Mounted, now = new Date()): LinkedFolder {
@@ -73,6 +79,7 @@ export function linkedFolderOf(mounted: Mounted, now = new Date()): LinkedFolder
     serverName: server.name,
     connected,
     awaySince: connected ? null : server.lastSeenAt.toISOString(),
+    signedOff: server.credentialSelector === null,
     problem: connected ? problemOf(mounted) : null,
     saves: share?.saves ?? false,
     linkedAt: linkedAt.toISOString(),

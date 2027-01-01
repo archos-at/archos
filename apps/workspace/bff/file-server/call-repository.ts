@@ -11,6 +11,7 @@ import {
   type FileServerCall,
 } from '@/lib/db/schema/file-servers'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
+import { forgetOldKeepRuns } from './keep-runs/repository'
 import { isConnected } from './server-repository'
 import type { CallError, FileServerTool } from './wire'
 
@@ -219,7 +220,7 @@ const TAKEN_WITHIN_MS = 5 * 60_000
 
 /** What nobody will come back for: whoever asked lost their replica, or a code or a hold ran out. Files of a call are staged uploads, which their own sweep forgets. */
 export async function sweepAbandoned(now: Date): Promise<void> {
-  await withPlatformAccess('file server sweep: deletes calls whose asker is gone, codes and holds past their time, of every office; nothing of them is read', async () => {
+  await withPlatformAccess('file server sweep: deletes calls whose asker is gone, codes and holds past their time, and lists of what was copied a week ago, of every office; nothing of them is read', async () => {
     const db = getDb()
     await db.delete(fileServerCalls).where(
       or(
@@ -229,5 +230,6 @@ export async function sweepAbandoned(now: Date): Promise<void> {
     )
     await db.delete(fileServerCodes).where(lt(fileServerCodes.expiresAt, now))
     await db.delete(fileServerKeeps).where(lt(fileServerKeeps.heldUntil, now))
+    await forgetOldKeepRuns()
   })
 }

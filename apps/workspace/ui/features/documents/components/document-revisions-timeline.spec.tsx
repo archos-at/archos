@@ -61,12 +61,14 @@ describe('DocumentRevisions — one numbered timeline', () => {
     expect(screen.getByTestId('revision-header-label')).toHaveTextContent('Fassung 4')
   })
 
-  it('compares with the previous Fassung in one tap from its row, not only from its ⋯', async () => {
+  it('compares with the previous Fassung in one tap while the section is shut, and says it nowhere else', async () => {
     compareOpened.mockClear()
     await renderOpen({ file: fileFixture({ filename: 'EG_Index_C_2026-08-14.pdf', revision: linked }), canManage: true })
     const rows = await screen.findAllByTestId('revision-timeline-row')
-    expect(screen.getAllByTestId('revision-compare-previous')).toHaveLength(1)
-    await userEvent.click(within(rows[1]).getByTestId('revision-compare-previous'))
+    expect(within(rows[1]).queryByText('Vergleichen')).toBeNull()
+    await userEvent.click(screen.getByTestId('document-revisions-toggle'))
+    expect(screen.queryByTestId('revision-timeline')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Mit Fassung 2 vergleichen' }))
     expect(compareOpened).toHaveBeenCalledTimes(1)
     expect(compareOpened.mock.calls[0]?.[1]).toMatchObject({ filename: 'EG_Index_C_2026-08-14.pdf' })
   })

@@ -157,3 +157,40 @@ describe('a click that came second, whose re-read failed', () => {
     await waitFor(() => expect(screen.queryByText(LOAD_ERROR)).toBeNull())
   })
 })
+
+describe('a receipt card while its record arrives', () => {
+  it('keeps room for the decision until the buttons are there', async () => {
+    serveReads(memoryProposal())
+    render(memoryCard)
+    expect(screen.getByTestId('proposal-decision-room')).toBeInTheDocument()
+
+    expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
+    expect(screen.queryByTestId('proposal-decision-room')).toBeNull()
+  })
+
+  it('stands decided at once when it is shown a second time', async () => {
+    serveReads(memoryProposal(decidedByAnna('dismissed')))
+    const first = render(memoryCard)
+    expect(await screen.findByTestId('proposal-decided-by')).toBeInTheDocument()
+    first.unmount()
+
+    render(memoryCard)
+
+    expect(screen.getByTestId('proposal-decided-by')).toBeInTheDocument()
+    expect(screen.queryByTestId('proposal-decision-room')).toBeNull()
+    await untilTheCardListens()
+  })
+
+  it('stays decided when it is shown again and the read fails', async () => {
+    serveReads(memoryProposal(decidedByAnna('dismissed')), 'down')
+    const first = render(memoryCard)
+    expect(await screen.findByTestId('proposal-decided-by')).toBeInTheDocument()
+    first.unmount()
+
+    render(memoryCard)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+
+    expect(screen.getByTestId('proposal-decided-by')).toBeInTheDocument()
+    expect(screen.queryByText(LOAD_ERROR)).toBeNull()
+  })
+})

@@ -32,8 +32,8 @@ const de = {
     ],
   },
   stages: {
-    title: 'Jede Änderung geht durch fünf Stufen.',
-    text: 'Je früher eine Stufe einen Fehler abfängt, desto weniger bleibt für Sie zu prüfen.',
+    title: 'Fünf Stufen für jede Änderung:\ndaran bauen wir.',
+    text: 'Heute zeigt Ihnen {name} in Archicad jede Änderung, bevor sie geschieht, ändert erst auf Ihr Ja und misst am Modell nach. Die übrigen Prüfungen kommen dazu. Je früher eine Stufe einen Fehler abfängt, desto weniger bleibt für Sie zu prüfen.',
     by: 'Es prüft',
     items: [
       {
@@ -106,7 +106,7 @@ const de = {
     },
     {
       q: 'Wie prüft {name} eine Änderung am Modell?',
-      a: 'In fünf Stufen. {name} kann nur wählen, was das Büro erlaubt. Auf einer Kopie laufen nach jedem Schritt Prüfungen für Baurecht, Geometrie und Bürostandard. Danach wird das Ergebnis mit dem angekündigten Umfang verglichen. Was sich nicht prüfen lässt, steht als Hinweis dabei. Zuletzt entscheidet ein Mensch.',
+      a: 'Heute zeigt {name} jede Änderung mit den Werten vorher und nachher, soweit Archicad sie vorab ausprobieren kann, und liest das Ergebnis nach dem Übernehmen aus dem Modell zurück. Wir bauen das zu fünf Stufen aus: {name} kann nur wählen, was das Büro erlaubt. Auf einer Kopie laufen nach jedem Schritt Prüfungen für Baurecht, Geometrie und Bürostandard. Danach wird das Ergebnis mit dem angekündigten Umfang verglichen. Was sich nicht prüfen lässt, steht als Hinweis dabei. Zuletzt entscheidet ein Mensch.',
     },
     {
       q: 'Warum prüft die KI sich nicht einfach selbst?',
@@ -166,8 +166,8 @@ const en: typeof de = {
     ],
   },
   stages: {
-    title: 'Every change passes five stages.',
-    text: 'The earlier a stage catches a mistake, the less is left for you to check.',
+    title: 'Five stages for every change:\nthat is what we are building.',
+    text: 'Today, {name} in Archicad shows you every change before it happens, changes the model only on your yes and measures the result in it. The remaining checks are on their way. The earlier a stage catches a mistake, the less is left for you to check.',
     by: 'Checked by',
     items: [
       {
@@ -240,7 +240,7 @@ const en: typeof de = {
     },
     {
       q: 'How does {name} check a change to the model?',
-      a: 'In five stages. {name} can only choose what the office allows. On a copy, checks for building law, geometry and office standard run after every step. Then the result is compared with the announced scope. What cannot be checked is added as a hint. In the end a person decides.',
+      a: 'Today, {name} shows every change with the values before and after, as far as Archicad can try it out beforehand, and reads the result back from the model once it is applied. We are extending this to five stages: {name} can only choose what the office allows. On a copy, checks for building law, geometry and office standard run after every step. Then the result is compared with the announced scope. What cannot be checked is added as a hint. In the end a person decides.',
     },
     {
       q: 'Why does the AI not simply check itself?',

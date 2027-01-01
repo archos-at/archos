@@ -184,7 +184,7 @@ describe('FolderBrief — what it found', () => {
   it('folded, says what it read quietly and what asks the reader as a chip of its own that opens the brief', async () => {
     const onCollapsedChange = vi.fn()
     renderBrief(READ, { missing: null, collapsed: true, findings, onCollapsedChange })
-    expect(screen.getByTestId('folder-brief-toggle')).toHaveTextContent(/^All 2 documents read in this project$/)
+    expect(screen.getByTestId('folder-brief-toggle')).toHaveTextContent(/^All 2 documents read\s*$/)
     const chip = screen.getByTestId('folder-brief-findings-count')
     expect(chip).toHaveAttribute('data-slot', 'asks-you-chip')
     expect(chip).toHaveTextContent('1 finding')
@@ -227,7 +227,7 @@ describe('FolderBrief — what it found', () => {
   it('speaks for a folder without the project’s findings, and names how far it reaches, not the folder the title names', () => {
     renderBrief(READ, { missing: null, collapsed: true, folderName: 'Pläne', findings })
     const toggle = screen.getByTestId('folder-brief-toggle')
-    expect(toggle).toHaveTextContent('All 2 documents read in this folder')
+    expect(toggle).toHaveTextContent('All 2 documents read · in this folder')
     expect(toggle).not.toHaveTextContent('finding')
     expect(toggle).not.toHaveTextContent('Pläne')
   })

@@ -1,7 +1,8 @@
 import { useState, type FC } from 'react'
 
-import { AlertTriangle, Check, ExternalLink, LockKeyhole, Quote, RotateCcw, TextSearch } from 'lucide-react'
+import { AlertTriangle, ExternalLink, LockKeyhole, Quote, RotateCcw, TextSearch } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 
@@ -126,11 +127,9 @@ export const QuoteBar: FC<{
             onClick={onCopy}
             className="bg-card shadow-sm"
           >
-            {state === 'done' ? (
-              <Check aria-hidden className="size-3.5" />
-            ) : (
+            <ReceiptGlyph done={state === 'done'} checkClassName="size-3.5">
               <Quote aria-hidden className="size-3.5" />
-            )}
+            </ReceiptGlyph>
             {label}
           </Button>
         )}

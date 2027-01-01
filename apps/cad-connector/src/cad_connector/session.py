@@ -44,6 +44,7 @@ class Session:
     tell: Callable[[Status], None]
     status: Status = Status("starting")
     bindings: tuple[Binding, ...] = ()
+    takes: frozenset[str] = frozenset()
     calls: asyncio.Queue[tuple[Synced, Credential]] = field(default_factory=asyncio.Queue)
     open_calls: int = 0
     unanswered: set[str] = field(default_factory=set)
@@ -81,6 +82,10 @@ class Session:
             tasks.create_task(self._stay_connected())
             tasks.create_task(self.sharing.run())
             tasks.create_task(self.reporting.run())
+
+    def start_over(self) -> None:
+        self.status = Status("starting")
+        self.wake.set()
 
     async def _stay_connected(self) -> None:
         while True:
@@ -185,6 +190,7 @@ class Session:
 
     def _connected(self, synced: Synced, credential: Credential) -> None:
         self.bindings, self.token = tuple(synced.response.bindings), credential.token
+        self.takes = frozenset(synced.response.takes)
         self._show(self._status("connected", credential))
 
     async def _take(self, synced: Synced | None, credential: Credential) -> None:
@@ -282,6 +288,8 @@ class Session:
         stored = await asyncio.to_thread(self.credentials.read)
         if stored is not None and stored.token == credential.token:
             await asyncio.to_thread(self.credentials.forget)
+        elif stored is not None:
+            return
         self._show(Status("not-connected", message="The connection was ended in the workspace."))
 
     async def _rest(self, seconds: float) -> None:

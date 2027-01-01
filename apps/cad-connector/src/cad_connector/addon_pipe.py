@@ -99,7 +99,7 @@ class AddonPipe:
             try:
                 await self._answer(message)
             except NotEnrolled as error:
-                self.tell(Status("not-connected", message=str(error)))
+                self.connector.retell(str(error), error.reason)
 
     async def _answer(self, message: Enroll | Confirmed) -> None:
         enrolment = self.connector.enrolment
@@ -112,7 +112,7 @@ class AddonPipe:
             await enrolment.confirm()
             return
         await enrolment.discard()
-        self.tell(Status("not-connected"))
+        self.connector.retell()
 
     def tell(self, status: Status) -> None:
         self._write(

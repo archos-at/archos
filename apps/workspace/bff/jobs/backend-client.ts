@@ -44,7 +44,8 @@ export type JobPriority = 'interactive' | 'bulk'
 export class JobSubmitSkippedError extends Error {
   constructor(
     message: string,
-    readonly retryAfterSeconds: number | null
+    readonly retryAfterSeconds: number | null,
+    readonly surelyNotStarted = false
   ) {
     super(message)
     this.name = 'JobSubmitSkippedError'
@@ -54,11 +55,29 @@ export class JobSubmitSkippedError extends Error {
 export class JobSubmitError extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    readonly surelyNotStarted = false,
+    readonly retryAfterSeconds: number | null = null
   ) {
     super(message)
     this.name = 'JobSubmitError'
   }
+}
+
+/** The connection broke before an answer came: the host may have taken the job, or not. */
+export class JobSubmitUnansweredError extends JobSubmitError {
+  constructor(message: string) {
+    super(message, 503)
+    this.name = 'JobSubmitUnansweredError'
+  }
+}
+
+const NEVER_CONNECTED: ReadonlySet<unknown> = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ConnectionRefused'])
+
+/** A connection that broke later may have delivered the job, and must not be tried twice. */
+function neverConnected(error: unknown): boolean {
+  const { code, cause } = (error ?? {}) as { code?: unknown; cause?: { code?: unknown } }
+  return NEVER_CONNECTED.has(code) || NEVER_CONNECTED.has(cause?.code)
 }
 
 function parseRetryAfter(header: string | null): number | null {
@@ -94,17 +113,18 @@ export async function submitJob(
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'network error'
-    throw new JobSubmitError(message, 503)
+    throw neverConnected(err) ? new JobSubmitError(message, 503, true) : new JobSubmitUnansweredError(message)
   }
 
   if (response.status === 429) {
     throw new JobSubmitSkippedError(
       await readBody(response),
-      parseRetryAfter(response.headers.get('retry-after'))
+      parseRetryAfter(response.headers.get('retry-after')),
+      true
     )
   }
   if (!response.ok) {
-    throw new JobSubmitError(await readBody(response), response.status)
+    throw new JobSubmitError(await readBody(response), response.status, response.status === 503, parseRetryAfter(response.headers.get('retry-after')))
   }
 
   try {

@@ -180,8 +180,10 @@ RUN /app/.venv/bin/python -m compileall -q -j 0 /app/packages /app/apps/agent-ho
 
 # A requirement no layer installed fails the build, not the pod. Only the "not
 # installed" class: the declared-Python and cryptography mismatches `uv pip
-# check` also lists are accepted in pyproject.toml and are not this.
-RUN ! uv pip check --python /app/.venv/bin/python 2>&1 | grep "not installed"
+# check` also lists are accepted in pyproject.toml and are not this. Nor is
+# `orjson`: pyproject.toml excludes it, and meteorjson answers its import, which
+# the `configs` stage below proves.
+RUN ! uv pip check --python /app/.venv/bin/python 2>&1 | grep "not installed" | grep -v 'requires `orjson'
 
 RUN chmod +x /app/apps/agent-host/start_web.py \
     && mkdir -p /app/data \
@@ -211,7 +213,8 @@ FROM builder AS configs
 COPY configs/ ./configs/
 
 RUN /app/.venv/bin/python -c "import agent_host; import knowledge_layer; import public_sources.fetcher; import tavily_web_search.register; print('✓ Base packages installed')" \
-    && /app/.venv/bin/python -c "import ifc_spatial.tools; print('✓ Spatial engine installed')"
+    && /app/.venv/bin/python -c "import ifc_spatial.tools; print('✓ Spatial engine installed')" \
+    && /app/.venv/bin/python -c "import orjson, meteorjson; assert orjson is meteorjson"
 
 # =============================================================================
 # The dev container (.devcontainer/devcontainer.json): the builder plus Node.js.

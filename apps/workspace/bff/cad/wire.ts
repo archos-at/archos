@@ -15,7 +15,7 @@ export const CAD_LIMITS = {
   resultBytes: 2_000_000,
   rows: 500,
   steps: 25,
-  propertyValues: 500,
+  propertyValues: 2000,
 } as const
 
 export const CAD_CALL_KINDS = [
@@ -158,7 +158,7 @@ export const elementsChosen = {
     )
     .max(10)
     .optional()
-    .describe('Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.'),
+    .describe('Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.'),
 }
 
 export const cadElementsInputSchema = z.strictObject({
@@ -331,7 +331,7 @@ export const CAD_TAKE_BACK = ['whole', 'partly', 'not'] as const
 export type CadTakeBack = (typeof CAD_TAKE_BACK)[number]
 const wayBack = { takeBack: z.enum(CAD_TAKE_BACK).default('not'), stays: z.array(z.string().max(1000)).max(1000).default([]) }
 
-export const CAD_REACHES = ['reads', 'writes', 'stores', 'removes', 'unloads', 'changes', 'publishes'] as const
+export const CAD_REACHES = ['reads', 'writes', 'replaces', 'stores', 'removes', 'unloads', 'changes', 'publishes'] as const
 const cadTouchedSchema = z.object({ does: z.enum(CAD_REACHES), what: z.string().max(4000) })
 export type CadTouched = z.infer<typeof cadTouchedSchema>
 

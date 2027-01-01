@@ -1,0 +1,8 @@
+---
+# area: tasks
+# date: 2026-12-31
+improvements:
+  - >
+    When the person who created an automation leaves the office, everybody who
+    manages the project gets a notice that it no longer runs. Before, it
+    stopped without a word.

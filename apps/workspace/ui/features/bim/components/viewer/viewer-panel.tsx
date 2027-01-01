@@ -54,7 +54,7 @@ export function ViewerPanel({
       <ViewerSectionHeader className="items-start border-b border-border">
         <div className="min-w-0 flex-1">
           <h2 className="text-section truncate text-foreground pointer-coarse:line-clamp-2 pointer-coarse:break-words pointer-coarse:whitespace-normal" title={title}>
-            {title}
+            <span className="inline-block max-w-full truncate align-top pointer-coarse:line-clamp-2 pointer-coarse:whitespace-normal">{title}</span>
           </h2>
           {subtitle && <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>}
         </div>

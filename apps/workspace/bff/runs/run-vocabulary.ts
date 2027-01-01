@@ -1,6 +1,7 @@
 import {
   RUN_PHASES,
   RUN_STATUSES,
+  isTerminalRunStatus,
   type RunLedger,
   type RunPhase,
   type RunStatus,
@@ -95,11 +96,15 @@ function ms(instant: string | undefined): number | null {
   return Number.isFinite(value) ? value : null
 }
 
+/** A stopped run stores no `finishedAt`; its last change is the stop. */
+const endOf = (ledger: RunLedger): number | null =>
+  ms(ledger.finishedAt) ?? (isTerminalRunStatus(ledger.status) ? ms(ledger.updatedAt) : null)
+
 export function elapsedMs(ledger: RunLedger, now: number): number {
   const started = ms(ledger.startedAt)
   if (started === null) return 0
   const waiting = runDisplayStatus(ledger) === 'waiting' ? ms(ledger.updatedAt) : null
-  const ended = ms(ledger.finishedAt) ?? waiting ?? now
+  const ended = endOf(ledger) ?? waiting ?? now
   return Math.max(0, ended - started)
 }
 
@@ -108,6 +113,6 @@ export function phaseDurationMs(ledger: RunLedger, phase: RunPhase, now: number)
   if (!entry) return null
   const started = ms(entry.startedAt)
   if (started === null) return null
-  const ended = ms(entry.endedAt) ?? ms(ledger.finishedAt) ?? now
+  const ended = ms(entry.endedAt) ?? endOf(ledger) ?? now
   return Math.max(0, ended - started)
 }

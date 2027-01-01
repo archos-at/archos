@@ -28,6 +28,8 @@ export interface Version {
   modified: number
 }
 
+export type FolderDate = [path: string, newest: number]
+
 interface Row {
   id: number
   path: string
@@ -53,12 +55,18 @@ export class TextsToRead {
   readonly #below: StatementSync
   readonly #key: StatementSync
   readonly #original: StatementSync
+  readonly #newest: StatementSync
 
   constructor(file: string) {
     this.#database = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     this.#below = this.#database.prepare('SELECT id, path, size, modified, state, pages, gaps, again_at FROM files WHERE path >= ? AND path < ?')
     this.#key = this.#database.prepare('SELECT key FROM texts WHERE id = ?')
     this.#original = this.#database.prepare('SELECT original FROM texts WHERE id = ?')
+    this.#newest = this.#database.prepare('SELECT newest FROM folder_dates WHERE path = ?')
+  }
+
+  newestBelow(directory: string): number | null {
+    return (this.#newest.get(directory) as { newest: number } | undefined)?.newest ?? null
   }
 
   below(directory: string): Map<string, StoredText & Version> {
@@ -125,6 +133,8 @@ export class Texts {
   readonly #original: StatementSync
   readonly #forget: StatementSync
   readonly #any: StatementSync
+  readonly #dropDates: StatementSync
+  readonly #putDate: StatementSync
 
   constructor(dataFolder: string) {
     mkdirSync(dataFolder, { recursive: true, mode: 0o700 })
@@ -142,6 +152,9 @@ export class Texts {
     this.#original = this.#database.prepare('SELECT original FROM texts WHERE id = ?')
     this.#forget = this.#database.prepare('DELETE FROM files WHERE id = ?')
     this.#any = this.#database.prepare('SELECT 1 FROM files WHERE path >= ? AND path < ? LIMIT 1')
+    this.#database.exec('CREATE TABLE IF NOT EXISTS folder_dates (path TEXT PRIMARY KEY, newest INTEGER NOT NULL) WITHOUT ROWID')
+    this.#dropDates = this.#database.prepare('DELETE FROM folder_dates WHERE path >= ? AND path < ?')
+    this.#putDate = this.#database.prepare('INSERT OR REPLACE INTO folder_dates (path, newest) VALUES (?, ?)')
   }
 
   find({ path: at, size, modified }: Version): StoredText | null {
@@ -158,6 +171,13 @@ export class Texts {
       const { id } = this.#put.get(at, size, modified, text.state, text.pages, text.gaps.length ? JSON.stringify(text.gaps) : null, text.againAt) as { id: number }
       if (text.original && text.key) this.#putText.run(id, text.original, text.key)
       else this.#dropText.run(id)
+    })
+  }
+
+  date(directory: string, dates: readonly FolderDate[]): void {
+    this.#together(() => {
+      this.#dropDates.run(...rangeBelow(directory))
+      for (const [at, newest] of dates) this.#putDate.run(at, newest)
     })
   }
 

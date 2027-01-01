@@ -1,9 +1,10 @@
 'use client'
 
-import { type FC, type ReactNode, useCallback, useMemo, useState } from 'react'
+import { type FC, type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { ChevronDown, MessageSquare } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -54,6 +55,9 @@ export const AgentPrompt: FC<AgentPromptProps> = ({
 }) => {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
+  const card = useRef<HTMLDivElement>(null)
+  const [answerSwaps, setAnswerSwaps] = useState(0)
+  useHeightGlide(card, answerSwaps)
   const respondToInteractionFn = useChatStore((state) => state.respondToInteractionFn)
   const isApprovalPrompt = APPROVAL_PROMPT_RE.test(content)
   const plan = useMemo(
@@ -102,7 +106,7 @@ export const AgentPrompt: FC<AgentPromptProps> = ({
   return (
     <div className="flex w-full justify-start">
       <div className="flex max-w-[85%] flex-col">
-        <div className="bg-card flex flex-col gap-3 overflow-hidden break-words rounded-surface rounded-bl-md p-4">
+        <div ref={card} className="bg-card flex flex-col gap-3 overflow-hidden break-words rounded-surface rounded-bl-md p-4">
           {/* Agent icon and label */}
           <div
             className={`duration-quick flex items-center gap-2 transition-opacity ease-out motion-reduce:transition-none ${isResponded ? 'opacity-75' : ''}`}
@@ -134,7 +138,7 @@ export const AgentPrompt: FC<AgentPromptProps> = ({
             />
           )}
 
-          <AnswerSlot answered={isResponded}>
+          <AnswerSlot answered={isResponded} onSwapped={() => setAnswerSwaps((count) => count + 1)}>
             {isResponded ? (
               <>
                 {/* A colleague's settled list for a choice prompt is the options
@@ -188,8 +192,12 @@ const ResponseDisplay: FC<{ response?: string }> = ({ response }) => {
   )
 }
 
-const AnswerSlot: FC<{ answered: boolean; children: ReactNode }> = ({ answered, children }) => (
-  <AnimatePresence mode="wait" initial={false}>
+const AnswerSlot: FC<{ answered: boolean; onSwapped: () => void; children: ReactNode }> = ({
+  answered,
+  onSwapped,
+  children,
+}) => (
+  <AnimatePresence mode="wait" initial={false} onExitComplete={onSwapped}>
     <AnswerSlotBody key={answered ? 'answered' : 'open'}>{children}</AnswerSlotBody>
   </AnimatePresence>
 )
@@ -215,7 +223,7 @@ const PlanRecord: FC<{ label?: string; plan: PlanShape }> = ({ label, plan }) =>
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-3">
+    <Collapsible data-opens-in-view open={open} onOpenChange={setOpen} className="flex flex-col gap-3">
       <div className="bg-muted flex items-center gap-2 rounded-control px-3 py-2" data-testid="plan-record">
         <MessageSquare className="text-subtle size-4 shrink-0" aria-hidden />
         <span className="text-subtle min-w-0 flex-1 text-sm">{label}</span>

@@ -7,12 +7,16 @@ vi.mock('@/lib/projects/repository', () => ({ organizationHasProject: seams.orga
 vi.mock('@/lib/organizations/members-holding', () => ({ activeMembersHolding: seams.activeMembersHolding }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: seams.resolvePeople }))
 
+const joinInvitedProjects = vi.hoisted(() => vi.fn())
+vi.mock('./invited-projects', () => ({ joinInvitedProjects }))
+
 import { firstStepsFor } from './first-steps'
 
 const bert = { organizationId: 'org_1', userId: 'bert', permissions: ['org:projects:create'] } as never
 
 describe('what a person without a project is told', () => {
   beforeEach(() => {
+    joinInvitedProjects.mockResolvedValue([])
     seams.listProjects.mockResolvedValue([])
     seams.organizationHasProject.mockResolvedValue(true)
     seams.activeMembersHolding.mockResolvedValue(['anna'])
@@ -32,6 +36,11 @@ describe('what a person without a project is told', () => {
   it('still says that the office has projects when the names cannot be read', async () => {
     seams.activeMembersHolding.mockRejectedValue(new Error('workos down'))
     expect(await firstStepsFor(bert)).toMatchObject({ addedBy: [] })
+  })
+
+  it('says nothing to someone whose invitation opens a project just now', async () => {
+    joinInvitedProjects.mockResolvedValue(['p1'])
+    expect(await firstStepsFor(bert)).toBeNull()
   })
 
   it('says nothing to someone who sees a project', async () => {

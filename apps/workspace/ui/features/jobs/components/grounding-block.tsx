@@ -55,7 +55,7 @@ export function GroundingBlock({
   const [picked, setPicked] = useState<Record<string, DocumentDetail>>({})
   const docsRef = useRef<HTMLDivElement>(null)
   const docsKey = value.documents.map((doc) => `${doc.documentId}:${doc.name}`).join('|')
-  useSwapFade(docsRef, docsKey)
+  useSwapFade(docsRef, value.documents.length + hiddenDocuments === 0)
   useHeightGlide(docsRef, docsKey)
   const details = { ...knownDetails, ...picked }
   const chosen = new Set(value.guidelines.map(guidelineKey))
@@ -94,9 +94,11 @@ export function GroundingBlock({
       </legend>
 
       {!incomplete && (
-        <p role="status" className="text-meta text-muted-foreground clear-both" data-testid="grounding-scope">
-          {t(`grounding.scope.${basisScope({ ...value, hiddenDocuments })}`)}
-        </p>
+        <div className="flex flex-col clear-both">
+          <p role="status" className="text-meta text-muted-foreground" data-testid="grounding-scope">
+            {t(`grounding.scope.${basisScope({ ...value, hiddenDocuments })}`)}
+          </p>
+        </div>
       )}
 
       <div className="clear-both flex flex-col gap-1.5">

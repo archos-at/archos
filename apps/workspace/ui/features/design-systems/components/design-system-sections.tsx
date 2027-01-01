@@ -51,17 +51,16 @@ export function RefusalNote({
   problems: readonly string[] | undefined
 }): JSX.Element | null {
   const t = useTranslations(designSystemsCopy)
-  if (!problems || problems.length === 0) return null
-  return (
-    <ul className="flex flex-col gap-1.5" data-testid="design-system-refusal">
-      {problems.map((problem) => (
-        <li key={problem} className="text-destructive flex items-start gap-1.5 text-sm">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <p className="min-w-0">{refusalSentence(t, problem)}</p>
-        </li>
-      ))}
-    </ul>
-  )
+  return problems && problems.length > 0 ? (
+  <ul className="flex flex-col gap-1.5" data-testid="design-system-refusal">
+    {problems.map((problem) => (
+      <li key={problem} className="text-destructive flex items-start gap-1.5 text-sm">
+        <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <p className="min-w-0">{refusalSentence(t, problem)}</p>
+      </li>
+    ))}
+  </ul>
+  ) : null
 }
 
 /** A folded group of settings. `open` opens it, for a refusal inside or a press elsewhere; the person closes and opens it at will. */
@@ -133,6 +132,10 @@ export function ColorRow({
     setTyped(isHex(value) ? null : text)
     if (isHex(value)) onChange(value)
   }
+  const commit = (): void => {
+    if (typed !== null) onChange(typed)
+    setTyped(null)
+  }
   return (
     <li className={SETTING_ROW}>
       <div className="flex flex-wrap items-center gap-3">
@@ -158,9 +161,9 @@ export function ColorRow({
             value={typed ?? slot.value}
             readOnly={!editable}
             onChange={(event) => type(event.target.value.trim())}
-            onBlur={() => {
-              if (typed !== null) onChange(typed)
-              setTyped(null)
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commit()
             }}
           />
         </div>
@@ -253,6 +256,7 @@ export function FileSlotRow({
         {editable ? (
           <>
             <Button
+              type="button"
               data-attr="appearance-file-upload"
               size="sm"
               variant="secondary"
@@ -263,6 +267,7 @@ export function FileSlotRow({
             </Button>
             {path ? (
               <Button
+                type="button"
                 data-attr="appearance-file-remove"
                 size="sm"
                 variant="ghost"

@@ -1,6 +1,9 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+
+import { ringForKeys } from '@/components/ui/overlay-focus'
 
 import { documentDataParameters, documentParameters, loadPdfjs } from '../lib/pdfjs-runtime'
 import { fetchPageDocument } from '../lib/picture-page'
@@ -99,9 +102,15 @@ export function usePdfDocumentLoad({
     if (!node || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect
-      if (rect?.width) setFrame((before) => nextStageFrame(before, node, { width: rect.width, height: rect.height || 0 }))
+      // Before this frame paints, so the page re-centres and takes its new size in one step.
+      if (rect?.width) flushSync(() => setFrame((before) => nextStageFrame(before, node, { width: rect.width, height: rect.height || 0 })))
     })
     observer.observe(node)
     return () => observer.disconnect()
+  }, [doc])
+
+  useEffect(() => {
+    const node = scrollRef.current
+    if (doc && node && document.activeElement?.contains(node)) node.focus({ preventScroll: true, ...ringForKeys() })
   }, [doc])
 }

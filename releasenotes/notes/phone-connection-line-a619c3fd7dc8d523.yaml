@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-30
+improvements:
+  - >
+    When the phone loses its connection, a line under the bar says so without
+    covering the page, and tells you that what is open stays.

@@ -347,7 +347,7 @@ describe('mentioning a colleague on a mark', () => {
 
     await userEvent.type(box, '@an')
     expect(await screen.findByTestId('mention-picker-notice')).toHaveTextContent(
-      'Could not load the people. Type "@" again.'
+      'Could not load the people. Type “@” again.'
     )
     await userEvent.type(box, ' @an')
     await waitFor(() => pickerOption('user_anna'))

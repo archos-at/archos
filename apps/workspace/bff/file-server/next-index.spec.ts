@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lastNameOf } from './mount'
-import { nextIndexAmong } from './next-index'
+import { mayBeCopyOf, mayBeNextStateInProject, nextIndexAmong, samePlan } from './next-index'
 
 const COPIED = new Date('2026-12-01T08:00:00Z')
 const LATER = new Date('2026-12-20T08:00:00Z')
@@ -37,5 +37,49 @@ describe('the next index of a sheet beside it', () => {
   it('names the last one, and none that was saved before the copy was made', () => {
     expect(nextOf('RG8-105_A.pdf', 'RG8-105_B.pdf', 'RG8-105_D.pdf', 'RG8-105_C.pdf')).toBe('RG8-105_D.pdf')
     expect(nextIndexAmong('RG8-105_A.pdf', LATER, beside('RG8-105_B.pdf'), lastNameOf)).toBeNull()
+  })
+})
+
+describe('one plan under two names', () => {
+  it.each([
+    ['LG12_AP_EG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_C.pdf', { own: 3, other: 3, isSameSheet: false }],
+    ['EG_Grundriss_Index_B.pdf', 'LG12_AP_EG_Grundriss_Index_C.pdf', { own: 2, other: 3, isSameSheet: false }],
+    ['S-101_D.pdf', 'S-101_C.pdf', { own: 4, other: 3, isSameSheet: true }],
+    ['LG12_AP_EG_Grundriss_Index_C.pdf', 'OG_Grundriss_Index_C.pdf', null],
+    ['LG12_AP_EG_Grundriss_Index_C.pdf', 'Grundriss_Index_C.pdf', null],
+    ['LG12_AP_EG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_C.dwg', null],
+    ['LG12_AP_EG_Grundriss_Index_C.pdf', 'EG_Grundriss.pdf', null],
+    ['LG12_AP_XEG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_C.pdf', null],
+  ])('%s and %s: %j', (name, other, expected) => {
+    expect(samePlan(name, other)).toEqual(expected)
+  })
+})
+
+describe('a file that may be the next state of one without an index', () => {
+  it.each([
+    ['Fire concept.pdf', 'Fire concept_v2.pdf', true],
+    ['Fire concept.pdf', 'Fire concept_Mill Lane_v2.pdf', true],
+    ['Fire concept.pdf', 'Fire concept_Mill Lane.pdf', false],
+    ['Fire concept.pdf', 'Fire concept_v1.pdf', false],
+    ['Fire concept.pdf', 'Fire concept_draft_v2.pdf', false],
+    ['Fire concept.pdf', 'Fire concept_v2.docx', false],
+    ['Ground floor.pdf', 'Electrics_Ground floor_Index C.pdf', false],
+    ['Fire concept_v3.pdf', 'Fire concept_v2.pdf', false],
+  ])('after %s comes %s: %s', (name, other, follows) => {
+    expect(mayBeNextStateInProject(name, other, 'House Mill Lane')).toBe(follows)
+  })
+})
+
+describe('two names that likely stand for one file', () => {
+  it.each([
+    ['GR_EG_IndexB.pdf', 'GR_EG_IndexB_from-mail.pdf', true],
+    ['LG12_GR_EG_IndexB.pdf', 'GR_EG_IndexB.pdf', true],
+    ['GR_EG_IndexB.pdf', 'GR_EG_IndexC.pdf', false],
+    ['GR_EG_IndexB.pdf', 'GR_OG_IndexB.pdf', false],
+    ['GR_EG_IndexB.pdf', 'GR_EG_IndexB_from-mail.dwg', false],
+    ['Protokoll 14.pdf', 'Protokoll 15.pdf', false],
+  ])('%s and %s: %s', (one, other, alike) => {
+    expect(mayBeCopyOf(one, other)).toBe(alike)
+    expect(mayBeCopyOf(other, one)).toBe(alike)
   })
 })

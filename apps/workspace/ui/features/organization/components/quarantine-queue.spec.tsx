@@ -207,6 +207,15 @@ describe('QuarantineQueue', () => {
       expect(screen.getByTestId('quarantine-row-doc-1')).toBeInTheDocument()
     })
 
+    it('drops the picks on Escape', async () => {
+      stubApi([cardRow('card-a'), cardRow('card-b')])
+      render(<QuarantineQueue />)
+      fireEvent.click(await screen.findByTestId('quarantine-select-all'))
+      expect(screen.getByTestId('quarantine-selection')).toHaveTextContent('2 selected')
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(screen.queryByTestId('quarantine-clear-selection')).not.toBeInTheDocument()
+    })
+
     it('keeps a file the server could not decide, selected, and says so', async () => {
       stubApi([cardRow('card-a'), cardRow('card-b')], (url) =>
         url === '/api/quarantine/decisions'

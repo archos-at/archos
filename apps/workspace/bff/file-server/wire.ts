@@ -43,6 +43,9 @@ const sharedFolders = z.array(sharedFolderSchema).max(100).refine(uniquelyNamed,
 export const readingProgressSchema = z.object({ files: count, read: count, withoutText: count, waiting: count })
 export type ReadingProgress = z.infer<typeof readingProgressSchema>
 
+export const reportedUpdateSchema = z.object({ version: text(40), state: z.enum(['coming', 'stuck', 'failed', 'by_hand']), problem: z.string().max(80).nullable().default(null), host: z.string().max(255).nullable().default(null) })
+export type ReportedUpdate = z.infer<typeof reportedUpdateSchema>
+
 export const officeResponseSchema = z.object({ organizationName: z.string() })
 export type OfficeResponse = z.infer<typeof officeResponseSchema>
 
@@ -67,6 +70,7 @@ export const syncRequestSchema = z.object({
   workingOn: z.array(z.guid()).max(FILE_SERVER_LIMITS.callsAtOnce * 4).default([]),
   folders: sharedFolders,
   reading: readingProgressSchema.nullable().default(null),
+  update: reportedUpdateSchema.nullable().optional(),
 })
 export type SyncRequest = z.infer<typeof syncRequestSchema>
 
@@ -98,6 +102,7 @@ export type CallResult = z.infer<typeof callResultSchema>
 const page = { offset: count.optional(), limit: z.number().int().min(1).max(FILE_SERVER_LIMITS.rows).optional() }
 const path = z.string().max(PATH_CHARACTERS)
 const day = z.union([z.string().date(), moment])
+const folderId = z.string().max(200)
 const nameOrder = z.enum(['name', 'newest']).optional()
 
 export const toolInputSchemas = {
@@ -107,6 +112,8 @@ export const toolInputSchemas = {
     depth: z.number().int().min(1).max(20).optional(),
     name_contains: z.string().max(400).optional(),
     changed_since: day.optional(),
+    with_ids: z.boolean().optional(),
+    id: folderId.optional(),
     sort: nameOrder,
     ...page,
   }),
@@ -138,7 +145,8 @@ const rows = { total: count, complete: z.boolean(), next_offset: count.nullish()
 
 export const toolResultSchemas = {
   list: z.looseObject({
-    entries: z.array(z.looseObject({ ...located, kind: z.enum(['folder', 'file']), files: count.optional() })),
+    entries: z.array(z.looseObject({ ...located, kind: z.enum(['folder', 'file']), files: count.optional(), id: folderId.optional() })),
+    id: folderId.optional(),
     ...rows,
   }),
   glob: z.looseObject({ files: z.array(z.looseObject(located)), ...rows }),
@@ -147,6 +155,7 @@ export const toolResultSchemas = {
     ...rows,
     searched: count.optional(),
     without_text: someFiles.optional(),
+    partly_read: someFiles.optional(),
     not_read_yet: someFiles.optional(),
   }),
   read: z.looseObject({
@@ -167,15 +176,36 @@ export const browseRequestSchema = z.looseObject({
   paths: z.array(z.string().max(PATH_CHARACTERS)).max(FILE_SERVER_LIMITS.readPaths).nullish(),
 })
 
+export const officeSearchSchema = z.object({
+  text: z.string().trim().min(1).max(400).describe('Words of the file’s name, in any order; every one has to be in it or in the name of its project. Case, accents and two-letter umlauts do not matter.'),
+  projectIds: z.array(z.uuid()).min(1).max(200).optional().describe('Only these projects, from project-list. Left out: every project the person may open.'),
+  limit: z.number().int().min(1).max(200).default(50),
+})
+export type OfficeSearchRequest = z.output<typeof officeSearchSchema>
+
 export const fileServerParams = z.object({ serverId: z.uuid() })
 export const foldersToLinkQuery = z.object({ path: z.string().max(PATH_CHARACTERS).optional() })
 export const serverFileQuery = z.object({ path: serverPathSchema, viewer: z.literal('1').optional() })
 
+export const filingPlaceQuery = z.object({ folder: serverPathSchema })
+
 export const KEEP_PATHS = 50
-const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
-export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish(), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
-  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.') })
+export const KEEP_RUN_MAX = 5000
+export const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
+export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish().describe('The folder of the project a new copy goes into, null for its top level. Left out, it goes into the folder that matches its place on the server, made where the project has none.'), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
+  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`. What the project holds under a similar name, or in another folder, is never replaced by this: `ask` answers it too (`conflict.samePlan`), else both stay. Only `documentId` makes a file the new revision of such a document.') })
 export type KeepRequest = z.infer<typeof keepRequestSchema>
+
+export interface FiledIn {
+  folderId: string | null
+  path: string
+  isNew: boolean
+}
+
+export interface FilingPlace extends FiledIn {
+  alike?: { folderId: string; path: string }
+  startsTree?: boolean
+}
 
 export type KeptStatus = 'kept' | 'already_there' | 'new_version' | 'name_taken' | 'failed'
 export interface KeptFile {
@@ -184,7 +214,11 @@ export interface KeptFile {
   documentId: string | null
   name: string
   reason?: string
+  problem?: string
   conflict?: NameConflict
+  filedIn?: FiledIn
+  sameAs?: { documentId: string; name: string }
+  follows?: { documentId: string; name: string }
 }
 export interface KeptFiles {
   files: KeptFile[]
@@ -203,15 +237,22 @@ export interface SavedFile {
   modified: string | null
 }
 
-const FOLDER_BYTES = 2000
-export const linkRequestSchema = z.object({
-  serverId: z.uuid(),
-  folder: z.string().max(PATH_CHARACTERS).refine(holdsAName, 'Name a folder.').refine((folder) => new TextEncoder().encode(folder).length <= FOLDER_BYTES, 'The folder’s path is too long.'),
+export const disconnectQuerySchema = z.object({
+  forgetFolders: z.enum(['true']).optional().describe('Only when the server never comes back: also takes it off the list and forgets which project each of its folders belongs to. This cannot be undone.'),
 })
-export type LinkRequest = z.infer<typeof linkRequestSchema>
 
-/** `unreachable`: the disk or drive behind the shared folder is away. `not_shared`: the office no longer shares it on the server. */
-export type FolderProblem = 'unreachable' | 'not_shared'
+const FOLDER_BYTES = 2000
+const linkedFolder = z.string().max(PATH_CHARACTERS).refine(holdsAName, 'Name a folder.').refine((folder) => new TextEncoder().encode(folder).length <= FOLDER_BYTES, 'The folder’s path is too long.')
+export const linkRequestSchema = z.object({ serverId: z.uuid(), folder: linkedFolder })
+export type LinkRequest = z.infer<typeof linkRequestSchema>
+export const linkFolderRequestSchema = linkRequestSchema.extend({
+  replaces: linkedFolder.optional().describe('A linked folder of this project that is not to be found any more, and is this one now: its address and the origin of copied files stay.'),
+  confirmed: z.literal(true).optional().describe('The person knows that this folder holds many projects, what they are, and that everybody in this project will be able to read all of them, and said yes. Only after a refusal with `holds_projects`.'),
+})
+export type LinkFolderRequest = z.infer<typeof linkFolderRequestSchema>
+
+/** `unreachable`: the disk or drive behind the shared folder is away. `not_shared`: the office no longer shares it on the server. `missing`: it is not where it was, nor anywhere else the program looks. */
+export type FolderProblem = 'unreachable' | 'not_shared' | 'missing'
 
 export interface LinkedFolder {
   path: string
@@ -221,6 +262,7 @@ export interface LinkedFolder {
   serverName: string
   connected: boolean
   awaySince: string | null
+  signedOff: boolean
   problem: FolderProblem | null
   saves: boolean
   linkedAt: string
@@ -229,9 +271,24 @@ export interface LinkedFolders {
   folders: LinkedFolder[]
 }
 
+export interface FolderRequest {
+  asked: boolean
+  askedOf: string[]
+}
+
+export type MissingFolder = 'may_link' | 'may_ask' | 'asked'
+
+export interface ServerInProject {
+  folders: LinkedFolder[]
+  missing: MissingFolder | null
+  mayLink: boolean
+}
+
 export interface ProjectFolders extends LinkedFolders {
   mayKeep: boolean
 }
+
+export type ServerUpdate = Omit<ReportedUpdate, 'state'> & { state: ReportedUpdate['state'] | 'current' }
 
 export interface FileServerView {
   id: string
@@ -239,11 +296,14 @@ export interface FileServerView {
   platform: FileServerPlatform
   version: string
   connected: boolean
+  signedOff: boolean
   connectedAt: string
+  connectedBy: string | null
   lastSeenAt: string
   folders: SharedFolder[]
   reading: ReadingProgress | null
-  links: { projectId: string; projectName: string; folder: string }[]
+  update: ServerUpdate | null
+  links: { projectId: string; projectName: string; folder: string; missing: boolean }[]
 }
 
 export interface FileServerInstaller {
@@ -264,6 +324,8 @@ export interface FileServerInvitation extends FileServerOffer {
   invitedBy: { name: string | null; email: string }
   expiresAt: string
 }
+
+export const LINK_USED = 'link_used'
 
 export interface OpenInvitation {
   id: string
@@ -290,6 +352,8 @@ export interface LikelyProject {
   projectId: string
   projectName: string
   score: number
+  because: 'number' | 'name'
+  sure: boolean
 }
 
 export interface FolderToLink {
@@ -299,6 +363,15 @@ export interface FolderToLink {
   modified: string | null
   linkedTo: { projectId: string; projectName: string }[]
   likely: LikelyProject[]
+  holds: number | null
+}
+
+export const HOLDS_PROJECTS = 'holds_projects'
+
+export interface HeldProjects {
+  folders: number
+  files: number | null
+  names: string[]
 }
 
 /** On a file row of `/server/`: the document of the project this file was filed as. `newer` only where that is certain, `differs` where the row alone does not say that both are the same. */
@@ -326,12 +399,60 @@ export interface ServerStanding {
 export interface OriginNow {
   origin: ServerOrigin | null
   standing: ServerStanding | null
+  away?: true
+  sawEveryAlike?: true
+  alike?: { path: string; modified: string; newer: boolean; perhapsNewer?: true; differs: boolean }[]
+}
+
+export interface OfficeServerHit {
+  projectId: string
+  projectName: string
+  path: string
+  size?: number
+  modified?: string
+  in_project?: InProject
+}
+
+export interface UnsearchedProject {
+  projectId: string
+  projectName: string
+  because: 'away' | 'late'
+}
+
+export interface OfficeServerAnswer {
+  projects: number
+  hits: OfficeServerHit[]
+  total: number
+  unsearched: UnsearchedProject[]
+}
+
+export interface ServerCopied {
+  documentId: string
+  name: string
+  projectId: string
+  projectName: string
+  path: string
+  copiedBy: string | null
+  copiedAt: string
+  stays?: true
+}
+export interface CopiesToDelete {
+  projects: { projectId: string; projectName: string; documentIds: string[] }[]
+  stay: number
+}
+export interface ServerCopies {
+  copies: ServerCopied[]
+  complete: boolean
+  toDelete?: CopiesToDelete
 }
 
 export interface NewerOnServer {
   documentId: string
+  name: string
   path: string
   modified: string
+  isNextIndex: boolean
+  changed?: string
 }
 
 export interface FoldersToLink {
@@ -339,6 +460,7 @@ export interface FoldersToLink {
   serverName: string
   path: string
   folders: FolderToLink[]
+  files: string[]
   missing: string[]
   complete: boolean
 }

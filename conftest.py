@@ -25,6 +25,14 @@ def _connect_without_disk_syncs(*args: Any, **kwargs: Any) -> sqlite3.Connection
 sqlite3.connect = sqlite3.dbapi2.connect = _connect_without_disk_syncs
 
 
+@pytest.fixture(autouse=True)
+def _metadata_store_ends_with_its_test():
+    before = getattr(sys.modules.get("agent.knowledge.factory"), "_document_metadata_store", None)
+    yield
+    if factory := sys.modules.get("agent.knowledge.factory"):
+        factory._document_metadata_store = before
+
+
 @pytest.hookimpl(optionalhook=True)
 def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
     return xdist_workers.auto_workers(config.option.numprocesses, os.environ)

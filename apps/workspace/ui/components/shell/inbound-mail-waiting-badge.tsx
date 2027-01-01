@@ -22,7 +22,7 @@ export function InboundMailWaitingBadge({ count, more = false, className }: { co
       data-testid="inbound-mail-badge"
       data-waiting={count}
       data-more={more || undefined}
-      className={cn(SHELL_COUNT, className)}
+      className={cn('arrives', SHELL_COUNT, className)}
       {...(more ? { children: <span aria-hidden>{`${count}+`}</span> } : { count })}
     />
   )

@@ -470,6 +470,9 @@ def changed_since(base: str, chosen: Reference) -> str:
 
 
 def recorded_database(get: Get) -> bool:
+    cached_in_the_cluster_which_github_does_not_list = os.environ.get("CI_RUNNER")
+    if cached_in_the_cluster_which_github_does_not_list:
+        return True
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     query = urllib.parse.urlencode({"key": CACHE_PREFIX, "ref": "refs/heads/develop", "per_page": "1"})
     try:
@@ -480,7 +483,8 @@ def recorded_database(get: Get) -> bool:
 
 
 USAGE = (
-    "usage: pr_selection.py BASE\nenvironment (all optional): GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, TESTED"
+    "usage: pr_selection.py BASE\n"
+    "environment (all optional): GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, TESTED, CI_RUNNER"
 )
 
 

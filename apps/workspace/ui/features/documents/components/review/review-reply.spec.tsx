@@ -39,6 +39,26 @@ describe('one’s own reply in the thread', () => {
     return screen.findByTestId('review-thread')
   }
 
+  it('fades in only the reply that arrives while the card is open, not those it opened on', async () => {
+    const mark = view({ id: 'ann_1', replies: [reply()] })
+    serve([mark])
+    server.use(
+      http.post('/api/documents/:id/annotations/:annotationId/replies', () =>
+        HttpResponse.json({ annotation: { ...mark, replies: [reply(), reply({ id: 'rep_2', body: 'Erledigt' })] } })
+      )
+    )
+    render(<Harness transport={scriptedRoom().transport} />)
+    const thread = await openThread()
+    expect(within(thread).getByTestId('thread-reply-entry')).not.toHaveClass('arrives')
+
+    await userEvent.type(within(thread).getByTestId('thread-reply'), 'Erledigt{Enter}')
+
+    await waitFor(() => expect(within(screen.getByTestId('review-thread')).getAllByTestId('thread-reply-entry')).toHaveLength(2))
+    const [before, sent] = within(screen.getByTestId('review-thread')).getAllByTestId('thread-reply-entry')
+    expect(before).not.toHaveClass('arrives')
+    expect(sent).toHaveClass('arrives')
+  })
+
   it('lets its author reword it in the thread’s composer, keeping whom it mentions, and says it was edited', async () => {
     const mark = view({ id: 'ann_1', replies: [reply()] })
     serve([mark])
@@ -99,6 +119,33 @@ describe('one’s own reply in the thread', () => {
     await userEvent.type(await edit(), ' bis Freitag{Enter}')
     await waitFor(() => expect(within(screen.getByTestId('review-thread')).queryByTestId('thread-reply-edit')).toBeNull())
     expect(within(screen.getByTestId('review-thread')).getByTestId('thread-reply-more')).toHaveFocus()
+  })
+
+  it('asks before Escape drops a changed answer', async () => {
+    serve([view({ id: 'ann_1', replies: [reply()] })])
+    render(<Harness transport={scriptedRoom().transport} />)
+    await openThread()
+    await userEvent.click(within(screen.getByTestId('review-thread')).getByTestId('thread-reply-more'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    await userEvent.type(within(screen.getByTestId('review-thread')).getByTestId('thread-reply-edit-body'), ' bis Freitag')
+
+    await userEvent.keyboard('{Escape}')
+    const drop = await screen.findByTestId('unsaved-edit-confirm')
+    expect(screen.getByTestId('thread-reply-edit-body')).toHaveValue('@Anna Berger bitte prüfen bis Freitag')
+
+    await userEvent.click(drop)
+    await waitFor(() => expect(screen.queryByTestId('thread-reply-edit')).toBeNull())
+  })
+
+  it('keeps an answer begun but not sent when its card closes', async () => {
+    serve([view({ id: 'ann_1' })])
+    render(<Harness transport={scriptedRoom().transport} />)
+    const thread = await openThread()
+    await userEvent.type(within(thread).getByTestId('thread-reply'), 'Statik hat zugestimmt')
+    await userEvent.click(within(thread).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByTestId('review-thread')).toBeNull())
+
+    expect(within(await openThread()).getByTestId('thread-reply')).toHaveValue('Statik hat zugestimmt')
   })
 
   it('says a rewording that failed was not saved, and keeps the words', async () => {

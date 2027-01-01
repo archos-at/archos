@@ -1,5 +1,5 @@
 import { ApiRequestError } from '@/adapters/api/api-error'
-import type { LinkedFolder } from '@/lib/file-server/wire'
+import type { FolderRequest, LinkedFolder } from '@/lib/file-server/wire'
 
 /** What a project's files page knows about the office's servers when it opens. */
 export interface ServerPlace {
@@ -9,6 +9,9 @@ export interface ServerPlace {
   mayKeep: boolean
   /** A server of the office somebody could link a folder of, for who may. */
   serverName: string | null
+  mayConnect: boolean
+  request: FolderRequest | null
+  askedBy: readonly string[]
 }
 
 const AWAY: ReadonlySet<string | null> = new Set(['server_away', 'folder_unreachable', 'unreachable', 'timeout', 'busy'])
@@ -23,7 +26,8 @@ export function troubleOf(problem: unknown): PlaceTrouble | null {
   return GONE.has(problem.reason) || problem.status === 404 ? 'gone' : 'other'
 }
 
-export const isAway = ({ connected, problem }: LinkedFolder): boolean => !connected || problem !== null
+export const isMissing = ({ connected, problem }: LinkedFolder): boolean => connected && problem === 'missing'
+export const isAway = (folder: LinkedFolder): boolean => !folder.connected || (folder.problem !== null && !isMissing(folder))
 
 export const linkOf = (path: string, folders: readonly LinkedFolder[]): LinkedFolder | null =>
   folders.find((folder) => path === folder.path || path.startsWith(`${folder.path}/`)) ?? null

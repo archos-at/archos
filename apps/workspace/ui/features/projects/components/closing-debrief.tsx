@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Item, ItemActions, ItemContent, ItemList } from '@/components/ui/item'
@@ -251,8 +252,8 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
           </SectionLabel>
           <Badge variant={missing > 0 ? 'warning' : 'success'}>
             {missing > 0
-              ? t('lifecycle.debrief.fingerprint.missing', { count: missing })
-              : t('lifecycle.debrief.fingerprint.complete')}
+                ? t('lifecycle.debrief.fingerprint.missing', { count: missing })
+                : t('lifecycle.debrief.fingerprint.complete')}
           </Badge>
         </div>
         <p className="text-muted-foreground text-xs">{t('lifecycle.debrief.fingerprint.description')}</p>
@@ -288,51 +289,53 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
         )}
         {items !== null && items.length > 0 && (
           <ItemList as="ul">
-            {items.map((item) => {
-              const grounded = isSourceGrounded(item)
-              return (
-                <Item as="li" key={item.id} className="items-start py-2">
-                  <ItemContent className="space-y-1">
-                    <Badge variant="outline">{t(`lifecycle.debrief.decisions.kind.${item.kind === 'constraint' ? 'constraint' : 'decision'}`)}</Badge>
-                    {grounded && <Badge variant="info">{t('lifecycle.debrief.decisions.grounded')}</Badge>}
-                    {/* Every origin named, as other projects will cite it: the agent's own note too. */}
-                    {memoryOriginOf(item) === 'agent' && (
-                      <Badge variant="secondary">{t('lifecycle.debrief.decisions.noted')}</Badge>
-                    )}
-                    <p className="text-foreground text-sm leading-snug">{item.content}</p>
-                    {grounded && item.evidence && item.evidence.length > 0 && (
-                      <p className="text-muted-foreground text-xs">
-                        {item.evidence
-                          .map((evidence) =>
-                            evidence.page
-                              ? t('lifecycle.debrief.decisions.evidencePage', { file: evidence.fileName, page: evidence.page })
-                              : evidence.fileName
-                          )
-                          .join('; ')}
-                      </p>
-                    )}
-                  </ItemContent>
-                  <ItemActions>
-                    {isConfirmedMemory(item) ? (
-                      <Badge variant="success">{t('lifecycle.debrief.decisions.confirmed')}</Badge>
-                    ) : (
-                      canWriteMemory && (
-                        <>
-                          <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void confirm(item)}>
-                            {t('lifecycle.debrief.decisions.confirm')}
-                          </Button>
-                          {grounded && (
-                            <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void dismiss(item)}>
-                              {t('lifecycle.debrief.decisions.dismiss')}
+            <PresentRows>
+              {items.map((item) => {
+                const grounded = isSourceGrounded(item)
+                return (
+                  <Item as="li" key={item.id} className="items-start py-2">
+                    <ItemContent className="space-y-1">
+                      <Badge variant="outline">{t(`lifecycle.debrief.decisions.kind.${item.kind === 'constraint' ? 'constraint' : 'decision'}`)}</Badge>
+                      {grounded && <Badge variant="info">{t('lifecycle.debrief.decisions.grounded')}</Badge>}
+                      {/* Every origin named, as other projects will cite it: the agent's own note too. */}
+                      {memoryOriginOf(item) === 'agent' && (
+                        <Badge variant="secondary">{t('lifecycle.debrief.decisions.noted')}</Badge>
+                      )}
+                      <p className="text-foreground text-sm leading-snug">{item.content}</p>
+                      {grounded && item.evidence && item.evidence.length > 0 && (
+                        <p className="text-muted-foreground text-xs">
+                          {item.evidence
+                            .map((evidence) =>
+                              evidence.page
+                                ? t('lifecycle.debrief.decisions.evidencePage', { file: evidence.fileName, page: evidence.page })
+                                : evidence.fileName
+                            )
+                            .join('; ')}
+                        </p>
+                      )}
+                    </ItemContent>
+                    <ItemActions>
+                      {isConfirmedMemory(item) ? (
+                        <Badge variant="success">{t('lifecycle.debrief.decisions.confirmed')}</Badge>
+                      ) : (
+                        canWriteMemory && (
+                          <>
+                            <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void confirm(item)}>
+                              {t('lifecycle.debrief.decisions.confirm')}
                             </Button>
-                          )}
-                        </>
-                      )
-                    )}
-                  </ItemActions>
-                </Item>
-              )
-            })}
+                            {grounded && (
+                              <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void dismiss(item)}>
+                                {t('lifecycle.debrief.decisions.dismiss')}
+                              </Button>
+                            )}
+                          </>
+                        )
+                      )}
+                    </ItemActions>
+                  </Item>
+                )
+              })}
+            </PresentRows>
           </ItemList>
         )}
         {canWriteMemory ? (
@@ -347,6 +350,7 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
               maxLength={2000}
               placeholder={t('lifecycle.debrief.lesson.placeholder')}
               onChange={(event) => setLesson(event.target.value)}
+              onCommit={busy !== null || !lesson.trim() ? undefined : () => void record()}
             />
             <Button variant="secondary" size="sm" disabled={busy !== null || !lesson.trim()} onClick={() => void record()}>
               {t('lifecycle.debrief.lesson.add')}

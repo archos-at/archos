@@ -8,7 +8,7 @@ type Given = Pick<CadChangeProposal, 'properties' | 'sets' | 'numbering' | 'left
 
 const numberOf = (value: unknown): number | null => (typeof value === 'number' ? value : null)
 
-const matched = (readRows: ReadRows, chosen: Record<string, unknown>) => everyMatch(readRows, chosen, CAD_LIMITS.rows)
+const matched = (readRows: ReadRows, chosen: Record<string, unknown>) => everyMatch(readRows, chosen, CAD_LIMITS.propertyValues)
 
 function refuseTwice(lines: readonly (readonly [string, Values])[], given: Values): void {
   const key = (one: { guid: string; property: string }) => `${guidKey(one.guid)} ${one.property}`

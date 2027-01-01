@@ -28,8 +28,13 @@ const written = (value: unknown): ProjectIssueView => z.object({ issue: projectI
 export const createProjectIssue = (projectId: string, input: CreateProjectIssueRequest): Promise<ProjectIssueView> =>
   request(run, issuesPath(projectId), sending('POST', input), written)
 
-export const updateProjectIssue = (projectId: string, issueId: string, input: UpdateProjectIssueRequest): Promise<ProjectIssueView> =>
-  request(run, issuePath(projectId, issueId), sending('PATCH', input), written)
+export const updateProjectIssue = (
+  projectId: string,
+  issueId: string,
+  input: UpdateProjectIssueRequest,
+  options: { run?: AnnotationFetch } = {}
+): Promise<ProjectIssueView> =>
+  request(options.run ?? run, issuePath(projectId, issueId), sending('PATCH', input), written)
 
 export const readProjectIssue = (projectId: string, issueId: string): Promise<ProjectIssueDetail> =>
   request(run, issuePath(projectId, issueId), { method: 'GET' }, (value) => projectIssueDetailSchema.parse(value))

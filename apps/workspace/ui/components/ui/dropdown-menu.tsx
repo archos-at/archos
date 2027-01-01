@@ -6,6 +6,7 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react'
 
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { cn } from '@/lib/utils'
+import { useOverlayLayer } from '@/components/ui/overlay-layer'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { phoneSheet } from '@/components/ui/phone-sheet'
 
@@ -60,10 +61,12 @@ const MENU_COLLISION_PADDING = 8
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, collisionPadding = MENU_COLLISION_PADDING, onTouchStart, ...props }, ref) => (
+>(({ className, sideOffset = 4, collisionPadding = MENU_COLLISION_PADDING, onTouchStart, onInteractOutside, ...props }, ref) => {
+  const layer = useOverlayLayer(ref, onInteractOutside)
+  return (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
-      ref={ref}
+      {...layer}
       data-slot="dropdown-menu-content"
       {...phoneSheet(onTouchStart)}
       sideOffset={sideOffset}
@@ -76,7 +79,8 @@ const DropdownMenuContent = React.forwardRef<
       {...props}
     />
   </DropdownMenuPrimitive.Portal>
-))
+  )
+})
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
 const DropdownMenuItem = React.forwardRef<
@@ -92,7 +96,7 @@ const DropdownMenuItem = React.forwardRef<
     data-inset={inset}
     data-variant={variant}
     className={cn(
-      "focus:bg-hover focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:!text-destructive [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      "focus:bg-hover focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:!text-destructive [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8.5 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
       className
     )}
     {...props}
@@ -108,13 +112,13 @@ const DropdownMenuCheckboxItem = React.forwardRef<
     ref={ref}
     data-slot="dropdown-menu-checkbox-item"
     className={cn(
-      "focus:bg-hover focus:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-control py-1.5 pr-2.5 pl-8 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      "focus:bg-hover focus:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-control py-1.5 pr-2.5 pl-8.5 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
       className
     )}
     checked={checked}
     {...props}
   >
-    <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
+    <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
         <CheckIcon className="size-4" />
       </DropdownMenuPrimitive.ItemIndicator>
@@ -132,12 +136,12 @@ const DropdownMenuRadioItem = React.forwardRef<
     ref={ref}
     data-slot="dropdown-menu-radio-item"
     className={cn(
-      "focus:bg-hover focus:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-control py-1.5 pr-2.5 pl-8 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      "focus:bg-hover focus:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-control py-1.5 pr-2.5 pl-8.5 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
       className
     )}
     {...props}
   >
-    <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
+    <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
         <CircleIcon className="size-2 fill-current" />
       </DropdownMenuPrimitive.ItemIndicator>
@@ -157,7 +161,7 @@ const DropdownMenuLabel = React.forwardRef<
     ref={ref}
     data-slot="dropdown-menu-label"
     data-inset={inset}
-    className={cn('px-2 py-1.5 text-sm font-medium data-[inset]:pl-8', className)}
+    className={cn('px-2.5 py-1.5 text-sm font-medium data-[inset]:pl-8.5', className)}
     {...props}
   />
 ))
@@ -214,7 +218,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
     data-slot="dropdown-menu-sub-trigger"
     data-inset={inset}
     className={cn(
-      "focus:bg-hover focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground flex cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 text-sm select-none data-[inset]:pl-8 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      "focus:bg-hover focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground flex cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 text-sm select-none data-[inset]:pl-8.5 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
       className
     )}
     {...props}

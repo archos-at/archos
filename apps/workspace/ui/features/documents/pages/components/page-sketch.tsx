@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
 import { useStableCallback } from '@/hooks/use-stable-callback'
 import { useTranslations } from '@/i18n'
+import { cn } from '@/lib/utils'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { SketchDrawing, type SketchHandle } from '@/shared/components/SketchDrawing/sketch-drawing'
 import { closeSketch, openSketchOf, putSketch, SKETCH_TITLE, sketchStartOf, type OpenSketch, type SketchStart } from '../lib/open-sketch'
@@ -51,7 +52,7 @@ function SketchPad({ editor, open, upload }: { editor: Editor; open: OpenSketch;
   }
 
   const finish = async (): Promise<void> => {
-    if (!dirty) return onOpenChange(false)
+    if (!dirty) return void onOpenChange(false)
     if (!canvas.current) return
     setState('saving')
     try {
@@ -126,7 +127,7 @@ function SketchPad({ editor, open, upload }: { editor: Editor; open: OpenSketch;
       </div>
       <div className="border-base flex flex-wrap items-center justify-end gap-2 border-t px-3 py-2">
         <span className="mr-auto text-xs" aria-live="polite">
-          {state === 'failed' ? <span className="text-destructive">{t('sketch.failed')}</span> : <span className="text-muted-foreground">{t('sketch.note')}</span>}
+          <span className={cn('inline-block max-w-full', state === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>{t(state === 'failed' ? 'sketch.failed' : 'sketch.note')}</span>
         </span>
         <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={() => onOpenChange(false)} data-attr="page-sketch-cancel">
           {t('sketch.cancel')}

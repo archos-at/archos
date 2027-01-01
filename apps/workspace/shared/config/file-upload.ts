@@ -134,6 +134,13 @@ export const uploadExtensionOf = (fileName: string): string => {
   return dot > 0 ? fileName.slice(dot).toLowerCase() : ''
 }
 
+/** „.pdf,.docx“ as a person reads it: „PDF, DOCX“. */
+export const fileTypeNames = (extensions: string | readonly string[]): string =>
+  (typeof extensions === 'string' ? extensions.split(',') : extensions)
+    .map((extension) => extension.trim().replace(/^\./, '').toUpperCase())
+    .filter(Boolean)
+    .join(', ')
+
 export const acceptedUploadExtensions = (
   gates: UploadTypeGates,
   env: Record<string, string | undefined> = process.env

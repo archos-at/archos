@@ -119,3 +119,27 @@ test('rows that only change places around one that is loading do not', async () 
   await settled()
   expect(faded).toEqual([])
 })
+
+test('a title the placeholder already showed stays still while the rest of the page fades in', async () => {
+  const Page = ({ read }: { read: boolean }) => (
+    <>
+      <LoadingHandover />
+      <main>
+        {read ? (
+          <div key="page">
+            <header data-slot="page-header">People</header>
+            <p>Twelve members</p>
+          </div>
+        ) : (
+          <div key="placeholder" aria-busy="true">
+            <header data-slot="page-header">People</header>
+            <Skeleton />
+          </div>
+        )}
+      </main>
+    </>
+  )
+  const { rerender } = render(<Page read={false} />)
+  rerender(<Page read />)
+  await waitFor(() => expect(faded).toEqual(['Twelve members']))
+})

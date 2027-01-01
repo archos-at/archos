@@ -440,6 +440,7 @@ export const RoundCalls: FC<{
   if (!foldable) return list
   return (
     <Collapsible
+      data-opens-in-view
       open={open}
       className={cn(
         'relative z-20 flex flex-col',

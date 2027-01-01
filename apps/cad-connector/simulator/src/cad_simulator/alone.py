@@ -107,6 +107,13 @@ def set_project_info(archicad: Archicad, given: dict) -> dict:
     return {}
 
 
+def save_project(archicad: Archicad, given: dict) -> dict:
+    if archicad.project.kind == "untitled":
+        return {"success": False, **CommandError("Failed to save the project (APIERR_READONLY).").as_item()}
+    archicad.saves.append(given.get("projectPath", archicad.project.path))
+    return SUCCESS
+
+
 def create_view_folder(archicad: Archicad, given: dict) -> dict:
     guid = str(uuid4()).upper()
     archicad.view_folders[guid] = given["folderParameters"]["name"]

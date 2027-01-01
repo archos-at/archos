@@ -78,10 +78,17 @@ afterEach(() => {
 })
 
 describe('an automation proposed in the chat', () => {
+  it('tells the time in the zone the schedule will run in when it names none, which is the office’s', async () => {
+    const weekly = { ...input, body: { ...input.body, scheduleCron: '0 7 * * 1' } }
+    serve(proposal({ timeZone: 'Asia/Tokyo', payload: { operation: 'task-create', input: weekly, summary: 'Offene Punkte' } }))
+    render(card)
+    await waitFor(() => expect(screen.getByTestId('task-proposal-start')).toHaveTextContent('Every Monday at 07:00 AM · Asia/Tokyo'))
+  })
+
   it('says what it does, what is missing and what was assumed', async () => {
     serve(proposal())
     render(card)
-    await screen.findByRole('button', { name: /Create and start/ })
+    await screen.findByRole('button', { name: /Create and run/ })
     expect(screen.getByTestId('task-proposal-start')).toHaveTextContent('On demand')
     expect(screen.getByTestId('task-proposal-basis')).toHaveTextContent('Protokoll 12')
     expect(screen.getByTestId('task-proposal-basis')).toHaveTextContent('Missing: Protokoll 13')
@@ -94,7 +101,7 @@ describe('an automation proposed in the chat', () => {
   it('is created and started in one press, with what was changed on the card', async () => {
     serve(proposal())
     render(card)
-    const create = await screen.findByRole('button', { name: /Create and start/ })
+    const create = await screen.findByRole('button', { name: /Create and run/ })
     await userEvent.click(screen.getByRole('radio', { name: 'Only me' }))
     await userEvent.click(create)
     await waitFor(() => expect(applied).toEqual([{ task: { scope: 'me', start: true } }]))
@@ -104,7 +111,7 @@ describe('an automation proposed in the chat', () => {
     const annas = { ...input, body: { ...input.body, brief: { ...input.body.brief, approverUserId: 'user_anna' } } }
     serve(proposal({ payload: { operation: 'task-create', input: annas, summary: 'Offene Punkte' } } as never))
     render(card)
-    const create = await screen.findByRole('button', { name: /Create and start/ })
+    const create = await screen.findByRole('button', { name: /Create and run/ })
     await userEvent.click(screen.getByRole('radio', { name: 'Only me' }))
     expect(screen.getByRole('combobox')).toBeDisabled()
     await userEvent.click(create)
@@ -115,7 +122,7 @@ describe('an automation proposed in the chat', () => {
     refusePeople()
     serve(proposal({ officeWide: false }))
     render(card)
-    await screen.findByRole('button', { name: /Create and start/ })
+    await screen.findByRole('button', { name: /Create and run/ })
     expect(screen.getByRole('radio', { name: 'Whole office' })).toBeDisabled()
     expect(screen.getByRole('radio', { name: 'Only me' })).toBeEnabled()
   })
@@ -127,7 +134,7 @@ describe('an automation proposed in the chat', () => {
     render(card)
     expect(await screen.findByText('Only an admin of the project can choose “Whole office”.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'This project' })).toBeChecked()
-    await userEvent.click(screen.getByRole('button', { name: /Create and start/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Create and run/ }))
     await waitFor(() => expect(applied).toEqual([{ task: { scope: 'project', start: true } }]))
   })
 
@@ -136,7 +143,7 @@ describe('an automation proposed in the chat', () => {
     const officeWide = { ...input, body: { ...input.body, brief: { ...input.body.brief, scope: 'office' } } }
     serve(proposal({ officeWide: true, payload: { operation: 'task-create', input: officeWide, summary: 'Offene Punkte' } } as never))
     render(card)
-    await userEvent.click(await screen.findByRole('button', { name: /Create and start/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Create and run/ }))
     await waitFor(() => expect(applied).toEqual([{ task: { start: true } }]))
   })
 

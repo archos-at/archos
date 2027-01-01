@@ -9,6 +9,10 @@ import {
   layoutTop,
   visibleBottom,
 } from '../components/chat-area/chat-area-helpers'
+import { TOOLBAR_CLEAR_VAR } from '../lib/toolbar-clearance'
+
+const OPENS_IN_VIEW = '[data-opens-in-view]'
+const LANDS_WHOLE = 'whole'
 
 export function useThreadScrollState() {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -18,6 +22,7 @@ export function useThreadScrollState() {
   const lastScrollHeightRef = useRef(0)
   const touchActiveRef = useRef(false)
   const pressedAtRestRef = useRef(false)
+  const openedRef = useRef<{ box: HTMLElement; height: number } | null>(null)
   const jumpedRef = useRef(false)
   const followRafRef = useRef(0)
   const glideRef = useRef<GlideHandle | null>(null)
@@ -37,6 +42,7 @@ export function useThreadScrollState() {
     lastScrollHeightRef,
     touchActiveRef,
     pressedAtRestRef,
+    openedRef,
     jumpedRef,
     followRafRef,
     glideRef,
@@ -87,6 +93,7 @@ export function useThreadFollow(
     lastScrollHeightRef,
     touchActiveRef,
     pressedAtRestRef,
+    openedRef,
     followRafRef,
     shownConversationIdRef,
     positionRafRef,
@@ -116,11 +123,29 @@ export function useThreadFollow(
     setShowScrollButton((prev) => (prev === show ? prev : show))
   }, [unseenBelow])
 
+  const keepOpenedInView = useCallback(() => {
+    const opened = openedRef.current
+    if (!opened || (turnLiveRef.current && followRef.current)) return
+    const height = opened.box.getBoundingClientRect().height
+    const grew = height > opened.height
+    opened.height = height
+    if (!grew || isTargetPending()) return
+    const glides = opened.box.dataset.opensInView === LANDS_WHOLE && !reducedMotionRef.current
+    opened.box.scrollIntoView({ block: 'nearest', behavior: glides ? 'smooth' : 'instant' })
+  }, [isTargetPending])
+
   useEffect(() => {
     const container = scrollContainerRef.current
     if (!container) return
     const touched = () => {
       lastReaderInputRef.current = performance.now()
+      openedRef.current = null
+    }
+    const clicked = (event: Event) => {
+      pressedAtRestRef.current = !turnLiveRef.current
+      const box = (event.target as Element).closest<HTMLElement>(OPENS_IN_VIEW)
+      if (box) box.style.scrollMarginTop = `var(${TOOLBAR_CLEAR_VAR}, 4.5rem)`
+      openedRef.current = box && { box, height: box.getBoundingClientRect().height }
     }
     const pressed = () => {
       pressedAtRestRef.current = !turnLiveRef.current
@@ -136,6 +161,7 @@ export function useThreadFollow(
     const events = ['wheel', 'touchmove', 'pointerdown'] as const
     for (const type of events) container.addEventListener(type, touched, { passive: true })
     container.addEventListener('pointerdown', pressed, { passive: true })
+    container.addEventListener('click', clicked)
     container.addEventListener('touchstart', touchStart, { passive: true })
     container.addEventListener('touchend', touchEnd, { passive: true })
     container.addEventListener('touchcancel', touchEnd, { passive: true })
@@ -143,6 +169,7 @@ export function useThreadFollow(
     return () => {
       for (const type of events) container.removeEventListener(type, touched)
       container.removeEventListener('pointerdown', pressed)
+      container.removeEventListener('click', clicked)
       container.removeEventListener('touchstart', touchStart)
       container.removeEventListener('touchend', touchEnd)
       container.removeEventListener('touchcancel', touchEnd)
@@ -223,6 +250,7 @@ export function useThreadFollow(
       const grew = height > lastHeight
       lastHeight = height
       fitAnchorSpacer()
+      keepOpenedInView()
       const grewUnderPress = pressedAtRestRef.current && !turnLiveRef.current
       if (followRef.current && ((grew && !grewUnderPress) || viewportResized) && !isTargetPending()) {
         cancelAnimationFrame(followRafRef.current)
@@ -262,6 +290,7 @@ export function useThreadFollow(
   }, [
     scrollToContentEnd,
     fitAnchorSpacer,
+    keepOpenedInView,
     updateScrollButton,
     unseenBelow,
     isTargetPending,

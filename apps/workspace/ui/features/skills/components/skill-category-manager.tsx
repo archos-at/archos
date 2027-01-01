@@ -4,6 +4,9 @@ import type { JSX } from 'react'
 import { useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { WhileOpen } from '@/components/ui/while-open'
+import { PresentRows } from '@/components/motion/presence-list'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
@@ -46,7 +49,7 @@ export function SkillCategoryManager({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [savingId, setSavingId] = useState<string | null>(null)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<{ id: string; name: string; skillCount: number } | null>(null)
   const [deleting, setDeleting] = useState(false)
 
   const create = async () => {
@@ -80,11 +83,11 @@ export function SkillCategoryManager({
   }
 
   const confirmRemove = async () => {
-    if (!confirmId || deleting) return
+    if (!confirming || deleting) return
     setDeleting(true)
     try {
-      await onDelete(confirmId)
-      setConfirmId(null)
+      await onDelete(confirming.id)
+      setConfirming(null)
       onChanged()
     } catch {
       toast.error(t('toolbox.categories.deleteError'))
@@ -92,8 +95,6 @@ export function SkillCategoryManager({
       setDeleting(false)
     }
   }
-
-  const confirming = confirmId ? (categories.find((category) => category.id === confirmId) ?? null) : null
 
   return (
     <>
@@ -105,14 +106,15 @@ export function SkillCategoryManager({
           </DialogHeader>
 
           <div className="flex min-h-0 flex-col gap-3">
-            {categories.length === 0 ? (
-              <EmptyState variant="bare" title={t('toolbox.categories.empty')} className="py-4" />
-            ) : (
-              <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+            <Arrival>
+              {categories.length === 0 && <EmptyState variant="bare" title={t('toolbox.categories.empty')} className="py-4" />}
+            </Arrival>
+            <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto empty:hidden">
+              <PresentRows>
                 {categories.map((category) => (
                   <li
                     key={category.id}
-                    className="border-border flex items-center gap-2 rounded-lg border px-3 py-2"
+                    className="border-border flex min-h-14 shrink-0 items-center gap-2 rounded-lg border px-3 py-2"
                   >
                     {editingId === category.id ? (
                       <>
@@ -162,7 +164,7 @@ export function SkillCategoryManager({
                           variant="ghost"
                           className="text-destructive hover:text-destructive"
                           aria-label={t('toolbox.categories.deleteAria', { name: category.name })}
-                          onClick={() => setConfirmId(category.id)}
+                          onClick={() => setConfirming({ id: category.id, name: category.name, skillCount: counts[category.id] ?? 0 })}
                         >
                           <Trash2 className="size-3.5" aria-hidden />
                         </Button>
@@ -170,8 +172,8 @@ export function SkillCategoryManager({
                     )}
                   </li>
                 ))}
-              </ul>
-            )}
+              </PresentRows>
+            </ul>
 
             <div className="flex items-center gap-2">
               <Input
@@ -182,9 +184,8 @@ export function SkillCategoryManager({
                 }}
                 placeholder={t('toolbox.categories.newPlaceholder')}
                 aria-label={t('toolbox.categories.newPlaceholder')}
-                className="h-9"
               />
-              <Button size="sm" disabled={name.trim().length === 0 || creating} onClick={() => void create()}>
+              <Button size="field" disabled={name.trim().length === 0 || creating} onClick={() => void create()}>
                 <Plus className="size-4" aria-hidden />
                 {t('toolbox.categories.create')}
               </Button>
@@ -193,19 +194,21 @@ export function SkillCategoryManager({
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog
-        open={confirming !== null}
-        onOpenChange={(next) => !next && setConfirmId(null)}
-        tone="destructive"
-        title={t('toolbox.categories.deleteTitle', { name: confirming?.name ?? '' })}
-        description={t('toolbox.categories.deleteDescription', {
-          count: counts[confirmId ?? ''] ?? 0,
-        })}
-        confirmLabel={t('toolbox.categories.deleteConfirm')}
-        cancelLabel={t('toolbox.categories.cancel')}
-        pending={deleting}
-        onConfirm={confirmRemove}
-      />
+      <WhileOpen value={confirming}>
+        {(doomed, stillOpen) => (
+          <ConfirmDialog
+            open={stillOpen}
+            onOpenChange={(next) => !next && setConfirming(null)}
+            tone="destructive"
+            title={t('toolbox.categories.deleteTitle', { name: doomed.name })}
+            description={t('toolbox.categories.deleteDescription', { count: doomed.skillCount })}
+            confirmLabel={t('toolbox.categories.deleteConfirm')}
+            cancelLabel={t('toolbox.categories.cancel')}
+            pending={deleting}
+            onConfirm={confirmRemove}
+          />
+        )}
+      </WhileOpen>
     </>
   )
 }

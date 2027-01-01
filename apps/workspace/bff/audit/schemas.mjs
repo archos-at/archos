@@ -13,6 +13,7 @@
 
 import { INBOUND_MAIL_AUDIT_SCHEMAS } from './schemas-inbound-mail.mjs'
 import { PLATFORM_KNOWLEDGE_AUDIT_SCHEMAS } from './schemas-platform-knowledge.mjs'
+import { INVITATION_AUDIT_SCHEMAS } from './schemas-invitations.mjs'
 import { LEGACY_AGENT_AUDIT_SCHEMAS } from './schemas-legacy-agent.mjs'
 import { FOLDER_BIN_AUDIT_SCHEMAS } from './schemas-folder-bin.mjs'
 import { ORG_QUOTA_AUDIT_SCHEMAS } from './schemas-org-quotas.mjs'
@@ -94,10 +95,6 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
   'model_config.version.activated': {
     targets: [{ type: 'model_config_version' }],
     metadata: { ...MODEL_GROUP_METADATA, reset: 'boolean', rollback: 'boolean' },
-  },
-  'org.invitation.sent': {
-    targets: [{ type: 'organization' }],
-    metadata: { invitationId: 'string', role: 'string' },
   },
   'org.role.created': {
     targets: [{ type: 'organization' }],
@@ -619,7 +616,7 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
   },
   ...INBOUND_MAIL_AUDIT_SCHEMAS, ...PLATFORM_KNOWLEDGE_AUDIT_SCHEMAS, ...LEGACY_AGENT_AUDIT_SCHEMAS, ...FOLDER_BIN_AUDIT_SCHEMAS,
   ...ORG_QUOTA_AUDIT_SCHEMAS, ...BCF_AUDIT_SCHEMAS, ...CAD_AUDIT_SCHEMAS, ...FILE_SERVER_AUDIT_SCHEMAS, ...PROJECT_PARTY_AUDIT_SCHEMAS,
-  ...PROJECT_TOPIC_AUDIT_SCHEMAS,
+  ...PROJECT_TOPIC_AUDIT_SCHEMAS, ...INVITATION_AUDIT_SCHEMAS,
 })
 
 /** @typedef {keyof typeof AUDIT_SCHEMAS} AuditAction */

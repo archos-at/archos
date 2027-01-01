@@ -554,6 +554,7 @@ describe('SearchWorkspaceView', () => {
       expect.objectContaining({ columns: ['planNumber', 'planIndex', 'title', 'planDate', 'scale', 'documentType', 'author', 'project', 'folder'] })
     )
     expect(screen.getByRole('menuitemcheckbox', { name: 'Ordner' })).toBeChecked()
+    expect(screen.getByTestId('search-register-columns-reset')).toHaveAttribute('data-inset', 'true')
     await userEvent.keyboard('{Escape}')
     expect(within(screen.getByTestId('search-register')).getByRole('button', { name: 'Nach Ordner sortieren' })).toBeInTheDocument()
   })
@@ -698,7 +699,7 @@ describe('SearchWorkspaceView on a phone', () => {
   it('keeps the rail out of the page and opens it as a sheet, with the answer’s size and „Alle entfernen“ at the thumb', async () => {
     const onChange = vi.fn()
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, filters: { planNumber: 'EP' } }} onChange={onChange} />)
-    expect(screen.getByRole('combobox', { name: 'Suchen' })).toHaveAttribute('placeholder', 'Suchen…')
+    expect(screen.getByRole('combobox', { name: 'Suchen' })).toHaveAttribute('placeholder', 'Suchen …')
     expect(screen.queryByTestId('search-rail')).toBeNull()
 
     await userEvent.click(screen.getByTestId('search-rail-toggle'))

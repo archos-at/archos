@@ -30,6 +30,8 @@ import { cn } from '@/lib/utils'
 import { CHAT_COLUMN_FULL_HEIGHT, THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { useChatStarted, useLinkedChatPending } from '../hooks/use-chat-started'
 import { useSessionRows } from '../hooks/use-session-rows'
+import { useChatTabTitle } from '../hooks/use-chat-tab-title'
+import { goToMessage } from '@/shared/utils/message-link'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
 import { chatSideOf } from '@/components/shell/rail-mode'
 import { motion } from '@/components/motion'
@@ -89,7 +91,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
   useCatchUpOnReturn(currentConversationId, previewHidden ? null : (peekedFile?.id ?? null))
 
   const keyboardUp = useKeyboardUp()
-  const { composerRef, columnVars, composerStyle, composerMotion } =
+  const { composerRef, columnVars, composerStyle } =
     useComposerMetrics(isThreadEmpty, keyboardUp, { predicted: useArrivalPredicted(), phone: useIsMobileOnceKnown() })
 
   const [toolbarHeight, setToolbarHeight] = useState<number | null>(null)
@@ -101,12 +103,14 @@ export const MainLayout: FC<MainLayoutProps> = ({
     [toolbarHeight]
   )
 
+  useChatTabTitle()
   const { updateSessionUrl, clearSessionUrl, addressSettled } = useSessionUrl({ isAuthenticated })
 
   const handleSelectSession = useCallback(
-    (sessionId: string) => {
+    (sessionId: string, messageId?: string) => {
       selectConversation(sessionId)
       updateSessionUrl(sessionId)
+      if (messageId) goToMessage(messageId, sessionId)
     },
     [selectConversation, updateSessionUrl]
   )
@@ -224,7 +228,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
                 ref={composerRef}
                 className="absolute inset-x-0 z-10 flex flex-col"
                 style={composerStyle}
-                {...composerMotion}
               >
                 <OpenModelNotice />
 
@@ -273,6 +276,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
         onDeleteAllSessions={handleDeleteAllSessions}
         onRenameSession={updateConversationTitle}
         side={chatSide ? 'project' : 'personal'}
+        projectId={chatSide}
       />
     </div>
   )

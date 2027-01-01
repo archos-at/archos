@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, type ComponentProps, type ReactNode } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
-import { WRAPPING_LABEL } from '@/components/ui/control-height'
+import { CONTROL_HEIGHT, WRAPPING_LABEL } from '@/components/ui/control-height'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatAbsoluteTime } from '@/lib/format'
@@ -109,6 +110,8 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   const [viaAlternative, setViaAlternative] = useState(false)
   const shell = bare ? 'bg-transparent p-0' : undefined
   const row = cn(DECISION_ROW, bare && 'sm:justify-start')
+  const buttonRow = oneButton ? 'flex flex-wrap items-center gap-2' : row
+  const reading = !proposal && !problem
 
   if (proposal && proposal.status !== 'proposed') {
     const { status } = proposal
@@ -158,7 +161,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
     </Button>
   )
   return (
-    <ProposalShell tone="pending" className={shell}>
+    <ProposalShell tone="pending" reading={reading} className={shell}>
       {eyebrow}
       {title && (
         <p className="text-foreground text-sm font-medium">
@@ -188,27 +191,48 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
 
       {/* A refusal the server named is said in its own words, in ink: it is a
           rule holding (a temporary chat keeps nothing), not something that broke. */}
-      {refusal ? null : problem === 'apply' && refusalCode === 'TEMPORARY_CONVERSATION' ? (
-        <p className="text-foreground text-sm" role="status" data-testid="proposal-refused" data-code={refusalCode}>
-          {t('cards.proposalReceipt.temporaryConversation')}
-        </p>
-      ) : (
-        (problem === 'apply' || problem === 'dismiss') && (
-          <p className="text-destructive text-sm">
-            {problem === 'apply' ? t('cards.proposalReceipt.applyError') : t('cards.proposalReceipt.dismissError')}
-          </p>
-        )
+      {/* Mounted with the first answer, so that what the record brings stands at once. */}
+      {!reading && (
+        <>
+          <Arrival>
+            {refusal ? null : problem === 'apply' && refusalCode === 'TEMPORARY_CONVERSATION' ? (
+              <p className="text-foreground text-sm" role="status" data-testid="proposal-refused" data-code={refusalCode}>
+                {t('cards.proposalReceipt.temporaryConversation')}
+              </p>
+            ) : (
+              (problem === 'apply' || problem === 'dismiss') && (
+                <p className="text-destructive text-sm">
+                  {problem === 'apply' ? t('cards.proposalReceipt.applyError') : t('cards.proposalReceipt.dismissError')}
+                </p>
+              )
+            )}
+          </Arrival>
+
+          {proposal?.canDecide && accept !== null && acceptBlocked && (
+            <p className="card-caption text-muted-foreground" data-testid="proposal-accept-blocked">
+              {acceptBlocked}
+            </p>
+          )}
+        </>
       )}
 
-      {proposal?.canDecide && accept !== null && acceptBlocked && (
-        <p className="card-caption text-muted-foreground" data-testid="proposal-accept-blocked">
-          {acceptBlocked}
-        </p>
+      {reading && (
+        <div className="invisible" aria-hidden inert data-testid="proposal-decision-room">
+          <Pinned when={pinnedDecision}>
+            <div className={buttonRow}>
+              {prompt !== null && <p className="text-sm sm:mr-auto">&nbsp;</p>}
+              {[accept !== null, alternative !== undefined, true].map(
+                (offered, index) =>
+                  offered && <span key={index} className={oneButton ? 'h-11 grow' : cn(CONTROL_HEIGHT.sm, DECISION_BUTTON)} />
+              )}
+            </div>
+          </Pinned>
+        </div>
       )}
 
       {proposal?.canDecide && (
         <Pinned when={pinnedDecision}>
-          <div className={oneButton ? 'flex flex-wrap items-center gap-2' : row}>
+          <div className={buttonRow}>
             {prompt !== null && (
               <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>
             )}

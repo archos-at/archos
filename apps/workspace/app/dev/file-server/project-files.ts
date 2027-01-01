@@ -49,15 +49,20 @@ export const FILES: FileItem[] = [
   makeFile('minutes', 'Besprechung_Statik.pdf', 'Protokoll zur Tragstruktur im Dachgeschoss.', { fileSize: 220_000, folderId: 'f-letters', createdAt: ago(170) }),
 ]
 
-function versionsOf(file: FileItem): DocumentVersionListResponse {
+function versionsOf(file: FileItem, updated: boolean): DocumentVersionListResponse {
   const [by, at] = [file.id === COPIES[0].id ? MARKUS.userId : ANNA.userId, file.createdAt]
   const nobody = { submittedBy: null, submittedAt: null, reviewedBy: null, reviewedAt: null, approvedBy: null, approvedAt: null, reviewComment: null }
   const version = { id: `${file.id}-v1`, documentId: file.id, versionNumber: 1, state: 'published' as const, contentType: file.contentType, fileSize: file.fileSize, contentHash: null, createdBy: by, createdAt: at, updatedAt: at, publishedBy: by, publishedAt: at }
-  return { documentId: file.id, lifecycle: 'active', publishedVersionId: version.id, versions: [{ ...nobody, ...version }], people: [ANNA, MARKUS] }
+  const first = { ...nobody, ...version }
+  const today = ago(2)
+  const second = { ...first, id: `${file.id}-v2`, versionNumber: 2, createdAt: today, updatedAt: today, publishedAt: today }
+  return { documentId: file.id, lifecycle: 'active', publishedVersionId: (updated ? second : first).id, versions: updated ? [{ ...first, state: 'superseded' }, second] : [first], people: [ANNA, MARKUS] }
 }
 
-function originOf({ id, filename, createdAt }: FileItem): OriginNow {
-  const copy = COPIES.find((one) => one.id === id)
+function originOf({ id, filename, createdAt }: FileItem, updated: boolean): OriginNow {
+  const kept = COPIES.find((one) => one.id === id)
+  const copy = kept && { ...kept, newer: kept.newer && !updated }
+  if (id === 'letter-authority') return { origin: null, standing: null, alike: [{ path: '/server/2024_017 Lindengasse/04 Behörde/Verbesserungsauftrag_Baubehörde_Index-B.pdf', modified: ago(3), newer: true, differs: true }] }
   if (!copy) return { origin: null, standing: null }
   const modified = copy.newer ? STATE_COPIED : ago(72)
   return {
@@ -70,16 +75,17 @@ const pdf = (bytes: Uint8Array<ArrayBuffer>): Response => new Response(bytes, { 
 
 export const contentOnServer = (path: string): Response => pdf(asPdf(drawingOf(lastStep(path), true) ?? []))
 
-export function answerDocument(pathname: string): Response | null {
+export function answerDocument(pathname: string, updated: boolean, versionId: string | null): Response | null {
   const [, id, about = ''] = /^\/api\/documents\/([^/]+)(?:\/(.+))?$/.exec(pathname) ?? []
   const file = FILES.find((one) => one.id === id)
   if (!file) return null
-  const drawn = drawingOf(file.filename, false)
+  const isUpdated = updated && id === CHANGED_COPY
+  const drawn = drawingOf(file.filename, isUpdated && !versionId?.endsWith('-v1'))
   switch (about) {
     case '': return Response.json({ document: file })
-    case 'status': return Response.json({ ...file, serverOrigin: originOf(file).origin, serverLinked: true })
-    case 'server-origin': return Response.json(originOf(file))
-    case 'versions': return Response.json(versionsOf(file))
+    case 'status': return Response.json({ ...file, serverOrigin: originOf(file, isUpdated).origin, serverLinked: true })
+    case 'server-origin': return Response.json(originOf(file, isUpdated))
+    case 'versions': return Response.json(versionsOf(file, isUpdated))
     case 'thumbnail': return drawn ? Response.json({ url: asPicture(drawn) }) : null
     case 'preview': return Response.json({ url: `/api/documents/${id}/file` })
     case 'file': return pdf(asPdf(drawn ?? []))

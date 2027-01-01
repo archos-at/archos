@@ -58,7 +58,7 @@ export function HeldReview({
       {!released && (
         <>
           {said}
-          <div className="flex flex-wrap items-center gap-2" data-testid="preview-held-review">
+          <div className="arrives flex flex-wrap items-center gap-2" data-testid="preview-held-review">
             <Button
               type="button"
               variant="secondary"

@@ -36,7 +36,7 @@ export const tasksOperations = [
     summary: 'List a project’s tasks',
     description:
       'A project’s tasks, newest first: scheduled, one-shot or manual prompts ' + PRODUCT_NAME + ' runs, with schedule and ' +
-      `next run. Answers \`{ tasks, nextCursor }\`, at most ${TASK_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as ` +
+      `next run, each with its \`lastRun\` (when, status, why it failed). Answers \`{ tasks, nextCursor }\`, at most ${TASK_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as ` +
       '`cursor` for the next.',
     method: 'GET',
     path: '/api/projects/[id]/tasks',
@@ -49,7 +49,7 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Read one task',
     description:
-      'One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run. Its runs: ' +
+      'One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run and `lastRun`. All its runs: ' +
       '`view: runs` with `taskId`.',
     method: 'GET',
     path: '/api/projects/[id]/tasks/[taskId]',
@@ -62,7 +62,7 @@ export const tasksOperations = [
     summary: 'Create a standing or one-off task',
     description:
       'Create a task: name, prompt, optional skill and data sources. It runs on demand; give a 5-field cron with an ' +
-      'IANA timezone, or a one-time `dueAt`, only when the person asked for a time. `grounding` names the documents ' +
+      'IANA timezone (the office’s by default), or a one-time `dueAt`, only when the person asked for a time. `grounding` names the documents ' +
       'and guidelines every run reads, each in its newest version. `brief` says how the result has to look: format, ' +
       'template and structure, up to three rules and three criteria, what is `missing`, who approves it and the ' +
       'folder it is filed in once approved. `start: true` also runs it once. Answers `{ task }`, with `run` when started.',
@@ -84,7 +84,7 @@ export const tasksOperations = [
       '(write a document, such as a report or a letter, and file it as a draft). A draft a reviewer sends back is revised ' +
       'by a task of its own, which starts by itself. Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a ' +
       'date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead ' +
-      '(in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, ' +
+      '(in `cadenceTimezone`, the office’s time zone by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, ' +
       '`conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.',
     method: 'POST',
     path: '/api/projects/[id]/tasks/delegate',
@@ -126,7 +126,7 @@ export const tasksOperations = [
     links: 'task-run',
     summary: 'Run a task now',
     description:
-      'Run a task now. 409 when it is disabled; at capacity the run is `skipped`, the reason in `error`. ' +
+      'Run a task now, also while it is paused, which it stays; at capacity the run is `skipped`, the reason in `error`. ' +
       'Answers `{ run }`; poll task-get `view: run`.',
     method: 'POST',
     path: '/api/projects/[id]/tasks/[taskId]/run',

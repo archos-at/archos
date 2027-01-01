@@ -87,49 +87,52 @@ describe('useComposerMetrics', () => {
 
   test('stands an empty chat on the floor while the keyboard is up, the greeting just above it', () => {
     const { container, rerender } = render(<Harness isThreadEmpty />)
-    expect(latest.composerMotion.animate.y).toBe(-EXPECTED_LIFT)
+    expect(latest.composerStyle.y.get()).toBe(-EXPECTED_LIFT)
 
     rerender(<Harness isThreadEmpty keyboardUp columnHeight={500} />)
-    expect(latest.composerMotion.animate.y).toBe(0)
-    expect(latest.composerMotion.transition).toEqual({ duration: 0 })
+    expect(latest.composerStyle.y.get()).toBe(0)
+    expect(latest.travelling).toBe(false)
     expect(columnVar(container, '--welcome-offset')).toBe(`${COMPOSER_H + 32}px`)
   })
 
   test('on a phone the empty chat composer stands on the floor before any tap, the greeting where it stood', () => {
     const { container } = render(<Harness isThreadEmpty phone />)
-    expect(latest.composerMotion.animate.y).toBe(0)
+    expect(latest.composerStyle.y.get()).toBe(0)
     expect(columnVar(container, '--welcome-offset')).toBe(`${EXPECTED_WELCOME_OFFSET}px`)
   })
 
   test('travels only when the thread stops being empty after the reader acted', () => {
     const { rerender } = render(<Harness isThreadEmpty />)
-    expect(latest.composerMotion.transition).toEqual({ duration: 0 })
-    expect(latest.composerMotion.initial).toBe(false)
+    expect(latest.travelling).toBe(false)
 
     fireEvent.keyDown(window, { key: 'Enter' })
     rerender(<Harness isThreadEmpty={false} />)
-    expect(latest.composerMotion.transition).toMatchObject({ type: 'spring' })
+    expect(latest.travelling).toBe(true)
   })
 
   test('places at once when the thread fills or empties before the reader acted, as on a project switch', () => {
     const { rerender } = render(<Harness isThreadEmpty={false} />)
 
     rerender(<Harness isThreadEmpty />)
-    expect(latest.composerMotion.animate.y).toBe(-EXPECTED_LIFT)
-    expect(latest.composerMotion.transition).toEqual({ duration: 0 })
+    expect(latest.composerStyle.y.get()).toBe(-EXPECTED_LIFT)
+    expect(latest.travelling).toBe(false)
 
     rerender(<Harness isThreadEmpty={false} />)
-    expect(latest.composerMotion.transition).toEqual({ duration: 0 })
+    expect(latest.travelling).toBe(false)
   })
 
   test('glides, never jumps, when the chat corrects what the server predicted for its first paint', () => {
     const Predicted = ({ isThreadEmpty, predicted }: { isThreadEmpty: boolean; predicted: boolean }): JSX.Element => {
-      latest = useComposerMetrics(isThreadEmpty, false, { predicted })
-      return <div />
+      latest = useComposerMetrics(isThreadEmpty, false, { predicted, phone: false })
+      return (
+        <div data-h={COLUMN_H}>
+          <div data-h={COMPOSER_H} ref={latest.composerRef} />
+        </div>
+      )
     }
     const { rerender } = render(<Predicted isThreadEmpty={false} predicted />)
     rerender(<Predicted isThreadEmpty predicted={false} />)
-    expect(latest.composerMotion.transition).toMatchObject({ type: 'spring' })
+    expect(latest.travelling).toBe(true)
   })
 
   test('travels back up on a new chat the reader pressed for', () => {
@@ -137,7 +140,7 @@ describe('useComposerMetrics', () => {
 
     fireEvent.pointerDown(window)
     rerender(<Harness isThreadEmpty />)
-    expect(latest.composerMotion.transition).toMatchObject({ type: 'spring' })
+    expect(latest.travelling).toBe(true)
   })
 
   describe('the observer', () => {
@@ -174,6 +177,7 @@ describe('useComposerMetrics', () => {
       container.querySelector<HTMLElement>('[data-testid="composer"]')!.dataset.h = '240'
       ticks.forEach((tick) => tick())
       expect(columnVar(container, '--composer-h')).toBe('240px')
+      expect(container.querySelector<HTMLElement>('[data-testid="composer"]')!.style.transform).toBe('translateY(-248px)')
     })
   })
 })

@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 
 import { under } from '@/components/shell/org-sections'
@@ -28,6 +28,13 @@ export function chatPathOf(projectId: string | null): string {
 }
 
 const REFRESH_AFTER_MS = 800
+
+interface Opening {
+  id: string
+  path: string
+  from: string
+  openBefore: string | null
+}
 
 /** Loads the rail's lists again shortly after something changed in them; several changes at once ask once. */
 function useRailRefresh(load: () => void): () => void {
@@ -69,6 +76,7 @@ export function RailChatsProvider({
   const listing = useChatStore((s) => s.serverSides[serverSideKey(mode, side)])
   const loadServerConversations = useChatStore((s) => s.loadServerConversations)
   const openId = useChatStore((s) => s.currentConversation?.id ?? null)
+  const runIsOpen = useChatStore((s) => Boolean(s.currentConversation?.startedByAgent))
   const selectConversation = useChatStore((s) => s.selectConversation)
   const setSessionsPanelOpen = useLayoutStore((s) => s.setSessionsPanelOpen)
   const updateConversationTitle = useChatStore((s) => s.updateConversationTitle)
@@ -90,11 +98,17 @@ export function RailChatsProvider({
   )
   const projectOf = useMemo(() => new Map(rows.map((row) => [row.id, row.projectId])), [rows])
 
+  const [opening, setOpening] = useState<Opening | null>(null)
+  const held = opening && !pending && openId === opening.openBefore && (pathname === opening.from || under(pathname, opening.path)) ? opening : null
+  if (opening && !held) setOpening(null)
+
   const onOpen = useCallback(
     (id: string) => {
-      if (onChatPath(projectOf.get(id) ?? null)) selectConversation(id)
+      const path = chatPathOf(projectOf.get(id) ?? null)
+      setOpening({ id, path, from: pathname, openBefore: openId })
+      if (under(pathname, path)) selectConversation(id)
     },
-    [onChatPath, projectOf, selectConversation]
+    [projectOf, pathname, openId, selectConversation]
   )
   const onOpenAll = useCallback(() => setSessionsPanelOpen(true), [setSessionsPanelOpen])
 
@@ -154,9 +168,10 @@ export function RailChatsProvider({
 
   const leaving = pending !== null
   const value = useMemo<RailChats>(() => {
-    const isCurrent = (row: SessionRow): boolean => !leaving && onChatPath(row.projectId) && row.id === openId
+    const isOpen = (row: SessionRow): boolean => (held ? row.id === held.id : onChatPath(row.projectId) && row.id === openId)
+    const isCurrent = (row: SessionRow): boolean => !leaving && isOpen(row)
     return {
-      items: railChatsOf(rows, RAIL_CHAT_LIMIT, (row) => onChatPath(row.projectId) && row.id === openId).map((row) => ({
+      items: railChatsOf(rows, RAIL_CHAT_LIMIT, isOpen).map((row) => ({
         id: row.id,
         title: row.contentLocked ? tCollab('rightsLost.neutralTitle') : row.title.trim() || (row.titleProvisional ? '' : t('sessionsPanel.untitledSession')),
         provisional: !row.contentLocked && row.titleProvisional,
@@ -169,7 +184,8 @@ export function RailChatsProvider({
         activity: row.activity,
         lastAt: new Date(row.date).toISOString(),
       })),
-      chatOpen: rows.some(isCurrent),
+      chatOpen: rows.some(isCurrent) || (!leaving && !held && runIsOpen && onChatPath(side)),
+      openingPath: held?.path,
       allHref,
       onAllHref: pathname === allHref,
       onOpen,
@@ -180,7 +196,13 @@ export function RailChatsProvider({
       callingOnOtherSide,
       loading,
     }
-  }, [leaving, rows, loading, allHref, pathname, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, callingOnOtherSide, t, tCollab])
+  }, [leaving, held, runIsOpen, side, rows, loading, allHref, pathname, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, callingOnOtherSide, t, tCollab])
+
+  // Deferred, so a list that lands while the page is still hydrating does not throw its server HTML away; what a press changes shows at once.
+  const pressed = [allHref, pathname, openId, held?.id, leaving].join('|')
+  const latest = useMemo(() => ({ pressed, value }), [pressed, value])
+  const deferred = useDeferredValue(latest)
+  const shown = deferred.pressed === pressed ? deferred.value : value
 
   const confirmDelete = async (): Promise<void> => {
     if (!deleting) return
@@ -197,7 +219,7 @@ export function RailChatsProvider({
   }
 
   return (
-    <RailChatsSource value={value}>
+    <RailChatsSource value={shown}>
       {children}
       <DeleteConfirmationModal
         what="session"

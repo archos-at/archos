@@ -1,7 +1,10 @@
+from collections import Counter
+
 import pytest
 
 from cad_simulator.attributes import WOOL, attribute_guid
 from cad_simulator.sections import draw_floor_joint
+from cad_simulator.windows import shown_in
 from change_requests import change
 
 pytestmark = pytest.mark.e2e
@@ -72,6 +75,29 @@ def test_the_section_cuts_a_wall_into_its_layers(floor_joint):
         ("Mineralwolle", 0.18),
         ("Hochlochziegel", 0.25),
     ]
+
+
+def test_a_detail_counts_from_the_middle_of_its_marker_and_the_section_from_the_origin(floor_joint):
+    office, window = floor_joint
+    archicad = office.archicad
+    [marker] = [one for one in archicad.elements.values() if one.kind == "Detail"]
+    across = [one["x"] for one in marker.details["clipPolygon"]]
+    middle = (min(across) + max(across)) / 2
+    drawn = [one["x"] for one in shown_in(archicad, window)[0].details["coordinates"]]
+    bodies = cut(office, outer_wall(office))
+    brick = [one["x"] + UPRIGHT["basePoint"]["y"] for one in bodies[-1]["polygons"][0]["polygonOutline"]]
+    assert round(max(drawn) + middle, 6) == round(max(brick), 6)
+
+
+def test_a_wall_with_doors_and_windows_is_a_closed_solid(floor_joint):
+    office, _ = floor_joint
+    walls = [one.guid for one in office.archicad.elements.values() if one.kind == "Wall"]
+    asked = [{"elementId": {"guid": guid}} for guid in walls]
+    for one in called(office, "elements_get3_d_geometry_of_elements", elements=asked)["geometries3D"]:
+        [body] = one["bodies"]
+        rings = [ring["vertexIds"] for face in body["polygons"] for ring in (face, *face.get("holes", []))]
+        edges = Counter(edge for ring in rings for edge in zip(ring, [*ring[1:], ring[0]], strict=True))
+        assert all(times == 1 and edges[(end, begin)] == 1 for (begin, end), times in edges.items())
 
 
 def test_a_corrected_build_up_comes_as_a_new_composite_and_the_wall_moves_onto_it(floor_joint):

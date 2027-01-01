@@ -2,6 +2,7 @@
 
 import { type FC, useState } from 'react'
 import { ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { toast } from 'sonner'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -160,11 +161,10 @@ const ZdrDetails: FC = () => {
 
 export const ZdrGroupNotice: FC<{ groupId: string; coverage: ZdrCoverage | null }> = ({ groupId, coverage }) => {
   const t = useTranslations(organizationCopy)
-  if (!coverage) return null
-  const blocked = coverage.blockedGroups.filter((entry) => entry.group === groupId)
-  const unresolved = coverage.unresolvedGroups.includes(groupId)
-  if (blocked.length === 0 && !unresolved) return null
-  return (
+  const blocked = coverage?.blockedGroups.filter((entry) => entry.group === groupId) ?? []
+  const unresolved = coverage?.unresolvedGroups.includes(groupId) ?? false
+  const noticed = blocked.length > 0 || unresolved
+  const notice = noticed && (
     <div className="mt-1 flex flex-col gap-1" data-testid={`zdr-notice-${groupId}`}>
       {blocked.map((entry) => (
         <p key={entry.modelId} className="flex items-start gap-1.5 text-xs text-warning">
@@ -183,4 +183,5 @@ export const ZdrGroupNotice: FC<{ groupId: string; coverage: ZdrCoverage | null 
       )}
     </div>
   )
+  return <Arrival>{notice}</Arrival>
 }

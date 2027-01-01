@@ -1,5 +1,6 @@
 'use client'
 
+import { openBeside } from '@/components/shell/inside-program'
 import { useCallback, useMemo, useState, type JSX, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import type { Editor } from '@tiptap/core'
@@ -67,7 +68,7 @@ export function PageCitations({ editor, page, isAdding, onAdded, children }: { e
       const viewer = source && viewerOf(source)
       if (!viewer) return
       if (viewer.kind === 'address') window.open(viewer.url, '_blank', 'noopener,noreferrer')
-      else if (viewer.kind === 'place') window.open(viewer.href, '_blank', 'noopener')
+      else if (viewer.kind === 'place') openBeside(viewer.href)
       else setOpened({ source, viewer, from })
     },
     [sources]

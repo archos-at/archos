@@ -2,7 +2,8 @@
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import { EmptyState } from '@/components/ui/empty-state'
+import { PresentRows } from '@/components/motion/presence-list'
+import { LoadError } from '@/components/ui/load-error'
 import { namespaceRoot, useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { formatRelativeTime } from '@/lib/format'
@@ -33,33 +34,37 @@ export function InboxShelfList({ shelf, entries, list, openId, onPick }: InboxSh
   const { locale } = useLocale()
   const sections = useMemo(() => sectionsOf(shelf, entries), [shelf, entries])
   if (list.loading) return <InboxQueueSkeleton />
-  if (list.error) return <EmptyState title={t('inbox.errors.loadFailed')} />
+  if (list.error) return <LoadError title={t('inbox.errors.loadFailed')} onRetry={list.refresh} />
   if (entries.length === 0) return <InboxEmpty shelf={shelf} />
   return (
     <div className="arrives flex flex-col gap-5" data-testid="inbox-shelf">
-      {sections.map(({ key, items }) => (
-        <section key={key} aria-label={t(`inbox.sections.${key}`)} data-testid={`inbox-section-${key}`}>
-          <h2 className="text-muted-foreground pb-1 text-sm">{t(`inbox.sections.${key}`)}</h2>
-          <ul className="-mx-3 flex flex-col">
-            {items.map((item) => {
-              const { lead } = leadOf(item, inboxItemCopy(item, t, namespaceRoot(collaborationCopy, locale), locale).title)
-              return (
-                <li key={item.id}>
-                  <InboxRow
-                    testId="inbox-entry"
-                    itemId={item.id}
-                    current={item.id === openId}
-                    title={lead}
-                    under={inboxEntryPlace(item, t('inbox.page.personal'), lead)}
-                    aside={shelf === 'later' && item.snoozedUntil ? formatReturn(item.snoozedUntil, locale) : formatRelativeTime(item.doneAt ?? item.updatedAt, locale, undefined, 'short')}
-                    onPick={() => onPick(item)}
-                  />
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
+      <PresentRows>
+        {sections.map(({ key, items }) => (
+          <section key={key} aria-label={t(`inbox.sections.${key}`)} data-testid={`inbox-section-${key}`}>
+            <h2 className="text-muted-foreground pb-1 text-sm">{t(`inbox.sections.${key}`)}</h2>
+            <ul className="-mx-3 flex flex-col">
+              <PresentRows>
+                {items.map((item) => {
+                  const { lead } = leadOf(item, inboxItemCopy(item, t, namespaceRoot(collaborationCopy, locale), locale).title)
+                  return (
+                    <li key={item.id}>
+                      <InboxRow
+                        testId="inbox-entry"
+                        itemId={item.id}
+                        current={item.id === openId}
+                        title={lead}
+                        under={inboxEntryPlace(item, t('inbox.page.personal'), lead)}
+                        aside={shelf === 'later' && item.snoozedUntil ? formatReturn(item.snoozedUntil, locale) : formatRelativeTime(item.doneAt ?? item.updatedAt, locale, undefined, 'short')}
+                        onPick={() => onPick(item)}
+                      />
+                    </li>
+                  )
+                })}
+              </PresentRows>
+            </ul>
+          </section>
+        ))}
+      </PresentRows>
       <InboxMore list={list} />
     </div>
   )

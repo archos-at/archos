@@ -10,6 +10,7 @@ import { asProblem, Problem } from '../config/problem.ts'
 import { DEFAULT_WORKSPACE, PROGRAM_VERSION } from '../config/product.ts'
 import type { OnMac } from '../install/index.ts'
 import { connectServer, disconnectServer, officeOf } from '../link/connect.ts'
+import { latestLooks, recordPath } from '../link/record.ts'
 import { isRunning, readStatus, type Status } from '../link/status.ts'
 import { readableCode } from '../link/wire.ts'
 import { disks, foldersIn, type Place, sharedHere } from './disks.ts'
@@ -18,7 +19,7 @@ import { chosenNames, namesToHide } from './names-to-hide.ts'
 import { olderVersion } from './older-version.ts'
 import { soundsPrivate } from './private-names.ts'
 import { type NamesBelow, namesBelow, together } from './repeated-names.ts'
-import { accountPage, browsePage, codePage, disconnectedPage, disconnectPage, type Doing, doing, donePage, foldersPage, hiddenPage, type Look, managePage, matchingPage, type NamesToHide, namesPart, type OfferedFolder, officeName, plainPage, problemPage, removedPage, removePage, renewPage, type Service } from './views.ts'
+import { accountPage, browsePage, codePage, disconnectedPage, disconnectPage, type Doing, doing, donePage, foldersPage, hiddenPage, type Look, lookedPage, managePage, matchingPage, type NamesToHide, namesPart, type OfferedFolder, officeName, plainPage, problemPage, removedPage, removePage, renewPage, type Service } from './views.ts'
 import { wordsIn } from './words.ts'
 
 const LONGEST_FORM = 65_536
@@ -26,6 +27,7 @@ const LEFT_ALONE_MS = 60 * 60_000
 const REPORT_IN_MS = 45_000
 const LAST_PAGE_MS = 300
 const REMOVED_PAGE_MS = 60_000
+const LOOKS_SHOWN = 300
 const NOTHING = { folders: [], hidden: [], connection: null }
 
 export interface Account {
@@ -196,7 +198,10 @@ class Session {
   }
 
   private get doing(): Doing {
-    return { connection: this.connection!, status: this.status, service: this.fresh ? this.service : null, overdue: Date.now() - this.installedAt > REPORT_IN_MS }
+    const { status } = this
+    const closed = new Set(status?.folders.filter(({ problem }) => problem !== null).map(({ name }) => name))
+    const needsOther = this.windows && this.folders.some(({ name, path }) => closed.has(name) && isShare(path))
+    return { connection: this.connection!, status, needsOther, service: this.fresh ? this.service : null, overdue: Date.now() - this.installedAt > REPORT_IN_MS }
   }
 
   private async start(look: Look, saved = false): Promise<string> {
@@ -214,8 +219,10 @@ class Session {
     if (place === 'browse') return this.browse(look, query.get('folder'))
     if (place === 'hidden') return this.folders.length > 0 ? this.showHidden(look) : { to: '' }
     if (place === 'hidden/names') return namesPart(look, await this.namesOnceLooked()).text
+    if (place === 'account' && this.connection && this.afterAccount === 'code') this.afterAccount = 'service'
     if (place === 'account') return accountPage(look, { name: this.account?.name ?? '', ...this.fromAccount })
     if (place === 'code') return this.folders.length > 0 ? codePage(look, { code: this.code, workspace: this.workspace, back: this.back }) : { to: '' }
+    if (place === 'looked') return this.connection ? lookedPage(look, latestLooks(recordPath(this.options.dataFolder), LOOKS_SHOWN)) : { to: '' }
     if (place === 'disconnect') return this.connection ? disconnectPage(look) : { to: '' }
     if (place === 'remove') return removePage(look)
     return null
@@ -280,8 +287,9 @@ class Session {
     try {
       return withFolder(folders, wanted, this.hidden ?? [])
     } catch (error) {
-      if (!this.windows || asProblem(error).kind !== 'share_closed') throw error
-      return withUnopenedShare(folders, wanted.path, this.hidden ?? [])
+      const { kind, details } = asProblem(error)
+      if (!this.windows || kind !== 'share_closed') throw error
+      return withUnopenedShare(folders, details.path!, this.hidden ?? [])
     }
   }
 

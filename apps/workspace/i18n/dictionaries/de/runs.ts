@@ -14,7 +14,7 @@ export const runs: typeof en.runs = {
     waiting: 'Wartet auf Sie',
     done: 'Fertig',
     failed: 'Fehlgeschlagen',
-    cancelled: 'Abgebrochen',
+    cancelled: 'Angehalten',
     interrupted: 'Unterbrochen',
   },
   line: {
@@ -22,7 +22,7 @@ export const runs: typeof en.runs = {
     doneFiled: 'Bericht abgelegt in Projekt › Berichte',
     doneInline: 'Der Bericht liegt hier im Verlauf',
     failed: 'Fehlgeschlagen: {reason}',
-    cancelled: 'auf Ihren Wunsch beendet',
+    cancelled: 'auf Wunsch beendet',
     interrupted: 'Bericht aus dem Vorhandenen geschrieben',
   },
   completedBefore: 'Bis dahin: {phases}',
@@ -48,7 +48,7 @@ export const runs: typeof en.runs = {
   },
   action: {
     openInProject: 'Im Projekt anzeigen',
-    cancel: 'Abbrechen',
+    cancel: 'Anhalten',
   },
   documents: {
     listFailed: 'Die Dokumente konnten nicht geladen werden. Versuchen Sie es noch einmal.',
@@ -58,10 +58,10 @@ export const runs: typeof en.runs = {
     open: '{name} öffnen',
   },
   cancel: {
-    confirmTitle: 'Lauf abbrechen?',
+    confirmTitle: 'Lauf anhalten?',
     confirmBody:
       '{productName} hört dort auf, wo es gerade ist. Was bis dahin recherchiert wurde, bleibt im Block stehen; der Bericht wird nicht mehr geschrieben.',
-    confirm: 'Lauf abbrechen',
+    confirm: 'Lauf anhalten',
     keep: 'Weiterlaufen lassen',
   },
   review: {

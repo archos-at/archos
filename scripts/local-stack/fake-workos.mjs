@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { flagsMoved, signInPage } from './sign-in-page.mjs'
 import {
-  officeFlags, ORG, ORG_PERMISSIONS, PLATFORM, RESOURCE_PERMISSIONS, ROLE_PERMISSIONS, USERS, userWith,
+  MEMBER_IN_PROJECTS, officeFlags, ORG, ORG_PERMISSIONS, PLATFORM, PROJECT_ROLES, RESOURCE_PERMISSIONS, ROLE_PERMISSIONS, USERS, userWith,
 } from './workos-office.mjs'
 
 if (process.env.NODE_ENV === 'production') {
@@ -92,6 +92,12 @@ function answer(method, url, publicKey, sent) {
   const email = url.searchParams.get('email')
   const withEmail = (rows) => list(email ? rows.filter((row) => row.email === email) : rows)
   if (p === '/user_management/invitations') return method === 'POST' ? invite(sent) : withEmail(invitations)
+  if (p.startsWith('/user_management/invitations/')) {
+    const [id, act] = p.split('/').slice(3)
+    const invitation = invitations.find((row) => row.id === id)
+    if (invitation && act === 'revoke') Object.assign(invitation, { state: 'revoked', revoked_at: now() })
+    return invitation ?? null
+  }
   if (p === '/user_management/users') return withEmail(Object.values(USERS).map(userBody))
   if (p.startsWith('/user_management/users/')) {
     const user = userWith('id', p.split('/').pop())
@@ -112,7 +118,13 @@ function answer(method, url, publicKey, sent) {
       permissions: ORG_PERMISSIONS, created_at: now(), updated_at: now(),
     }])
   }
-  if (/permissions/.test(p)) return list(RESOURCE_PERMISSIONS.map(permission))
+  const asked = Object.values(USERS).find((user) => p.includes(`/om_${user.id}/`))
+  if (/permissions/.test(p)) return list((asked?.role === 'member' ? MEMBER_IN_PROJECTS.permissions : RESOURCE_PERMISSIONS).map(permission))
+  if (method === 'GET' && /\/resources\/.*\/role_assignments$/.test(p)) {
+    return list(PROJECT_ROLES.map(([user, slug]) => ({
+      ...written(), object: 'role_assignment', id: `ra_${user.id}`, organization_membership_id: `om_${user.id}`, role: { slug },
+    })))
+  }
   if (p.startsWith('/organizations/external_id/')) return hasPlatform ? organization(PLATFORM) : null
   if (p === '/organizations') return list([organization()])
   if (p.startsWith('/organizations/')) return organization()

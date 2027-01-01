@@ -64,6 +64,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
+  'lib/projects/project-to-delete.ts#requireEmptyProject':
+    'Whether a project holds any document, held ones too: one that waits for review keeps the project from being deleted as empty. Yes or no, no row leaves it.',
   'lib/projects/folder-bin-repository.ts#listDocumentIdsInFolders': 'The Papierkorb moves a folder with every document in it.',
   'lib/projects/subpage-bin-repository.ts#listLivingSubpages':
     'Deleting a page takes the pages inside it along, held ones too; `lib/projects/subpage-bin.ts` asks for each whether the person may delete it. Ids only.',
@@ -89,12 +91,22 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/upload-batches/repository.ts#forgetEmptyUploadBatch': 'Takes back a batch only while no row at all names it, held ones included. No row leaves.',
   'lib/upload-batches/repository.ts#latestBatchDocumentAt':
     'The upload sweep: when the last row came into an unsealed batch, held or not. A timestamp only.',
+  'lib/file-server/newer-notices.ts#keepersNow':
+    'The sweep for newer states on file servers: only who created a recognised copy. Each then looks through their own session, which applies the reader.',
 }
 
 const AT_HOME_IN_A_PROJECT =
   "Issues of a project the service read first, or joined to it: an issue at home on a document has no project, so none of its rows is a document's fact."
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/file-server/untouched-copies.ts#asCopied|bimModels':
+    'A correlated NOT EXISTS on the row the same query lets through `documentVisibleTo(SCREENED_ONLY)`: the model whose confirmed check findings are looked for. Yes or no, no fact.',
+  'lib/file-server/untouched-copies.ts#asCopied|bimCheckConfirmations':
+    'A correlated NOT EXISTS on the row the same query lets through `documentVisibleTo(SCREENED_ONLY)`: whether somebody confirmed a check finding of its model. Yes or no, no fact.',
+  'lib/file-server/untouched-copies.ts#asCopied|resourceAssignments':
+    'A correlated NOT EXISTS on the row the same query lets through `documentVisibleTo(SCREENED_ONLY)`: whether it is assigned to somebody. Yes or no, no fact.',
+  'lib/file-server/untouched-copies.ts#versionsOf|documentVersions':
+    'Correlated checks on the row `asCopied` lets through `documentVisibleTo` in the same statement: whether each version came from the server. Yes or no, no fact.',
   'lib/file-server/kept-repository.ts#heldContents|documentVersions':
     'Size, hash and dates of the versions of a document `getAccessibleDocument` or `findProjectDocumentsByIds` reads for this person, to compare it with the file on the office server. A row the person may not see is dropped with them.',
   'lib/project-decisions/sources-repository.ts#versionsOfStates|documentVersions':

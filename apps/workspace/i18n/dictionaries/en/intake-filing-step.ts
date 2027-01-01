@@ -20,12 +20,12 @@ export const intakeFilingStep = {
     sheetUploading: 'Check in the dialog where each file goes. {productName} starts reading as soon as they have arrived.',
   },
   choose: {
-    title: 'Drag the project folder here',
-    description: 'or choose it on your computer or a network drive. Whole folders and ZIP files work.',
+    title: 'Drag the project folder or files here',
+    description: 'or choose it on your computer or a network drive. Whole folders, single files and ZIP files work.',
     pickFolder: 'Choose project folder',
     pickFiles: 'Choose single files instead',
     addMore: 'Choose more folders',
-    dropOverlay: 'Drop the folder here',
+    dropOverlay: 'Drop here',
     unsupportedOverlay: 'This file type is not supported',
   },
   tree: {

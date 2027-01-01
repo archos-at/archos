@@ -1,5 +1,6 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import type { JSX } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
@@ -51,7 +52,7 @@ export function ballOfCard(
 
 export function BallLine({ annotation, me }: { annotation: AnnotationView; me: Side }): JSX.Element | null {
   const ball = ballOfCard(annotation, me.userId)
-  return ball ? <BallLineView {...ball} me={me} /> : null
+  return <Arrival>{ball ? <BallLineView {...ball} me={me} /> : null}</Arrival>
 }
 
 export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | null; ask: BallAsk; me: Side }): JSX.Element {
@@ -69,7 +70,7 @@ export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | nul
             A
           </span>
         )}
-        <span className="truncate">{name}</span>
+        <span className="inline-block max-w-full min-w-0 truncate">{name}</span>
       </span>
     )
   }
@@ -79,7 +80,10 @@ export function BallLineView({ from, to, ask, me }: { from: Side; to: Side | nul
       {side(from)}
       {!keeps && <ArrowRight className="text-muted-foreground size-3 shrink-0" aria-label={t('review.ball.to')} />}
       {keeps ? null : to ? side(to) : <span className="text-muted-foreground">{ask === 'decide' ? t('review.ball.office') : t('review.ball.nobody')}</span>}
-      <span className="text-muted-foreground font-normal">{` · ${t(`review.ball.ask.${ask}`)}`}</span>
+      <span className="text-muted-foreground font-normal">
+        {' · '}
+        {t(`review.ball.ask.${ask}`)}
+      </span>
     </p>
   )
 }

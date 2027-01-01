@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-30
+features:
+  - >
+    Print a drawing, picture or document straight from its menu, or with Ctrl+P
+    while it is open.
+  - >
+    Paste a screenshot or copied files into the open folder with Ctrl+V.
+improvements:
+  - >
+    The search in your files finds a name whatever order you type its words in:
+    "floor plan ground" finds "Ground_Floor_Plan.pdf". The arrow down takes you
+    from the search field into the results.
+  - >
+    When files cannot be uploaded, you now read one line per file with the
+    reason, and the possible file types once.
+  - >
+    A middle click opens a file in a new tab, as it already did for folders.

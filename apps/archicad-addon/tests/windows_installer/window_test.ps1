@@ -140,6 +140,33 @@ Press 'Close'
 Start-Sleep 1
 Assert ((InstalledVersion) -eq (VersionOf $Setup)) 'and puts the newer build in place'
 
+function OpenedAddress {
+    for ($try = 0; $try -lt 60; $try++) {
+        foreach ($process in Get-CimInstance Win32_Process) {
+            $address = [regex]::Match([string] $process.CommandLine, 'https://[^\s"]+#cad-connection')
+            if ($address.Success) {
+                Stop-Process -Name ([IO.Path]::GetFileNameWithoutExtension($process.Name)) -Force -ErrorAction SilentlyContinue
+                return $address.Value
+            }
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    Save 'no-browser'
+}
+$newerTapir = Join-Path $archicad 'Add-Ons\Tools\TapirAddOn_AC30_Win.apx'
+Set-Content (Join-Path $panel 'installation.json') '{"workspaceUrl": "https://office.example.com"}' -Encoding ASCII
+Assert ((Start-Process $Older -ArgumentList '/VERYSILENT' -Wait -PassThru).ExitCode -eq 0) 'the older build is there once more'
+New-Item -ItemType Directory (Split-Path $newerTapir) | Out-Null
+Copy-Item "$env:SystemRoot\System32\PING.EXE" $newerTapir
+Start-Process $Setup
+See 'Found Archicad 30'
+Press 'Update'
+See 'Your Tapir is brand new' 60
+Press "Open $product"
+$opened = OpenedAddress
+Assert ($opened -eq 'https://office.example.com/app/profile#cad-connection') "the button leads to the download page of the person's own office, not of another: $opened"
+Remove-Item (Split-Path $newerTapir) -Recurse
+
 function SignedIn { (cmdkey.exe /list:cad-connector | Out-String) -match 'office\.example\.com' }
 $connector = Test-Path (Join-Path $panel 'cad-connector\cad-connector.exe')
 if ($connector) {

@@ -13,7 +13,7 @@ import { CURSOR_TIMESTAMP_FORMAT, type DocumentLevelCursor, type DocumentLevelSo
 import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { documents } from '@/lib/db/schema/documents'
-import { nameKey } from '@/lib/search/query-syntax'
+import { nameQueryOf, wordFit } from '@/lib/search/name-match'
 import { boundListLimit, cursorCreatedAtColumn, DOCUMENT_LIST_LIMIT, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
 
 export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 'includeArchived' | 'hiddenFolderIds' | 'reader'>
@@ -89,12 +89,19 @@ export const nameWordsOf = (name: SQL | AnyColumn): SQL =>
 
 export function nameContains(q: string | undefined): SQL | undefined {
   if ((q?.trim() ?? '') === '') return undefined
-  const needle = nameKey(q ?? '')
-  if (needle === '') return sql`false`
-  return or(
-    sql`strpos(${nameWordsOf(documents.filename)}, ${needle}) > 0`,
-    sql`strpos(${nameWordsOf(sql`coalesce(${documents.displayName}, '')`)}, ${needle}) > 0`,
-  )
+  const { phrase, words } = nameQueryOf(q ?? '')
+  if (phrase === '') return sql`false`
+  const names = [nameWordsOf(documents.filename), nameWordsOf(sql`coalesce(${documents.displayName}, '')`)]
+  const inAName = (word: string): SQL | undefined => or(...names.map((name) => holdsWord(name, word)))
+  const asTyped = or(...names.map((name) => sql`strpos(${name}, ${phrase}) > 0`))
+  return words.length > 1 ? or(asTyped, and(...words.map(inAName))) : asTyped
+}
+
+function holdsWord(name: SQL, word: string): SQL {
+  const fit = wordFit(word)
+  if (fit === 'anywhere') return sql`strpos(${name}, ${word}) > 0`
+  const escaped = word.replace(/[^\p{L}\p{N}]/gu, '\\$&')
+  return sql`${name} ~ ${`(^|[^[:alnum:]])${escaped}${fit === 'whole' ? '($|[^[:alnum:]])' : ''}`}`
 }
 
 export function readFamilyWhere(states: readonly DocumentReadFamily[] | undefined): SQL | undefined {

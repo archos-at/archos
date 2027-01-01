@@ -1,8 +1,8 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { WorkOsWidgets, UsersManagement } from '@workos-inc/widgets'
+import { WorkOsWidgets } from '@workos-inc/widgets'
 import '@radix-ui/themes/styles.css'
 import Link from 'next/link'
 import { Building2, SearchX } from 'lucide-react'
@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { DataToolbar } from '@/components/ui/data-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Pagination } from '@/components/ui/pagination'
-import { Skeleton } from '@/components/ui/skeleton'
 import { StatCard, StatCardSkeleton } from '@/components/ui/stat-card'
 import {
   Table,
@@ -25,6 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { MembersWidget } from '@/features/organization/components/members-widget'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { usePlatformCan } from '@/features/platform/platform-access'
 import { makeWidgetTokenFetcher } from '@/lib/workos/widget-token'
@@ -195,7 +195,7 @@ export const PlatformOverview: FC = () => {
           }
         >
           <WorkOsWidgets theme={widgetTheme(appearance)}>
-            <UsersManagement
+            <MembersWidget
               authToken={makeWidgetTokenFetcher(['widgets:users-table:manage'], 'platform')}
             />
           </WorkOsWidgets>
@@ -209,23 +209,26 @@ const KPI_GRID = 'grid grid-cols-2 gap-3 @lg:grid-cols-6 @4xl:grid-cols-5'
 const KPI_COUNT = '@lg:col-span-3 @4xl:col-span-1'
 const KPI_AMOUNT = '@lg:col-span-2 @4xl:col-span-1'
 
-const OverviewSkeleton: FC = () => (
-  <div className="flex flex-col gap-6" data-testid="platform-overview-loading" aria-busy>
-    <div className="@container">
-      <div className={KPI_GRID}>
-        <StatCardSkeleton className={KPI_COUNT} />
-        <StatCardSkeleton className={KPI_COUNT} />
-        <StatCardSkeleton className={KPI_AMOUNT} />
-        <StatCardSkeleton className={KPI_AMOUNT} />
-        <StatCardSkeleton className={cn(KPI_AMOUNT, 'col-span-2')} />
+const OverviewSkeleton: FC = () => {
+  const t = useTranslations(platformCopy)
+  return (
+    <div className="flex flex-col gap-6" data-testid="platform-overview-loading" aria-busy>
+      <div className="@container">
+        <div className={KPI_GRID}>
+          <StatCardSkeleton className={KPI_COUNT} />
+          <StatCardSkeleton className={KPI_COUNT} />
+          <StatCardSkeleton className={KPI_AMOUNT} />
+          <StatCardSkeleton className={KPI_AMOUNT} />
+          <StatCardSkeleton className={cn(KPI_AMOUNT, 'col-span-2')} />
+        </div>
       </div>
+      <SectionCard title={t('trend.title')} description={t('trend.description')} loading />
+      <SectionCard title={t('orgs.title')} description={t('orgs.description')} loading skeletonRows={8} />
     </div>
-    <Skeleton className="h-56 w-full rounded-lg" />
-    <Skeleton className="h-96 w-full rounded-lg" />
-  </div>
-)
+  )
+}
 
-const Figure: FC<{ children: ReactNode }> = ({ children }) => (
+const Figure: FC<{ children: string }> = ({ children }) => (
   <span className="block truncate whitespace-nowrap">{children}</span>
 )
 
@@ -251,7 +254,11 @@ const HeadlineFigures: FC<{ overview: Overview; refreshing: boolean }> = ({
   return (
     <div className="@container">
       <div
-        className={cn(KPI_GRID, refreshing && 'duration-base opacity-70 transition-opacity')}
+        className={cn(
+          KPI_GRID,
+          'duration-base transition-opacity ease-out motion-reduce:transition-none',
+          refreshing && 'opacity-70'
+        )}
         data-testid="platform-kpis"
       >
         <StatCard
@@ -414,7 +421,7 @@ const OrganizationDirectory: FC<{ overview: Overview }> = ({ overview }) => {
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody order={`${sortKey} ${sortDirection}`}>
                 {page.map((org) => (
                   <OrganizationRow
                     key={org.id}

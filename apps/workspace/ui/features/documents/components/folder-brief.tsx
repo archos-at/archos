@@ -105,7 +105,7 @@ export function FolderBrief({
     ? t(hasSubfolders ? 'brief.scopeFolderTree' : 'brief.scopeFolder')
     : t(shelfKind === 'office' ? 'brief.scopeOffice' : shelfKind === 'personal' ? 'brief.scopePersonal' : 'brief.scopeProject')
   const headline = briefHeadline(tally, t)
-  const meterLabel = `${headline} ${scope}. ${legendSentence(tally, t)}`
+  const meterLabel = `${headline}${CLAUSE_JOIN}${scope}. ${legendSentence(tally, t)}`
 
   const open = !collapsed
   const allRead = everythingRead(tally)
@@ -143,8 +143,8 @@ export function FolderBrief({
               >
                 <MovingRows listRef={toggle} order={String(open)}>
                   <span className="min-w-0" /* wraps, never cuts (a long project's line was cut at 768px); the chevron follows the last word */>
-                    <span className={cn(open && 'font-medium')}>{headline}</span>{' '}
-                    <span className="text-muted-foreground">{scope}</span>
+                    <span className={cn(open && 'font-medium')}>{headline}</span>
+                    {folderName !== null && <span className="text-muted-foreground">{CLAUSE_JOIN}{scope}</span>}
                     {/* All read, the page count is the brief's one figure: on its line, not a row of its own. */}
                     {open && quietPages && <span className="arrives text-muted-foreground tabular-nums">{CLAUSE_JOIN}{pagesLine}</span>}
                     {/* What it found is ink on the quiet line: one more clause, not a second strip (dev, 2026-11-10). */}
@@ -154,7 +154,10 @@ export function FolderBrief({
                         {td('findings.count', { count: foundCount })}
                       </span>
                     )}
-                    <ChevronDown className={cn(BRIEF_CHEVRON, 'ml-1 inline align-[-2px]', open && 'rotate-180')} aria-hidden />
+                    <span className="whitespace-nowrap">
+                      {'\u00a0'}
+                      <ChevronDown className={cn(BRIEF_CHEVRON, 'inline align-[-2px]', open && 'rotate-180')} aria-hidden />
+                    </span>
                   </span>
                 </MovingRows>
               </button>

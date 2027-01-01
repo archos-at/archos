@@ -24,7 +24,7 @@ import { fromSearchBody, savedDisplay, toSearchBody, type SearchUrlState } from 
 import { projectFromSavedScope, savedScopeRunsOn, surfaceScope, type SearchSurface } from '../lib/search-surface'
 import { SavedSearchesMenu } from './saved-searches-menu'
 import { SearchInset } from './search-atoms'
-import { SearchWorkspaceView } from './search-workspace-view'
+import { SearchWorkspaceView, type SearchWorkspaceViewProps } from './search-workspace-view'
 
 const REGISTER_LIMIT = 100
 
@@ -38,9 +38,10 @@ export interface SearchWorkspaceProps {
   currentUserId?: string
   autoFocus?: boolean
   inset?: boolean
+  onServer?: SearchWorkspaceViewProps['onServer']
 }
 
-export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = false, inset = false }: SearchWorkspaceProps): JSX.Element {
+export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = false, inset = false, onServer }: SearchWorkspaceProps): JSX.Element {
   const t = useTranslations(searchCopy)
   const router = useRouter()
   const toSearchPage = useSearchPageLink()
@@ -99,6 +100,7 @@ export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = f
       leading={leading}
       currentUserId={currentUserId}
       autoFocus={autoFocus}
+      onServer={onServer}
       savedSearches={
         <SavedSearchesMenu
           items={saved.items}

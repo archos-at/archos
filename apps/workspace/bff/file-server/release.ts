@@ -44,6 +44,8 @@ export async function offeredUpdate(runs: string, source?: ReleaseSource): Promi
   return release && updateFor(release, runs)
 }
 
+export const latestVersion = async (source?: ReleaseSource): Promise<string | null> => (await currentRelease(source))?.manifest.version ?? null
+
 /** What opens on a double-click: on Windows the program itself, on a Mac an app for both kinds, since no browser says which one it runs on. */
 const OPENS: Partial<Record<FileServerPlatform, { kind: 'program' | 'app'; arch: 'x64' | 'universal' }>> = {
   windows: { kind: 'program', arch: 'x64' },

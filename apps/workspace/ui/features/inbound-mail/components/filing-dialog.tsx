@@ -1,7 +1,7 @@
 'use client'
 
 import { typing } from '@/components/ui/typing-target'
-import type { JSX, KeyboardEvent, RefObject } from 'react'
+import type { JSX, KeyboardEvent, RefObject, ReactNode } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, FileText, Folder, FolderPlus, Info, Lock, Mail, Mails, ShieldAlert, ShieldQuestion } from 'lucide-react'
 import { useHeightGlide } from '@/components/motion/height-glide'
@@ -73,6 +73,18 @@ export interface FilingDialogProps {
   onFile: () => void
   onDismiss: () => void
   returnFocusRef?: RefObject<HTMLElement | null>
+}
+
+/** A jump to one row takes the whole height at once: a row scrolled to inside a clipped frame is lost when the clip goes. */
+function StepFrame({ step, atOnce, children }: { step: string; atOnce: boolean; children: ReactNode }): JSX.Element {
+  const frame = useRef<HTMLDivElement>(null)
+  const unclipped = useRef<HTMLDivElement>(null)
+  useHeightGlide(atOnce ? unclipped : frame, step)
+  return (
+    <div ref={frame} className="min-w-0">
+      {children}
+    </div>
+  )
 }
 
 export function FilingDialog({
@@ -308,180 +320,182 @@ export function FilingDialog({
         </DialogHeader>
 
         <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-5 pt-2">
-          {step === 'sender' && view.sender && (
-            <section className="flex flex-col gap-4" data-testid="filing-step-sender">
-              <div className="flex flex-col gap-1">
-                <span className="text-foreground text-sm [overflow-wrap:anywhere]">
-                  {senderDisplayName(view.sender)} <span className="text-muted-foreground">{view.sender.address}</span>
-                </span>
-                <SenderTrustLine sender={view.sender} impersonation={view.impersonation} claim={claim} />
-              </div>
-              <SenderFlagLines sender={view.sender} />
-              <CheckLine checked={draft.acknowledgeSender} onCheckedChange={(value) => onDraft((current) => ({ ...current, acknowledgeSender: value }))} testId="acknowledge-sender" className="text-sm">
-                <span className="text-foreground inline-flex items-start gap-1.5 font-medium">
-                  <ShieldAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden />
-                  {/* What the person affirms, never „… Ablegen“: a box ending in the verb reads as if ticking it files the mail. */}
-                  {summary.claimedWriter
-                    ? t('bar.acknowledgeClaimedMail', { name: summary.claimedWriter })
-                    : t(summary.ownClaimedMail ? 'bar.acknowledgeOwnMail' : impersonation ? 'bar.acknowledgeImpersonation' : 'bar.acknowledgeSender')}
-                </span>
-              </CheckLine>
-            </section>
-          )}
+          <StepFrame step={step} atOnce={changing !== null}>
+            {step === 'sender' && view.sender && (
+              <section className="arrives flex flex-col gap-4" data-testid="filing-step-sender">
+                <div className="flex flex-col gap-1">
+                  <span className="text-foreground text-sm [overflow-wrap:anywhere]">
+                    {senderDisplayName(view.sender)} <span className="text-muted-foreground">{view.sender.address}</span>
+                  </span>
+                  <SenderTrustLine sender={view.sender} impersonation={view.impersonation} claim={claim} />
+                </div>
+                <SenderFlagLines sender={view.sender} />
+                <CheckLine checked={draft.acknowledgeSender} onCheckedChange={(value) => onDraft((current) => ({ ...current, acknowledgeSender: value }))} testId="acknowledge-sender" className="text-sm">
+                  <span className="text-foreground inline-flex items-start gap-1.5 font-medium">
+                    <ShieldAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden />
+                    {/* What the person affirms, never „… Ablegen“: a box ending in the verb reads as if ticking it files the mail. */}
+                    {summary.claimedWriter
+                      ? t('bar.acknowledgeClaimedMail', { name: summary.claimedWriter })
+                      : t(summary.ownClaimedMail ? 'bar.acknowledgeOwnMail' : impersonation ? 'bar.acknowledgeImpersonation' : 'bar.acknowledgeSender')}
+                  </span>
+                </CheckLine>
+              </section>
+            )}
 
-          {step === 'text' && draft.message && (
-            <section data-testid="filing-step-text">
-              <ItemList data-surface="sunken" className={DETAIL_PANEL}>
-                <MessageRow
-                  projectId={projectId}
-                  view={view}
-                  draft={draft.message}
-                  folders={folders}
-                  copy={copy}
-                  threadNameStop={threadNameStop}
-                  onChange={(change) => onDraft((current) => updateMessage(current, change))}
-                />
-              </ItemList>
-            </section>
-          )}
+            {step === 'text' && draft.message && (
+              <section className="arrives" data-testid="filing-step-text">
+                <ItemList data-surface="sunken" className={DETAIL_PANEL}>
+                  <MessageRow
+                    projectId={projectId}
+                    view={view}
+                    draft={draft.message}
+                    folders={folders}
+                    copy={copy}
+                    threadNameStop={threadNameStop}
+                    onChange={(change) => onDraft((current) => updateMessage(current, change))}
+                  />
+                </ItemList>
+              </section>
+            )}
 
-          {step === 'attachments' && (
-            <section ref={attachmentsRef} className="flex flex-col gap-2" data-testid="filing-step-attachments">
-              {restOpen && selectableIds.length >= 2 && (
-                <AttachmentsHeading
-                  selectable={selectableIds.length}
-                  checked={checkedIds.length}
-                  folders={folders}
-                  onCheckAll={(checked) => onDraft((current) => checkAllAttachments(current, view, checked))}
-                  onFileCheckedInto={(target) => {
-                    const result = fileCheckedInto(draft, view, target)
-                    onDraft(() => result.draft)
-                    const place = target.path === '' ? t('suggestion.root') : target.path
-                    const moved = t('attachments.movedInto', { count: result.moved, folder: place })
-                    say(result.revisions > 0 ? `${moved} ${t('attachments.movedKeptRevisions', { count: result.revisions })}` : moved)
-                  }}
-                />
-              )}
-              {shownRows.length > 0 && attachmentRows(shownRows)}
-              {pickIds.length > 0 && (
-                <FolderChoice
-                  foldAfterChoice
-                  count={pickIds.length}
-                  current={sharedFolder}
-                  picks={picks}
-                  folders={folders}
-                  onPick={(target) => {
-                    const result = fileAllInto(draft, pickIds, target)
-                    onDraft(() => result.draft)
-                    say(t('attachments.movedInto', { count: result.moved, folder: target.path === '' ? t('suggestion.root') : target.path }))
-                  }}
-                />
-              )}
-              {rest.length > 0 && openIds.length > 0 && (
-                <Button
-                  type="button"
-                  variant="inline"
-                  className="text-muted-foreground touch-target h-auto self-start p-0 text-sm"
-                  aria-expanded={restOpen}
-                  onClick={() => setRestOpen((value) => !value)}
-                  data-testid="filing-rest-toggle"
-                >
-                  {restOpen ? (
-                    t('filing.attachments.restHide')
-                  ) : (
-                    <>
-                      {t('filing.attachments.rest', { count: rest.length })}
-                      <span className="text-foreground font-medium">{`${CLAUSE_JOIN}${t('filing.attachments.restShow')}`}</span>
-                    </>
-                  )}
-                  <ChevronDown className={cn('size-3.5 transition-transform duration-quick motion-reduce:transition-none', restOpen && 'rotate-180')} aria-hidden />
-                </Button>
-              )}
-            </section>
-          )}
+            {step === 'attachments' && (
+              <section ref={attachmentsRef} className="arrives flex flex-col gap-2" data-testid="filing-step-attachments">
+                {restOpen && selectableIds.length >= 2 && (
+                  <AttachmentsHeading
+                    selectable={selectableIds.length}
+                    checked={checkedIds.length}
+                    folders={folders}
+                    onCheckAll={(checked) => onDraft((current) => checkAllAttachments(current, view, checked))}
+                    onFileCheckedInto={(target) => {
+                      const result = fileCheckedInto(draft, view, target)
+                      onDraft(() => result.draft)
+                      const place = target.path === '' ? t('suggestion.root') : target.path
+                      const moved = t('attachments.movedInto', { count: result.moved, folder: place })
+                      say(result.revisions > 0 ? `${moved} ${t('attachments.movedKeptRevisions', { count: result.revisions })}` : moved)
+                    }}
+                  />
+                )}
+                {shownRows.length > 0 && attachmentRows(shownRows)}
+                {pickIds.length > 0 && (
+                  <FolderChoice
+                    foldAfterChoice
+                    count={pickIds.length}
+                    current={sharedFolder}
+                    picks={picks}
+                    folders={folders}
+                    onPick={(target) => {
+                      const result = fileAllInto(draft, pickIds, target)
+                      onDraft(() => result.draft)
+                      say(t('attachments.movedInto', { count: result.moved, folder: target.path === '' ? t('suggestion.root') : target.path }))
+                    }}
+                  />
+                )}
+                {rest.length > 0 && openIds.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="inline"
+                    className="text-muted-foreground touch-target h-auto self-start p-0 text-sm"
+                    aria-expanded={restOpen}
+                    onClick={() => setRestOpen((value) => !value)}
+                    data-testid="filing-rest-toggle"
+                  >
+                    {restOpen ? (
+                      t('filing.attachments.restHide')
+                    ) : (
+                      <>
+                        {t('filing.attachments.rest', { count: rest.length })}
+                        <span className="text-foreground font-medium">{`${CLAUSE_JOIN}${t('filing.attachments.restShow')}`}</span>
+                      </>
+                    )}
+                    <ChevronDown className={cn('size-3.5 transition-transform duration-quick motion-reduce:transition-none', restOpen && 'rotate-180')} aria-hidden />
+                  </Button>
+                )}
+              </section>
+            )}
 
-          {step === 'overview' && (
-            <section className="flex flex-col gap-4" data-testid="filing-step-overview">
-              {kept.length > 0 && (
-                <ul className="flex flex-col gap-3" data-testid="filing-overview">
-                  {kept.map((line) => (
-                    <OverviewRow
-                      key={line.partId}
-                      line={line}
-                      part={words.subject(line)}
-                      to={words.destination(line)}
-                      note={view.parts.find((part) => part.id === line.partId)?.riskFlags.includes('encrypted') ? t('attachments.notes.encrypted') : null}
-                      changeLabel={t('filing.overview.change')}
-                      changeName={t('filing.overview.changeOf', { name: words.subject(line) })}
-                      onChange={() => (line.kind === 'text_append' || line.kind === 'text_create' ? onAddStep('text') : changeAttachment(line.partId))}
-                    />
-                  ))}
-                </ul>
-              )}
-              {kept.length > 0 && left.length > 0 && <hr className="border-edge" />}
-              {left.length > 0 && (
-                <div className="border-edge flex flex-col gap-2.5 rounded-control border px-3 py-3" data-testid="filing-left">
-                  <ul className="flex flex-col gap-2.5">
-                    {left.map((line) => (
-                      <li key={line.partId} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm leading-snug" data-testid="filing-overview-line" data-kind={line.kind}>
-                        <span className="min-w-0 [overflow-wrap:anywhere]">
-                          <span className="text-foreground font-medium">{words.subject(line)}</span> <span className="text-foreground">{words.outcome(line)}</span>
-                        </span>
-                        {(line.kind === 'left' || line.kind === 'text_left') && line.includable && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            className="shrink-0 px-2.5"
-                            onClick={() => {
-                              onInclude(line.partId)
-                              say(t('filing.overview.included', { name: words.subject(line) }))
-                            }}
-                            data-testid="filing-include"
-                          >
-                            {t('filing.overview.include')}
-                          </Button>
-                        )}
-                      </li>
+            {step === 'overview' && (
+              <section className="arrives flex flex-col gap-4" data-testid="filing-step-overview">
+                {kept.length > 0 && (
+                  <ul className="flex flex-col gap-3" data-testid="filing-overview">
+                    {kept.map((line) => (
+                      <OverviewRow
+                        key={line.partId}
+                        line={line}
+                        part={words.subject(line)}
+                        to={words.destination(line)}
+                        note={view.parts.find((part) => part.id === line.partId)?.riskFlags.includes('encrypted') ? t('attachments.notes.encrypted') : null}
+                        changeLabel={t('filing.overview.change')}
+                        changeName={t('filing.overview.changeOf', { name: words.subject(line) })}
+                        onChange={() => (line.kind === 'text_append' || line.kind === 'text_create' ? onAddStep('text') : changeAttachment(line.partId))}
+                      />
                     ))}
                   </ul>
-                  {!nothing && (
-                    <p className="text-foreground text-xs leading-snug" data-testid="filing-left-note">
-                      {t('filing.overview.leftNote', { days: INBOUND_MAIL_RESTORE_DAYS })}
-                    </p>
-                  )}
-                </div>
-              )}
-              {nothing && (
-                <FactLine icon={Info} testId="filing-nothing">
-                  {t('filing.overview.nothing')}
-                </FactLine>
-              )}
-              {blocked && (
-                <div id={blockersId} className="flex flex-col gap-1" data-testid="filing-blockers">
-                  {blockers.map((text) => (
-                    <FactLine key={text} icon={AlertTriangle} tone="warning" testId="decision-blocker">
-                      {text}
-                    </FactLine>
-                  ))}
-                </div>
-              )}
-              {follows && draft.message && kept.some((line) => line.kind === 'text_append' || line.kind === 'text_create') && (
-                <FollowLine
-                  follow={draft.message.follow}
-                  onFollow={(follow) => {
-                    onDraft((current) => updateMessage(current, { follow }))
-                    say(follow ? t('filing.overview.followOn') : t('filing.overview.followOff'))
-                  }}
-                />
-              )}
-              {!nothing && filingConfirmsUnverifiedSender(view, claim) && (
-                <FactLine icon={ShieldQuestion} testId="filing-unverified-confirm">
-                  {t('filing.overview.unverifiedConfirm', { action: t('bar.file') })}
-                </FactLine>
-              )}
-            </section>
-          )}
+                )}
+                {kept.length > 0 && left.length > 0 && <hr className="border-edge" />}
+                {left.length > 0 && (
+                  <div className="border-edge flex flex-col gap-2.5 rounded-control border px-3 py-3" data-testid="filing-left">
+                    <ul className="flex flex-col gap-2.5">
+                      {left.map((line) => (
+                        <li key={line.partId} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm leading-snug" data-testid="filing-overview-line" data-kind={line.kind}>
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            <span className="text-foreground font-medium">{words.subject(line)}</span> <span className="text-foreground">{words.outcome(line)}</span>
+                          </span>
+                          {(line.kind === 'left' || line.kind === 'text_left') && line.includable && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              className="shrink-0 px-2.5"
+                              onClick={() => {
+                                onInclude(line.partId)
+                                say(t('filing.overview.included', { name: words.subject(line) }))
+                              }}
+                              data-testid="filing-include"
+                            >
+                              {t('filing.overview.include')}
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {!nothing && (
+                      <p className="text-foreground text-xs leading-snug" data-testid="filing-left-note">
+                        {t('filing.overview.leftNote', { days: INBOUND_MAIL_RESTORE_DAYS })}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {nothing && (
+                  <FactLine icon={Info} testId="filing-nothing">
+                    {t('filing.overview.nothing')}
+                  </FactLine>
+                )}
+                {blocked && (
+                  <div id={blockersId} className="flex flex-col gap-1" data-testid="filing-blockers">
+                    {blockers.map((text) => (
+                      <FactLine key={text} icon={AlertTriangle} tone="warning" testId="decision-blocker">
+                        {text}
+                      </FactLine>
+                    ))}
+                  </div>
+                )}
+                {follows && draft.message && kept.some((line) => line.kind === 'text_append' || line.kind === 'text_create') && (
+                  <FollowLine
+                    follow={draft.message.follow}
+                    onFollow={(follow) => {
+                      onDraft((current) => updateMessage(current, { follow }))
+                      say(follow ? t('filing.overview.followOn') : t('filing.overview.followOff'))
+                    }}
+                  />
+                )}
+                {!nothing && filingConfirmsUnverifiedSender(view, claim) && (
+                  <FactLine icon={ShieldQuestion} testId="filing-unverified-confirm">
+                    {t('filing.overview.unverifiedConfirm', { action: t('bar.file') })}
+                  </FactLine>
+                )}
+              </section>
+            )}
+          </StepFrame>
           <p role="status" aria-live="polite" className="sr-only" data-testid="filing-announcement">
             {announcement}
           </p>

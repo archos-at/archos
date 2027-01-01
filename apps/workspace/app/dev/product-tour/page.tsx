@@ -6,7 +6,7 @@ import { MessageSquare } from 'lucide-react'
 import { AppSidebar } from '@/components/shell/app-sidebar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ProductTour, useStartProductTour } from '@/features/onboarding/components/product-tour'
-import { NO_TOURS, TOUR_HOME, type TourId } from '@/lib/onboarding/product-tour'
+import { TOUR_HOME, type TourId } from '@/lib/onboarding/product-tour'
 import type { JSX } from 'react'
 
 const USER = { name: 'Anna Berger', email: 'anna.berger@example.at' }
@@ -25,7 +25,6 @@ function Replay(): null {
 function Preview(): JSX.Element {
   const params = useSearchParams()
   const variant: TourId = params.get('variant') === 'project' ? 'project' : 'welcome'
-  const joined = params.get('joined') === '1'
   const [handover] = useState(() => params.has('tour'))
   const flags = {
     canAccessOfficeShelf: params.get('office_shelf') !== '0',
@@ -43,7 +42,6 @@ function Preview(): JSX.Element {
   return (
     <ProductTour
       {...flags}
-      eligible={joined ? { welcome: true, project: true } : NO_TOURS}
       tourAt={() => variant}
     >
       {variant === 'project' ? (
@@ -73,7 +71,7 @@ function Preview(): JSX.Element {
           </main>
         </div>
       )}
-      {!joined && !handover && <Replay />}
+      {!handover && <Replay />}
     </ProductTour>
   )
 }

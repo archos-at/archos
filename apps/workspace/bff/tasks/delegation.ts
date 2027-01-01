@@ -6,7 +6,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { NewTaskDefinition, TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { DelegatableTaskKind, TaskPlan } from '@/lib/db/schema/task-model'
-import { submitAgentRun } from '@/lib/jobs/service'
+import { submitAgentRun } from '@/lib/jobs/submit-agent-run'
 import { JobSubmitError, JobSubmitSkippedError } from '@/lib/jobs/backend-client'
 import { minIntervalMinutesFromEnv, nextOccurrence, validateCron } from '@/lib/jobs/schedule'
 import { syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
@@ -153,7 +153,7 @@ export async function delegateTask(
   const requester = input.requester ?? { userId: session.userId, email: session.email }
   const title = engine.title(goal).slice(0, 200)
 
-  const scheduleTimezone = input.cadence ? (input.cadence.timezone ?? 'UTC') : await officeTimeZone(session.organizationId)
+  const scheduleTimezone = input.cadence?.timezone ?? (await officeTimeZone(session.organizationId))
   if (input.cadence) {
     validateCron(input.cadence.cron, scheduleTimezone, minIntervalMinutesFromEnv())
   }

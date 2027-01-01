@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { useTranslations } from '@/i18n'
@@ -83,7 +84,7 @@ function BrowserWrittenMemoryCard({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || `${t('memoryProposal.error')} (${res.status})`)
+        throw new Error(body.error || t('memoryProposal.error'))
       }
       setIsSubmitting(false)
       decide(savedDecision)
@@ -133,7 +134,7 @@ function BrowserWrittenMemoryCard({
 
       <p className="text-sm leading-relaxed text-foreground">{content}</p>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Arrival>{error && <p className="text-sm text-destructive">{error}</p>}</Arrival>
 
       {/* Nothing to press where the answer could not be kept. */}
       {canDecide && (

@@ -54,7 +54,7 @@ FROM (SELECT arrayJoin([
         tuple(42, 'knowledge.web', 'Wissen und Recht', 'Websuche', false, false, true, ''),
         tuple(43, 'memory.personal', 'Gedächtnis', 'Mein Gedächtnis', true, true, true, ''),
         tuple(44, 'memory.project', 'Gedächtnis', 'Projektgedächtnis', true, true, true, ''),
-        tuple(45, 'automation.tasks', 'An den Agenten übergeben', 'Aufgaben und Zeitpläne', true, true, false, ''),
+        tuple(45, 'automation.tasks', 'An den Agenten übergeben', 'Automatisierungen und Zeitpläne', true, true, false, ''),
         tuple(46, 'automation.skills', 'An den Agenten übergeben', 'Eigene Skills anlegen', true, true, false, ''),
         tuple(47, 'team.sharing', 'Im Team', 'Chats teilen', true, false, false, ''),
         tuple(48, 'team.mentions_assignments', 'Im Team', 'Erwähnen und zuweisen', true, false, false, ''),
@@ -65,7 +65,7 @@ FROM (SELECT arrayJoin([
         tuple(53, 'person.profile', 'Person', 'Profil und Einstellungen', true, true, false, ''),
         tuple(54, 'person.connectors', 'Person', 'Konnektoren', true, true, true, ''),
         tuple(55, 'person.help', 'Person', 'Hilfe', true, true, false, ''),
-        tuple(56, 'person.whats_new', 'Person', 'Neuigkeiten', true, true, false, ''),
+        tuple(56, 'person.whats_new', 'Person', 'Neuerungen', true, true, false, ''),
         tuple(57, 'person.onboarding', 'Person', 'Einführung', true, true, false, ''),
         tuple(58, 'person.product_feedback', 'Person', 'Fehler und Ideen melden', true, false, false, ''),
         tuple(59, 'agents.own_agents', 'Eigene Agenten', 'Den eigenen Assistenten verbinden', true, false, false, '')

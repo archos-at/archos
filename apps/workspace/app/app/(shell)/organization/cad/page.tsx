@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/ui/page-header'
 import { ItTextPlace, OfficeComputersCard, OfficeCopiesCard, OfficeCopyingProvider, OfficeReportsCard, OfficeRolloutCard, OfficeUpdatesCard } from '@/features/cad'
@@ -14,6 +15,11 @@ import { officeReportsStanding } from '@/lib/cad/office-reports'
 import { officeUpdatesStanding } from '@/lib/cad/office-updates'
 import { hostedIn } from '@/lib/legal'
 import { modelSharingStanding } from '@/lib/organizations/model-sharing-standing'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.cad.title') }
+}
 
 export default async function OrganizationCadPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {

@@ -106,6 +106,20 @@ def test_a_new_composite_goes_onto_slabs_and_walls_at_once(open_office, wall):
     assert held == [made, made]
 
 
+def test_one_change_makes_a_composite_and_draws_a_wall_of_it(open_office):
+    made_before = {"resultOf": {"commandIndex": 0, "path": "attributeIds[0].attributeId.guid"}}
+    line = {"begCoordinate": {"x": 30, "y": 0}, "endCoordinate": {"x": 34, "y": 0}, "floorIndex": 0}
+    drawn = {
+        "command": "elements_create_walls",
+        "params": {"wallsData": [{**line, "compositeId": {"guid": made_before}}]},
+    }
+    before = set(open_office.archicad.elements)
+    applied(open_office, change(steps=({**making(), "note": "Dämmt."}, {**drawn, "note": "Eine Wand daraus."})))
+    ((guid, made),) = open_office.archicad.made_composites.items()
+    (wall,) = (one for new, one in open_office.archicad.elements.items() if new not in before)
+    assert (wall.details["compositeId"]["guid"], wall.thickness) == (guid, made["totalThickness"])
+
+
 def test_the_surface_of_a_wall_leaves_out_its_openings(open_office):
     elements = open_office.archicad.elements
     window = next(one for one in elements.values() if one.kind == "Window")

@@ -30,9 +30,9 @@ export function SitePhotoFindings({ photoId, projectId, className }: SitePhotoFi
     }
   }, [photoId])
 
-  if (fixed.length === 0) return null
   const open = fixed.filter((mark) => mark.open).length
   return (
+    fixed.length === 0 ? null : (
     <InspectorSection label={t('sitePhoto.heading')} icon={Camera} className={className} data-testid="site-photo-findings">
       <InspectorGroup className="space-y-2 p-3">
         <p className="text-foreground text-xs font-medium" data-testid="site-photo-findings-line">
@@ -57,5 +57,6 @@ export function SitePhotoFindings({ photoId, projectId, className }: SitePhotoFi
         </ol>
       </InspectorGroup>
     </InspectorSection>
+  )
   )
 }

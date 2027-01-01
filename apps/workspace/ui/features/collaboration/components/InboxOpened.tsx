@@ -13,11 +13,15 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
 import { movesFor } from '@/lib/inbox/inbox-state'
 import { inboxItemCopy } from '@/lib/inbox/item-copy'
+import { listAssignmentCandidates } from '@/lib/assignments/client'
+import { listIssueAssignees } from '@/lib/project-issues/client'
+import { MAX_ISSUE_BODY } from '@/lib/project-issues/wire'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { Composer, type ComposerSend } from '@/features/documents'
 import { withReviewBack } from '@/features/documents/review-links'
 import { UploadPane, UploadReportLines } from '@/features/uploads'
 import { MARK_CLIENT, replyOnMark, wakesAgent, type InboxMarkClient } from '../hooks/use-mark-answer'
+import { ISSUE_CLIENT, useInboxIssue, type InboxIssueClient } from '../hooks/use-inbox-issue'
 import { useInboxMark, type InboxMarkLoad } from '../hooks/use-inbox-mark'
 import { normNoticeOf } from '../lib/inbox-norm-notice'
 import { isOpenRequest } from '../lib/inbox-queue'
@@ -26,7 +30,7 @@ import { asksIfOver, inboxReason } from '../lib/inbox-reason'
 import { finishesAtSource } from '../hooks/use-inbox-moves'
 import { InboxDueBadge, type InboxEntryMoves } from './InboxEntry'
 import { InboxLaterMenu } from './InboxLaterMenu'
-import { InboxMarkPlace, InboxMarkThread } from './InboxMarkPlace'
+import { InboxMarkPlace, InboxThread, markReplies } from './InboxMarkPlace'
 import { InboxNormActions, InboxNormLines } from './InboxNormNotice'
 import { InboxOutcome } from './InboxOutcome'
 import { InboxPassOn } from './InboxPassOn'
@@ -51,6 +55,7 @@ export interface InboxOpenedProps {
   /** The reader gave it to someone else. */
   onPassedOn?: (item: InboxItemView) => void
   markClient?: InboxMarkClient
+  issueClient?: InboxIssueClient
   loadMark?: InboxMarkLoad
 }
 
@@ -66,6 +71,7 @@ export function InboxOpened({
   onPick,
   onPassedOn,
   markClient = MARK_CLIENT,
+  issueClient = ISSUE_CLIENT,
   loadMark,
 }: InboxOpenedProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
@@ -75,10 +81,12 @@ export function InboxOpened({
   const query = useSearchParams()?.toString()
   const here = pathname ? `${pathname}${query ? `?${query}` : ''}` : null
   const { mark, loading, failed, replace } = useInboxMark(item, loadMark)
+  const { detail: point, failed: pointFailed, reply: replyOnPoint } = useInboxIssue(item, issueClient)
   const { title, body } = inboxItemCopy(item, t, namespaceRoot(collaborationCopy, locale), locale)
   const markEntry = loading || mark !== null || failed
   const open = isOpenRequest(item)
   const answerHere = open && item.answerIn === 'row' && mark !== null && mark.status === 'open'
+  const answerPoint = point !== null && point.canChange && point.issue.status === 'open' && !item.archived
   const answerInReview = open && item.answerIn === 'review'
   const doneIsTheAnswer = finishesAtSource(item)
   const possible = movesFor(item)
@@ -88,14 +96,14 @@ export function InboxOpened({
   const normNotice = item.href ? normNoticeOf(item) : null
   const href = item.href ? (markEntry ? withReviewBack(item.href, here) : item.href) : null
   const { lead, detail } = leadOf(item, title)
-  const headline = mark?.body ?? lead
+  const headline = mark?.body ?? point?.issue.body ?? lead
   const said = inboxReason(item, t) ?? (lead === title ? null : title)
-  const quoted = detail !== null && detail !== title && !mark && !normNotice ? detail : null
+  const quoted = detail !== null && detail !== title && !mark && !point && !normNotice ? detail : null
   const place = [item.projectName ?? t('inbox.page.personal'), item.subject !== item.projectName ? item.subject : null]
     .filter(Boolean)
     .join(', ')
-  const showBody = body !== null && !answerHere && !answerInReview && !normNotice && !canDecideReview && body !== headline && body !== said && body !== quoted
-  const asksSomething = answerHere || answerInReview || canDecideReview || decidesProposal || normNotice !== null
+  const showBody = body !== null && !answerHere && !point && !answerInReview && !normNotice && !canDecideReview && body !== headline && body !== said && body !== quoted
+  const asksSomething = answerHere || answerPoint || answerInReview || canDecideReview || decidesProposal || normNotice !== null
 
   const send = async (text: string, how: ComposerSend) => {
     if (!mark) return
@@ -109,14 +117,29 @@ export function InboxOpened({
     return kept
   }
 
+  const sendOnPoint = async (text: string): Promise<void> => {
+    await replyOnPoint(text)
+    toast(t('inbox.mark.sent'))
+    onAnswered(item)
+  }
+
   const asker = item.askedBy && item.askedBy !== viewerId ? (item.askedByName ?? t('inbox.unknownActor')) : null
-  const mayPassOn = open && item.type === 'annotation.assigned_to_you' && mark !== null && mark.status === 'open'
+  const assigned = open && item.type === 'annotation.assigned_to_you'
   const showsPlace = mark !== null && href !== null && mark.onCurrentRevision
 
   return (
     <article className="flex min-h-full min-w-0 flex-col" data-testid="inbox-opened-entry" data-type={item.type}>
-      {loading && <Skeleton className="h-[44svh] w-full rounded-none" />}
-      {showsPlace && <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />}
+      <div className="shrink-0">
+        {loading ? (
+          <Skeleton className="h-[44svh] w-full rounded-none" />
+        ) : (
+          showsPlace && (
+            <div className="arrives">
+              <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />
+            </div>
+          )
+        )}
+      </div>
       <div className="flex max-w-3xl flex-1 flex-col gap-6 px-5 py-6 md:px-10 md:py-8">
         <header className="flex flex-col gap-2">
           <div className="flex min-h-8 items-center justify-between gap-3">
@@ -143,9 +166,11 @@ export function InboxOpened({
         <div className="flex flex-col gap-5 empty:hidden" data-testid="inbox-opened-body">
           {quoted && <p className="whitespace-pre-line leading-relaxed">{quoted}</p>}
           {showBody && <p className="leading-relaxed">{body}</p>}
-          {failed && <p className="text-muted-foreground">{t('inbox.page.markFailed')}</p>}
+          {failed && <p className="arrives text-muted-foreground">{t('inbox.page.markFailed')}</p>}
           {mark && href && !showsPlace && <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />}
-          {mark && <InboxMarkThread mark={mark} viewerId={viewerId} />}
+          {pointFailed && <p className="arrives text-muted-foreground">{tFiles('openPoints.issue.loadFailed')}</p>}
+          {mark && <InboxThread replies={markReplies(mark)} viewerId={viewerId} />}
+          {point && <InboxThread replies={point.replies} viewerId={viewerId} />}
           {answerHere && mark && (
             <Composer
               key={mark.id}
@@ -156,6 +181,17 @@ export function InboxOpened({
               mentionAgent={wakesAgent(item)}
               describeFailure={() => t('inbox.mark.failed')}
               onSubmit={send}
+            />
+          )}
+          {answerPoint && (
+            <Composer
+              key={point.issue.id}
+              testId="inbox-opened-reply"
+              placeholder={asker ? t('inbox.mark.replyTo', { name: asker }) : tFiles('review.replyPlaceholder')}
+              submitLabel={t('inbox.mark.send')}
+              maxLength={MAX_ISSUE_BODY}
+              describeFailure={() => t('inbox.mark.failed')}
+              onSubmit={sendOnPoint}
             />
           )}
           {normNotice && <InboxNormLines notice={normNotice} body={body} />}
@@ -177,7 +213,22 @@ export function InboxOpened({
               </Link>
             </Button>
           )}
-          {mayPassOn && mark && <InboxPassOn mark={mark} viewerId={viewerId} markClient={markClient} onPassed={() => onPassedOn?.(item)} />}
+          {assigned && mark?.status === 'open' && (
+            <InboxPassOn
+              viewerId={viewerId}
+              whoCanTakeIt={() => listAssignmentCandidates('document', mark.documentId, { access: 'write' })}
+              giveTo={(assigneeUserId) => markClient.update(mark.documentId, mark.id, { assigneeUserId })}
+              onPassed={() => onPassedOn?.(item)}
+            />
+          )}
+          {assigned && answerPoint && (
+            <InboxPassOn
+              viewerId={viewerId}
+              whoCanTakeIt={() => listIssueAssignees(point.issue.projectId)}
+              giveTo={(assigneeUserId) => issueClient.update(point.issue.projectId, point.issue.id, { assigneeUserId })}
+              onPassed={() => onPassedOn?.(item)}
+            />
+          )}
           {possible.includes('postpone') && (
             <InboxLaterMenu align="start" open={laterOpen} onOpenChange={onLaterOpenChange} toldTo={asker} onLater={(until) => moves.postpone(item, until)}>
               <Button variant="secondary" data-testid="inbox-opened-later" data-attr="inbox-opened-later">

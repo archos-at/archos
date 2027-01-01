@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import { X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Item, ItemActions, ItemContent, ItemTitle } from '@/components/ui/item'
@@ -15,6 +17,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { assignPerson, listAssignmentCandidates, releasePerson } from '@/lib/assignments/client'
 import type { FileAssignee } from './project-file-workspace'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export function AssignPopover({
   documentId,
@@ -73,15 +76,7 @@ export function AssignPopover({
     }
   }, [open, documentId, attempt, access])
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return people.filter((person) => {
-      if (!needle) return true
-      const name = (person.name || '').toLowerCase()
-      const email = (person.email || '').toLowerCase()
-      return name.includes(needle) || email.includes(needle)
-    })
-  }, [people, query])
+  const filtered = useMemo(() => people.filter((person) => matchesEveryWord([person.name, person.email], query)), [people, query])
 
   const [failedWrite, setFailedWrite] = useState<{
     kind: 'assign' | 'unassign'
@@ -120,8 +115,8 @@ export function AssignPopover({
         align="start"
         className="w-72 space-y-2 p-3 duration-quick ease-out motion-reduce:animate-none"
       >
-        {(!pickOnly || onClear) &&
-          assignees.map((person) => {
+        <PresentRows>
+          {(!pickOnly || onClear ? assignees : []).map((person) => {
             const label = person.name || person.email || person.userId
             return (
               <Item key={person.userId} className="gap-2 px-0 py-0">
@@ -149,19 +144,22 @@ export function AssignPopover({
               </Item>
             )
           })}
-        {!pickOnly && actorId && !alreadyMine && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            disabled={busy}
-            onClick={() => void write('assign', actorId, t('assignment.assignToMe'))}
-            data-attr="assign-to-me"
-          >
-            {t('assignment.assignToMe')}
-          </Button>
-        )}
+        </PresentRows>
+        <Arrival>
+          {!pickOnly && actorId && !alreadyMine && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              disabled={busy}
+              onClick={() => void write('assign', actorId, t('assignment.assignToMe'))}
+              data-attr="assign-to-me"
+            >
+              {t('assignment.assignToMe')}
+            </Button>
+          )}
+        </Arrival>
         {pickOnly && onPick && self && !assignees.some((person) => person.userId === self.userId) && (
           <Button
             type="button"
@@ -177,25 +175,27 @@ export function AssignPopover({
             {t('assignment.assignToMe')}
           </Button>
         )}
-        {failedWrite && (
-          <div className="space-y-1.5" data-testid="assign-write-error">
-            <FieldError>
-              {t(failedWrite.kind === 'assign' ? 'assignment.assignError' : 'assignment.unassignError', {
-                name: failedWrite.name,
-              })}
-            </FieldError>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="h-7 text-xs"
-              disabled={busy}
-              onClick={() => void write(failedWrite.kind, failedWrite.userId, failedWrite.name)}
-            >
-              {t('assignment.tryAgain')}
-            </Button>
-          </div>
-        )}
+        <Arrival>
+          {failedWrite && (
+            <div className="space-y-1.5" data-testid="assign-write-error">
+              <FieldError>
+                {t(failedWrite.kind === 'assign' ? 'assignment.assignError' : 'assignment.unassignError', {
+                  name: failedWrite.name,
+                })}
+              </FieldError>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-7 text-xs"
+                disabled={busy}
+                onClick={() => void write(failedWrite.kind, failedWrite.userId, failedWrite.name)}
+              >
+                {t('assignment.tryAgain')}
+              </Button>
+            </div>
+          )}
+        </Arrival>
         <SearchField
           type="text"
           value={query}
@@ -229,39 +229,41 @@ export function AssignPopover({
           ) : filtered.length === 0 ? (
             <p className="text-muted-foreground px-1 py-2 text-xs">{t('assignment.noPeople')}</p>
           ) : (
-            filtered.map((person) => {
-              const assigned = assignees.some((row) => row.userId === person.userId)
-              return (
-                <Item
-                  key={person.userId}
-                  asChild
-                  className="w-full rounded-control px-2 py-1.5 transition-opacity duration-snap ease-out disabled:opacity-50 motion-reduce:transition-none"
-                >
-                  <button
-                    type="button"
-                    data-attr="assign-person-pick"
-                    disabled={busy || (!pickOnly && assigned)}
-                    onClick={() => {
-                      if (onPick) {
-                        onPick(person)
-                        setOpen(false)
-                        return
-                      }
-                      void write('assign', person.userId, displayName(person))
-                    }}
+            <div className="animate-arrive">
+              {filtered.map((person) => {
+                const assigned = assignees.some((row) => row.userId === person.userId)
+                return (
+                  <Item
+                    key={person.userId}
+                    asChild
+                    className="w-full rounded-control px-2 py-1.5 transition-opacity duration-snap ease-out disabled:opacity-50 motion-reduce:transition-none"
                   >
-                    <ItemContent>
-                      <ItemTitle className="font-normal">{person.name || person.email}</ItemTitle>
-                    </ItemContent>
-                    {!pickOnly && assigned ? (
-                      <ItemActions>
-                        <span className="text-muted-foreground text-xs">{t('assignment.responsible')}</span>
-                      </ItemActions>
-                    ) : null}
-                  </button>
-                </Item>
-              )
-            })
+                    <button
+                      type="button"
+                      data-attr="assign-person-pick"
+                      disabled={busy || (!pickOnly && assigned)}
+                      onClick={() => {
+                        if (onPick) {
+                          onPick(person)
+                          setOpen(false)
+                          return
+                        }
+                        void write('assign', person.userId, displayName(person))
+                      }}
+                    >
+                      <ItemContent>
+                        <ItemTitle className="font-normal">{person.name || person.email}</ItemTitle>
+                      </ItemContent>
+                      {!pickOnly && assigned ? (
+                        <ItemActions>
+                          <span className="text-muted-foreground text-xs">{t('assignment.responsible')}</span>
+                        </ItemActions>
+                      ) : null}
+                    </button>
+                  </Item>
+                )
+              })}
+            </div>
           )}
         </ScrollArea>
       </PopoverContent>

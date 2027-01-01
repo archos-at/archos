@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import { ask, forgetSent } from './ask'
 import { folded, joined, lastNameOf, type MountPlace } from './mount'
+import { sheetWordsOf } from './next-index'
 import { linkedFolderOf, type Mounted } from './reach'
 import { isAsKept, type There } from './standing'
 import { FILE_SERVER_LIMITS } from './wire'
@@ -50,11 +51,11 @@ export interface Named {
   complete: boolean
 }
 
-async function filesIn(session: AuthorizedSession, one: Mounted, names: readonly string[], signal?: AbortSignal): Promise<Named> {
+async function filesIn(session: AuthorizedSession, one: Mounted, patterns: readonly string[], signal?: AbortSignal): Promise<Named> {
   const files: ServerCopy[] = []
   let complete = true
   const questionId = randomUUID()
-  for (const pattern of patternsFor(names)) {
+  for (const pattern of patterns) {
     const { result } = await ask(session, one.server, { tool: 'glob', arguments: { folder: one.folder, pattern, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: FINDING_MS, questionId }, signal)
     complete &&= result.complete
     for (const { path: below, size, modified } of result.files) {
@@ -64,16 +65,30 @@ async function filesIn(session: AuthorizedSession, one: Mounted, names: readonly
   return { files, complete }
 }
 
-export async function filesNamed(session: AuthorizedSession, mounted: readonly Mounted[], names: readonly string[], signal?: AbortSignal): Promise<Named> {
+export function filesNamed(session: AuthorizedSession, mounted: readonly Mounted[], names: readonly string[], signal?: AbortSignal): Promise<Named> {
   const wanted = new Set(names.map(folded))
+  return filesWhere(session, mounted, patternsFor(names), (name) => wanted.has(name), signal)
+}
+
+const LETTERS_THAT_TELL_NAMES_APART = 3
+
+export async function filesLike(session: AuthorizedSession, mounted: readonly Mounted[], name: string, signal?: AbortSignal): Promise<Named> {
+  const words = sheetWordsOf(name)
+  const [longest = ''] = words.toSorted((one, other) => other.length - one.length)
+  if (longest.length < LETTERS_THAT_TELL_NAMES_APART) return { files: [], complete: false }
+  const extension = folded(name.slice(name.lastIndexOf('.')))
+  return filesWhere(session, mounted, [`*${longest.replace(MEANT_AS_PATTERN, '?')}*`], (one) => one.endsWith(extension) && words.every((word) => one.includes(word)), signal)
+}
+
+async function filesWhere(session: AuthorizedSession, mounted: readonly Mounted[], patterns: readonly string[], isWanted: (foldedName: string) => boolean, signal?: AbortSignal): Promise<Named> {
   const found = new Map<string, ServerCopy>()
   const answering = mounted.filter(answersNow)
   let complete = answering.length === mounted.length
   for (const one of answering) {
     try {
-      const there = await filesIn(session, one, names, signal)
+      const there = await filesIn(session, one, patterns, signal)
       complete &&= there.complete
-      for (const file of there.files) if (wanted.has(folded(lastNameOf(file.path)))) found.set(`${one.server.id} ${file.path}`, file)
+      for (const file of there.files) if (isWanted(folded(lastNameOf(file.path)))) found.set(`${one.server.id} ${file.path}`, file)
     } catch (error) {
       if (!(error instanceof ApiError) || signal?.aborted) throw error
       complete = false

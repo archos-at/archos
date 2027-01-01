@@ -48,6 +48,7 @@ const lettersOf = (design: DesignJson): Letters[] =>
 /** Loads the faces the office stored or just picked, so its samples are set in them, and names those it may not serve. */
 export function useOfficeFonts(detail: DesignSystemDetail | null, design: DesignJson | null, uploads: Uploads): string[] {
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set())
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set())
   const id = detail?.id ?? null
   const wanted = design ? JSON.stringify(lettersOf(design)) : '[]'
   useEffect(() => {
@@ -65,14 +66,18 @@ export function useOfficeFonts(detail: DesignSystemDetail | null, design: Design
           added.push(font)
           setLoaded((families) => new Set([...families, family]))
         })
-        .catch(() => undefined)
+        .catch(() => {
+          if (current) setFailed((paths) => new Set([...paths, path]))
+        })
     }
     return () => {
       current = false
       for (const font of added) document.fonts.delete(font)
     }
   }, [id, wanted, uploads])
-  return design ? familiesNotDrawn(design, loaded) : []
+  if (!design) return []
+  const onTheWay = id && typeof FontFace !== 'undefined' ? lettersOf(design).filter(({ path }) => !failed.has(path)) : []
+  return familiesNotDrawn(design, new Set([...loaded, ...onTheWay.map(({ family }) => family)]))
 }
 
 export function FontsShownElsewhere({ families }: { families: readonly string[] }): JSX.Element | null {

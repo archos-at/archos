@@ -31,7 +31,7 @@ const PHONE_BAR_BUTTON = cn(
 )
 
 const TITLE_BUTTON = cn(
-  'arrives pointer-events-auto flex h-11 max-w-full min-w-0 flex-col justify-center rounded-control px-1.5 text-left',
+  'pointer-events-auto flex h-11 max-w-full min-w-0 flex-col justify-center rounded-control px-1.5 text-left',
   PRESSABLE,
   FOCUS_RING
 )
@@ -172,6 +172,7 @@ function PhonePageTitle({ pathname }: { pathname: string }): JSX.Element | null 
 function PhonePlaceTitle({ place }: { place: SectionPlace }): JSX.Element {
   const t = useTranslations(navCopy)
   const levels = place.levels ?? []
+  if (levels.length === 0) return <PhoneTitle key={place.title} title={place.title} />
   return (
     <ActionMenu
       key={place.title}
@@ -221,7 +222,7 @@ function PhoneTitle({
 
 function PhoneConnection(): ReactNode {
   return (
-    <div className="pointer-events-auto mx-auto mt-1 w-fit px-3">
+    <div data-slot="phone-connection" className="pointer-events-auto relative mx-auto w-fit px-3">
       <ConnectionBand />
     </div>
   )

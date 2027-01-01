@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 import type { FileItem } from '../file-types'
 import { readStored, writeStored } from '../lib/stored-values'
 
@@ -23,15 +23,19 @@ export function fileViewFor(chosen: FileView | null, files: readonly Pick<FileIt
   return phone && !mostlyPictures(files) ? 'list' : 'cards'
 }
 
+const storedView = (): FileView | null => {
+  const stored = readStored(VIEW_STORAGE_KEY)
+  return stored === 'cards' || stored === 'list' ? stored : null
+}
+
+const neverChanges = (): (() => void) => () => undefined
+
 export function useViewPreference(): readonly [FileView | null, (next: FileView) => void] {
-  const [view, setView] = useState<FileView | null>(null)
-  useEffect(() => {
-    const stored = readStored(VIEW_STORAGE_KEY)
-    if (stored === 'cards' || stored === 'list') setView(stored)
-  }, [])
+  const stored = useSyncExternalStore(neverChanges, storedView, () => null)
+  const [chosen, setChosen] = useState<FileView | null>(null)
   const select = useCallback((next: FileView) => {
-    setView(next)
+    setChosen(next)
     writeStored(VIEW_STORAGE_KEY, next)
   }, [])
-  return [view, select] as const
+  return [chosen ?? stored, select] as const
 }

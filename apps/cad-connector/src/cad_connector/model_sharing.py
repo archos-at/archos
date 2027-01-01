@@ -16,7 +16,7 @@ from cad_connector.machine_files import place_of
 from cad_connector.model_copy import Moment
 from cad_connector.model_frame import read_frame, read_surfaces
 from cad_connector.state_wire import HASHES_PER_REQUEST, ModelState, Pieces, PiecesWanted, hash_of
-from cad_connector.wire import CallFailed
+from cad_connector.wire import TAKES_CLASSIFICATIONS, CallFailed
 from cad_connector.workspace import Rejected, Unauthorized, Unreachable, backoff_seconds
 
 if TYPE_CHECKING:
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 LOOK_SECONDS, IDLE_SECONDS = 0.1, 0.5
 REST_SHARE = 2.0
+FRAME_SECONDS, FRAME_SHARE = 20.0, 100
 BLOCKED_SECONDS = 0.25
 FIRST_SLICE, MOST_AT_ONCE, GROWTH = 1, 40, 3
 SENT_AT_ONCE = 2_000_000
@@ -55,9 +56,10 @@ class Outbox:
 class Following:
     instance: Instance
     project_key: str
+    takes: frozenset[str]
     outbox: Outbox = field(default_factory=Outbox)
-    surfaces: dict[str, dict] = field(default_factory=dict)
     framed: int | None = None
+    look_again_unprompted_at: float | None = None
     at_once: dict[str, int] = field(default_factory=dict)
     next_at: float | None = None
     failures: int = 0
@@ -78,7 +80,7 @@ class ModelSharing:
                 if name not in shared:
                     await self._leave(self.followed.pop(name))
             for name, instance in shared.items():
-                one = self.followed.setdefault(name, Following(instance, instance.project_key))
+                one = self.followed.setdefault(name, Following(instance, instance.project_key, self.session.takes))
                 instance.follow()
                 if one.next_at is None or time.monotonic() >= one.next_at:
                     await self._look_after(one)
@@ -126,6 +128,8 @@ class ModelSharing:
     async def _step(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
         archicad = instance.archicad
+        if one.takes != self.session.takes:
+            self._start_over_for_another_workspace(one)
         if one.outbox.is_full:
             await self._send_pieces(one)
         if copy is None or not instance.revision_known or self.session.busy or archicad.answering or archicad.waiting:
@@ -134,12 +138,21 @@ class ModelSharing:
             copy.list_all(await elements_of(instance, (*BUILT, *FURNISHED)))
         elif copy.to_read:
             await self._read_slice(one)
-        elif one.framed != copy.version:
+        elif (
+            one.framed != copy.version
+            or one.look_again_unprompted_at is None
+            or time.monotonic() >= one.look_again_unprompted_at
+        ):
             await self._read_frame(one)
         else:
             copy.note_saved(await asyncio.to_thread(_saved_at, instance.project.location))
             if moment := copy.moment(time.monotonic()):
                 await self._tell(one, moment)
+
+    def _start_over_for_another_workspace(self, one: Following) -> None:
+        one.takes, one.outbox.pieces = self.session.takes, {}
+        if one.instance.copy is not None:
+            one.instance.copy.start_over()
 
     async def _read_slice(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
@@ -149,7 +162,7 @@ class ModelSharing:
         instance.archicad.longest_answer = 0.0
         rows = await read_rows(instance, guids)
         there = [row for row in rows if row.type in (*BUILT, *FURNISHED)]
-        pieces = await read_pieces(instance, there) if there else []
+        pieces = await read_pieces(instance, there, classified=TAKES_CLASSIFICATIONS in one.takes) if there else []
         await instance.confirm_project()
         one.at_once[kind] = _next_slice(size, instance.archicad.longest_answer)
         copy.remove(copy.being_read - {row.guid for row in there}, copy.changed_at)
@@ -162,16 +175,17 @@ class ModelSharing:
 
     async def _read_frame(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
-        version = copy.version
-        used = copy.surfaces
-        one.surfaces |= await read_surfaces(instance.archicad, used - one.surfaces.keys())
-        shown = {guid: one.surfaces[guid] for guid in used & one.surfaces.keys()}
-        frame = await read_frame(instance, copy, shown)
+        version, started = copy.version, time.monotonic()
+        surfaces = await read_surfaces(instance.archicad, copy.surfaces)
+        frame = await read_frame(instance, copy, surfaces)
         await instance.confirm_project()
-        if copy.version == version:
-            copy.stands_on(frame)
-            one.framed = copy.version
-            self.session.watch.news.set()
+        if copy.version != version:
+            return
+        now = time.monotonic()
+        one.look_again_unprompted_at = now + max(FRAME_SECONDS, FRAME_SHARE * (now - started))
+        copy.stands_on(frame, noticed_at=now if one.framed == version else None)
+        one.framed = copy.version
+        self.session.watch.news.set()
 
     async def _send_pieces(self, one: Following) -> None:
         token, pieces = self._token(), one.outbox.pieces

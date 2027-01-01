@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
-import type { Transition } from 'motion/react'
-import { springGlide } from '@/components/motion'
+import { animate, useMotionValue, type MotionValue } from 'motion/react'
+import { springGlide, useMotionToken } from '@/components/motion'
 import { useInputSinceMount } from '@/components/motion/use-input-since-mount'
 
 const COMPOSER_GAP_PX = 32
@@ -13,6 +13,11 @@ const GREETING_ABOVE_MIDDLE_PX = 70
 const WELCOME_OFFSET_FALLBACK = `round(nearest, calc(50cqh + ${GREETING_ABOVE_MIDDLE_PX}px), 1px)`
 
 export const WELCOME_REST = `var(--welcome-offset, ${WELCOME_OFFSET_FALLBACK})`
+
+export const RESTING_COMPOSER_TOP = `calc(100% - ${WELCOME_REST} + ${COMPOSER_GAP_PX}px)`
+
+/** The room a phone keeps under the greeting for where the project stands, filled or not. */
+export const PHONE_STANDING_ROOM = 'mt-6 min-h-11 w-full md:hidden'
 
 /** What the resting composer leaves free under it in an empty chat. */
 export const BELOW_COMPOSER = `calc(${WELCOME_REST} - ${COMPOSER_GAP_PX}px - var(--composer-h, 9.5rem))`
@@ -37,13 +42,8 @@ const heightOf = (node: Element): number => node.getBoundingClientRect().height
 export interface ComposerMetrics {
   composerRef: (node: HTMLDivElement | null) => void
   columnVars: CSSProperties
-  composerStyle: CSSProperties
-  composerMotion: {
-    initial: false
-    animate: { y: number | string }
-    transition: Transition
-    onAnimationComplete: () => void
-  }
+  composerStyle: { bottom: number; y: MotionValue<number | string> }
+  travelling: boolean
 }
 
 export function useComposerMetrics(
@@ -55,7 +55,10 @@ export function useComposerMetrics(
   const [columnHeight, setColumnHeight] = useState<number | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
 
+  const composerNode = useRef<HTMLDivElement | null>(null)
+
   const composerRef = useCallback((node: HTMLDivElement | null) => {
+    composerNode.current = node
     observerRef.current?.disconnect()
     observerRef.current = null
     if (!node) return
@@ -105,18 +108,26 @@ export function useComposerMetrics(
   }
   if (wasPredicted !== predicted) setWasPredicted(predicted)
 
+  const y = useMotionValue<number | string>(composerY)
+  const glide = useMotionToken(springGlide)
+  useLayoutEffect(() => {
+    if (y.get() === composerY) return setTravelling(false)
+    if (!travelling || typeof composerY === 'string' || typeof y.get() === 'string') {
+      y.jump(composerY)
+      if (composerNode.current && typeof composerY === 'number') composerNode.current.style.transform = `translateY(${composerY}px)`
+      return setTravelling(false)
+    }
+    const travel = animate(y as MotionValue<number>, composerY, { ...glide, onComplete: () => setTravelling(false) })
+    return () => travel.stop()
+  }, [composerY, travelling, glide, y])
+
   return {
     composerRef,
-    composerMotion: {
-      initial: false as const,
-      animate: { y: composerY === 0 ? 0 : composerY },
-      transition: travelling ? springGlide : { duration: 0 },
-      onAnimationComplete: () => setTravelling(false),
-    },
+    travelling,
     columnVars: {
       ...(composerHeight != null ? { ['--composer-h' as string]: `${composerHeight}px` } : {}),
       ...(welcomeOffset != null ? { ['--welcome-offset' as string]: `${welcomeOffset}px` } : {}),
     },
-    composerStyle: { bottom: 0 },
+    composerStyle: { bottom: 0, y },
   }
 }

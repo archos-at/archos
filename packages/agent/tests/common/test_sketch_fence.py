@@ -35,7 +35,7 @@ def _answer(body: str, info: str = "excalidraw") -> str:
 
 def test_a_drawn_sketch_passes_the_dialect_byte_for_byte_and_counts_as_a_drawing():
     text = _answer(CASES[0]["body"])
-    result = validate_dialect(text, "walkthrough")
+    result = validate_dialect(text)
     assert result.text == text
     assert [check.drawn for check in result.sketches] == [True]
     assert result.census["diagrams"] == 1
@@ -43,20 +43,13 @@ def test_a_drawn_sketch_passes_the_dialect_byte_for_byte_and_counts_as_a_drawing
 
 def test_a_refused_sketch_keeps_its_source_under_the_refused_tag():
     text = _answer("rectangle Wohnen -> Kochen", info="Excalidraw title")
-    result = validate_dialect(text, None)
+    result = validate_dialect(text)
     assert result.text == text.replace("```Excalidraw title", f"```{REFUSED_SKETCH_FENCE_INFO} title")
     assert {"repair": "sketch_refused", "name": "malformed-json"} in result.repairs
 
 
-def test_a_sketch_over_the_drawing_budget_is_logged_not_removed():
-    text = _answer(CASES[0]["body"])
-    result = validate_dialect(text, "direct")
-    assert result.text == text
-    assert {"repair": "diagrams_over_budget", "name": "excalidraw"} in result.repairs
-
-
 def test_a_listing_that_mentions_excalidraw_is_not_a_sketch():
-    result = validate_dialect('```json\n{"type": "excalidraw"}\n```', None)
+    result = validate_dialect('```json\n{"type": "excalidraw"}\n```')
     assert result.sketches == []
 
 

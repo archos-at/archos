@@ -133,9 +133,9 @@ void WorkspacePalette::toggle ()
 
 void WorkspacePalette::reload ()
 {
-    const bool hasPage = instance != nullptr;
+    const bool staysOpen = instance != nullptr && !instance->page.needsReload ();
     open ();
-    if (hasPage) {
+    if (staysOpen) {
         instance->reloadPage ();
     }
 }
@@ -213,7 +213,7 @@ void WorkspacePalette::prepareForPerson ()
     }
     context.session.retryAfterProblem ();
     if (stage == Stage::ShowingWorkspace && page.needsReload ()) {
-        openWorkspace ();
+        reopenPage ();
     }
 }
 
@@ -241,8 +241,18 @@ void WorkspacePalette::watchBrowser ()
             });
         } else if (page.finishedWithoutPage ()) {
             showUnreachable ();
+        } else if (context.installation.hasAddress ()) {
+            browser.ExecuteJS (uniText (lifeQuestion (context.installation.origin)));
         }
     };
+#if defined (ServerMainVers_2900)
+    browser.onNewTabRequested += [this] (const DG::BrowserBase&, const DG::BrowserNewTabArg& event) {
+        std::string address;
+        if (event.userGesture && webPageAddress (utf8Text (event.url), address)) {
+            handToBrowser (address);
+        }
+    };
+#endif
     browser.onLoadError += [this] (const DG::BrowserBase&, const DG::BrowserLoadErrorArg& event) {
         const bool aborted = event.errorCode == DG::BrowserLoadErrorArg::LoadErrorCode::Aborted;
         if (stage == Stage::ShowingWorkspace && page.failedForGood (utf8Text (event.url), aborted)) {
@@ -274,6 +284,13 @@ void WorkspacePalette::giveBridgeToPage ()
         page.answered ();
         return answer (true);
     }));
+    host->AddItem (new JS::Function ("unserved", [this] (GS::Ref<JS::Base>) {
+        const bool isNews = stage == Stage::ShowingWorkspace && page.unserved ();
+        if (isNews) {
+            showUnreachable ();
+        }
+        return answer (isNews);
+    }));
     browser.RegisterAsynchJSObject (host);
 }
 
@@ -298,10 +315,20 @@ void WorkspacePalette::openWorkspace ()
 
 void WorkspacePalette::openAddress (const std::string& address)
 {
-    page.opening ();
+    page.opening (address);
     project.shown (currentProject ());
     context.session.projectShown (currentProject ());
     browser.LoadURL (uniText (address));
+}
+
+void WorkspacePalette::reopenPage ()
+{
+    const std::string address = page.addressToReopen ();
+    if (address.empty ()) {
+        openWorkspace ();
+    } else {
+        openAddress (address);
+    }
 }
 
 /* The DevKit never says that the process behind the page has died; the palette only stays blank. */
@@ -321,15 +348,10 @@ void WorkspacePalette::askPage ()
         return;
     }
     if (page.fellSilent ()) {
-        const std::string address = page.addressAfterSilence ();
-        if (address.empty ()) {
-            openWorkspace ();
-        } else {
-            openAddress (address);
-        }
+        reopenPage ();
         return;
     }
-    browser.ExecuteJS (uniText (lifeQuestion ()));
+    browser.ExecuteJS (uniText (lifeQuestion (context.installation.origin)));
 }
 
 void WorkspacePalette::goTo (WorkspacePlace place)
@@ -345,8 +367,8 @@ void WorkspacePalette::reloadPage ()
     if (stage != Stage::ShowingWorkspace || !context.installation.hasAddress ()) {
         return;
     }
-    if (page.needsReload ()) {
-        openWorkspace ();
+    if (page.isElsewhere ()) {
+        openAddress (page.addressAsked ());
     } else {
         browser.Reload ();
     }
@@ -377,7 +399,7 @@ void WorkspacePalette::showUnreachable ()
         if (instance != nullptr) {
             const PaletteContext& context = instance->context;
             instance->browser.LoadHTML (uniText (unreachablePage (
-                textsIn (context.language), instance->theme (), context.language, context.installation.origin)));
+                textsIn (context.language), instance->theme (), context.language, context.installation.origin, instance->page.addressAsked ())));
         }
     });
 }
@@ -385,9 +407,13 @@ void WorkspacePalette::showUnreachable ()
 bool WorkspacePalette::openInBrowser (const std::string& path)
 {
     std::string address;
+    return context.installation.hasAddress () && browserAddress (context.installation.origin, path, address) && handToBrowser (address);
+}
+
+bool WorkspacePalette::handToBrowser (const std::string& address)
+{
     const std::int64_t now = steadyMs ();
-    const bool tooSoon = browserOpenedAtMs != 0 && now - browserOpenedAtMs < BrowserPauseMs;
-    if (tooSoon || !context.installation.hasAddress () || !browserAddress (context.installation.origin, path, address)) {
+    if (browserOpenedAtMs != 0 && now - browserOpenedAtMs < BrowserPauseMs) {
         return false;
     }
     browserOpenedAtMs = now;

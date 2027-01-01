@@ -1,12 +1,13 @@
 'use client'
 
-import { useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
-import { useIsPresent, type Transition } from 'motion/react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useIsPresent, type Transition, type Variants } from 'motion/react'
 import { CircleCheck, CircleMinus, type LucideIcon } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import {
   AnimatePresence,
   motion,
+  motionInstant,
   motionQuick,
   motionQuickExit,
   useMotionToken,
@@ -38,14 +39,16 @@ const TONE_GAP: Record<ProposalTone, string> = {
 function ProposalBody({
   ref,
   tone,
+  instant,
   enter,
-  exit,
+  variants,
   children,
 }: {
   ref: Ref<HTMLDivElement>
   tone: ProposalTone
+  instant: boolean
   enter: Transition
-  exit: Transition
+  variants: Variants
   children: ReactNode
 }) {
   const present = useIsPresent()
@@ -57,9 +60,10 @@ function ProposalBody({
       data-proposal-body={tone}
       aria-hidden={present ? undefined : true}
       className={cn('flex flex-col', TONE_GAP[tone], !present && 'pointer-events-none')}
-      initial={{ opacity: 0 }}
+      variants={variants}
+      initial={instant ? false : { opacity: 0 }}
       animate={{ opacity: 1, transition: enter }}
-      exit={{ opacity: 0, transition: exit }}
+      exit="gone"
     >
       {Glyph ? (
         <div className="flex items-start gap-2">
@@ -75,10 +79,13 @@ function ProposalBody({
 
 export function ProposalShell({
   tone,
+  reading = false,
   className,
   children,
 }: {
   tone: ProposalTone
+  /** The record is still being fetched: what it turns out to be stands at once. */
+  reading?: boolean
   className?: string
   children: ReactNode
 }) {
@@ -87,7 +94,16 @@ export function ProposalShell({
   const previousTone = useRef(tone)
   const enter = useMotionToken(motionQuick)
   const exit = useMotionToken(motionQuickExit)
-  useHeightGlide(frameRef, tone)
+  const [shown, setShown] = useState({ tone, reading, changes: 0 })
+  if (shown.tone !== tone || shown.reading !== reading) {
+    const changed = shown.tone !== tone && !shown.reading
+    setShown({ tone, reading, changes: shown.changes + (changed ? 1 : 0) })
+  }
+  const instant = shown.changes === 0
+  const variants: Variants = {
+    gone: (atOnce: boolean) => ({ opacity: 0, transition: atOnce ? motionInstant : exit }),
+  }
+  useHeightGlide(frameRef, shown.changes)
 
   useLayoutEffect(() => {
     if (previousTone.current === tone) return
@@ -105,8 +121,8 @@ export function ProposalShell({
       {/* The frame the height glides on. `relative` is for `popLayout`,
           which positions the outgoing body absolutely against it. */}
       <div ref={frameRef} className="relative">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <ProposalBody key={tone} ref={bodyRef} tone={tone} enter={enter} exit={exit}>
+        <AnimatePresence mode="popLayout" initial={false} custom={instant}>
+          <ProposalBody key={tone} ref={bodyRef} tone={tone} instant={instant} enter={enter} variants={variants}>
             {children}
           </ProposalBody>
         </AnimatePresence>

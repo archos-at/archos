@@ -9,6 +9,7 @@ import { PeopleDirectory } from './people-directory'
 vi.mock('@workos-inc/widgets', () => ({
   WorkOsWidgets: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   UsersManagement: () => <div data-testid="users-management" />,
+  internal_IntlContext: { Provider: ({ children }: { children: React.ReactNode }) => children },
 }))
 
 const t = translatorFor(organizationCopy, 'en')

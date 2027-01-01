@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { isUuid } from '@/lib/ids'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
@@ -64,6 +64,15 @@ export async function listProjectNamesInOrg(
       )
   )
   return new Map(rows.map((row) => [row.id, row.name]))
+}
+
+export async function listOpenProjectNames(organizationId: string): Promise<Pick<Project, 'id' | 'name' | 'status'>[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: projects.id, name: projects.name, status: projects.status })
+      .from(projects)
+      .where(and(eq(projects.organizationId, organizationId), isNull(projects.deletedAt), ne(projects.status, 'closed')))
+  )
 }
 
 export async function findProjectInOrg(

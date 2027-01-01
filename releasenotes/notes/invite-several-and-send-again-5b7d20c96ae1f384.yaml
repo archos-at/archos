@@ -1,0 +1,15 @@
+---
+# area: general
+# date: 2026-12-30
+features:
+  - >
+    You can invite several colleagues to your office at once. Separate the
+    addresses with commas, or paste them from your mail program.
+  - >
+    An invitation nobody has accepted can be sent again or withdrawn right in
+    the list. One that has run out stays there for 30 days, and sending it again
+    keeps its role and its projects.
+improvements:
+  - >
+    A person you add to a project starts as a contributor, who can ask ARCHOS,
+    instead of a viewer. You can still choose another role before you add them.

@@ -40,7 +40,7 @@ export function CadOffer({
   return (
     <aside
       className={cn(
-        'text-muted-foreground flex min-w-0 items-center gap-1 text-sm',
+        'arrives text-muted-foreground flex min-w-0 items-center gap-1 text-sm',
         short && 'bg-sheet rounded-surface pl-1 shadow-sm',
         className
       )}

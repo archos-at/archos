@@ -111,7 +111,7 @@ export const connect: Command = async (args) => {
   const connection = await withCode(given, (code) => connectServer({ dataFolder, workspace, code, folders }))
   if (asks) complain('')
   say(words.connected(connection.organizationName, connection.workspace))
-  for (const name of values.hide ?? []) say(await proofOf(name, folders))
+  for (const name of values.hide ?? []) say((await proofOf(name, folders)).said)
   await applied()
   if (isRunning(readStatus(dataFolder))) say(words.runsAlready)
   else if (!process.env.FILE_SERVER_INSTALLS_NEXT) say(words.installNext)

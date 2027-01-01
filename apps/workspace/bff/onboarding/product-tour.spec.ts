@@ -9,8 +9,6 @@ import {
   TOUR_ANCHORS,
   cardShiftY,
   cardSide,
-  isSetupPage,
-  toursWithoutFirstSteps,
   placeStops,
   tourAnchorSelector,
   tourForPath,
@@ -173,23 +171,5 @@ describe('the joiner', () => {
 
   it('is told projects arrive as colleagues add them', () => {
     expect(ids(placeStops(TOURS.welcome, joiner, everywhere, DESKTOP))).toContain('projectsJoined')
-  })
-})
-
-describe('the tour waits while the setup is open', () => {
-  it('the setup sheet over the chat counts as a setup page, the chat alone does not', () => {
-    expect(isSetupPage('/app/projects/p1/chat', 'setup=filing')).toBe(true)
-    expect(isSetupPage('/app/projects/p1/chat', 'session=s1')).toBe(false)
-  })
-
-  it('the address a new project opens its setup from counts too', () => {
-    expect(isSetupPage('/app/projects/p1/setup')).toBe(true)
-  })
-
-  it('no tour covers the first steps, nor a project its reader set up; a colleague who joins one is shown around', () => {
-    const both = { welcome: true, project: true }
-    expect(toursWithoutFirstSteps(both, { seesProjects: false, createdProject: false })).toEqual({ welcome: false, project: true })
-    expect(toursWithoutFirstSteps(both, { seesProjects: true, createdProject: true })).toEqual({ welcome: true, project: false })
-    expect(toursWithoutFirstSteps(both, { seesProjects: true, createdProject: false })).toEqual(both)
   })
 })

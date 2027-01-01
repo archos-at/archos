@@ -13,7 +13,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { inboxItemCopy } from '@/lib/inbox/item-copy'
 import { emitInboxItems, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import type { InboxItemView } from '@/lib/inbox/types'
-import { onIssueClosed, onIssueHeld, onIssueReplied } from './notices'
+import { onIssueClosed, onIssueHeld, onIssueReplied, onIssueReworded } from './notices'
 
 const ISSUE = { id: 'i1', organizationId: 'org', projectId: 'p1', number: 4, body: 'Fluchtweg kürzen', dueOn: '2027-01-15', createdBy: 'anna' }
 
@@ -44,6 +44,19 @@ describe('a reply on a point', () => {
       ['cleo', 'annotation.activity', 'i1', 'Welche Tür?'],
     ])
     expect([saidTo('de'), saidTo('en')]).toEqual(['Bert hat zu einem offenen Punkt geantwortet', 'Bert replied on an open point'])
+  })
+})
+
+describe('a point that is worded anew', () => {
+  it('is no news, and the entry of whoever holds it reads the new words', async () => {
+    await onIssueReworded({ ...ISSUE, body: 'Fluchtweg um 3 m kürzen' })
+    expect(emitInboxItems).not.toHaveBeenCalled()
+    expect(rewriteInboxPayloadsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: 'org',
+      types: ['annotation.assigned_to_you'],
+      anchorId: 'i1',
+      facts: { excerpt: 'Fluchtweg um 3 m kürzen' },
+    })
   })
 })
 

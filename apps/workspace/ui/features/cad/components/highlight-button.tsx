@@ -34,7 +34,7 @@ export function HighlightButton({
         role="status"
         className={cn('text-meta text-muted-foreground min-w-0 tabular-nums empty:hidden', problem ? 'basis-full' : 'grow basis-24')}
       >
-        {problem ? t(`problems.${problem}`) : note}
+        {(problem || note) && <span className="animate-text-lands">{problem ? t(`problems.${problem}`) : (note ?? '')}</span>}
       </p>
     </div>
   )

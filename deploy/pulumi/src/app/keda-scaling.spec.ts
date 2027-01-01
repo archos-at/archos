@@ -151,7 +151,7 @@ describe("the program's ScaledObjects", () => {
       imagePullSecrets: [],
     };
 
-    installKeda(provider);
+    installKeda(cfg, provider);
     installPostgres(cfg, provider, "grid");
     const secrets = buildSecrets(wiring as never);
     const bgPg = installBackgroundWorkPostgres(cfg, provider, []);

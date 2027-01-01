@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, check, foreignKey, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import type { CallError, FileServerPlatform, FileServerTool, ReadingProgress, SharedFolder } from '@/lib/file-server/wire'
+import type { CallError, FileServerPlatform, FileServerTool, ReadingProgress, ReportedUpdate, SharedFolder } from '@/lib/file-server/wire'
 import { documents } from './documents'
 import { projects } from './projects'
 
@@ -14,6 +14,7 @@ export const fileServerCodes = pgTable(
     createdBy: text('created_by').notNull(),
     createdAt: at('created_at').notNull().defaultNow(),
     expiresAt: at('expires_at').notNull(),
+    usedAt: at('used_at'),
   },
   (table) => ({ personIdx: index('idx_file_server_codes_person').on(table.organizationId, table.createdBy) })
 )
@@ -31,6 +32,7 @@ export const fileServers = pgTable(
     credentialHash: text('credential_hash'),
     folders: jsonb('folders').$type<SharedFolder[]>().notNull(),
     reading: jsonb('reading').$type<ReadingProgress>(),
+    reportedUpdate: jsonb('reported_update').$type<ReportedUpdate>(),
     connectedBy: text('connected_by').notNull(),
     connectedAt: at('connected_at').notNull().defaultNow(),
     lastSeenAt: at('last_seen_at').notNull().defaultNow(),
@@ -51,6 +53,8 @@ export const fileServerLinks = pgTable(
     projectId: uuid('project_id').notNull(),
     serverId: uuid('server_id').notNull(),
     folder: text('folder').notNull(),
+    folderId: text('folder_id'),
+    missingSince: at('missing_since'),
     /** What it is called under `/server/`. */
     name: text('name').notNull(),
     organizationId: text('organization_id').notNull(),
@@ -128,6 +132,7 @@ export const fileServerKeptFiles = pgTable(
     sha256: text('sha256').notNull(),
     keptBy: text('kept_by').notNull(),
     keptAt: at('kept_at').notNull().defaultNow(),
+    toldNewer: at('told_newer'),
   },
   (table) => ({
     project: foreignKey({ name: 'file_server_kept_files_project_fk', columns: [table.projectId, table.organizationId], foreignColumns: [projects.id, projects.organizationId] }).onDelete('cascade'),

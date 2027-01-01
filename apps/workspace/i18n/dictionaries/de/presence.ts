@@ -7,6 +7,7 @@ export const presence: typeof en.presence = {
     offline: 'Keine Verbindung',
     signedOut: 'Sie sind abgemeldet',
   },
+  offlineKeepsOpen: 'Keine Verbindung. Was offen ist, bleibt.',
   retry: 'Erneut versuchen',
   tooltip: {
     connected: 'Sie sind verbunden. Alles ist auf dem aktuellen Stand.',

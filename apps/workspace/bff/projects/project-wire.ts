@@ -8,6 +8,7 @@ export const renameProjectSchema = z.object({
 
 export const deleteProjectSchema = z.object({
   confirmName: z.string().min(1),
+  onlyIfEmpty: z.boolean().optional().describe('Refuse when the project holds a document or a chat, as for one that was made by mistake.'),
 })
 
 export const sameAddressQuerySchema = z.object({

@@ -62,6 +62,13 @@ describe('a folder in the Ablage (KAN-86)', () => {
   })
 })
 
+describe('an address that names a folder the tree does not hold', () => {
+  it('draws the level without a crumb instead of failing', () => {
+    renderAt('gone')
+    expect(screen.queryByTestId('folder-trail')).not.toBeInTheDocument()
+  })
+})
+
 describe('trailSteps', () => {
   it('shows up to two levels between the shelf and the open folder, else the first, „…“ and the parent', () => {
     expect(trailSteps(FOLDERS.slice(0, 1))).toEqual({ shown: [], hidden: [] })

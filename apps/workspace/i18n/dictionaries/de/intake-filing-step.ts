@@ -22,12 +22,12 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
     sheetUploading: 'Prüfen Sie im Dialog, wohin jede Datei kommt. {productName} beginnt zu lesen, sobald sie angekommen sind.',
   },
   choose: {
-    title: 'Projektordner hierher ziehen',
-    description: 'oder auf dem Computer oder Netzlaufwerk auswählen. Ganze Ordner und ZIP-Dateien gehen.',
+    title: 'Projektordner oder Dateien hierher ziehen',
+    description: 'oder auf dem Computer oder Netzlaufwerk auswählen. Ganze Ordner, einzelne Dateien und ZIP-Dateien gehen.',
     pickFolder: 'Projektordner wählen',
     pickFiles: 'Stattdessen einzelne Dateien wählen',
     addMore: 'Weitere Ordner wählen',
-    dropOverlay: 'Ordner hier ablegen',
+    dropOverlay: 'Hier ablegen',
     unsupportedOverlay: 'Dieser Dateityp wird nicht unterstützt',
   },
   tree: {

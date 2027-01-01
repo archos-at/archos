@@ -2,6 +2,7 @@ import time
 
 from cad_simulator import (
     alone,
+    classifying,
     composites,
     drawing,
     layer_states,
@@ -33,6 +34,7 @@ TAPIR: dict[str, Handler] = {
     "ModifyColumns": alone.modify_columns,
     "ModifyDoors": alone.modify_doors,
     "SetGDLParametersOfElements": library_settings.set_parameters,
+    "SaveProject": alone.save_project,
     "SetProjectInfoField": alone.set_project_info,
     "SetSuspendGroupsMode": alone.suspend_groups,
     "CreateCircles": windows.create_circles,
@@ -49,6 +51,7 @@ TAPIR: dict[str, Handler] = {
     "GetBodyMaterialsOfElements": model_facts.body_materials,
     "GetCalculationUnits": reading.calculation_units,
     "GetGDLParametersOfElements": library_settings.read_parameters,
+    "GetClassificationsOfElements": classifying.of_elements,
     "GetGeoLocation": model_facts.geo_location,
     "GetIFCAttributesOfElements": model_facts.ifc_attributes,
     "GetIFCPropertiesOfElements": model_facts.ifc_properties,
@@ -132,6 +135,8 @@ OFFICIAL: dict[str, Handler] = {
     "API.CreateViewMapFolder": alone.create_view_folder,
     "API.GetCompositeAttributes": composites.composite_attributes,
     "API.GetLayerAttributes": layer_states.read_layers,
+    "API.GetAllClassificationSystems": classifying.systems,
+    "API.GetDetailsOfClassificationItems": classifying.items,
     "API.GetPropertyIds": reading.property_ids,
     "API.GetAllPropertyIdsOfElements": reading.property_ids_of_elements,
     "API.IsAlive": lambda archicad, given: {"isAlive": True},

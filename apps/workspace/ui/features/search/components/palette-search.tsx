@@ -171,7 +171,7 @@ export function PaletteSearchResults({
               data-testid="palette-workspace-search"
             >
               {/* Nothing here is no promise of nothing there: the page searches with filters, and further than a few of a kind. */}
-              <span className="min-w-0 truncate">{empty ? t('palette.continueInSearch') : allResultsLabel(t, response)}</span>
+              <span className="min-w-0 truncate">{response?.projectsOnServer && !failed ? t(empty ? 'palette.searchServer' : 'palette.allAndServer') : empty ? t('palette.continueInSearch') : allResultsLabel(t, response)}</span>
               <ArrowRight className="text-muted-foreground" aria-hidden />
             </CommandItem>
           </CommandGroup>
@@ -226,10 +226,11 @@ export function PaletteSearchStatus({
   const reading = response?.stillReading ?? 0
   const readingHint = reading > 0 ? t('stillReading.none', { count: reading }) : null
   const narrowed = scope.scope !== undefined && scope.scope !== 'office' && scope.scope !== 'office_and_own'
+  const elsewhere = response?.projectsOnServer ? t('palette.notOnServer') : null
   return (
     <PaletteEmpty
       title={t('palette.noHitsFor', { text: words })}
-      hint={older ? t('older.onlyOlder') : (understoodNone(t, response?.understood, narrowed, locale) ?? readingHint ?? (response?.suggestion ? undefined : t('palette.noHitsHint')))}
+      hint={older ? t('older.onlyOlder') : (understoodNone(t, response?.understood, narrowed, locale) ?? readingHint ?? (elsewhere ?? (response?.suggestion ? undefined : t('palette.noHitsHint'))))}
       testId="palette-search-status"
     />
   )

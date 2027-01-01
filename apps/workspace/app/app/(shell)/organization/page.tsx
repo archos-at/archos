@@ -21,7 +21,6 @@ import { OfficeCadWay } from '@/features/organization/components/office-cad-way'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { DownloadLogRetentionForm } from '@/features/organization/components/download-log-retention-form'
-import { NoAccessCard } from '@/components/settings/no-access-card'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
@@ -31,6 +30,10 @@ import { organizationCopy } from '@/i18n/namespaces/organization'
 import { OrgInstructionsForm } from './org-instructions-form'
 import { OrgSettingsForm } from './org-settings-form'
 import { HomeCountryNotice } from './home-country-notice'
+import { noOfficeAccess } from './no-office-access'
+
+const PEOPLE_PAGE = '/app/organization/access'
+const COUNT_LINK = 'touch-target hover:text-foreground underline underline-offset-4'
 
 const leftToTheBrowser = (error: unknown): undefined => {
   console.error('[organization] a card could not be read for the page:', error)
@@ -51,7 +54,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             subtitle={t('sections.overview.subtitle')}
           />
 
-          <NoAccessCard title={t('notAdmin.title')} description={t('notAdmin.description')} />
+          {await noOfficeAccess(session)}
           {isSkillsEnabled(session) && <SkillsSection holder="organization" canWrite={canManageSkills(session)} />}
         </div>
       )
@@ -98,24 +101,28 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
               </div>
               <div>
                 <dt>
-                  <SectionLabel>{t('overview.members')}</SectionLabel>
+                  <SectionLabel id="office-members">{t('overview.members')}</SectionLabel>
                 </dt>
                 <dd className="mt-1 flex items-center gap-1.5 text-sm">
                   <Users className="size-3.5 text-muted-foreground" aria-hidden />
-                  {overview?.memberCount == null
-                    ? '—'
-                    : overview.memberCountCapped
-                      ? t('overview.membersCapped', { count: overview.memberCount })
-                      : overview.memberCount}
+                  <Link href={PEOPLE_PAGE} className={COUNT_LINK} aria-describedby="office-members">
+                    {overview?.memberCount == null
+                      ? '—'
+                      : overview.memberCountCapped
+                        ? t('overview.membersCapped', { count: overview.memberCount })
+                        : overview.memberCount}
+                  </Link>
                 </dd>
               </div>
               <div>
                 <dt>
-                  <SectionLabel>{t('overview.pendingInvites')}</SectionLabel>
+                  <SectionLabel id="office-invitations">{t('overview.pendingInvites')}</SectionLabel>
                 </dt>
                 <dd className="mt-1 flex items-center gap-1.5 text-sm">
                   <Mail className="size-3.5 text-muted-foreground" aria-hidden />
-                  {overview?.pendingInviteCount ?? '—'}
+                  <Link href={PEOPLE_PAGE} className={COUNT_LINK} aria-describedby="office-invitations">
+                    {overview?.pendingInviteCount ?? '—'}
+                  </Link>
                 </dd>
               </div>
               <div>

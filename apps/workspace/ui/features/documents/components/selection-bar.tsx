@@ -33,10 +33,16 @@ export function SelectionBar({
   onDownloadZip,
 }: SelectionBarProps): JSX.Element {
   const t = useTranslations(filesCopy)
+  const allPicked = count >= total && !more
   return (
     <div
       className="bg-sheet shadow-md rounded-overlay mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 md:mx-8 md:max-w-[1216px] @min-[90rem]/section:mx-auto!"
       data-testid="selection-bar"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        event.preventDefault()
+        onDone()
+      }}
     >
       <div className="flex items-center gap-3 px-4" /* presses 12px apart, as every bar */>
       <Button
@@ -63,9 +69,9 @@ export function SelectionBar({
           type="button"
           variant="link"
           size="sm"
-          className="text-muted-foreground hover:text-foreground h-auto px-0 py-0 text-xs font-normal"
-          onClick={onSelectAll}
-          disabled={count >= total && !more}
+          className="text-muted-foreground hover:text-foreground aria-disabled:hover:text-muted-foreground h-auto px-0 py-0 text-xs font-normal aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:no-underline"
+          onClick={allPicked ? undefined : onSelectAll}
+          aria-disabled={allPicked}
           data-testid="selection-all"
         >
           {t('selection.all')}

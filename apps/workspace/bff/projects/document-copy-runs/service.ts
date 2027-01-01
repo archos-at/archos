@@ -8,6 +8,7 @@ import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { documentShelf, shelfKey, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { requireShelfRead, requireShelfWrite, type ConcernsPagesOnly } from '@/lib/documents/shelf-authz'
+import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
@@ -15,7 +16,7 @@ import { BFF_JOB_PRIORITY, requesterOf, type DocumentCopyRunPayload } from '@/li
 import type { RunPatch } from '@/lib/projects/run-store'
 import { planFolderCopies, readableFolders, subtreeOf } from './folders'
 import { copyNameOf } from './naming'
-import { copyTargetOf, shelfOfTarget, targetShelfOf } from './shelves'
+import { copyTargetOf, shelfOfTarget, sourceShelfOf, targetShelfOf } from './shelves'
 import {
   failStalledDocumentCopyRun,
   findCopyCandidates,
@@ -208,6 +209,7 @@ export async function startDocumentCopyRun(session: AuthorizedSession, input: St
 async function ownRun(session: AuthorizedSession, runId: string): Promise<DocumentCopyRun> {
   const run = await findDocumentCopyRun(session.organizationId, runId)
   if (!run || run.requestedBy !== session.userId) throw new NotFoundError('Run not found')
+  if ([sourceShelfOf(run), targetShelfOf(run)].some((shelf) => shelf.kind === 'personal')) requirePersonalShelfDoor(session)
   return run
 }
 

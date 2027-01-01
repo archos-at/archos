@@ -9,22 +9,28 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { FileServer } from '@/lib/db/schema/file-servers'
 import { listProjects, projectsHolding } from '@/lib/projects/service'
 import { resolvePeople } from '@/lib/sharing/directory'
+import { inPool } from '@/lib/utils/in-pool'
 import { ask } from './ask'
 import { openCallsOf } from './call-repository'
+import { copiesInSight } from './copies'
 import { CODE_LIFETIME_MS, codeHashOf, LINK_LIFETIME_MS, mintCode } from './credential'
-import { badQuestion, folderGone, notSharedAnyMore, onlyAdministrators, reasonOf } from './errors'
+import { folderGone, holdsProjects, onlyAdministrators, reasonOf } from './errors'
 import type { FolderLink, LinkedAtOnce } from './folder-links'
-import { likelyProjects, type NamedProject } from './likely-project'
+import { foldersIn, folderToLink, LISTING_MS, liesInOneProject, listingOf, mayHoldMany, placeOnServer, projectsHeldIn, withSortedOut, type Sight } from './folders-to-link'
 import { deleteLink, insertLinks, linksOfOffice, linksOfProject, type OfficeLink } from './link-repository'
 import { callTopic, serverTopic, tellOffice, wake } from './live'
-import { folded, joined, lastNameOf, parentOf, spelled, stepsOf } from './mount'
-import { linkedFolderOf, mountedIn, requireFileServer, shareOf } from './reach'
+import { joined, parentOf, spelled, stepsOf } from './mount'
+import { moveLinks } from './moved-folder-repository'
+import { requestAnswered } from './folder-request'
+import { linkedFolderOf, mountedIn, requireFileServer } from './reach'
 import { lookSoon } from './recognise'
-import { currentOffer, openInstaller, withCodeInName } from './release'
-import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks } from './server-repository'
-import { FILE_SERVER_LIMITS, fileServerParams, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkRequest, type OpenInvitation } from './wire'
+import { currentOffer, latestVersion, openInstaller, withCodeInName } from './release'
+import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks, signOff } from './server-repository'
+import { serverUpdate } from './server-update'
+import { outageOver } from './standing-notices'
+import { FILE_SERVER_LIMITS, fileServerParams, HOLDS_PROJECTS, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type LinkedFolder, type LinkFolderRequest, type LinkRequest, type OpenInvitation, type ServerCopies } from './wire'
 
-const LISTING_MS = 40_000
+const ASKED_AT_ONCE = 6
 
 function requireAdministrator(session: AuthorizedSession): void {
   requireFileServer(session)
@@ -49,19 +55,23 @@ async function linksInSight(session: AuthorizedSession): Promise<OfficeLink[]> {
   return links.filter(({ project }) => open.has(project.id))
 }
 
-function serverView(server: FileServer, links: readonly OfficeLink[], now: Date): FileServerView {
-  const { id, name, platform, version, connectedAt, lastSeenAt, folders, reading } = server
+function serverView(server: FileServer, links: readonly OfficeLink[], latest: string | null, people: Awaited<ReturnType<typeof resolvePeople>>, now: Date): FileServerView {
+  const { id, name, platform, version, connectedAt, connectedBy, lastSeenAt, folders, reading, reportedUpdate } = server
+  const connected = isConnected(server, now)
   return {
     id,
     name,
     platform,
     version,
-    connected: isConnected(server, now),
+    connected,
+    signedOff: server.credentialSelector === null,
     connectedAt: connectedAt.toISOString(),
+    connectedBy: people.get(connectedBy)?.name ?? null,
     lastSeenAt: lastSeenAt.toISOString(),
     folders,
     reading,
-    links: links.filter(({ serverId }) => serverId === id).map(({ folder, project }) => ({ projectId: project.id, projectName: project.name, folder })),
+    update: connected ? serverUpdate(version, reportedUpdate, latest) : null,
+    links: links.filter(({ serverId }) => serverId === id).map(({ folder, project, missing }) => ({ projectId: project.id, projectName: project.name, folder, missing })),
   }
 }
 
@@ -85,8 +95,9 @@ async function openInvitations({ organizationId }: AuthorizedSession, now: Date)
 
 export async function listFileServers(session: AuthorizedSession, now = new Date()): Promise<FileServersView> {
   requireAdministrator(session)
-  const [servers, links, offer, invitations] = await Promise.all([listServers(session.organizationId), linksInSight(session), currentOffer(), openInvitations(session, now)])
-  return { servers: servers.map((server) => serverView(server, links, now)), ...offer, invitations }
+  const [servers, links, offer, latest, invitations] = await Promise.all([listServers(session.organizationId), linksInSight(session), currentOffer(), latestVersion(), openInvitations(session, now)])
+  const people = await resolvePeople(session.organizationId, servers.map(({ connectedBy }) => connectedBy))
+  return { servers: servers.map((server) => serverView(server, links, latest, people, now)), ...offer, invitations }
 }
 
 async function invitationChanged({ organizationId, userId, email }: AuthorizedSession, action: 'file_server.invitation_made' | 'file_server.invitation_withdrawn', targetId: string, request?: Request): Promise<void> {
@@ -117,63 +128,59 @@ export async function downloadInstaller(session: AuthorizedSession, system: stri
   return withCodeInName(installer, (await createConnectCode(session)).code)
 }
 
-/** Without the feature check: an administrator can always cut a server off. */
-export async function disconnectFileServer(session: AuthorizedSession, serverId: string, request?: Request): Promise<void> {
-  if (!isOrgAdmin(session)) throw onlyAdministrators()
-  if (!isServerId(serverId)) throw unknownServer()
-  const { organizationId } = session
-  const waiting = await openCallsOf(session, serverId)
-  const server = await deleteServer(organizationId, serverId)
-  if (!server) throw unknownServer()
-  await Promise.all([serverTopic(serverId), ...waiting.map(callTopic)].map(wake))
+async function cutOff({ organizationId, userId, email }: AuthorizedSession, server: FileServer, waiting: readonly string[], action: 'file_server.disconnected' | 'file_server.removed', request?: Request): Promise<void> {
+  await Promise.all([serverTopic(server.id), ...waiting.map(callTopic)].map(wake))
   await tellOffice(organizationId)
+  await outageOver(server)
   await recordAuditEvent({
     organizationId,
-    actor: { userId: session.userId, email: session.email },
-    action: 'file_server.disconnected',
+    actor: { userId, email },
+    action,
     targetType: 'file_server',
-    targetId: serverId,
-    metadata: { because: 'person', name: server.name, platform: server.platform },
+    targetId: server.id,
+    metadata: { ...(action === 'file_server.disconnected' ? { because: 'person' } : {}), name: server.name, platform: server.platform },
     request,
   })
 }
 
-interface Sight {
-  projects: readonly NamedProject[]
-  links: readonly OfficeLink[]
+/** Without the feature check, like removing it: an administrator can always cut a server off. */
+export async function disconnectFileServer(session: AuthorizedSession, serverId: string, request?: Request): Promise<void> {
+  if (!isOrgAdmin(session)) throw onlyAdministrators()
+  const server = await requireServerOf(session, serverId)
+  if (await signOff(server)) await cutOff(session, server, await openCallsOf(session, serverId), 'file_server.disconnected', request)
 }
 
-function folderToLink(serverId: string, folder: string, facts: { files?: number; modified?: string }, { projects, links }: Sight): FolderToLink {
-  return {
-    folder,
-    name: lastNameOf(folder),
-    files: facts.files ?? null,
-    modified: facts.modified ?? null,
-    linkedTo: links.filter((link) => link.serverId === serverId && folded(link.folder) === folded(folder)).map(({ project }) => ({ projectId: project.id, projectName: project.name })),
-    likely: likelyProjects(lastNameOf(folder), projects),
-  }
+export async function removeFileServer(session: AuthorizedSession, serverId: string, request?: Request): Promise<void> {
+  if (!isOrgAdmin(session)) throw onlyAdministrators()
+  await requireServerOf(session, serverId)
+  const waiting = await openCallsOf(session, serverId)
+  const server = await deleteServer(session.organizationId, serverId)
+  if (!server) throw unknownServer()
+  await cutOff(session, server, waiting, 'file_server.removed', request)
 }
 
-function placeOnServer(server: FileServer, folder: string): { folder: string } {
-  const steps = stepsOf(folder, server.platform)
-  const share = steps && shareOf(server, folder)
-  if (!steps || steps.length === 0) throw badQuestion('Name a folder as the server lists it: the shared folder, then the way below it.')
-  if (!share) throw notSharedAnyMore(server.name, steps[0])
-  return { folder: joined(share.name, ...steps.slice(1)) }
+export async function copiesOfServer(session: AuthorizedSession, serverId: string): Promise<ServerCopies> {
+  requireAdministrator(session)
+  return copiesInSight(session, await requireServerOf(session, serverId))
 }
 
 export async function browseForLinking(session: AuthorizedSession, serverId: string, path = '', signal?: AbortSignal): Promise<FoldersToLink> {
   requireAdministrator(session)
   const server = await requireServerOf(session, serverId)
-  const sight: Sight = { links: await linksInSight(session), projects: await listProjects(session) }
+  const sight = await sightOf(session)
   const about = { serverId, serverName: server.name }
-  if (path === '') return { ...about, path: '', folders: server.folders.map(({ name }) => folderToLink(serverId, name, {}, sight)), missing: [], complete: true }
+  if (path === '') return { ...about, path: '', folders: server.folders.map(({ name }) => folderToLink(serverId, name, {}, sight)), files: [], missing: [], complete: true }
   const { folder } = placeOnServer(server, path)
-  const { result } = await ask(session, server, { tool: 'list', arguments: { folder, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS }, signal)
-  const folders = result.entries.filter(({ kind }) => kind === 'folder').map((entry) => folderToLink(serverId, joined(folder, entry.path), entry, sight))
+  const listing = listingOf(session, server, sight, signal)
+  const { folders, files, unopened, complete } = await foldersIn(listing, folder)
   const listed = new Set(folders.map(({ name }) => name))
-  const missing = (result.unopened ?? []).filter((path) => stepsOf(path, server.platform)?.length === 1 && !listed.has(path))
-  return { ...about, path: folder, folders, missing, complete: result.next_offset == null }
+  const missing = unopened.filter((path) => stepsOf(path, server.platform)?.length === 1 && !listed.has(path))
+  return { ...about, path: folder, folders: liesInOneProject(folder) ? folders : await withSortedOut(listing, folders), files, missing, complete }
+}
+
+async function sightOf(session: AuthorizedSession): Promise<Sight> {
+  const [links, projects] = await Promise.all([linksInSight(session), listProjects(session)])
+  return { links, projects }
 }
 
 async function requireLinking(session: AuthorizedSession, projectId: string): Promise<void> {
@@ -183,9 +190,10 @@ async function requireLinking(session: AuthorizedSession, projectId: string): Pr
 
 const foldersOf = async ({ organizationId }: AuthorizedSession, projectId: string): Promise<LinkedFolder[]> => (await mountedIn(organizationId, projectId)).map((mounted) => linkedFolderOf(mounted))
 
-async function requireThere(session: AuthorizedSession, server: FileServer, folder: string, signal?: AbortSignal): Promise<void> {
+async function requireThere(session: AuthorizedSession, server: FileServer, folder: string, signal?: AbortSignal): Promise<string | null> {
   try {
-    await ask(session, server, { tool: 'list', arguments: { folder, limit: 1 }, timeoutMs: LISTING_MS }, signal)
+    const { result } = await ask(session, server, { tool: 'list', arguments: { folder, limit: 1, with_ids: true }, timeoutMs: LISTING_MS }, signal)
+    return result.id ?? null
   } catch (error) {
     throw error instanceof NotFoundError ? folderGone(server.name, folder) : error
   }
@@ -196,7 +204,10 @@ async function changedLinks(session: AuthorizedSession, action: 'file_server.fol
   const { organizationId, userId, email } = session
   await tellOffice(organizationId)
   for (const { projectId, folder } of changed) {
-    if (action === 'file_server.folder_linked') lookSoon(session, projectId, 'all')
+    if (action === 'file_server.folder_linked') {
+      lookSoon(session, projectId, 'all')
+      await requestAnswered(session, projectId)
+    }
     await recordAuditEvent({
       organizationId,
       actor: { userId, email },
@@ -210,35 +221,46 @@ async function changedLinks(session: AuthorizedSession, action: 'file_server.fol
   }
 }
 
-export async function linkFolder(session: AuthorizedSession, projectId: string, { serverId, folder: asked }: LinkRequest, request?: Request): Promise<LinkedFolder[]> {
+export async function linkFolder(session: AuthorizedSession, projectId: string, { serverId, folder: asked, replaces, confirmed }: LinkFolderRequest, request?: Request): Promise<LinkedFolder[]> {
   await requireLinking(session, projectId)
   const server = await requireServerOf(session, serverId)
   const { folder } = placeOnServer(server, asked)
   const linked = await linksOfProject(session.organizationId, projectId)
   if (!linked.some((link) => link.server.id === serverId && spelled(link.folder) === spelled(folder))) {
-    await requireThere(session, server, folder, request?.signal)
-    const made = await insertLinks(session.organizationId, serverId, [{ projectId, folder }], session.userId)
+    const folderId = await requireThere(session, server, folder, request?.signal)
+    const held = confirmed || liesInOneProject(folder) ? null : await projectsHeldIn(listingOf(session, server, await sightOf(session), request?.signal), folder)
+    if (held) throw holdsProjects(folder, held)
+    const lost = linked.find((link) => link.server.id === serverId && link.folder === replaces && link.missingSince !== null)
+    if (lost) await moveLinks(server, { from: lost.folder, to: folder, folderId, projectId })
+    const made = lost ? [{ projectId, folder }] : await insertLinks(session.organizationId, serverId, [{ projectId, folder, folderId }], session.userId)
     await changedLinks(session, 'file_server.folder_linked', serverId, made, request)
   }
   return foldersOf(session, projectId)
 }
 
-async function foldersListedIn(parent: string, folders: readonly string[], session: AuthorizedSession, server: FileServer, signal: AbortSignal): Promise<ReadonlySet<string>> {
-  if (parent === '') return new Set(folders.map(spelled))
-  const { result } = await ask(session, server, { tool: 'list', arguments: { folder: parent, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS }, signal)
-  const listed = new Set(result.entries.filter(({ kind }) => kind === 'folder').map(({ path }) => spelled(joined(parent, path))))
-  if (result.complete) return listed
-  const isThere = async (folder: string): Promise<string[]> => {
+interface Listed {
+  ids: ReadonlyMap<string, string | null>
+  insideWhereAllWasTold: ReadonlyMap<string, readonly string[]> | null
+}
+
+async function foldersListedIn(parent: string, folders: readonly string[], session: AuthorizedSession, server: FileServer, signal: AbortSignal): Promise<Listed> {
+  if (parent === '') return { ids: new Map(folders.map((folder) => [spelled(folder), null])), insideWhereAllWasTold: null }
+  const depth = folders.every(liesInOneProject) ? 1 : 2
+  const { result } = await ask(session, server, { tool: 'list', arguments: { folder: parent, limit: FILE_SERVER_LIMITS.rows, with_ids: true, depth }, timeoutMs: LISTING_MS }, signal)
+  const below = result.entries.filter(({ kind }) => kind === 'folder').map(({ path, id }) => ({ at: joined(parent, path), id: id ?? null }))
+  const inside = result.complete && depth === 2 ? new Map([...Map.groupBy(below, ({ at }) => spelled(parentOf(at)))].map(([at, some]) => [at, some.map((one) => one.at)])) : null
+  const listed = new Map(below.map(({ at, id }) => [spelled(at), id]))
+  if (result.complete) return { ids: listed, insideWhereAllWasTold: inside }
+  const isThere = async (folder: string): Promise<[string, string | null][]> => {
     try {
-      await requireThere(session, server, folder, signal)
-      return [spelled(folder)]
+      return [[spelled(folder), await requireThere(session, server, folder, signal)]]
     } catch (error) {
       if (error instanceof NotFoundError) return []
       throw error
     }
   }
   const beyond = await Promise.all(folders.filter((folder) => !listed.has(spelled(folder))).map(isThere))
-  return new Set([...listed, ...beyond.flat()])
+  return { ids: new Map([...listed, ...beyond.flat()]), insideWhereAllWasTold: inside }
 }
 
 export async function linkFolders(session: AuthorizedSession, serverId: string, asked: readonly FolderLink[], request: Request): Promise<LinkedAtOnce> {
@@ -256,13 +278,14 @@ export async function linkFolders(session: AuthorizedSession, serverId: string, 
       failed.push({ ...link, reason: reasonOf(error) })
     }
   }
-  const there: typeof placed = []
+  const there: ((typeof placed)[number] & { folderId: string | null; inside: readonly string[] | null })[] = []
   await Promise.all(
     [...Map.groupBy(placed, ({ folder }) => parentOf(folder))].map(async ([parent, inside]) => {
       try {
         const found = await foldersListedIn(parent, inside.map(({ folder }) => folder), session, server, request.signal)
         for (const one of inside) {
-          if (found.has(spelled(one.folder))) there.push(one)
+          const folderId = found.ids.get(spelled(one.folder))
+          if (folderId !== undefined) there.push({ ...one, folderId, inside: found.insideWhereAllWasTold && (found.insideWhereAllWasTold.get(spelled(one.folder)) ?? []) })
           else failed.push({ ...one.link, reason: 'folder_gone' })
         }
       } catch (error) {
@@ -273,10 +296,27 @@ export async function linkFolders(session: AuthorizedSession, serverId: string, 
   )
   const placeKey = (projectId: string, folder: string): string => JSON.stringify([projectId, spelled(folder)])
   const already = new Set((await linksOfOffice(session.organizationId)).filter((link) => link.serverId === serverId).map(({ project, folder }) => placeKey(project.id, folder)))
-  const fresh = there.map(({ link, folder }) => ({ projectId: link.projectId, folder })).filter(({ projectId, folder }) => !already.has(placeKey(projectId, folder)))
+  const isFresh = ({ link, folder }: (typeof there)[number]): boolean => !already.has(placeKey(link.projectId, folder))
+  const doubted = there.filter((one) => isFresh(one) && !one.link.confirmed && !liesInOneProject(one.folder))
+  const sight = doubted.length > 0 ? await sightOf(session) : { links: [], projects: [] }
+  const refused = new Set<FolderLink>()
+  await inPool(doubted, ASKED_AT_ONCE, async ({ link, folder, inside }) => {
+    if (inside && !mayHoldMany(serverId, folder, inside, sight)) return
+    try {
+      const held = await projectsHeldIn(listingOf(session, server, sight, request.signal), folder)
+      if (!held) return
+      failed.push({ ...link, reason: HOLDS_PROJECTS, held })
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      failed.push({ ...link, reason: reasonOf(error) })
+    }
+    refused.add(link)
+  })
+  const linked = there.filter(({ link }) => !refused.has(link))
+  const fresh = linked.filter(isFresh).map(({ link, folder, folderId }) => ({ projectId: link.projectId, folder, folderId }))
   const made = await insertLinks(session.organizationId, serverId, fresh, session.userId)
   await changedLinks(session, 'file_server.folder_linked', serverId, made, request)
-  return { linked: there.map(({ link }) => link), failed }
+  return { linked: linked.map(({ link: { projectId, folder } }) => ({ projectId, folder })), failed }
 }
 
 export async function unlinkFolder(session: AuthorizedSession, projectId: string, { serverId, folder }: LinkRequest, request?: Request): Promise<LinkedFolder[]> {

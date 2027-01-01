@@ -134,6 +134,12 @@
   [role='button'] {
     transition: color var(--motion-snap) var(--ease-out), background-color var(--motion-snap) var(--ease-out),
       border-color var(--motion-snap) var(--ease-out);
+
+    @media (hover: hover) {
+      &:hover {
+        transition-duration: 0s;
+      }
+    }
   }
 
   [data-slot='collapsible-content'] {
@@ -212,6 +218,10 @@ body {
 }
 
 /* Radix Themes gives its first Theme on a page the window's height, whatever box a widget sits in. */
+:root .radix-themes {
+  --default-font-family: var(--font-sans);
+}
+
 :root .radix-themes[data-is-root-theme='true'] {
   min-height: 0;
 }
@@ -566,21 +576,63 @@ body {
    it: that is what the person waits for. `arrives` is the same for one element, and keeps
    what a control moves under the pointer: its colours and its press. Reduced motion: the global rule above. */
 @utility page-slot {
-  html[data-painted] & > * {
+  html[data-painted] & > :not([data-after-placeholder]) {
     transition: opacity var(--motion-quick) var(--ease-out);
 
     @starting-style {
-      opacity: 0;
+      opacity: var(--takes-over-from);
     }
   }
 
   html[data-painted] & > [aria-busy='true'] {
     transition-timing-function: var(--ease-move);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+@utility page-slot {
+  html[data-painted] & > :has(> [data-slot='page-header']):not([data-after-placeholder]) {
+    transition: none;
+
+    @starting-style {
+      opacity: 1;
+    }
+
+    & > :not([data-slot='page-header']) {
+      animation: arrive var(--motion-quick) var(--ease-out);
+    }
+  }
+
+  html[data-painted] & > [aria-busy='true']:has(> [data-slot='page-header']) > :not([data-slot='page-header']) {
+    animation: placeholder-arrives var(--motion-quick) var(--ease-move);
+  }
+}
+
+@utility page-slot {
+  html[data-painted] & > :has(> [data-shell-content] > [data-slot='page-header']):not([data-after-placeholder]) {
+    transition: none;
+
+    @starting-style {
+      opacity: 1;
+    }
+
+    & > [data-shell-content] > :not([data-slot='page-header']) {
+      animation: arrive var(--motion-quick) var(--ease-out);
+    }
+  }
+}
+
+@keyframes placeholder-arrives {
+  from {
+    opacity: 0;
   }
 }
 
 @utility arrives {
-  html[data-painted] & {
+  html[data-painted] &:not([data-after-placeholder]) {
     transition:
       opacity var(--motion-quick) var(--ease-out),
       color var(--motion-quick) var(--ease-out),
@@ -597,12 +649,32 @@ body {
 /* What a tab or a view switch puts in the old one's place, fading in where it stands. Opacity only, as for a page. */
 @keyframes arrive {
   from {
-    opacity: 0;
+    opacity: var(--takes-over-from);
+  }
+}
+
+/* A tint under the pointer is there at once and fades only once the pointer has gone. */
+@utility transition-colors {
+  @media (hover: hover) {
+    &:hover {
+      transition-duration: 0s;
+    }
   }
 }
 
 @utility animate-arrive {
   animation: arrive var(--motion-quick) var(--ease-out);
+}
+
+@keyframes text-lands {
+  from {
+    opacity: 0;
+    translate: 0 var(--text-lands-from, 0.3em);
+  }
+}
+
+@utility animate-text-lands {
+  animation: text-lands var(--motion-base) var(--ease-entrance) backwards;
 }
 
 @keyframes count-lands {
@@ -2316,6 +2388,33 @@ table[data-stack="always"] > caption {
     max-width: 36rem;
     min-width: 0 !important;
     margin-inline: auto;
+
+    &::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: var(--overlay);
+      pointer-events: none;
+      animation: arrive var(--motion-deliberate) var(--ease-travel);
+    }
+
+    &:has(> [data-state='closed'])::before {
+      animation: scrim-leaves var(--motion-base) var(--ease-travel) forwards;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    &:has(> [data-state='closed'])::before {
+      animation: none;
+    }
+  }
+}
+
+@keyframes scrim-leaves {
+  to {
+    opacity: 0;
   }
 }
 
@@ -2324,8 +2423,11 @@ table[data-stack="always"] > caption {
     --tw-enter-translate-x: 0 !important;
     --tw-enter-translate-y: 100% !important;
     --tw-enter-scale: 1 !important;
+    --tw-enter-opacity: 1 !important;
     --tw-exit-translate-y: 100% !important;
     --tw-exit-scale: 1 !important;
+    --tw-exit-opacity: 1 !important;
+    --tw-ease: var(--ease-travel) !important;
     --tw-animation-duration: var(--motion-deliberate) !important;
     width: 100% !important;
     min-width: 0 !important;
@@ -2336,7 +2438,7 @@ table[data-stack="always"] > caption {
     translate: none !important;
     border-radius: 1.25rem 1.25rem 0 0 !important;
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
-    box-shadow: 0 0 0 100vmax var(--overlay) !important;
+    box-shadow: none !important;
 
     &[data-state='closed'] {
       --tw-animation-duration: var(--motion-base) !important;

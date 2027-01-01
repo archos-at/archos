@@ -114,7 +114,7 @@ fake_files_up() {
 real_files_up() {
   local llm_env
   read -r -a llm_env <<<"$(model_provider_env)"
-  wait_http qdrant "http://127.0.0.1:$LOCAL_STACK_QDRANT_PORT/readyz" 60
+  vector_store_answers
   bucket_ready
   mkdir -p "$LOCAL_STACK_DIR/files-service"
   start files "$LOCAL_STACK_DIR/files-service" "$(hash_of <"$FILES_RUNS")" env "${llm_env[@]}" \
@@ -181,7 +181,7 @@ runner_up() {
 model_provider_env() {
   if [ "$LOCAL_STACK_LLM" != fake ]; then echo "OPENROUTER_API_KEY=$LOCAL_STACK_BACKEND_LLM_KEY"; return; fi
   local fake="http://127.0.0.1:$LOCAL_STACK_LLM_PORT/api/v1" name settings=""
-  for name in OPENROUTER LLM EMBED VLM RERANKER SUMMARY_LLM CONSISTENCY_LLM SKILL_REVIEW_LLM; do
+  for name in OPENROUTER LLM EMBED VLM RERANKER SUMMARY_LLM CONSISTENCY_LLM SKILL_REVIEW_LLM SOURCE_READER_LLM; do
     settings="$settings ${name}_BASE_URL=$fake ${name}_API_KEY=local-stack-fake-llm"
   done
   echo "$settings DECISIONS_URL=$fake/decisions DECISIONS_API_KEY=local-stack-fake-llm"

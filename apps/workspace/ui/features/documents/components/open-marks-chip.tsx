@@ -107,9 +107,9 @@ function OpenMarksButton({
                 the name says the whole sentence, the tooltip too. */}
             <span className="min-w-0 truncate">
               {openMarksShortParts(t, marks).map((part, index) => (
-                <span key={part} className={cn(index > 0 && 'max-sm:hidden')}>
+                <span key={index} className={cn(index > 0 && 'max-sm:hidden')}>
                   {index > 0 && CLAUSE_JOIN}
-                  {part}
+                  <span className="inline-block max-w-full truncate align-bottom">{part}</span>
                 </span>
               ))}
             </span>

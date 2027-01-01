@@ -40,6 +40,7 @@ export const folderList = mergeOperations({
   valueText: {
     'server-linked': '`server-linked` (`projectId`) the folders of the office’s own file server a project looks into, with what files-browse calls them.',
     'server-choices': '`server-choices` (`serverId` from organization-get `view: file-servers`) the folders of a file server to link, with the likely project.',
+    'server-copies': '`server-copies` (`serverId`) what was copied from a file server into projects, by whom and when.',
   },
   discriminator: 'view',
   defaultValue: 'folders',
@@ -54,6 +55,7 @@ export const folderList = mergeOperations({
     },
     'server-linked': route(LIST['server-linked']),
     'server-choices': route(LIST['server-choices']),
+    'server-copies': route(LIST['server-copies']),
   },
 })
 

@@ -2,46 +2,17 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { TextSwap } from '@/components/motion/text-swap'
 import { useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import type { LawMap } from '@/lib/base-knowledge/platform/law-map'
 import type { ReviewUnit } from '@/lib/base-knowledge/platform/law-map-review'
 import type { CaptureView, RevisionView } from '@/lib/base-knowledge/platform/wire'
+import { fieldLabel, rank } from './claim-fields'
 import { claimWord } from './claim-words'
-import { SourceQuote } from './law-map-atoms'
-
-const FIELDS = [
-  'name',
-  'title',
-  'kind',
-  'identifiers',
-  'label',
-  'issuer',
-  'competenceTerritoryIds',
-  'seatTerritoryId',
-  'functionCodes',
-  'territoryIds',
-  'addressees',
-  'parents',
-  'issuedOn',
-  'inForceFrom',
-  'inForceTo',
-  'validFrom',
-  'validTo',
-  'workId',
-  'editionId',
-  'form',
-  'language',
-  'licenceClass',
-  'corpusFile',
-  'aliases',
-] as const
-
-const rank = (path: string): number => {
-  const at = (FIELDS as readonly string[]).indexOf(path)
-  return at < 0 ? FIELDS.length : at
-}
+import { AgentApproval, SourceQuote } from './law-map-atoms'
 
 const HIDDEN = new Set(['relationType', 'mode', 'fromType', 'toType', 'fromId'])
 
@@ -83,6 +54,9 @@ function Binding({ revision, map }: { revision: RevisionView; map: LawMap }): JS
         {wrongIn(revision) ? <span className="text-destructive"> · {t('claimRejected')}</span> : null}
       </span>
       <span className="text-muted-foreground tabular-nums">{[valueText(from, map), to ? valueText(to, map) : null].filter(Boolean).join(' – ')}</span>
+      <div className="col-span-full empty:hidden">
+        <AgentApproval revision={revision} />
+      </div>
     </li>
   )
 }
@@ -118,7 +92,7 @@ function Record({ revision, map }: { revision: RevisionView; map: LawMap }): JSX
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
         {claims.map((claim) => (
           <div key={claim.path} className="contents">
-            <dt className="text-muted-foreground">{rank(claim.path) < FIELDS.length ? t(`fields.${claim.path}`) : claim.path}</dt>
+            <dt className="text-muted-foreground">{fieldLabel(t, claim.path)}</dt>
             <dd className="break-words">
               {claimWord(tPlatform, claim.path, claim.value) ?? valueText(claim.value, map)}
               {claim.decision === 'rejected' || claim.decision === 'edited' ? <span className="text-destructive"> · {t('claimRejected')}</span> : null}
@@ -127,43 +101,47 @@ function Record({ revision, map }: { revision: RevisionView; map: LawMap }): JSX
         ))}
       </dl>
       {revision.citations.length === 0 ? <p className="text-warning text-xs">{t('noSource')}</p> : null}
+      <AgentApproval revision={revision} />
     </li>
   )
 }
 
 export function Entries({ unit, map, captures }: { unit: ReviewUnit; map: LawMap; captures: ReadonlyMap<string, CaptureView> }): JSX.Element {
   const t = useTranslations(lawMapCopy)
-  const [shown, setShown] = useState(false)
+  const [asked, setAsked] = useState<boolean | null>(null)
+  const shown = asked ?? unit.revisions.some((revision) => (revision.readerDoubts?.length ?? 0) > 0)
   const bindings = unit.revisions.filter((revision) => revision.type === 'relation' && claimOf(revision, 'relationType') === 'makes_binding')
   const records = unit.revisions.filter((revision) => !bindings.includes(revision))
   return (
     <div className="flex flex-col gap-3">
-      <button type="button" className="text-muted-foreground hover:text-foreground self-start text-xs underline underline-offset-2" aria-expanded={shown} onClick={() => setShown((now) => !now)} data-testid={`entries-${unit.key}`}>
-        {shown ? t('hideEntries') : t('entries', { count: unit.revisions.length })}
+      <button type="button" className="text-muted-foreground hover:text-foreground self-start text-xs underline underline-offset-2" aria-expanded={shown} onClick={() => setAsked(!shown)} data-testid={`entries-${unit.key}`}>
+        <TextSwap>{shown ? t('hideEntries') : t('entries', { count: unit.revisions.length })}</TextSwap>
       </button>
-      {shown ? (
-        <div className="flex flex-col gap-4 border-l pl-3">
-          {bindings.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              <p className="text-muted-foreground text-xs">{t('bindings', { count: bindings.length })}</p>
-              <ul className="flex flex-col gap-1">
-                {bindings.map((revision) => (
-                  <Binding key={revision.revisionId} revision={revision} map={map} />
+      <Arrival>
+        {shown ? (
+          <div className="flex flex-col gap-4 border-l pl-3">
+            {bindings.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <p className="text-muted-foreground text-xs">{t('bindings', { count: bindings.length })}</p>
+                <ul className="flex flex-col gap-1">
+                  {bindings.map((revision) => (
+                    <Binding key={revision.revisionId} revision={revision} map={map} />
+                  ))}
+                </ul>
+                {bindings.some((revision) => revision.citations.length === 0) ? <p className="text-warning text-xs">{t('noSource')}</p> : null}
+              </div>
+            ) : null}
+            {records.length > 0 ? (
+              <ul className="flex flex-col gap-4">
+                {records.map((revision) => (
+                  <Record key={revision.revisionId} revision={revision} map={map} />
                 ))}
               </ul>
-              {bindings.some((revision) => revision.citations.length === 0) ? <p className="text-warning text-xs">{t('noSource')}</p> : null}
-            </div>
-          ) : null}
-          {records.length > 0 ? (
-            <ul className="flex flex-col gap-4">
-              {records.map((revision) => (
-                <Record key={revision.revisionId} revision={revision} map={map} />
-              ))}
-            </ul>
-          ) : null}
-          <Sources revisions={unit.revisions} captures={captures} />
-        </div>
-      ) : null}
+            ) : null}
+            <Sources revisions={unit.revisions} captures={captures} />
+          </div>
+        ) : null}
+      </Arrival>
     </div>
   )
 }

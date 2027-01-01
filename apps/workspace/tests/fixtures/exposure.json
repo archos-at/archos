@@ -1200,6 +1200,20 @@
     "document-copy-run-start"
    ]
   },
+  "file-run-start#server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-run-start"
+   ]
+  },
   "file-run-start#bin": {
    "kind": "variant",
    "domain": "documents",
@@ -1269,6 +1283,48 @@
    "reason": null,
    "routes": [
     "document-copy-run-get"
+   ]
+  },
+  "file-run-get#server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-run-get"
+   ]
+  },
+  "file-run-get#server-list": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-runs-get"
+   ]
+  },
+  "file-run-get#server-plan": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-plan"
    ]
   },
   "file-run-get#bin": {
@@ -1398,6 +1454,34 @@
     "document-copy-run-undo"
    ]
   },
+  "file-run-change#continue-server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-run-continue"
+   ]
+  },
+  "file-run-change#stop-server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-run-stop"
+   ]
+  },
   "file-run-change#undo-bin": {
    "kind": "variant",
    "domain": "documents",
@@ -1512,6 +1596,20 @@
    "reason": null,
    "routes": [
     "server-folder-choices"
+   ]
+  },
+  "folder-list#server-copies": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-copies-get"
    ]
   },
   "folder-change#create": {
@@ -2161,6 +2259,20 @@
     "workspace-search-export"
    ]
   },
+  "document-find#on-server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-search"
+   ]
+  },
   "document-upload#file": {
    "kind": "variant",
    "domain": "documents",
@@ -2300,6 +2412,20 @@
    "reason": "a URL the caller PUTs a file to from its own disk, too large for base64: a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry",
    "routes": [
     "document-upload-link"
+   ]
+  },
+  "document-upload#web": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-link-import"
    ]
   },
   "document-upload#server": {
@@ -5167,6 +5293,20 @@
     "inbox-waiting-on-remind"
    ]
   },
+  "assignment-change#ask-server-folder": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-folder-request"
+   ]
+  },
   "inbox-get#list": {
    "kind": "variant",
    "domain": "collaboration",
@@ -7835,40 +7975,6 @@
     "organization-instructions-set"
    ]
   },
-  "organization-change#model-config": {
-   "kind": "variant",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "which models the agent runs on; product configuration"
-   },
-   "reason": null,
-   "routes": [
-    "organization-model-config-set"
-   ]
-  },
-  "organization-change#model-config-activate": {
-   "kind": "variant",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "which models the agent runs on; product configuration"
-   },
-   "reason": null,
-   "routes": [
-    "organization-model-config-version-activate"
-   ]
-  },
   "organization-change#computer-end": {
    "kind": "variant",
    "domain": "organization",
@@ -7937,6 +8043,68 @@
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "file-server-invitation-withdraw"
+   ]
+  },
+  "organization-change#invitation-resend": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "organization-invitation-resend"
+   ]
+  },
+  "organization-change#invitation-withdraw": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "organization-invitation-withdraw"
+   ]
+  },
+  "organization-model-change#set": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "which models the agent runs on; product configuration"
+   },
+   "reason": null,
+   "routes": [
+    "organization-model-config-set"
+   ]
+  },
+  "organization-model-change#activate": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "which models the agent runs on; product configuration"
+   },
+   "reason": null,
+   "routes": [
+    "organization-model-config-version-activate"
    ]
   },
   "design-system-get#resolved": {

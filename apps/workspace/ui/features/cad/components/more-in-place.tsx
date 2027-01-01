@@ -15,7 +15,7 @@ export const MoreInPlace = ({
   onOpenChange,
   children,
 }: {
-  label: string
+  label: ReactNode
   'data-attr': string
   open?: boolean
   onOpenChange?: (open: boolean) => void

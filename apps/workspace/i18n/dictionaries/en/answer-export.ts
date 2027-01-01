@@ -49,7 +49,7 @@ export const answerExport = {
   liveCard:
     'This card reads the project’s model live — a document cannot carry the values it shows. Open the answer in {productName} to see them.',
   cardTypes: {
-    project_profile_patch: 'Proposed change to the project brief',
+    project_profile_patch: 'Proposed change to the project profile',
     memory_proposal: 'Proposed memory entry',
     operation_proposal: 'Proposed action',
     building_section: 'Building section',

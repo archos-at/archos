@@ -27,6 +27,7 @@ interface Pan {
 const WHEEL_SENSITIVITY = 0.002
 const MAX_WHEEL_DELTA = 100
 const GLIDE_MS = 240
+const WHEEL_BUTTON = 1
 
 const frameOf = (target: EventTarget | null): HTMLElement | null =>
   target instanceof Element ? target.closest<HTMLElement>(`[${FRAME_ATTRIBUTE}]`) : null
@@ -199,7 +200,7 @@ export function useStageGestures(
         if (touches.size === 2) pinch = { distance: spread().distance, zoom: zoomRef.current }
         return
       }
-      if (event.pointerType !== 'mouse' || event.button !== 0 || onControl(event.target)) return
+      if (event.pointerType !== 'mouse' || (event.button !== WHEEL_BUTTON && (event.button !== 0 || onControl(event.target)))) return
       const frame = frameOf(event.target)
       if (!frame || !overflows(frame)) return
       pan = {
@@ -212,6 +213,11 @@ export function useStageGestures(
       }
       frame.dataset.panning = 'true'
       event.preventDefault()
+    }
+
+    /** Windows would start its own scrolling with this button. */
+    const onMouseDown = (event: MouseEvent): void => {
+      if (event.button === WHEEL_BUTTON) event.preventDefault()
     }
 
     const onPointerMove = (event: PointerEvent): void => {
@@ -240,6 +246,7 @@ export function useStageGestures(
     node.addEventListener('scroll', onScroll, { capture: true, passive: true })
     node.addEventListener('click', onClick)
     node.addEventListener('pointerdown', onPointerDown)
+    node.addEventListener('mousedown', onMouseDown)
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerEnd)
     window.addEventListener('pointercancel', onPointerEnd)
@@ -248,6 +255,7 @@ export function useStageGestures(
       node.removeEventListener('scroll', onScroll, { capture: true })
       node.removeEventListener('click', onClick)
       node.removeEventListener('pointerdown', onPointerDown)
+      node.removeEventListener('mousedown', onMouseDown)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerEnd)
       window.removeEventListener('pointercancel', onPointerEnd)

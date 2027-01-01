@@ -4,7 +4,7 @@ import { applySettings, trustedDataFolder } from '../install/index.ts'
 import type { Status } from '../link/status.ts'
 import { folderArgument } from './folder-argument.ts'
 import { proofOf } from './hidden.ts'
-import { type Command, EXIT, flag, options, quiet, say, table, usage, words } from './shell.ts'
+import { asked, canAsk, type Command, EXIT, flag, options, quiet, say, table, usage, words } from './shell.ts'
 
 export function wantedFolders(written: readonly string[] = [], saves: readonly string[] = [], hidden: readonly string[] = []): SharedFolder[] {
   const folders = withFolders(written.map(folderArgument), hidden)
@@ -23,6 +23,16 @@ export async function applied(): Promise<void> {
   if (await applySettings()) say(words.startedAnew)
 }
 
+/** The name as it was written is hidden before this asks, so nothing lies open while somebody thinks about it. */
+async function hiddenOrMeant(config: Config, which: string): Promise<string> {
+  const { said, near } = await proofOf(which, config.folders)
+  const [meant, ...others] = near.filter((name) => !isHidden(config.hidden, name) && !isHidden(config.folders.map((folder) => folder.name), name))
+  if (meant === undefined || others.length > 0 || !canAsk() || !words.yes.test(await asked(words.hideInstead(which, meant)))) return said
+  writeConfig(await trustedDataFolder(), { ...config, hidden: withHidden([...config.hidden.filter((name) => !isHidden([which], name)), meant], config.folders) })
+  await applied()
+  return (await proofOf(meant, config.folders)).said
+}
+
 const CHANGES: Record<string, (config: Config, which: string, saves?: boolean) => { config: Config; said: string | (() => Promise<string>) }> = {
   add(config, which, saves) {
     const folders = withFolder(config.folders, { ...folderArgument(which), saves }, config.hidden)
@@ -35,7 +45,7 @@ const CHANGES: Record<string, (config: Config, which: string, saves?: boolean) =
   },
   hide(config, which) {
     const after = { ...config, hidden: withHidden([...config.hidden, which], config.folders) }
-    return { config: after, said: () => proofOf(which, after.folders) }
+    return { config: after, said: () => hiddenOrMeant(after, which) }
   },
   unhide(config, which) {
     if (!isHidden(config.hidden, which)) throw new Problem('not_hidden', { name: which })

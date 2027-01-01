@@ -9,4 +9,15 @@ describe('SectionCard', () => {
     expect(screen.getByTestId('section-loading')).toBeDefined()
     expect(screen.queryByText('No documents yet')).toBeNull()
   })
+
+  test('a refresh of an untitled card adds no header row above its content', () => {
+    const { container } = render(
+      <SectionCard testId="untitled" refreshing>
+        <p>Settings</p>
+      </SectionCard>
+    )
+
+    expect(screen.getByTestId('section-refreshing')).toHaveClass('absolute')
+    expect(container.querySelector('[data-slot="card-header"]')).toBeNull()
+  })
 })

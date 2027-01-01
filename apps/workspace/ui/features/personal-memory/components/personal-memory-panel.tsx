@@ -21,6 +21,7 @@ import {
   MemoryNoteEditor,
   MemoryNoteItem,
   MemoryNoteText,
+  useNoteEscape,
 } from '@/components/memory/memory-note-parts'
 import { TopicFolders } from '@/components/memory/topic-folders'
 import { TopicPicker } from '@/components/memory/topic-picker'
@@ -119,6 +120,8 @@ export function PersonalMemoryPanel(): JSX.Element {
     setAddTopic(null)
   }
 
+  const addEscape = useNoteEscape(addContent.trim() !== '', closeAdd)
+
   const submitAdd = async (): Promise<void> => {
     const content = addContent.trim()
     if (!content) return
@@ -207,22 +210,24 @@ export function PersonalMemoryPanel(): JSX.Element {
       <MemoryNoteItem data-testid="personal-memory-note">
         <ItemContent>
           {isEditing ? (
-            <MemoryNoteEditor
-              id={`personal-memory-edit-${note.id}`}
-              label={t('editLabel')}
-              value={editDraft}
-              onChange={(value) => {
-                setEditDraft(value)
-                setEditError(null)
-              }}
-              onSave={() => void submitEdit(note)}
-              onCancel={() => setEditingId(null)}
-              busy={busy}
-              saveLabel={t('save')}
-              cancelLabel={t('cancel')}
-              error={editError}
-              maxLength={PERSONAL_MEMORY_MAX_CONTENT_CHARS}
-            />
+            <div className="animate-arrive">
+              <MemoryNoteEditor
+                id={`personal-memory-edit-${note.id}`}
+                label={t('editLabel')}
+                value={editDraft}
+                onChange={(value) => {
+                  setEditDraft(value)
+                  setEditError(null)
+                }}
+                onSave={() => void submitEdit(note)}
+                onCancel={() => setEditingId(null)}
+                busy={busy}
+                saveLabel={t('save')}
+                cancelLabel={t('cancel')}
+                error={editError}
+                maxLength={PERSONAL_MEMORY_MAX_CONTENT_CHARS}
+              />
+            </div>
           ) : (
             <>
               <MemoryNoteText pinned={note.pinned} pinnedLabel={t('pinned')}>
@@ -326,12 +331,8 @@ export function PersonalMemoryPanel(): JSX.Element {
                   id="personal-memory-add-content"
                   value={addContent}
                   onChange={(event) => setAddContent(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault()
-                      closeAdd()
-                    }
-                  }}
+                  onKeyDown={addEscape.onKeyDown}
+                  onCommit={addBusy ? undefined : () => void submitAdd()}
                   placeholder={t('addPlaceholder')}
                   maxLength={PERSONAL_MEMORY_MAX_CONTENT_CHARS}
                   rows={2}
@@ -356,6 +357,7 @@ export function PersonalMemoryPanel(): JSX.Element {
                   {t('addSubmit')}
                 </Button>
               </div>
+              {addEscape.question}
             </RaisedCardBody>
           </RaisedCard>
         )}
@@ -372,11 +374,13 @@ export function PersonalMemoryPanel(): JSX.Element {
       {!loadFailed && notes === null && <MemoryListSkeleton />}
 
       {!loadFailed && notes !== null && notes.length === 0 && (
-        <EmptyState icon={Brain} title={t('emptyTitle')} description={t('emptyDescription')} />
+        <EmptyState icon={Brain} title={t('emptyTitle')} description={t('emptyDescription')} className="animate-arrive" />
       )}
 
       {!loadFailed && notes !== null && notes.length > 0 && (
-        <TopicFolders items={notes} topics={topics} renderItem={renderNote} renderTopicActions={renderTopicActions} />
+        <div className="animate-arrive">
+          <TopicFolders items={notes} topics={topics} renderItem={renderNote} renderTopicActions={renderTopicActions} />
+        </div>
       )}
 
       {/* Under the list it empties, and quiet: tonal like „Notiz hinzufügen“, its

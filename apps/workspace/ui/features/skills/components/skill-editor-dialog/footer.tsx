@@ -55,11 +55,11 @@ export function SkillEditorFooter({
           {stepIndex === 0 ? t('editor.cancel') : t('editor.steps.back')}
         </Button>
         {step !== 'check' ? (
-          <Button type="button" onClick={onNext} data-testid="skill-next">
+          <Button type="button" onClick={onNext} className="arrives" data-testid="skill-next">
             {t('editor.steps.next')}
           </Button>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="arrives flex items-center gap-2">
             {canDelete && (
               <Button
                 type="button"

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InsetStage } from '@/components/ui/inset-stage'
 import { useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { filesCopy } from '@/i18n/namespaces/files'
 
 /** One message's photos large, the one at `index`; ← → step through them, Esc closes. */
@@ -27,6 +28,7 @@ export function PhotoViewer({
   const step = (by: number): void => {
     if (sources[at + by] !== undefined) onIndexChange(at + by)
   }
+  useBackCloses(index !== null && source !== undefined, () => onIndexChange(null))
   return (
     <Dialog open={index !== null && source !== undefined} onOpenChange={(open) => !open && onIndexChange(null)}>
       <DialogContent

@@ -159,6 +159,28 @@ describe('the connection in the profile', () => {
     expect(about).toHaveTextContent('ein Programm für neue Versionen, das beim Start des Rechners und stündlich nachsieht')
   })
 
+  it('waits in the shape of what most people get: one button, and no list of computers', async () => {
+    draw({ connection: 'loading' }, <CadConnectionCard />)
+    const waiting = await screen.findByTestId('cad-connection')
+    expect(within(waiting).queryByRole('heading', { name: 'Ihre verbundenen Rechner' })).toBeNull()
+    expect(waiting.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(1)
+    expect(waiting.querySelector('[data-slot="skeleton"]')?.className).toContain('h-9')
+  })
+
+  it('opens what was read in its own height, so the page below is not pushed down in one step', async () => {
+    const opened: Element[] = []
+    HTMLElement.prototype.animate = function () {
+      opened.push(this)
+      return { cancel: () => {}, playState: 'finished' } as unknown as Animation
+    }
+    card([device()])
+    const about = await screen.findByTestId('cad-about')
+    const computers = screen.getByRole('heading', { name: 'Ihre verbundenen Rechner' })
+    delete (HTMLElement.prototype as { animate?: unknown }).animate
+    expect(opened.some((frame) => frame.contains(about))).toBe(true)
+    expect(opened.some((frame) => frame.contains(computers))).toBe(true)
+  })
+
   it('ends the connection of a computer on the second press, and shows it gone', async () => {
     const devices = [device()]
     const scene = { connection: { sharesModels: true, officeReports: 'on' as const, installers: [], devices, models: [] } }

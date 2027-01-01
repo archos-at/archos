@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { AccessReason, ResourceSharingState, ShareCandidate } from '@/lib/sharing/types'
 import { isBlocked, MAX_CANDIDATES } from '../../lib/share-rules'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface InviteRow {
   candidate: ShareCandidate
@@ -23,7 +24,7 @@ export function useInviteList(
   candidates: readonly ShareCandidate[],
 ): InviteList {
   const [query, setQuery] = useState('')
-  const needle = query.trim().toLowerCase()
+  const needle = query.trim()
 
   const access = useMemo<Access>(
     () => new Map((state?.entries ?? []).map((entry) => [entry.person.userId, entry.reason])),
@@ -41,7 +42,7 @@ export function useInviteList(
       .filter(
         ({ person }) =>
           (!access.has(person.userId) || isInvited(person.userId)) &&
-          `${person.name} ${person.email ?? ''}`.toLowerCase().includes(needle),
+          matchesEveryWord([person.name, person.email], needle),
       )
       .sort((a, b) => Number(isBlocked(a)) - Number(isBlocked(b)) || a.person.name.localeCompare(b.person.name))
       .map((candidate) => ({ candidate, invited: isInvited(candidate.person.userId) }))

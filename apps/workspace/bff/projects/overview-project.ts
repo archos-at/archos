@@ -1,7 +1,8 @@
 import type { Project } from '@/lib/db/schema/projects'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { questionForKey } from '@/lib/project-intake/needs'
-import { projectSearchText, searchTokens } from './project-search'
+import { matchesEveryWord } from '@/shared/utils/every-word'
+import { projectSearchText } from './project-search'
 import { projectCity, projectFactText } from './site-address'
 
 /** A project as the shell carries it: the picker reads id, name and status, the overview the rest. */
@@ -31,5 +32,5 @@ export function toOverviewProject(project: Project): OverviewProject {
 }
 
 export function overviewMatchesQuery(project: Pick<OverviewProject, 'searchText'>, query: string): boolean {
-  return searchTokens(query).every((token) => project.searchText.includes(token))
+  return matchesEveryWord([project.searchText], query)
 }

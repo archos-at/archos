@@ -8,6 +8,7 @@ export type RendererLike = Pick<
   | 'addMeshes'
   | 'fitToView'
   | 'render'
+  | 'renderWithResult'
   | 'destroy'
   | 'pick'
   | 'pickRect'

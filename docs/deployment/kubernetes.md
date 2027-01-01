@@ -42,6 +42,110 @@ Change a count there together with the console.
   the group may `ciRunnersScratchOnNodeDisk` put a job's files on the node's own
   disk. IPAX cannot taint a group, so name staging's group in `nodeGroupApp`,
   `nodeGroupData` and `nodeGroupBatch` first, or its pods move onto the runners' nodes.
+  A runner requests 8Gi and may use 16Gi, so 15 fit on a 125 GiB node: a job's
+  memory peaked at 3.5 GiB in the median and 8.8 GiB at most (2026-12-31).
+- **A machine of its own for the jobs that hold secrets** (dev) is the group `ci-release`:
+  [ci-release-runners.md](ci-release-runners.md).
+
+### Which runners CI uses
+
+The repository variable `CI_RUNNER` moves the jobs that may run here. Unset, every job runs on
+GitHub's. A hand run overrules it for that run alone, takes any branch, and reports
+`CI OK (by hand)`, so it never counts for a pull request:
+
+```bash
+gh workflow run ci.yml --ref <branch> -f runner=dev-cluster
+```
+
+Before setting the variable, fill the cache: a branch reads `develop`'s entries, so run `ci.yml`
+and `testmon.yml` that way with `--ref develop`.
+
+While the cluster is down nothing merges, because jobs wait for a runner that never comes, `Plan`
+first. Unset the variable, cancel the waiting runs (`gh run cancel <id> --force` if `CI OK` stays
+queued), then **Re-run all jobs** or push. Not **Re-run failed jobs**: it keeps what `Plan` decided.
+
+### The release runners
+
+Jobs that hold a secret or write go to a second pool on a machine that never runs a pull request's
+code: the repository variable `RELEASE_RUNNER` (`dev-release`). Unset, they run on GitHub's. Only
+`develop` and `prod` go there: a push, the schedule, the run that follows a push to `develop`, a
+hand run of `develop`. `tests/test_ci_workflows.py` holds every job to it and names the ones that
+stay on GitHub, with the reason.
+
+Not `release/*`, which anyone who may write can push. A release branch's build, tags and release
+notes run on GitHub with the run's own token and no environment secret: it needs no builder there,
+and it gets no translation key, so it ships the translations `develop` committed. A note written on
+the release branch itself stays English.
+
+The image builds and the runner image also need `IMAGE_BUILDER` (`tcp://<host>:<port>`, a BuildKit
+in the cluster), since these runners have no Docker daemon. Without it they build on GitHub. A pull
+request's image builds stay on GitHub either way.
+
+GitHub lets a workflow on any branch name `dev-release`, so the pool itself refuses a job that is
+not a trusted run, before its first step. What an unmerged branch cannot reach either way is an
+environment limited to other branches, so the secrets belong in these:
+[ci-environments.md](ci-environments.md).
+
+On the Team plan a private repository keeps environment secrets and branch limits, not required
+reviewers or a merge queue: `production` then deploys without an approval.
+
+While the cluster is down, deploys and the runner image are sent to GitHub, which builds and
+deploys only while the plan's minutes last:
+
+```bash
+gh workflow run deploy.yml --ref develop -f target=staging -f runner=ubuntu-latest
+gh workflow run ci-runner-image.yml --ref develop -f runner=ubuntu-latest
+```
+
+For the automatic runs, unset `RELEASE_RUNNER` (deploys alone: `DEPLOY_RUNNER=ubuntu-latest`).
+`DEPLOY_RUNNER` does nothing else.
+
+### What a private repository runs on GitHub
+
+Its minutes are paid for, so what a public one does for every pull request happens on request:
+
+- **Image builds**, the CI runner and BuildKit images' too: label the pull request `ci:full` and push. A broken
+  build otherwise shows on `develop`, where no image of that commit is tagged, nothing deploys it,
+  and CI opens or updates the issue "Images of develop are not published".
+- **The staging preview**: label the pull request `infra:preview` and push, or run
+  `gh workflow run ci.yml --ref <branch>`.
+
+The browser renderer's container suites still run there whenever a pull request changes the
+renderer: they test that container's hardening.
+
+A hand deploy of `develop` with no `imageTag` takes the images of the newest commit CI ran on (a
+`[skip ci]` commit has none of its own), or nothing. Older images under the current program need
+`-f imageTag=sha-<40-hex>`.
+
+The staging and production deploys refuse a plan that replaces or deletes data, public or private
+(production: [rollback.md](rollback.md)). If that is meant on staging:
+
+```bash
+gh workflow run deploy.yml --ref develop -f target=staging -f allowStateLoss=true
+```
+
+### The CI runners' cache
+
+`grid-oib:ciCacheEnabled` runs a server in namespace `ci-cache` that speaks
+GitHub's cache protocol, so `actions/cache` on these runners stays in the cluster:
+a 330 MB cache took 3 s to save and 4 s to restore, against 42 s and 13 s to
+GitHub (2026-12-31). Artifacts pass through it to GitHub.
+
+- It reads the branch from the token GitHub signs for each job and keeps GitHub's
+  scoping: a branch or pull request writes its own entries only, and may read
+  develop's. The release runners' jobs restore no cache a pull request's pool can write.
+- Its entries do not show in GitHub's cache API.
+- A runner asks for the server once, as it starts, and uses GitHub's cache if
+  there is no answer. A server that stops later fails the `upload-artifact` steps
+  of runners that are already up.
+- The runner overwrites the address a job gets, so its start command renames that
+  variable in `Runner.Worker.dll`. A runner version where the name is not found
+  exactly once stays on GitHub's cache.
+
+`grid-oib:ciCacheImageMirror` pulls the runner image through a read-only mirror of
+ghcr.io on node port 30500, so a new node pulls it in about 40 s, not 7 to 8 min.
+The first pull of a new image digest is as slow as before. While the mirror is
+down, a new node cannot pull the image.
 
 Before a group or node goes, check that no pod of ours is left on it
 (`kubectl get pods -A -o wide --field-selector spec.nodeName=<node>`). From `data`

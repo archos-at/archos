@@ -5,6 +5,7 @@ import { conversationsOperations } from './conversations'
 import { documentRoomOperations } from './document-rooms'
 import { planDrawingOperations } from './plan-drawings'
 import { documentsOperations } from './documents'
+import { linkImportOperations } from './link-import'
 import { fileServerOperations } from './file-servers'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
@@ -17,6 +18,7 @@ import { sheetRevisionOperations } from './sheet-revisions'
 
 const ROUTES = [
   ...documentsOperations,
+  ...linkImportOperations,
   ...pageOperations,
   ...foldersOperations,
   ...fileServerOperations,
@@ -113,6 +115,7 @@ export const documentFind = mergeOperations({
   valueText: {
     quotes:
       '`quotes` checks that `quotes` stand word for word in their documents, and on which page: do it before you answer from the person’s documents.',
+    'on-server': '`on-server` finds files on the office’s own server by the words in their name (`text`), over every project the person may open; workspace-search does not look there.',
   },
   discriminator: 'mode',
   variants: routesNamed(ROUTES, MERGED_ROUTES['document-find']),
@@ -132,7 +135,7 @@ export const documentUpload = mergeOperations({
     'from document-version-get, `fields.ifMatch` its `contentHash`; a draft’s text is document-version-change `act: edit`); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
     '(`projectId`; a JSON body, no file); `base-knowledge` a standard, commentary or directive into the ' +
     'office’s base knowledge, read once a person confirms it; `edition` a newer edition of a base-knowledge entry ' +
-    '(`entryId`). An outside agent with the file on its own disk asks for an upload link instead of sending base64, ' +
+    '(`entryId`); `web` files behind public links into a project (`projectId`, `links`; a JSON body, no file). An outside agent with the file on its own disk asks for an upload link instead of sending base64, ' +
     'PUTs the bytes to it, then files them with `as: file` and the `stagedFileId` it answered. Follow a stored file’s reading with ' +
     'document-get `view: status`; announce an upload of many files with document-upload-batch.',
   valueText: {

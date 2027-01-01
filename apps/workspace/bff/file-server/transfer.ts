@@ -5,10 +5,11 @@ import { recordServerFileAccess } from '@/lib/download-log/service'
 import { files } from '@/lib/files/client'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { requestBodyLimitBytes } from '@/shared/config/request-body-limit'
-import { ask, forgetSent } from './ask'
+import { forgetSent } from './ask'
 import { damagedOnTheWay, notSent, onlyAFile, unknownPlace } from './errors'
+import { askIn, followingFolders } from './follow-folder'
 import { joined, lastNameOf, mountPath, placeOf, type MountPlace } from './mount'
-import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
+import { asLogged, requireReachable, type Mounted } from './reach'
 
 const LONGEST_MS = 10 * 60_000
 const UNKNOWN_TYPE = 'application/octet-stream'
@@ -43,10 +44,10 @@ export function fileAt(path: string, mounted: readonly Mounted[]): MountPlace<Mo
 export async function fetchFile(session: AuthorizedSession, { mounted, below }: MountPlace<Mounted>, maxBytes: number, signal?: AbortSignal): Promise<SentFile> {
   requireReachable(mounted)
   const path = mountPath(mounted.name, below)
-  const { result: told, sent } = await ask(
+  const { result: told, sent } = await askIn(
     session,
-    mounted.server,
-    { tool: 'send', arguments: { folder: mounted.folder, path: below, max_bytes: maxBytes }, timeoutMs: LONGEST_MS },
+    mounted,
+    { tool: 'send', arguments: { path: below, max_bytes: maxBytes }, timeoutMs: LONGEST_MS },
     signal
   )
   try {
@@ -69,6 +70,14 @@ export async function fetchFile(session: AuthorizedSession, { mounted, below }: 
   }
 }
 
+async function fetchFrom(session: AuthorizedSession, projectId: string, path: string, signal?: AbortSignal): Promise<{ place: MountPlace<Mounted>; sent: SentFile }> {
+  const { result } = await followingFolders(session, projectId, async (mounted) => {
+    const place = fileAt(path, mounted)
+    return { place, sent: await fetchFile(session, place, requestBodyLimitBytes(), signal) }
+  })
+  return result
+}
+
 async function orForget<T>(session: AuthorizedSession, fileId: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run()
@@ -80,9 +89,9 @@ async function orForget<T>(session: AuthorizedSession, fileId: string, run: () =
 
 /** Stages the bytes so that anything that takes a `stagedFileId` can use them. */
 export async function stageServerFile(session: AuthorizedSession, projectId: string, path: string, signal?: AbortSignal): Promise<{ stagedFileId: string; name: string }> {
-  const place = fileAt(path, await requireMounted(session, projectId))
-  const { fileId, name } = await fetchFile(session, place, requestBodyLimitBytes(), signal)
-  await orForget(session, fileId, () => recordServerFileAccess(session, [asLogged(place)], 'preview'))
+  const { place, sent } = await fetchFrom(session, projectId, path, signal)
+  const { fileId, name } = sent
+  await orForget(session, fileId, () => recordServerFileAccess(session, [asLogged(place)], 'text'))
   return { stagedFileId: fileId, name }
 }
 
@@ -108,8 +117,8 @@ function thenForget(source: ReadableStream<Uint8Array>, forget: () => Promise<un
 }
 
 export async function readServerFile(session: AuthorizedSession, projectId: string, path: string, signal?: AbortSignal, as: 'download' | 'pdf' = 'download'): Promise<ServerFile> {
-  const place = fileAt(path, await requireMounted(session, projectId))
-  const { fileId, name, mimeType, size, modified } = await fetchFile(session, place, requestBodyLimitBytes(), signal)
+  const { place, sent } = await fetchFrom(session, projectId, path, signal)
+  const { fileId, name, mimeType, size, modified } = sent
   const bytes = await orForget(session, fileId, async () => {
     await (as === 'pdf' ? recordServerFileAccess(session, [asLogged(place)], 'pdf') : recordServerFileAccess(session, [asLogged(place)], 'download'))
     return answered(files.bytes(session.organizationId, fileId))

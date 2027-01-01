@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
@@ -51,9 +51,10 @@ const kernel: {
   wedged: false,
 }
 
-const gpu: { failWith: Error | null; finalizing: Promise<void> | null } = {
+const gpu: { failWith: Error | null; finalizing: Promise<void> | null; compiling: boolean } = {
   failWith: null,
   finalizing: null,
+  compiling: false,
 }
 
 const loadOrder: string[] = []
@@ -130,6 +131,10 @@ vi.mock('@ifc-lite/renderer', () => ({
     resize(): void {}
     render(options: RecordedRender): void {
       renders.push(options)
+    }
+    renderWithResult(options: RecordedRender): boolean {
+      this.render(options)
+      return !gpu.compiling
     }
     consumeRenderRequest(): boolean {
       if (renderRequests.pending === 0) return false
@@ -256,6 +261,7 @@ beforeEach(() => {
   kernel.shift = null
   gpu.failWith = null
   gpu.finalizing = null
+  gpu.compiling = false
   kernel.hold = null
   kernel.failWith = null
   kernel.wedged = false
@@ -491,6 +497,38 @@ describe('measuring', () => {
 
     await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(4))
     expect(isArea(onMeasure.mock.calls[3][0] as Measured)).toBe(true)
+  })
+
+  it('takes the last click back on Backspace, with its length, and goes on from the point before', async () => {
+    const onMeasure = vi.fn()
+    const onMeasureTakenBack = vi.fn()
+    raycasts.push(
+      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 2, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 5, y: 0, z: 0 }, snap: 'vertex' }
+    )
+    const { container } = await mountLoaded({ measuring: true, onMeasure, onMeasureTakenBack })
+    const canvas = container.querySelector('canvas')!
+    clickCanvas(canvas, { clientX: 10, clientY: 10 })
+    clickCanvas(canvas, { clientX: 50, clientY: 10 })
+    await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(1))
+    fireEvent.keyDown(canvas, { key: 'Backspace' })
+    expect(onMeasureTakenBack).toHaveBeenLastCalledWith((onMeasure.mock.calls[0][0] as Measurement).id)
+
+    clickCanvas(canvas, { clientX: 90, clientY: 10 })
+    await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(2))
+    expect((onMeasure.mock.calls[1][0] as Measurement).from.point).toEqual({ x: 0, y: 0, z: 0 })
+    expect((onMeasure.mock.calls[1][0] as Measurement).to.point).toEqual({ x: 5, y: 0, z: 0 })
+  })
+
+  it('takes back the last measurement once no chain is open, and leaves Backspace alone when not measuring', async () => {
+    const onMeasureTakenBack = vi.fn()
+    const { container } = await mountLoaded({ measuring: true, onMeasureTakenBack })
+    fireEvent.keyDown(container.querySelector('canvas')!, { key: 'Backspace' })
+    expect(onMeasureTakenBack).toHaveBeenCalledExactlyOnceWith(null)
+    const idle = await mountLoaded({ onMeasureTakenBack })
+    fireEvent.keyDown(idle.container.querySelector('canvas')!, { key: 'Backspace' })
+    expect(onMeasureTakenBack).toHaveBeenCalledTimes(1)
   })
 
   it('ends the chain on Esc, so the next click starts afresh', async () => {
@@ -764,6 +802,18 @@ describe('home', () => {
     expect(parallel).toBeLessThan(framed ?? 0)
   })
 
+  it('steps the camera out of the lens before it frames the plan, so the drawing does not jump on the way', async () => {
+    const { rerender } = await mountLoaded({ view: 'iso', orthographic: false, fitNonce: 0 })
+    camera.setPresetView.mockClear()
+    camera.setTarget.mockClear()
+    camera.setLensShift.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="top" orthographic fitNonce={1} />)
+    await waitFor(() => expect(camera.setPresetView).toHaveBeenCalled())
+    expect(camera.setTarget).toHaveBeenCalledWith(3, 0, 0)
+    expect(camera.setTarget.mock.invocationCallOrder[0]).toBeLessThan(camera.setPresetView.mock.invocationCallOrder[0] ?? 0)
+  })
+
   it('frames the whole model from the south-east corner, upright, when it is looked at from the corner', async () => {
     const { rerender } = await mountLoaded({ view: 'iso', fitNonce: 0 })
     camera.animateToWithUp.mockClear()
@@ -774,6 +824,44 @@ describe('home', () => {
     expect(position.x).toBeGreaterThan(target.x)
     expect(position.z).toBeGreaterThan(target.z)
     expect(up).toEqual({ x: 0, y: 1, z: 0 })
+  })
+
+})
+
+describe('the first picture', () => {
+  const at = (props: Partial<Parameters<typeof IfcViewerCanvas>[0]>) => (
+    <IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} {...props} />
+  )
+
+  it('is stood on while the stage hides it, and the camera travels only once a person has seen it', async () => {
+    camera.frameBounds.mockClear()
+    camera.setPresetView.mockClear()
+    const { rerender } = render(at({ view: 'top', orthographic: true, veiled: true }))
+    await waitFor(() => expect(camera.frameBounds).toHaveBeenCalledWith(expect.anything(), expect.anything(), 0, 1.5))
+
+    camera.frameBounds.mockClear()
+    rerender(at({ view: 'north', orthographic: true, veiled: true }))
+    await waitFor(() => expect(camera.frameBounds).toHaveBeenCalled())
+    expect(camera.setPresetView).not.toHaveBeenCalled()
+
+    rerender(at({ view: 'north', orthographic: true }))
+    rerender(at({ view: 'top', orthographic: true }))
+    await waitFor(() => expect(camera.setPresetView).toHaveBeenCalledWith('top', expect.anything()))
+  })
+
+  it('stays unseen until a frame of it is drawn, however long the renderer compiles for it', async () => {
+    gpu.compiling = true
+    const { container, rerender } = render(at({ view: 'top', orthographic: true, veiled: true }))
+    await waitFor(() => expect(camera.frameBounds).toHaveBeenCalled())
+    const picture = () => container.querySelector('canvas')?.parentElement
+
+    rerender(at({ view: 'top', orthographic: true }))
+    const drawnBefore = renders.length
+    await waitFor(() => expect(renders.length).toBeGreaterThan(drawnBefore + 2))
+    expect(picture()).toHaveClass('opacity-0')
+
+    gpu.compiling = false
+    await waitFor(() => expect(picture()).not.toHaveClass('opacity-0'))
   })
 })
 
@@ -1194,6 +1282,54 @@ describe('a resize', () => {
     expect(renders.length).toBeGreaterThan(before)
     expect(lastRender().isInteracting).toBe(false)
     expect(canvas.width).toBe(width)
+  })
+})
+
+describe('a plan on a stage that changes its size', () => {
+  it('is fitted again, whether it was stood on or flown to, unless the person has moved it', async () => {
+    const resizes: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe(): void {
+          resizes.push(() => this.callback())
+        }
+        disconnect(): void {}
+        unobserve(): void {}
+      }
+    )
+    let width = 1000
+    const narrowTo = (next: number) => {
+      width = next
+      camera.frameBounds.mockClear()
+      for (const resize of resizes) resize()
+    }
+    const plan = (fitNonce: number) => (
+      <IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} view="top" orthographic fitNonce={fitNonce} />
+    )
+    camera.frameBounds.mockClear()
+    const { container, rerender } = render(plan(0))
+    const canvas = container.querySelector('canvas')!
+    Object.defineProperty(canvas, 'clientWidth', { get: () => width, configurable: true })
+    Object.defineProperty(canvas, 'clientHeight', { get: () => 600, configurable: true })
+    await waitFor(() => expect(camera.frameBounds).toHaveBeenCalled())
+
+    narrowTo(700)
+    expect(camera.setAspect).toHaveBeenCalledWith(700 / 600)
+    expect(camera.frameBounds).toHaveBeenCalledTimes(1)
+
+    camera.setPresetView.mockClear()
+    rerender(plan(1))
+    await waitFor(() => expect(camera.setPresetView).toHaveBeenCalled())
+    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
+    narrowTo(1000)
+    expect(camera.frameBounds).toHaveBeenCalledTimes(1)
+
+    camera.getTarget.mockReturnValue({ x: 3, y: 0, z: 0 })
+    narrowTo(700)
+    expect(camera.frameBounds).not.toHaveBeenCalled()
+    camera.getTarget.mockReturnValue({ x: 0, y: 0, z: 0 })
   })
 })
 

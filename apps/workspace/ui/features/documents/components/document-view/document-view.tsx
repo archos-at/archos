@@ -14,6 +14,7 @@ import type { DocumentViewProps } from './document-view-props'
 import { useDocumentViewState, type DocumentViewState } from './use-document-view-state'
 import { useViewLayout } from './use-view-layout'
 import { ViewDetails } from './view-details'
+import { SidePanelPresence } from '@/components/motion/side-panel-presence'
 import { ChangePanel } from './change-panel'
 import { OpeningLine } from './opening-line'
 import { ServerNewerLine } from './server-newer-line'
@@ -21,6 +22,8 @@ import { ViewHeader } from './view-header'
 import { ViewPlan } from './view-plan'
 import { useViewRound } from './view-round'
 import { useFileMenu } from './use-file-menu'
+import { usePrintKey } from '../../hooks/use-print-key'
+import { isPrintable } from '../../lib/printable'
 import { ViewDownloadFailure, ViewStatus } from './view-status'
 
 export type { DocumentViewProps } from './document-view-props'
@@ -50,6 +53,7 @@ function VersionView({ placeLabel, cameFrom, steps, onStep, ref, ...props }: Doc
   const round = useViewRound(state)
   const fileMenu = useFileMenu(state, round.menuEntries)
   const { plan, frame, stepBack } = state
+  usePrintKey(root, !state.opensAsPage && isPrintable(state.file) ? () => void state.actions.print() : undefined)
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
     <div
@@ -81,7 +85,7 @@ function VersionView({ placeLabel, cameFrom, steps, onStep, ref, ...props }: Doc
       <ViewStatus state={state} />
       <ServerNewerLine state={state} />
       <ViewDownloadFailure state={state} />
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <ViewPlan state={state} meeting={round.meeting} fileMenu={fileMenu.entries} />
         {layout.width === 'wide' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
         {layout.width === 'wide' && <ViewChanges state={state} side />}
@@ -101,15 +105,17 @@ function VersionView({ placeLabel, cameFrom, steps, onStep, ref, ...props }: Doc
 function ViewChanges({ state, side }: { state: DocumentViewState; side: boolean }): JSX.Element | null {
   if (!state.reviewEnabled) return null
   return (
-    <ChangePanel
-      changes={state.changes}
-      review={state.review}
-      file={state.file}
-      projectId={state.scope === 'officeShelf' ? null : (state.projectId ?? null)}
-      ask={{ can: state.canAsk, beside: state.chatHosted ? state.askAbout : null }}
-      side={side}
-      onAnnotate={state.annotateChange}
-    />
+    <SidePanelPresence open={state.changes.open} side={side}>
+      <ChangePanel
+        changes={state.changes}
+        review={state.review}
+        file={state.file}
+        projectId={state.scope === 'officeShelf' ? null : (state.projectId ?? null)}
+        ask={{ can: state.canAsk, beside: state.chatHosted ? state.askAbout : null }}
+        side={side}
+        onAnnotate={state.annotateChange}
+      />
+    </SidePanelPresence>
   )
 }
 

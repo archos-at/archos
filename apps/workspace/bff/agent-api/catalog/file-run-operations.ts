@@ -2,14 +2,15 @@ import { OFFICE_SHELF } from '../operation'
 import { mergeOperations } from '../variants'
 import { binOperations } from './bins'
 import { documentsOperations } from './documents'
+import { fileServerOperations } from './file-servers'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { routeNamed, routesNamed } from './route-named'
 
-type FileRunRouteName = (typeof documentsOperations | typeof binOperations | typeof foldersOperations)[number]['name']
+type FileRunRouteName = (typeof documentsOperations | typeof binOperations | typeof foldersOperations | typeof fileServerOperations)[number]['name']
 
 const route = <const N extends FileRunRouteName>(name: N) =>
-  routeNamed([...documentsOperations, ...binOperations, ...foldersOperations], name)
+  routeNamed([...documentsOperations, ...binOperations, ...foldersOperations, ...fileServerOperations], name)
 
 const onShelves = <const P extends FileRunRouteName, const O extends FileRunRouteName>(names: { project: P; office: O }) => ({
   project: route(names.project),
@@ -43,6 +44,7 @@ export const fileRunStart = mergeOperations({
   variants: {
     move: route(START.move),
     copy: route(START.copy),
+    server: route(START.server),
     bin: route(START.bin),
     'bin-entries': route(START['bin-entries']),
     'root-sort': { summary: 'Propose a folder for every loose file in a shelf root', ...onShelves(START['root-sort']) },
@@ -66,6 +68,9 @@ export const fileRunGet = mergeOperations({
   variants: {
     move: route(RUN_GET.move),
     copy: route(RUN_GET.copy),
+    server: route(RUN_GET.server),
+    'server-list': route(RUN_GET['server-list']),
+    'server-plan': route(RUN_GET['server-plan']),
     bin: route(RUN_GET.bin),
     'bin-entries': route(RUN_GET['bin-entries']),
     'root-sort': route(RUN_GET['root-sort']),
@@ -91,7 +96,7 @@ export const fileRunChange = mergeOperations({
     'the root; a document that replaced another as its new version stays. Each act answers at once with the run at ' +
     'work again: follow it with file-run-get. A bin-entries run (restore or empty a bin) has no undo.',
   discriminator: 'act',
-  variants: routesNamed([...documentsOperations, ...binOperations, ...foldersOperations], MERGED_ROUTES['file-run-change']),
+  variants: routesNamed([...documentsOperations, ...binOperations, ...foldersOperations, ...fileServerOperations], MERGED_ROUTES['file-run-change']),
 })
 
 export const fileRunMergedOperations = [fileRunStart, fileRunGet, fileRunChange] as const

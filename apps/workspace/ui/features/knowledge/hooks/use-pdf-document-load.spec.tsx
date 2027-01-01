@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Activity, Component, useRef, useState, type ReactNode } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
@@ -52,7 +52,7 @@ function Viewer({ src }: { src: string }) {
   const [, setMissed] = useState<number[]>([])
   const [, setDefaultAspect] = useState<number | null>(null)
   const [, setFirstPageWidth] = useState<number | null>(null)
-  const [, setFrame] = useState({ width: 0, height: 0 })
+  const [frame, setFrame] = useState({ width: 0, height: 0 })
   const pageIndexes = useRef(new Map<number, PassageIndex>())
   const foundRef = useRef(false)
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -76,7 +76,11 @@ function Viewer({ src }: { src: string }) {
     setFirstPageWidth,
     setFrame,
   })
-  return <p data-testid="load-state">{loadState}</p>
+  return (
+    <div ref={scrollRef} data-testid="stage" data-width={frame.width}>
+      <p data-testid="load-state">{loadState}</p>
+    </div>
+  )
 }
 
 const route = (mode: 'visible' | 'hidden', src: string) => (
@@ -104,5 +108,26 @@ describe('usePdfDocumentLoad', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     await waitFor(() => expect(screen.getByTestId('load-state').textContent).toBe('ready'), { timeout: 10_000 })
     expect(opened[1]?.loadingTask.destroyed).toBe(false)
+  }, 30_000)
+
+  it('commits a new stage width before the observer returns, so the page moves once', async () => {
+    let resize: ResizeObserverCallback = () => {}
+    class HeldResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resize = callback
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', HeldResizeObserver)
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
+    render(<Viewer src={PLAN_URL} />)
+    await waitFor(() => expect(screen.getByTestId('load-state').textContent).toBe('ready'), { timeout: 10_000 })
+
+    resize([{ contentRect: { width: 640, height: 480 } } as ResizeObserverEntry], {} as ResizeObserver)
+
+    expect(screen.getByTestId('stage').dataset.width).toBe('640')
+    vi.unstubAllGlobals()
   }, 30_000)
 })

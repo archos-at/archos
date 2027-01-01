@@ -74,6 +74,7 @@ from agent.turn.context import thread_id_for_turn
 from agent.turn.context import turn_identity
 from agent.turn.context import user_info_for
 from agent.turn.inventory import Inventory
+from agent.turn.inventory import in_flight_names
 from agent.turn.inventory import load_inventory
 from agent.turn.inventory import pending_uploads
 from agent.turn.inventory import resolve_scope
@@ -159,6 +160,7 @@ def _turn_state(
         data_sources=inputs.data_sources,
         available_documents=inventory.available_documents,
         in_flight_documents=inventory.in_flight_documents,
+        attachments_still_reading=in_flight_names(inventory.pending) or None,
         still_reading_documents=inventory.still_reading,
         collection_scope=[entry.collection for entry in header_scope] if header_scope is not None else None,
         focus_file_name=inputs.focus_file_name,
@@ -323,6 +325,7 @@ async def _prepare_turn(
 
 async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterator[EventBody]:
     runtime = turn.runtime
+    turn.session_registry.openable_links.add_written(turn.inputs.query_text)
     outcome: TurnOutcome[ConversationState] | None = None
     async with turn_registries(
         runtime.thread_id,

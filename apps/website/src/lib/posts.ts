@@ -3,6 +3,7 @@ import type { Locale } from '../i18n/paths';
 import { blogPath, type Category } from './categories';
 import { cmsSettings, getCmsPosts } from './cms';
 import { fromCms, fromFixture, type Post } from './post-model';
+import { postsAfter } from './posts-after';
 
 export type { Post } from './post-model';
 
@@ -26,6 +27,10 @@ async function allPosts(locale: Locale, options?: { current?: boolean }): Promis
 export async function getBlogPosts(locale: Locale, category?: Category): Promise<Post[]> {
   const posts = (await allPosts(locale)).filter((p) => !category || p.category === category);
   return posts.sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
+}
+
+export async function getFurtherPosts(locale: Locale, post: Pick<Post, 'slug'>): Promise<Post[]> {
+  return postsAfter(await getBlogPosts(locale), post.slug, 3);
 }
 
 export type PostLookup = { post: Post } | { redirect: string } | undefined;

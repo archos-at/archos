@@ -1,5 +1,6 @@
 import type { ServerEntry, ServerListing } from '@/adapters/api/file-server-client'
-import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, LinkedFolder, OpenInvitation } from '@/lib/file-server/wire'
+import type { KeepRunView } from '@/lib/file-server/keep-runs/types'
+import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, KeptStatus, LinkedFolder, OpenInvitation, ServerCopied, ServerUpdate } from '@/lib/file-server/wire'
 
 const HOUR = 3_600_000
 export const ago = (hours: number): string => new Date(Date.now() - hours * HOUR).toISOString()
@@ -25,16 +26,23 @@ export const serverFixture = (more: Partial<FileServerView> = {}): FileServerVie
   platform: 'windows',
   version: VERSION,
   connected: true,
+  signedOff: false,
   connectedAt: ago(1),
+  connectedBy: 'Anna Berger',
   lastSeenAt: ago(0),
   folders: [
     { name: 'Projekte', saves: true, problem: null },
     { name: 'Archiv', saves: false, problem: null },
   ],
   reading: { files: 48_210, read: 31_990, withoutText: 2_204, waiting: 16_220 },
+  update: { version: VERSION, state: 'current', problem: null, host: null },
   links: [],
   ...more,
 })
+
+export const serverCopied = (more: Partial<ServerCopied> = {}): ServerCopied => ({ documentId: 'doc-1', name: 'Brandschutzkonzept.pdf', projectId: 'lindengasse', projectName: 'Wohnhaus Lindengasse', path: 'Projekte/2024_017 Lindengasse/Gutachten/Brandschutzkonzept.pdf', copiedBy: 'Anna Berger', copiedAt: ago(2), ...more })
+
+export const updateFixture = (state: ServerUpdate['state'], more: Partial<ServerUpdate> = {}): ServerUpdate => ({ version: '0.2.0.12', state, problem: null, host: null, ...more })
 
 export const serversFixture = (...servers: FileServerView[]): FileServersView => ({ servers, installers: INSTALLERS, containerImage: IMAGE, invitations: [] })
 
@@ -64,6 +72,7 @@ export const folderToLink = (folder: string, more: Partial<FolderToLink> = {}): 
   modified: ago(30),
   linkedTo: [],
   likely: [],
+  holds: null,
   ...more,
 })
 
@@ -71,6 +80,8 @@ const likely = (id: string, score: number): FolderToLink['likely'][number] => ({
   projectId: id,
   projectName: PROJECTS.find((project) => project.id === id)?.name ?? id,
   score,
+  because: score >= 0.75 ? 'number' : 'name',
+  sure: score >= 0.75,
 })
 
 export const PROJECT_FOLDERS: FolderToLink[] = [
@@ -120,6 +131,7 @@ export const linkedFolder = (more: Partial<LinkedFolder> = {}): LinkedFolder => 
   serverName: 'SRV-BUERO',
   connected: true,
   awaySince: null,
+  signedOff: false,
   problem: null,
   saves: true,
   linkedAt: ago(40),
@@ -159,3 +171,10 @@ export const listing = (entries: ServerEntry[], more: Partial<ServerListing> = {
   next_offset: null,
   ...more,
 })
+
+export function copyRun(over: Partial<KeepRunView> = {}): KeepRunView {
+  const files = over.files ?? []
+  const counted = (status: KeptStatus): number => files.filter((one) => one.status === status).length
+  const counts = { kept: counted('kept'), new_version: counted('new_version'), already_there: counted('already_there'), name_taken: counted('name_taken'), failed: counted('failed') }
+  return { id: 'copy-run', status: 'copying', folder: null, total: 0, done: 0, counts, left: 0, problem: null, startedAt: ago(0), files, ...over }
+}

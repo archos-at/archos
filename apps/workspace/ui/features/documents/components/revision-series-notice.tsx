@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { ComponentProps, JSX } from 'react'
 import { History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SuggestionPanel } from '@/components/ui/suggestion-panel'
@@ -18,10 +18,13 @@ export function RevisionSeriesNotice({ files, onChanged }: { files: readonly Fil
   const generation = open.map((file) => `${file.id}:${file.revision?.newest?.id}`).sort().join('|')
   const { putOff, later } = usePutOff(generation)
   const state = useRevisionQuestion({ documentId: asked?.id ?? '', enabled: asked !== undefined && putOff === false, generation, onAnswered: onChanged, onUndone: onChanged })
+  const question = asked && putOff === false && state.question?.doubts.length === 0 ? state.question : null
+  return asked && question ? <SeriesQuestion state={state} question={question} documentId={asked.id} onLater={later} /> : null
+}
+
+function SeriesQuestion({ state, question, documentId, onLater }: ComponentProps<typeof QuestionAnswers> & { onLater: () => void }): JSX.Element {
   const t = useTranslations(documentChangesCopy)
-  const wordsOf = useQuestionWords()
-  if (!asked || putOff !== false || !state.question || state.question.doubts.length > 0) return null
-  const words = wordsOf(state.question)
+  const words = useQuestionWords()(question)
   return (
     <SuggestionPanel aria-label={words} data-testid="revision-series-notice">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-0.5 text-sm">
@@ -30,8 +33,8 @@ export function RevisionSeriesNotice({ files, onChanged }: { files: readonly Fil
           <span className="text-foreground min-w-0 [overflow-wrap:anywhere]">{words}</span>
         </span>
         <span className="flex flex-wrap items-center gap-1">
-          <QuestionAnswers state={state} question={state.question} documentId={asked.id} />
-          <Button type="button" size="sm" variant="ghost" onClick={later} data-attr="revision-series-later">
+          <QuestionAnswers state={state} question={question} documentId={documentId} />
+          <Button type="button" size="sm" variant="ghost" onClick={onLater} data-attr="revision-series-later">
             {t('link.later')}
           </Button>
         </span>

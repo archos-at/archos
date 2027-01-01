@@ -3,7 +3,7 @@ import { ApiError, BadRequestError, ConflictError, ForbiddenError, InsufficientS
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import type { FileServerCall } from '@/lib/db/schema/file-servers'
 import { STORAGE_QUOTA_EXCEEDED_MESSAGE } from '@/lib/storage/service'
-import type { CallError, FileServerTool } from './wire'
+import { HOLDS_PROJECTS, type CallError, type FileServerTool, type HeldProjects } from './wire'
 
 const OFFICE_ADMIN = 'an administrator of the office'
 const quoted = (names: readonly string[]): string => names.map((name) => `“${name}”`).join(', ')
@@ -19,8 +19,11 @@ export const notSwitchedOn = (): ApiError =>
 
 export const onlyAdministrators = (): ApiError => new ForbiddenError(`Only ${OFFICE_ADMIN} connects a file server and links its folders to projects.`)
 
-export const nothingLinked = (): ApiError =>
-  new NotFoundError(`No folder of the office’s server is linked to this project. Say so: ${OFFICE_ADMIN} links one in the project’s files. Until then only the files already in the project can be used.`, {
+const LINKS_IT = 'the person you act for is an administrator of the office and can link one in the project’s files'
+const ASKS_FOR_IT = `${OFFICE_ADMIN} links one in the project’s files, and you can ask for it with assignment-change \`act: ask-server-folder\` when the person wants that`
+
+export const nothingLinked = (mayLink: boolean): ApiError =>
+  new NotFoundError(`No folder of the office’s server is linked to this project. Say so: ${mayLink ? LINKS_IT : ASKS_FOR_IT}. Until then only the files already in the project can be used.`, {
     reason: 'no_linked_folder',
   })
 
@@ -65,6 +68,13 @@ export const folderGone = (serverName: string, folder: string): ApiError =>
     reason: 'folder_gone',
     folder,
   })
+
+export const holdsProjects = (folder: string, held: HeldProjects): ApiError =>
+  new ConflictError(
+    `“${folder}” is not the folder of one project: ${held.folders} folders lie in it, such as ${quoted(held.names)}. Linked, everybody who may open this project could read all of them. Nothing was linked. ` +
+      'Link the project’s own folder in it instead: folder-list `view: server-choices` with this `path` lists them. Only when the person knows this and still wants all of it opened, send it again with `confirmed: true`.',
+    { reason: HOLDS_PROJECTS, folder, ...held }
+  )
 
 export const disconnectedMeanwhile = (): ApiError =>
   new ConflictError('The office’s server was disconnected while it was asked. Nothing was changed.', { reason: 'disconnected' })

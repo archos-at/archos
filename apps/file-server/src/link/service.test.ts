@@ -9,7 +9,7 @@ import type { FileServer, ServerOptions } from '../server.ts'
 import { connectServer, disconnectServer } from './connect.ts'
 import { logPath } from './log.ts'
 import { runService } from './service.ts'
-import { isRunning, readStatus } from './status.ts'
+import { isRunning, readStatus, type UpdateNews } from './status.ts'
 
 const ends: (() => unknown)[] = []
 afterEach(async () => {
@@ -32,14 +32,15 @@ let waiting = 2
 const answering = ({ folders }: ServerOptions): FileServer => ({
   callTool: async (name, args) => ({ name, args, sees: folders.map(({ name }) => name) }),
   folders: async () => folders.map(({ name, saves }) => ({ name, saves, problem: null })),
+  foldersAsFound: () => folders.map(({ name, saves }) => ({ name, saves, problem: null })),
   reading: () => ({ files: 3, read: 3 - waiting, withoutText: 0, waiting }),
   serveStdio: async () => {},
   stop: async () => void (stopped += 1),
 })
 
-function running(dataFolder: string, endedWaitMs?: number, startServer = answering) {
+function running(dataFolder: string, endedWaitMs?: number, startServer = answering, updateNews?: () => UpdateNews) {
   const stop = new AbortController()
-  const ended = runService({ dataFolder, startServer, signal: stop.signal, endedWaitMs })
+  const ended = runService({ dataFolder, startServer, signal: stop.signal, endedWaitMs, updateNews })
   ends.push(async () => {
     stop.abort()
     await ended
@@ -76,6 +77,13 @@ test('from the code to an answered call, with a status and a log that give nothi
   await vi.waitFor(() => expect(readFileSync(logPath(dataFolder), 'utf8')).toContain('call.answered'), PATIENCE)
   const log = readFileSync(logPath(dataFolder), 'utf8')
   for (const secret of ['Huber', workspace.token, GOOD_CODE]) expect(log).not.toContain(secret)
+})
+
+test('the workspace hears why an update did not arrive, and nothing of where it was to lie', async () => {
+  const { workspace, dataFolder, folders } = await office()
+  await connectServer({ dataFolder, workspace: workspace.url, code: GOOD_CODE, folders })
+  running(dataFolder, undefined, answering, () => ({ version: '0.2.0', state: 'stuck', problem: { kind: 'update_failed', details: { host: 'downloads.example.com', reason: 'ENOSPC', path: '/volume1/Huber' } } }))
+  await vi.waitFor(() => expect(workspace.syncs.at(-1)?.update).toEqual({ version: '0.2.0', state: 'stuck', problem: 'update_failed', host: 'downloads.example.com' }), PATIENCE)
 })
 
 test('whoever watches the setup sees the reading go on, long before the next sign of life', async () => {

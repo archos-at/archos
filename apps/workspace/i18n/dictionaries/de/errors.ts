@@ -7,6 +7,7 @@ export const errors: typeof en.errors = {
     description:
       'Die gesuchte Seite oder das gesuchte Projekt existiert nicht, oder Sie haben keinen Zugriff mehr darauf.',
     action: 'Zur Startseite',
+    search: 'Suchen',
   },
   appError: {
     code: 'Fehler',
@@ -28,7 +29,7 @@ export const errors: typeof en.errors = {
     action: 'Zurück zur Startseite',
     tryAgain: 'Erneut versuchen',
     goHome: 'Zur Startseite',
-    redirecting: 'Weiterleitung…',
+    redirecting: 'Weiterleitung …',
     loading: 'Wird geladen',
     messages: {
       Configuration: 'Es liegt ein Problem mit der Serverkonfiguration vor.',
@@ -43,20 +44,20 @@ export const errors: typeof en.errors = {
     'Dieser Entwurf beruht auf vertraulichen Unterlagen, die nicht alle lesen dürfen, die den gewählten Ordner sehen. Prüfen Sie, ob er davon etwas Vertrauliches enthält, und bestätigen Sie es, um ihn dort abzulegen.',
   confinement: {
     personalShelf:
-      'Dieser Chat hat aus „Meine Ablage“ gelesen. Deshalb sind in ihm gesperrt: Ablegen außerhalb Ihrer Ablage, Aufgaben, Gedächtnis, Änderungen am Projektprofil und Anmerkungen an Dokumenten außerhalb Ihrer Ablage. Eine Datei aus Ihrer Ablage kommt nur durch einen eigenen Schritt in ein Projekt.',
+      'Dieser Chat hat aus „Meine Ablage“ gelesen. Deshalb sind in ihm gesperrt: Ablegen außerhalb Ihrer Ablage, Automatisierungen, Gedächtnis, Änderungen am Steckbrief und Anmerkungen an Dokumenten außerhalb Ihrer Ablage. Eine Datei aus Ihrer Ablage kommt nur durch einen eigenen Schritt in ein Projekt.',
     connector:
-      'Dieser Chat hat aus einem Konnektor gelesen, mit Ihrem Konto dort. Deshalb sind in ihm gesperrt: Aufgaben, Projekt- und Büro-Gedächtnis, Änderungen am Projektprofil und Anmerkungen an Dokumenten. Einen Entwurf können Sie selbst ablegen, wenn Sie ihn geprüft haben.',
-    task: 'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm keine Aufgabe anlegen: Aufgaben sind für alle im Projekt sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
+      'Dieser Chat hat aus einem Konnektor gelesen, mit Ihrem Konto dort. Deshalb sind in ihm gesperrt: Automatisierungen, Projekt- und Büro-Gedächtnis, Änderungen am Steckbrief und Anmerkungen an Dokumenten. Einen Entwurf können Sie selbst ablegen, wenn Sie ihn geprüft haben.',
+    task: 'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm keine Automatisierung anlegen: Automatisierungen sind für alle im Projekt sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
     memory:
       'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm nichts ins Gedächtnis übernehmen: Das Gedächtnis ist für alle im Projekt oder im Büro sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
     profilePatch:
-      'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm der Projektkontext nicht ändern: Er ist für alle im Projekt sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
+      'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm der Steckbrief nicht ändern: Er ist für alle im Projekt sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
     filing:
       'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm nichts dorthin ablegen: Der Ablageort ist auch für Personen sichtbar, die den eingeschränkten Ordner oder das andere Projekt nicht lesen dürfen. Ablegen geht nur in einen Ordner, der mindestens so eng eingeschränkt ist, und nie für Inhalte aus anderen Projekten.',
     revision:
-      'Dieses Dokument liegt in einem Ordner mit eingeschränktem Zugriff, deshalb kann {productName} es nicht überarbeiten: Die Aufgabe dafür wäre für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind. Fordern Sie die Änderungen ohne {productName} an.',
+      'Dieses Dokument liegt in einem Ordner mit eingeschränktem Zugriff, deshalb kann {productName} es nicht überarbeiten: Der Auftrag dafür wäre für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind. Fordern Sie die Änderungen ohne {productName} an.',
     taskBasis:
-      'Eine gewählte Datei liegt in einem Ordner mit eingeschränktem Zugriff. Eine Aufgabe kann sie nicht lesen, denn ihr Ergebnis sehen alle im Projekt, auch Personen ohne Freigabe für diesen Ordner. Entfernen Sie die Datei aus der Aufgabe.',
+      'Eine gewählte Datei liegt in einem Ordner mit eingeschränktem Zugriff. Eine Automatisierung kann sie nicht lesen, denn ihr Ergebnis sehen alle im Projekt, auch Personen ohne Freigabe für diesen Ordner. Entfernen Sie die Datei aus der Automatisierung.',
   },
   crossProject: {
     audienceChanged:

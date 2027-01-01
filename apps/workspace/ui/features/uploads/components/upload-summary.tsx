@@ -53,7 +53,7 @@ export function UploadSummaryView({ summary }: { summary: UploadSummary }): JSX.
   const facets = useMemo(() => summaryFacets(summary), [summary])
 
   return (
-    <div className="space-y-7" data-testid="upload-summary">
+    <div className="arrives space-y-7" data-testid="upload-summary">
       <Section label={t('summary.counts.label')} testId="upload-summary-counts">
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {[...visibleTally(tally), ...facets].map(({ key, count }) => (
@@ -162,19 +162,34 @@ export function UploadSummaryMeta({
   )
 }
 
+export function UploadSummaryMetaSkeleton(): JSX.Element {
+  return (
+    <div className="space-y-1" aria-hidden data-testid="upload-summary-meta-loading">
+      <Skeleton className="h-5 w-40" />
+      <Skeleton className="h-4 w-24" />
+    </div>
+  )
+}
+
 function UploadSummarySkeleton(): JSX.Element {
   const t = useTranslations(uploadBatchesCopy)
   return (
     <div className="space-y-7" aria-busy="true" aria-label={t('summary.loading')} data-testid="upload-summary-loading">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <Skeleton key={index} className="h-[3.25rem]" />
-        ))}
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-24" />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-[3.25rem]" />
+          ))}
+        </div>
       </div>
-      <div className="space-y-2">
-        {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-16" />
-        ))}
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-24" />
+        <div className="space-y-2">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className="h-16" />
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -223,7 +238,13 @@ export function UploadSummaryDialog({ batchId, standalone }: { batchId: string; 
   return (
     <RouteDialog
       title={t('summary.title')}
-      description={summary ? <UploadSummaryMeta summary={summary} projectName={projectName} /> : undefined}
+      description={
+        summary ? (
+          <UploadSummaryMeta summary={summary} projectName={projectName} />
+        ) : state.status === 'loading' ? (
+          <UploadSummaryMetaSkeleton />
+        ) : undefined
+      }
       closeLabel={tCommon('actions.close')}
       standalone={standalone}
       fallbackHref={(summary && placeHref(summary)) ?? '/app'}

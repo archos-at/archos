@@ -63,6 +63,11 @@ kbd{display:block;margin-top:6px;font:500 13px/20px ui-monospace,"SF Mono","Casc
 .list>li+li{border-top:1px solid var(--line)}
 .name{font-weight:500;overflow-wrap:anywhere}
 .note{color:var(--muted);font-size:14px;line-height:20px;overflow-wrap:anywhere}
+main:not(.arrival) .reading{max-width:none;margin:24px 0 0}
+main:not(.arrival) .reading progress{width:100%;margin-inline:0}
+main:not(.arrival) .reading p{text-wrap:pretty}
+.note+.list{margin-top:12px}
+.look{padding:10px 16px;font-size:14px;line-height:20px;overflow-wrap:anywhere}
 .box{appearance:none;flex:none;display:grid;place-items:center;width:20px;height:20px;margin:0;border:1px solid var(--field);border-radius:5px;background:var(--sheet);cursor:pointer;transition:background-color 120ms,border-color 120ms}
 .box::before{content:"";width:12px;height:12px;background:var(--paper);clip-path:polygon(9% 50%,22% 37%,40% 55%,78% 15%,92% 28%,41% 82%);transform:scale(.6);opacity:0;transition:transform 180ms var(--settle),opacity 120ms}
 .box:checked{border-color:var(--ink);background:var(--ink)}

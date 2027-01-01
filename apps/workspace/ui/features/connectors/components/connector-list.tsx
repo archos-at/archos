@@ -11,6 +11,7 @@ import { connectorsCopy } from '@/i18n/namespaces/connectors'
 import type { ConnectorView } from '@/lib/connectors/wire'
 import { cn } from '@/lib/utils'
 import { ConnectorStatus } from './connector-status'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 /** Up to here every connector is in sight and a search field would only take room. */
 const IN_SIGHT = 6
@@ -25,8 +26,7 @@ export interface ConnectorListProps {
 export function ConnectorListNav({ connectors, shownId, hrefOf, replace }: ConnectorListProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const [query, setQuery] = useState('')
-  const words = query.trim().toLocaleLowerCase()
-  const found = words ? connectors.filter((connector) => connector.name.toLocaleLowerCase().includes(words)) : connectors
+  const found = connectors.filter((connector) => matchesEveryWord([connector.name], query))
   const groups = [
     { key: 'mine', items: found.filter((connector) => !connector.forOffice) },
     { key: 'office', items: found.filter((connector) => connector.forOffice) },
@@ -37,7 +37,7 @@ export function ConnectorListNav({ connectors, shownId, hrefOf, replace }: Conne
       {connectors.length > IN_SIGHT && (
         <SearchField value={query} onChange={setQuery} placeholder={t('search')} label={t('search')} clearLabel={t('searchClear')} />
       )}
-      {words && found.length === 0 && <p className="text-muted-foreground text-sm">{t('searchEmpty')}</p>}
+      {query.trim() !== '' && found.length === 0 && <p className="text-muted-foreground text-sm">{t('searchEmpty')}</p>}
       {groups.map(
         ({ key, items }) =>
           items.length > 0 && (

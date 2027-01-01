@@ -1,6 +1,12 @@
 import { SERVER_MOUNT } from '@/lib/file-server/wire'
 
+export const FILE_SERVER_SETTINGS = '/app/organization/file-server'
+
+export const SERVER_FILES_LOG = '/app/organization/download-log?source=server'
+
 export const filesHref = (projectId: string): string => `/app/projects/${encodeURIComponent(projectId)}/files`
+
+export const filesFolderHref = (projectId: string, folderId: string): string => `${filesHref(projectId)}?folder=${encodeURIComponent(folderId)}`
 
 export const serverPlaceHref = (projectId: string): string => `${filesHref(projectId)}/server`
 

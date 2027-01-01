@@ -4,7 +4,7 @@ import type { DocumentListRow } from '@/lib/documents/repository'
 import type { FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import { inPool } from '@/lib/utils/in-pool'
 import { documentsSeen } from './in-project'
-import { heldContents, lastKeptIn } from './kept-repository'
+import { heldContents, lastKeptIn, RECOGNISED } from './kept-repository'
 import { lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
 import { nextIndexAmong } from './next-index'
 import { mountedFor, placeIn, type Mounted } from './reach'
@@ -25,15 +25,31 @@ interface Copied {
 
 const folderKeyOf = ({ place: { mounted, below } }: Copied): string => JSON.stringify([mounted.server.id, mounted.folder, spelled(parentOf(below))])
 
-function newerOf({ kept, document, place }: Copied, beside: readonly ServerCopy[], held: readonly Held[]): ServerCopy | null {
-  const itself = beside.find(({ place: { below } }) => spelled(below) === spelled(place.below))
-  if (!itself) return null
-  if (stateOf({ kept, document, held }, { ...itself, sha256: null }) === 'newer') return itself
-  return nextIndexAmong(lastNameOf(place.below), itself.modified, beside, lastNameOf)
+interface Newer {
+  copied: Copied
+  changed: ServerCopy | null
+  next: ServerCopy | null
 }
 
+function newerOf(copied: Copied, beside: readonly ServerCopy[], held: readonly Held[]): Newer {
+  const { kept, document, place } = copied
+  const itself = beside.find(({ place: { below } }) => spelled(below) === spelled(place.below))
+  const changed = itself && stateOf({ kept, document, held }, { ...itself, sha256: null }) === 'newer' ? itself : null
+  return { copied, changed, next: nextIndexAmong(lastNameOf(place.below), changed ? kept.modifiedAt : (itself?.modified ?? kept.modifiedAt), beside, lastNameOf) }
+}
+
+const shownPath = ({ place: { mounted, below } }: ServerCopy): string => mountPath(mounted.name, below)
+
+export interface NewerCopy {
+  kept: FileServerKeptFile
+  keptBy: string
+  newer: NewerOnServer
+}
+
+export const newerOnServer = async (session: AuthorizedSession, projectId: string, signal?: AbortSignal): Promise<NewerOnServer[]> => (await newerCopies(session, projectId, signal)).map(({ newer }) => newer)
+
 /** The documents of a project whose file on the office's server has a newer state, or its next index beside it. A look at the folders they came from tells, and no file is opened for it. */
-export async function newerOnServer(session: AuthorizedSession, projectId: string, signal?: AbortSignal): Promise<NewerOnServer[]> {
+export async function newerCopies(session: AuthorizedSession, projectId: string, signal?: AbortSignal): Promise<NewerCopy[]> {
   const mounted = (await mountedFor(session, projectId)).filter(answersNow)
   if (mounted.length === 0) return []
   const kept = await lastKeptIn(session.organizationId, projectId, DOCUMENTS_AT_MOST)
@@ -53,17 +69,14 @@ export async function newerOnServer(session: AuthorizedSession, projectId: strin
   const found = await inPool(folders, AT_ONCE, async (together) => {
     const { mounted: where, below } = together[0].place
     const beside = await filesBeside(session, where, parentOf(below), signal)
-    return together.flatMap((copied) => {
-      const newer = newerOf(copied, beside, heldBy.get(copied.document.id) ?? [])
-      return newer ? [{ copied, newer }] : []
-    })
+    return together.map((copied) => newerOf(copied, beside, heldBy.get(copied.document.id) ?? []))
   })
   const all = found.flat()
-  const others = all.filter(({ copied, newer }) => newer.path !== copied.kept.path).map(({ newer }) => newer)
-  const free = new Set(await unclaimed(session, projectId, others))
-  return all.flatMap(({ copied, newer }) =>
-    newer.path === copied.kept.path || free.has(newer)
-      ? [{ documentId: copied.document.id, path: mountPath(newer.place.mounted.name, newer.place.below), modified: newer.modified.toISOString() }]
-      : []
-  )
+  const free = new Set(await unclaimed(session, projectId, all.flatMap(({ next }) => next ?? [])))
+  return all.flatMap(({ copied: { kept, document }, changed, next }) => {
+    const follows = next !== null && free.has(next) ? next : null
+    const newest = follows ?? changed
+    if (!newest) return []
+    return [{ kept, keptBy: kept.keptBy === RECOGNISED ? document.createdBy : kept.keptBy, newer: { documentId: document.id, name: document.filename, path: shownPath(newest), modified: newest.modified.toISOString(), isNextIndex: follows !== null, ...(follows && changed ? { changed: shownPath(changed) } : {}) } }]
+  })
 }

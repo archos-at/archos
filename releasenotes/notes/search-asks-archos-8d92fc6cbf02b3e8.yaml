@@ -1,0 +1,8 @@
+---
+# area: search
+# date: 2026-12-30
+improvements:
+  - >
+    When the search finds nothing, press Enter to put your words to ARCHOS: they
+    stand ready in the chat of the project you are in, and you send them. The
+    same line stands below the results whenever you search.

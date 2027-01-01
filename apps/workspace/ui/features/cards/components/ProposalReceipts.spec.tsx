@@ -418,7 +418,7 @@ describe('project profile proposal with a proposal_id', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Apply' }))
 
-    expect(await screen.findByText('Project context updated.')).toBeInTheDocument()
+    expect(await screen.findByText('Project profile updated.')).toBeInTheDocument()
     expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Mia Huber · /)
     expect(screen.getAllByText('Heat pump').length).toBeGreaterThan(0)
     expect(screen.queryByRole('columnheader', { name: 'Before' })).toBeNull()
@@ -439,7 +439,7 @@ describe('project profile proposal with a proposal_id', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Discard' }))
 
-    expect(await screen.findByText('Discarded. The project context is unchanged.')).toBeInTheDocument()
+    expect(await screen.findByText('Discarded. The project profile is unchanged.')).toBeInTheDocument()
     expect(invalidateProjectFacts).not.toHaveBeenCalled()
     expect(setCardDecision).not.toHaveBeenCalled()
   })
@@ -469,7 +469,7 @@ describe('project profile proposal with a proposal_id', () => {
     served.current = profileProposal(decidedByAnna('applied', [{ label: 'Wärmeversorgung festhalten', ok: true }]))
     stream.say(hint('applied'))
 
-    expect(await screen.findByText('Project context updated.')).toBeInTheDocument()
+    expect(await screen.findByText('Project profile updated.')).toBeInTheDocument()
     expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Anna Berger · /)
     expect(invalidateProjectFacts).toHaveBeenCalledWith('proj-1')
     expect(posts()).toEqual([])

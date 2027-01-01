@@ -507,6 +507,16 @@ describe('the measure layer', () => {
     expect(tape.add).not.toHaveBeenCalled()
   })
 
+  it('copies the value as it stands on the sheet and keeps the measurement', async () => {
+    const user = userEvent.setup()
+    const tape = measured({ doubtful: true })
+    layer(tape, { annotations: [], canAnnotate: false })
+    await user.click(screen.getByTestId('measure-copy'))
+    expect(await navigator.clipboard.readText()).toBe('≈ 3,004 m')
+    expect(screen.getByTestId('measure-copy')).toHaveAccessibleName('Kopiert')
+    expect(tape.clear).not.toHaveBeenCalled()
+  })
+
   it('discards the measurement with ✕, and offers no Anmerkung to someone who cannot write one', () => {
     const tape = measured()
     layer(tape, { annotations: [], canAnnotate: false })
@@ -568,6 +578,18 @@ describe('the reading', () => {
     expect(screen.getByTestId('measure-reading-basis')).toHaveTextContent(
       'Abgelesen von der gedruckten Maßzahl'
     )
+  })
+})
+
+describe('a press on the sheet with Messen in hand', () => {
+  it('gives the keys to the pages', () => {
+    render(
+      <div data-page-keys="" data-testid="pages" tabIndex={0}>
+        <MeasureLayer review={{ annotations: [], selectedId: null, select: vi.fn(), canAnnotate: true, setDraft: vi.fn(), tape: tapeWith() }} page={1} focused size={SIZE} />
+      </div>
+    )
+    fireEvent.pointerDown(screen.getByTestId('measure-capture-1'), { button: 0, pointerId: 1 })
+    expect(screen.getByTestId('pages')).toHaveFocus()
   })
 })
 

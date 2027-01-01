@@ -2642,6 +2642,10 @@
                   "confirmName": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "onlyIfEmpty": {
+                    "description": "Refuse when the project holds a document or a chat, as for one that was made by mistake.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -8186,6 +8190,114 @@
         }
       }
     },
+    "/api/projects/{id}/documents/from-links": {
+      "post": {
+        "operationId": "document-link-import",
+        "summary": "Fetch files from public links into a project",
+        "description": "Fetches up to 20 files from public https addresses and files them in the project, a ZIP as the files it holds. Give the address of each file itself, as the page that links it gives it. Answers `filed` (url, documentId, filename) and `failed` with the reason: a file behind a sign-in has to be downloaded by a person. Follow the reading with document-get `view: status`.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "links": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "format": "uri",
+                          "description": "The https address of the file itself, as the page or the person gives it."
+                        },
+                        "name": {
+                          "description": "The file name to keep it under, with its extension. Default: the name the server gives.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ]
+                    },
+                    "description": "The files to fetch."
+                  },
+                  "folderId": {
+                    "description": "From folder-list; omit for the root.",
+                    "type": "string"
+                  },
+                  "onConflict": {
+                    "type": "string",
+                    "enum": [
+                      "replace",
+                      "keep_both",
+                      "skip"
+                    ]
+                  }
+                },
+                "required": [
+                  "links"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Fetch files from public links into a project",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents": {
       "get": {
         "operationId": "document-list",
@@ -9795,7 +9907,7 @@
       "post": {
         "operationId": "document-upload",
         "summary": "Upload a file to a project, the office shelf or the caller’s own shelf",
-        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and the `shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`.",
+        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and the `shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`. `mayBelongTo` in the answer names another project whose number the file’s name or folder begins with: tell the person, and move it only when they say so.",
         "tags": [
           "documents"
         ],
@@ -11085,7 +11197,7 @@
       "post": {
         "operationId": "server-files-keep",
         "summary": "Copy files of the office’s server into the project",
-        "description": "Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. Only when the person wants the file in the project; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was copied), `new_version` (it changed on the server), `name_taken` (only with `sameName: ask`) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
+        "description": "Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed. Without `folderId` each goes into the folder of the project that matches its folder on the server, made when missing; `filedIn` says which. A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. Only when the person wants the file in the project; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was copied), `new_version` (it changed on the server, or it follows the document you named), `name_taken` (only with `sameName: ask`) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
         "tags": [
           "documents"
         ],
@@ -11119,6 +11231,7 @@
                     }
                   },
                   "folderId": {
+                    "description": "The folder of the project a new copy goes into, null for its top level. Left out, it goes into the folder that matches its place on the server, made where the project has none.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -11142,7 +11255,7 @@
                     ]
                   },
                   "sameName": {
-                    "description": "What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.",
+                    "description": "What to do where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`. What the project holds under a similar name, or in another folder, is never replaced by this: `ask` answers it too (`conflict.samePlan`), else both stay. Only `documentId` makes a file the new revision of such a document.",
                     "type": "string",
                     "enum": [
                       "keep_both",
@@ -11192,6 +11305,560 @@
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/server-files/keep-plan": {
+      "get": {
+        "operationId": "server-files-keep-plan",
+        "summary": "Say how many files copying a whole server folder would bring into the project",
+        "description": "Counts the `files` in `folder` and below that the project does not have as they are now, their `bytes`, and those `alreadyThere`. Copies nothing. `complete: false`: there are more than were counted. One copy takes at most `most`.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 4000,
+              "description": "A folder of the office’s server, as files-browse printed it."
+            },
+            "description": "A folder of the office’s server, as files-browse printed it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Say how many files copying a whole server folder would bring into the project",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/server-files/keep-runs/{runId}/continue": {
+      "post": {
+        "operationId": "server-files-keep-run-continue",
+        "summary": "Go on with a copy of many server files that stopped, or settle its taken names",
+        "description": "Without `choices` it tries the files that were not reached or failed on the way. With `choices` it settles files that are `name_taken`: `replace` makes the file the next version of the document of that name, `keep_both` files it under a free name, `skip` leaves it out. Answers at once with the run; follow it with file-run-get `kind: server`.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: server` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: server` answered it."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "choices": {
+                    "description": "What to do with files that are `name_taken`. Left out, the files that were not reached or failed on the way are tried again.",
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "choice": {
+                          "type": "string",
+                          "enum": [
+                            "replace",
+                            "keep_both",
+                            "skip"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "choice"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Go on with a copy of many server files that stopped, or settle its taken names",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/server-files/keep-runs/{runId}": {
+      "get": {
+        "operationId": "server-files-keep-run-get",
+        "summary": "Follow a copy of many server files into a project",
+        "description": "The run’s `status` (`copying`, `copied`, `stopped`, `failed`), how many of `total` are `done`, `counts` per outcome, and `files` with what became of each, from `after` on. `problem` says why it stopped, or while `copying` that it waits for the server. `left` files can be tried with file-run-change `act: continue-server`. Only its starter reads it.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: server` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: server` answered it."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "How many of the `files` were read already; only those after them are answered.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "How many of the `files` were read already; only those after them are answered."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Follow a copy of many server files into a project",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/server-files/keep-runs": {
+      "post": {
+        "operationId": "server-files-keep-run-start",
+        "summary": "Copy a whole folder, or many files, of the office’s server into the project",
+        "description": "Copies `paths` (up to 5000 `/server/…` files), or every file of one `folder` and the folders in it that the project does not have as it is now. The server’s side works through them, also when nobody waits. Look at file-run-get `kind: server-plan` first and tell the person how many files and how much that is. More than ten, or a folder: only after their yes, with `confirmed: true`. Offers, price lists, contracts, fees, wages and personnel files only when they ask for those very files. Without `folderId` each goes where its folder on the server matches. Answers at once with the run; follow it with file-run-get `kind: server`. Needs project:documents:write.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "paths": {
+                    "description": "The files to copy.",
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4000
+                    }
+                  },
+                  "folder": {
+                    "description": "Instead of `paths`: every file in this folder and below it that is not in the project as it is now.",
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "folderId": {
+                    "description": "The folder of the project the new copies go into, null for its top level. With `folder`, it stands for that folder of the server, and the folders in it are made below. Left out, each goes into the folder that matches its place on the server.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sameName": {
+                    "description": "Where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version, `ask` files nothing and answers `name_taken`, for the continuation of the run to settle. What the project holds under a similar name is never replaced by this: `ask` asks, else both stay.",
+                    "type": "string",
+                    "enum": [
+                      "keep_both",
+                      "replace",
+                      "ask"
+                    ]
+                  },
+                  "confirmed": {
+                    "description": "The person knows which files these are and how many, and said yes. For a folder and for more than ten files.",
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Copy a whole folder, or many files, of the office’s server into the project",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "server-files-keep-runs-get",
+        "summary": "List the person’s copies of many server files in a project",
+        "description": "The latest five that run or ended and were not put away, the newest first, each as file-run-get `kind: server` answers it but without its files.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the person’s copies of many server files in a project",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/server-files/keep-runs/{runId}/stop": {
+      "post": {
+        "operationId": "server-files-keep-run-stop",
+        "summary": "Stop a copy of many server files",
+        "description": "Copies nothing more. What was copied stays; document-update `act: bin` or file-run-start `kind: bin` takes it out. `act: continue-server` goes on. No body.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run’s `id`, as file-run-start `kind: server` answered it."
+            },
+            "description": "The run’s `id`, as file-run-start `kind: server` answered it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Stop a copy of many server files",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/search/office-server": {
+      "post": {
+        "operationId": "server-files-search",
+        "summary": "Find files on the office’s server by name, over every project",
+        "description": "Files on the office’s own server whose name, together with that of their project, holds every word of `text`, over all projects the person may open, or `projectIds`: the newest first, each with its project and the `/server/…` path files-browse and document-get `view: server-file` take there. `unsearched` names the projects whose server did not answer: say so. Only folders linked to a project are there. What stands inside files: files-browse `how: grep`, one project at a time.",
+        "tags": [
+          "documents"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "Words of the file’s name, in any order; every one has to be in it or in the name of its project. Case, accents and two-letter umlauts do not matter."
+                  },
+                  "projectIds": {
+                    "description": "Only these projects, from project-list. Left out: every project the person may open.",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "limit": {
+                    "default": 50,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Find files on the office’s server by name, over every project",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
           "openWorldHint": false
         }
       }
@@ -15605,11 +16272,66 @@
         }
       }
     },
+    "/api/organization/file-servers/{serverId}/copies": {
+      "get": {
+        "operationId": "server-copies-get",
+        "summary": "List what was copied from a file server into the office’s projects",
+        "description": "Every document of a project that somebody copied from this server: its `path` there, the project, who copied it and when, the newest first. All other files stay on the server alone. Only documents the person finds in their project themselves are named: say so. Once the server is disconnected, a copy that `stays` was worked on since or is not theirs to delete; the others can go to the bin with file-run-start `kind: bin`, one run per project, after the person has seen how many in which projects and said yes. Needs an administrator of the office.",
+        "tags": [
+          "folders"
+        ],
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The file server’s id (a UUID), from organization-get `view: file-servers`."
+            },
+            "description": "The file server’s id (a UUID), from organization-get `view: file-servers`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List what was copied from a file server into the office’s projects",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/file-servers/{serverId}/folders": {
       "get": {
         "operationId": "server-folder-choices",
         "summary": "List the folders of a file server that can be linked to a project",
-        "description": "What an administrator of the office can link: the shared folders of one server or, with `path`, the folders inside one, each with its number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). Link one with folder-change `act: server-link`.",
+        "description": "What an administrator of the office can link: the shared folders of one server or, with `path`, the folders inside one, each with its number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). `holds`: a folder of many projects with so many folders in it; link the ones in it, not it. `files` names what lies directly in `path`. Link one with folder-change `act: server-link`.",
         "tags": [
           "folders"
         ],
@@ -15675,7 +16397,7 @@
       "put": {
         "operationId": "server-folder-link",
         "summary": "Link a folder of the office’s server to a project",
-        "description": "Everybody who may open the project, and the agent for them, can then look into this folder of the office’s server and all below it. `folder` comes from folder-list `view: server-choices`. A project can have several. Only an administrator of the office links. Answers the project’s folders.",
+        "description": "Everybody who may open the project, and the agent for them, can then look into this folder of the office’s server and all below it. `folder` comes from folder-list `view: server-choices`. A project can have several. A folder that is renamed or moved on the server is followed by itself; one shown with the problem `missing` was not found, and `replaces` names it when this folder is the same one. A folder that holds many projects is refused with `holds_projects`: tell the person what it would open and to whom. Only an administrator of the office links. Answers the project’s folders.",
         "tags": [
           "folders"
         ],
@@ -15706,6 +16428,15 @@
                   "folder": {
                     "type": "string",
                     "maxLength": 4000
+                  },
+                  "replaces": {
+                    "description": "A linked folder of this project that is not to be found any more, and is this one now: its address and the origin of copied files stay.",
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "confirmed": {
+                    "description": "The person knows that this folder holds many projects, what they are, and that everybody in this project will be able to read all of them, and said yes. Only after a refusal with `holds_projects`.",
+                    "const": true
                   }
                 },
                 "required": [
@@ -15876,6 +16607,61 @@
         "x-mcp-annotations": {
           "title": "List the folders of the office’s server that are linked to a project",
           "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/server-folders/request": {
+      "post": {
+        "operationId": "server-folder-request",
+        "summary": "Ask the office’s administrators to link this project’s folder on the server",
+        "description": "For somebody who may not link: the administrators who may open the project are told in their inbox that its folder on the office’s server is missing, and whoever asked is told once it is there. Links nothing itself. Refused with `nobody_to_ask` when no administrator may open the project. No body.",
+        "tags": [
+          "folders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Ask the office’s administrators to link this project’s folder on the server",
+          "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
@@ -26269,16 +27055,17 @@
             "required": false,
             "schema": {
               "default": "open",
-              "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones.",
+              "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `closed` is the resolved and dismissed ones; `all` is everything.",
               "type": "string",
               "enum": [
                 "open",
                 "proposed",
                 "all-live",
+                "closed",
                 "all"
               ]
             },
-            "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones."
+            "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `closed` is the resolved and dismissed ones; `all` is everything."
           },
           {
             "name": "assignee",
@@ -33245,6 +34032,11 @@
                 "document.mentioned",
                 "cad.computer_outdated",
                 "file_server.connected_by_link",
+                "file_server.away",
+                "file_server.read_through",
+                "file_server.newer_state",
+                "file_server.folder_requested",
+                "file_server.project_folder_linked",
                 "decision.confirm_requested",
                 "decision.answered"
               ]
@@ -36105,7 +36897,7 @@
       "post": {
         "operationId": "task-create",
         "summary": "Create a standing or one-off task",
-        "description": "Create a task: name, prompt, optional skill and data sources. It runs on demand; give a 5-field cron with an IANA timezone, or a one-time `dueAt`, only when the person asked for a time. `grounding` names the documents and guidelines every run reads, each in its newest version. `brief` says how the result has to look: format, template and structure, up to three rules and three criteria, what is `missing`, who approves it and the folder it is filed in once approved. `start: true` also runs it once. Answers `{ task }`, with `run` when started.",
+        "description": "Create a task: name, prompt, optional skill and data sources. It runs on demand; give a 5-field cron with an IANA timezone (the office’s by default), or a one-time `dueAt`, only when the person asked for a time. `grounding` names the documents and guidelines every run reads, each in its newest version. `brief` says how the result has to look: format, template and structure, up to three rules and three criteria, what is `missing`, who approves it and the folder it is filed in once approved. `start: true` also runs it once. Answers `{ task }`, with `run` when started.",
         "tags": [
           "tasks"
         ],
@@ -36485,7 +37277,7 @@
       "get": {
         "operationId": "task-list",
         "summary": "List a project’s tasks",
-        "description": "A project’s tasks, newest first: scheduled, one-shot or manual prompts ARCHOS runs, with schedule and next run. Answers `{ tasks, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
+        "description": "A project’s tasks, newest first: scheduled, one-shot or manual prompts ARCHOS runs, with schedule and next run, each with its `lastRun` (when, status, why it failed). Answers `{ tasks, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
         "tags": [
           "tasks"
         ],
@@ -36561,7 +37353,7 @@
       "post": {
         "operationId": "task-delegate",
         "summary": "Hand a piece of work to a task",
-        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft). A draft a reviewer sends back is revised by a task of its own, which starts by itself. Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft). A draft a reviewer sends back is revised by a task of its own, which starts by itself. Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, the office’s time zone by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
         "tags": [
           "tasks"
         ],
@@ -36723,7 +37515,7 @@
       "get": {
         "operationId": "task-get",
         "summary": "Read one task",
-        "description": "One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run. Its runs: `view: runs` with `taskId`.",
+        "description": "One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run and `lastRun`. All its runs: `view: runs` with `taskId`.",
         "tags": [
           "tasks"
         ],
@@ -37398,7 +38190,7 @@
       "post": {
         "operationId": "task-run-start",
         "summary": "Run a task now",
-        "description": "Run a task now. 409 when it is disabled; at capacity the run is `skipped`, the reason in `error`. Answers `{ run }`; poll task-get `view: run`.",
+        "description": "Run a task now, also while it is paused, which it stays; at capacity the run is `skipped`, the reason in `error`. Answers `{ run }`; poll task-get `view: run`.",
         "tags": [
           "tasks"
         ],
@@ -42951,7 +43743,7 @@
                   "properties": {
                     "default": [],
                     "description": "Property values to set, one element and property each. Only properties `view: properties` calls editable.",
-                    "maxItems": 500,
+                    "maxItems": 2000,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -43115,7 +43907,7 @@
                           }
                         },
                         "where": {
-                          "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                          "description": "Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
                           "maxItems": 10,
                           "type": "array",
                           "items": {
@@ -43224,7 +44016,7 @@
                           }
                         },
                         "where": {
-                          "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                          "description": "Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
                           "maxItems": 10,
                           "type": "array",
                           "items": {
@@ -44049,7 +44841,7 @@
                         }
                       },
                       "where": {
-                        "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                        "description": "Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
                         "maxItems": 10,
                         "type": "array",
                         "items": {
@@ -44579,7 +45371,7 @@
                           }
                         },
                         "where": {
-                          "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                          "description": "Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
                           "maxItems": 10,
                           "type": "array",
                           "items": {
@@ -46913,7 +47705,7 @@
       "delete": {
         "operationId": "file-server-disconnect",
         "summary": "Disconnect one of the office’s file servers",
-        "description": "The server’s access is dead at once and every project loses its folders on it. Nothing on the server changes, and copies in projects stay. It comes back only when an administrator connects it anew and links its folders again. Needs an administrator of the office.",
+        "description": "The server’s access is dead at once: nobody sees its folders until an administrator connects the same machine again, and then every folder is back in its project. Nothing on the server changes, and copies in projects stay. For a server that never comes back `forgetFolders: true` also takes it off the list and forgets which project each of its folders belongs to: only when the person says so. Needs an administrator of the office.",
         "tags": [
           "organization"
         ],
@@ -46928,6 +47720,19 @@
               "description": "The file server’s id (a UUID), from organization-get `view: file-servers`."
             },
             "description": "The file server’s id (a UUID), from organization-get `view: file-servers`."
+          },
+          {
+            "name": "forgetFolders",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only when the server never comes back: also takes it off the list and forgets which project each of its folders belongs to. This cannot be undone.",
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "description": "Only when the server never comes back: also takes it off the list and forgets which project each of its folders belongs to. This cannot be undone."
           }
         ],
         "responses": {
@@ -47025,7 +47830,7 @@
       "get": {
         "operationId": "file-servers-get",
         "summary": "List the office’s own file servers that are connected",
-        "description": "Every file server the office connected: name, system, when it was last seen and whether it is reachable now, the folders it shares, how far its files are read, and which folder is linked to which project; and `invitations`, the links that still connect one, with who made each and until when it holds, never the link itself. A person connects a server, with a code or a link from the office’s settings: no agent makes either. Needs an administrator of the office.",
+        "description": "Every file server the office connected: name, system, who connected it, when it was last seen and whether it is reachable now, the folders it shares, how far its files are read, and which folder is linked to which project; and `invitations`, the links that still connect one, with who made each and until when it holds, never the link itself. A person connects a server, with a code or a link from the office’s settings: no agent makes either. Needs an administrator of the office.",
         "tags": [
           "organization"
         ],
@@ -47815,7 +48620,7 @@
       "post": {
         "operationId": "organization-colleague-invite",
         "summary": "Invite a colleague to the office by mail, as a member of the organization",
-        "description": "Sends `email` an invitation to join the organization with `roleSlug` (`member` when left out), one the caller holds every permission of. Refused with 409 `already-member` or `already-invited`. A project role comes after they joined, with access-change `act: member-add`. Needs org:members:manage. Returns `{ invitation }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "description": "Sends `email` an invitation to join the organization with `roleSlug` (`member` when left out), one the caller holds every permission of. Refused with 409 `already-member` or `already-invited`, and with 400 `project-address` for the mail address of a project. `project` opens one project to them with a role as soon as they join, also when their invitation is already open; no second mail goes out then. For somebody already in the office use access-change `act: member-add`. Needs org:members:manage. Returns `{ invitation }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "organization"
         ],
@@ -47830,7 +48635,7 @@
                     "type": "string"
                   },
                   "roleSlug": {
-                    "default": "member",
+                    "description": "The role in the office; member when left out.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
@@ -47842,6 +48647,30 @@
                       "en",
                       "de"
                     ]
+                  },
+                  "project": {
+                    "description": "A project that opens to them with this role as soon as they join.",
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "roleSlug": {
+                        "type": "string",
+                        "enum": [
+                          "project-viewer",
+                          "project-contributor",
+                          "project-editor",
+                          "project-admin"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "roleSlug"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -47888,8 +48717,8 @@
       },
       "get": {
         "operationId": "organization-invitation-list",
-        "summary": "List the open invitations to the organization",
-        "description": "Everyone invited to the organization who has not joined yet, with role and expiry, and `roles`, the roles the caller may give. Needs org:members:manage.",
+        "summary": "List the open and lately expired invitations to the organization",
+        "description": "Everyone invited to the organization who has not joined yet, with role, expiry and the projects that open to them; one that ran out in the last 30 days is `expired`. Plus what the caller may give: `roles` in the office and `projects` to add people to. Needs org:members:manage.",
         "tags": [
           "organization"
         ],
@@ -47919,7 +48748,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List the open invitations to the organization",
+          "title": "List the open and lately expired invitations to the organization",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -48315,9 +49144,24 @@
                 "pdf",
                 "text",
                 "version",
-                "model"
+                "model",
+                "copy",
+                "beginning"
               ]
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`server`: only files outside the workspace, on a connected computer of the office.",
+              "type": "string",
+              "enum": [
+                "server"
+              ]
+            },
+            "description": "`server`: only files outside the workspace, on a connected computer of the office."
           },
           {
             "name": "from",
@@ -48591,6 +49435,116 @@
         },
         "x-mcp-annotations": {
           "title": "Replace the standing instructions",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/invitations/{id}/resend": {
+      "post": {
+        "operationId": "organization-invitation-resend",
+        "summary": "Send an invitation to the office again",
+        "description": "Mails an open invitation once more. An expired one is replaced by a new one with the same role and projects. Refused with 409 `no-longer-open` once accepted or withdrawn. Needs org:members:manage. Returns the `id` that is open now. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The invitation, from people-list `of: invitations`."
+            },
+            "description": "The invitation, from people-list `of: invitations`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "access",
+        "x-mcp-annotations": {
+          "title": "Send an invitation to the office again",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/invitations/{id}": {
+      "delete": {
+        "operationId": "organization-invitation-withdraw",
+        "summary": "Withdraw an open invitation to the office",
+        "description": "The link in the mail stops working and no project opens. Refused with 409 `no-longer-open` once accepted, expired or withdrawn. Needs org:members:manage. Returns `{ id }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The invitation, from people-list `of: invitations`."
+            },
+            "description": "The invitation, from people-list `of: invitations`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "access",
+        "x-mcp-annotations": {
+          "title": "Withdraw an open invitation to the office",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -49340,7 +50294,7 @@
       "get": {
         "operationId": "organization-model-config-get",
         "summary": "Read the model configuration",
-        "description": "The agent groups, the active model configuration version, whether zero data retention is on and applicable, and which groups have no ZDR-capable model. Needs org:models:manage. Pick models with organization-settings-get `view: models`, then save with organization-change `act: model-config`.",
+        "description": "The agent groups, the active model configuration version, whether zero data retention is on and applicable, and which groups have no ZDR-capable model. Needs org:models:manage. Pick models with organization-settings-get `view: models`, then save with organization-model-change `act: set`.",
         "tags": [
           "organization"
         ],
@@ -49525,7 +50479,7 @@
       "get": {
         "operationId": "organization-model-config-version-list",
         "summary": "List model configuration versions",
-        "description": "The history of the organization’s model configurations, newest first, with the id of the active one. Needs org:models:manage. A version id goes to organization-change `act: model-config-activate` to roll back.",
+        "description": "The history of the organization’s model configurations, newest first, with the id of the active one. Needs org:models:manage. A version id goes to organization-model-change `act: activate` to roll back.",
         "tags": [
           "organization"
         ],
@@ -49609,7 +50563,7 @@
       "get": {
         "operationId": "organization-model-search",
         "summary": "Search models for an agent group",
-        "description": "Models that satisfy one agent group’s requirements, filtered by a search text, with context length, a ZDR mark and an approximate credit cost per request. Needs org:models:manage. The group id comes from organization-settings-get `view: model-config`; pass the chosen model id to organization-change `act: model-config`.",
+        "description": "Models that satisfy one agent group’s requirements, filtered by a search text, with context length, a ZDR mark and an approximate credit cost per request. Needs org:models:manage. The group id comes from organization-settings-get `view: model-config`; pass the chosen model id to organization-model-change `act: set`.",
         "tags": [
           "organization"
         ],
@@ -50534,7 +51488,7 @@
       "put": {
         "operationId": "organization-zdr-set",
         "summary": "Turn zero data retention on or off",
-        "description": "Switches the organization’s zero-data-retention privacy control. On (the default) only models with a ZDR endpoint are accepted and every model request is sent with data collection denied; turning it off lets data reach endpoints that may retain it, so do it only when the person asks. Needs org:models:manage. The response names groups whose model has no ZDR endpoint; fix them with organization-change `act: model-config`.",
+        "description": "Switches the organization’s zero-data-retention privacy control. On (the default) only models with a ZDR endpoint are accepted and every model request is sent with data collection denied; turning it off lets data reach endpoints that may retain it, so do it only when the person asks. Needs org:models:manage. The response names groups whose model has no ZDR endpoint; fix them with organization-model-change `act: set`.",
         "tags": [
           "organization"
         ],
@@ -53239,7 +54193,7 @@
       "post": {
         "operationId": "platform-knowledge-change-request-decide",
         "summary": "Approve or reject a submitted change request, or give the second review of one approved alone",
-        "description": "The person’s own decision, asked of them. Every request needs a domain expert’s approval (`role: domain_expert`); approval needs every claim accepted, is refused (409) for anyone who wrote a revision in the request, and (403) in a `role` the person does not hold. A request holding an advice policy also needs `counsel`, one holding a site-keyed source a `privacy_reviewer`: until then it stays submitted and answers `awaiting`. A draft can be rejected too, which closes a monitor’s request with nothing to do. `override: {reason}` lets an author approve alone when nobody else can: it needs platform:knowledge:approve_alone (403 without), is refused while a pasted capture is not source-checked by another person, is never implied, and marks the request `approval: single` with a second review due; propose it and ask, the person decides. On a deployment set to one operator alone (dev) the author’s own source check counts and no second review is due (`secondReview: null`): the author reviews, approves with the override and publishes alone, still audited and marked `single`; the 409 that names the source check says which applies. A reject, like an approve, needs the `role` the person holds (403 otherwise). On an approved request whose second review is due, another person gives it in each role approved alone they hold (`secondReviewRoles`): approve (every claim accepted) confirms that role, reject disputes the request. A disputed request is not published further; rejecting it again withdraws its preview, and a published one is rolled back (platform-knowledge-rollback), each a separate decision. Answers `secondReviewDue`, the roles still owed. Audited.",
+        "description": "The person’s own decision, asked of them. Every request needs a domain expert’s approval (`role: domain_expert`); approval needs every claim accepted, is refused (409) for anyone who wrote a revision in the request, and (403) in a `role` the person does not hold. A request holding an advice policy also needs `counsel`, one holding a site-keyed source a `privacy_reviewer`: until then it stays submitted and answers `awaiting`. A draft can be rejected too, which closes a monitor’s request with nothing to do. `override: {reason}` lets an author approve alone when nobody else can: it needs platform:knowledge:approve_alone (403 without), is refused while a pasted capture is not source-checked by another person, is never implied, and marks the request `approval: single` with a second review due; propose it and ask, the person decides. On a deployment set to one operator alone (dev) the author’s own source check counts and no second review is due (`secondReview: null`): the author reviews, approves with the override and publishes alone, still audited and marked `single`; the 409 that names the source check says which applies. A reject, like an approve, needs the `role` the person holds (403 otherwise). On an approved request whose second review is due, another person gives it in each role approved alone they hold (`secondReviewRoles`): approve (every claim accepted) confirms that role, reject disputes the request. A disputed request is not published further; rejecting it again withdraws its preview, and a published one is rolled back (platform-knowledge-rollback), each a separate decision. When the person handed approvals over (Platform → Agents), approving as domain expert runs without asking: always with an `override` reason, recorded as `handed_over` and `single`, and only when the platform matched every record with an official source (409 SOURCE_NOT_CONFIRMED names the rest; a record that registers a source always goes to the person) and a second model, which sees only the entry and its source text, doubted none (409 READER_IN_DOUBT; READING_GOES_ON: send it again). Answers `secondReviewDue`, the roles still owed. Audited.",
         "tags": [
           "platform"
         ],
@@ -53396,7 +54350,7 @@
       "post": {
         "operationId": "platform-knowledge-change-request-review",
         "summary": "Record verdicts on the claims of a change request under review",
-        "description": "One verdict per claim (`revisionId`, `claimPath` from platform-knowledge-change-request-get): accepted, edited or rejected; `sourceChecked` when you checked the cited capture, or the manifestation’s text, against its source, which an operator-supplied capture and a text nobody fetched (uploaded, or only named) need before approval; a verdict that sets it is the person’s own and is asked of them. A verdict is not an approval and changes nothing offices read. Refused (409) for anyone who wrote a revision in the request, except on a deployment set to one operator alone (dev): there the author records verdicts, `sourceChecked` included, on their own request. A verdict sent without the person’s confirmation is recorded as the agent’s. A request approved alone stays reviewable until its second review is given.",
+        "description": "One verdict per claim (`revisionId`, `claimPath` from platform-knowledge-change-request-get): accepted, edited or rejected; `sourceChecked` when you checked the cited capture, or the manifestation’s text, against its source, which an operator-supplied capture and a text nobody fetched (uploaded, or only named) need before approval; a verdict that sets it is the person’s own and is asked of them, unless they handed it over (Platform → Agents): then the platform fetches each page it has not fetched itself yet again from an official source, looks for the quote in what it fetched and refuses (409 SOURCE_NOT_CONFIRMED) what it does not find. A verdict is not an approval and changes nothing offices read. Refused (409) for anyone who wrote a revision in the request, except on a deployment set to one operator alone (dev): there the author records verdicts, `sourceChecked` included, on their own request. A verdict sent without the person’s confirmation is recorded as the agent’s. A request approved alone stays reviewable until its second review is given.",
         "tags": [
           "platform"
         ],

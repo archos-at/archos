@@ -15,6 +15,8 @@ export interface Identity {
 
 const identity: Identity = identityJson;
 
+export const formerDomains: string[] = identityJson.formerDomains;
+
 export default identity;
 
 const NAME_TOKEN = /\{name\}/g;

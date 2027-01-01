@@ -327,7 +327,7 @@ describe('validation', () => {
         const result = validateFileUpload(files, emptyContext(), customConfig)
 
         expect(result.fileErrors[0].code).toBe('INVALID_TYPE')
-        expect(result.fileErrors[0].params.accepted).toBe('.csv,.json')
+        expect(result.fileErrors[0].params.accepted).toBe('.csv, .json')
       })
     })
 

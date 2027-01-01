@@ -1084,6 +1084,49 @@
       "title": "EmptyValue",
       "type": "object"
     },
+    "FileNotRead": {
+      "additionalProperties": false,
+      "properties": {
+        "file_name": {
+          "minLength": 1,
+          "title": "File Name",
+          "type": "string"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "With reason pages: how many pages were not read.",
+          "title": "Pages"
+        },
+        "reason": {
+          "enum": [
+            "still_reading",
+            "unread",
+            "held",
+            "too_large",
+            "missing",
+            "not_reached",
+            "pages"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file_name",
+        "reason"
+      ],
+      "title": "FileNotRead",
+      "type": "object"
+    },
     "FocusElement": {
       "additionalProperties": false,
       "properties": {
@@ -3870,6 +3913,13 @@
           "default": false,
           "title": "Confidence Pending",
           "type": "boolean"
+        },
+        "files_not_read": {
+          "items": {
+            "$ref": "#/$defs/FileNotRead"
+          },
+          "title": "Files Not Read",
+          "type": "array"
         },
         "interrupted": {
           "default": false,

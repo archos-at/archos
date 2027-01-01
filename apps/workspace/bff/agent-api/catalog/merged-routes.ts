@@ -13,6 +13,7 @@ export const MERGED_ROUTES = {
     bin: { project: 'project-folder-bin-list', office: 'office-shelf-folder-bin-list', personal: 'personal-shelf-folder-bin-list' },
     'server-linked': 'server-folders-get',
     'server-choices': 'server-folder-choices',
+    'server-copies': 'server-copies-get',
   },
   'folder-change': {
     create: { project: 'project-folder-create', office: 'office-shelf-folder-create', personal: 'personal-shelf-folder-create' },
@@ -68,6 +69,7 @@ export const MERGED_ROUTES = {
     quotes: 'passage-check',
     suggest: 'workspace-search-suggest',
     export: 'workspace-search-export',
+    'on-server': 'server-files-search',
   },
   'document-upload': {
     file: 'document-upload',
@@ -80,6 +82,7 @@ export const MERGED_ROUTES = {
     'base-knowledge': 'base-knowledge-upload',
     edition: 'base-knowledge-edition-add',
     link: 'document-upload-link',
+    web: 'document-link-import',
     server: 'server-files-keep',
     'to-server': 'server-file-save',
   },
@@ -271,6 +274,7 @@ export const MERGED_ROUTES = {
   'file-run-start': {
     move: 'document-move-run-start',
     copy: 'document-copy-run-start',
+    server: 'server-files-keep-run-start',
     bin: 'document-bin-run-start',
     'bin-entries': 'bin-entry-run-start',
     'root-sort': { project: 'project-root-sort-start', office: 'office-shelf-root-sort-start' },
@@ -278,6 +282,9 @@ export const MERGED_ROUTES = {
   'file-run-get': {
     move: 'document-move-run-get',
     copy: 'document-copy-run-get',
+    server: 'server-files-keep-run-get',
+    'server-list': 'server-files-keep-runs-get',
+    'server-plan': 'server-files-keep-plan',
     bin: 'document-bin-run-get',
     'bin-entries': 'bin-entry-run-get',
     'root-sort': 'root-sort-run-get',
@@ -289,6 +296,8 @@ export const MERGED_ROUTES = {
     'undo-move': 'document-move-run-undo',
     'resolve-copy': 'document-copy-run-resolve',
     'undo-copy': 'document-copy-run-undo',
+    'continue-server': 'server-files-keep-run-continue',
+    'stop-server': 'server-files-keep-run-stop',
     'undo-bin': 'document-bin-run-restore',
     'apply-root-sort': 'root-sort-run-apply',
     'cancel-root-sort': 'root-sort-run-cancel',
@@ -370,6 +379,7 @@ export const MERGED_ROUTES = {
     add: 'assignment-add',
     remove: 'assignment-remove',
     remind: 'inbox-waiting-on-remind',
+    'ask-server-folder': 'server-folder-request',
   },
   'inbox-get': {
     list: 'inbox-list',
@@ -497,13 +507,17 @@ export const MERGED_ROUTES = {
     'budget-remove': 'organization-budget-remove',
     settings: 'organization-settings-update',
     instructions: 'organization-instructions-set',
-    'model-config': 'organization-model-config-set',
-    'model-config-activate': 'organization-model-config-version-activate',
     'computer-end': 'organization-computer-end',
     'cad-updates': 'organization-cad-updates-set',
     'cad-reports': 'organization-cad-reports-set',
     'file-server-end': 'file-server-disconnect',
     'file-server-link-end': 'file-server-invitation-withdraw',
+    'invitation-resend': 'organization-invitation-resend',
+    'invitation-withdraw': 'organization-invitation-withdraw',
+  },
+  'organization-model-change': {
+    set: 'organization-model-config-set',
+    activate: 'organization-model-config-version-activate',
   },
   'design-system-get': {
     resolved: 'design-system-resolve',

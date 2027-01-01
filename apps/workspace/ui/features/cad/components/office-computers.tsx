@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState, type JSX } from 'react'
+import { useCallback, useState, type JSX, type Ref } from 'react'
 import Link from 'next/link'
 import { Laptop } from 'lucide-react'
 import { HTTP_OFFICE_CAD_CLIENT, type OfficeCadClient } from '@/adapters/api/office-cad-client'
@@ -16,6 +16,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { OfficeComputerView, OfficePerson } from '@/lib/cad/office-wire'
 import { cn } from '@/lib/utils'
+import { PresentRows } from '@/components/motion/presence-list'
 import { useComputerSaid } from '../hooks/use-computer-said'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { COMPUTERS_ANCHOR, DEVICES_PATH } from '../lib/office'
@@ -64,50 +65,56 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
   const settle = useCallback((list: HTMLUListElement | null) => arrive(list?.closest(`#${COMPUTERS_ANCHOR}`) ?? null), [arrive])
   const [leaving, setLeaving] = useState<Leaving | null>(null)
 
-  if (data === null) {
-    return problem ? (
-      <LoadError title={t('office.computers.failed')} description={t(`problems.${problem}`)} onRetry={reload} />
-    ) : (
-      <Skeleton className="h-28 w-full" />
-    )
-  }
+
   return (
-    <>
-      {data.computers.length === 0 && <p className="text-muted-foreground text-sm">{t('office.computers.none')}</p>}
-      <ul ref={settle} className="flex flex-col">
-        {data.computers.map((computer) => (
-          <ComputerRow
-            key={computer.id}
-            computer={computer}
-            onEnd={() =>
-              setLeaving({
-                id: computer.id,
-                computer: Object.values(said(computer)).filter(Boolean).join(' · '),
-                person: computer.mine ? null : (computer.person.name ?? t('office.computers.unnamed')),
-              })
-            }
+    <div>
+      {data === null ? (
+        problem ? (
+          <LoadError title={t('office.computers.failed')} description={t(`problems.${problem}`)} onRetry={reload} />
+        ) : (
+          <Skeleton className="h-28 w-full" />
+        )
+      ) : (
+        <div className="arrives">
+          {data.computers.length === 0 && <p className="text-muted-foreground text-sm">{t('office.computers.none')}</p>}
+          <ul ref={settle} className="flex flex-col">
+            <PresentRows>
+              {data.computers.map((computer) => (
+                <ComputerRow
+                  key={computer.id}
+                  computer={computer}
+                  onEnd={() =>
+                    setLeaving({
+                      id: computer.id,
+                      computer: Object.values(said(computer)).filter(Boolean).join(' · '),
+                      person: computer.mine ? null : (computer.person.name ?? t('office.computers.unnamed')),
+                    })
+                  }
+                />
+              ))}
+            </PresentRows>
+          </ul>
+          <NotYet people={data.notConnected} />
+          {data.computers.length > 0 && (
+            <div className="pt-3">
+              <MoreInPlace label={t('office.computers.othersMore')} data-attr="office-computers-others">
+                <p className="text-muted-foreground text-sm text-pretty" data-testid="office-computers-others">
+                  <ItTextSentence say={(itText) => t('office.computers.others', { itText })} data-attr="office-computers-it-text" />
+                </p>
+              </MoreInPlace>
+            </div>
+          )}
+          <EndConnectionDialog
+            leaving={leaving}
+            onClose={() => setLeaving(null)}
+            onEnd={async (id) => {
+              await client.endComputer(id)
+              await reload()
+            }}
           />
-        ))}
-      </ul>
-      <NotYet people={data.notConnected} />
-      {data.computers.length > 0 && (
-        <div className="pt-3">
-          <MoreInPlace label={t('office.computers.othersMore')} data-attr="office-computers-others">
-            <p className="text-muted-foreground text-sm text-pretty" data-testid="office-computers-others">
-              <ItTextSentence say={(itText) => t('office.computers.others', { itText })} data-attr="office-computers-it-text" />
-            </p>
-          </MoreInPlace>
         </div>
       )}
-      <EndConnectionDialog
-        leaving={leaving}
-        onClose={() => setLeaving(null)}
-        onEnd={async (id) => {
-          await client.endComputer(id)
-          await reload()
-        }}
-      />
-    </>
+    </div>
   )
 }
 
@@ -125,7 +132,15 @@ function NotYet({ people }: { people: readonly OfficePerson[] }): JSX.Element | 
   )
 }
 
-function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd: () => void }): JSX.Element {
+function ComputerRow({
+  ref,
+  computer,
+  onEnd,
+}: {
+  ref?: Ref<HTMLLIElement>
+  computer: OfficeComputerView
+  onEnd: () => void
+}): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const { title, beside } = useComputerSaid()(computer)
@@ -134,7 +149,7 @@ function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd:
     ...(computer.hiddenProjects > 0 ? [t('office.computers.hidden', { count: computer.hiddenProjects })] : []),
   ].join(', ')
   return (
-    <li className={cn(ROW_HAIRLINE, 'flex flex-wrap items-center gap-x-4 gap-y-2 py-3')} data-testid="office-computer">
+    <li ref={ref} className={cn(ROW_HAIRLINE, 'flex flex-wrap items-center gap-x-4 gap-y-2 py-3')} data-testid="office-computer">
       <div className="min-w-56 flex-1">
         <p className="text-name flex flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]">
           {computer.person.name ?? t('office.computers.unnamed')}

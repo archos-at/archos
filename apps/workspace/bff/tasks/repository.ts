@@ -13,7 +13,7 @@ import { documents } from '@/lib/db/schema/documents'
 import { conversations } from '@/lib/db/schema/conversations'
 import { messages } from '@/lib/db/schema/messages'
 import { conversationOpenToProjectReaders } from '@/lib/conversations/repository'
-import { taskDefinitions, taskRuns, type NewTaskDefinition, type NewTaskRun, type TaskDefinition, type TaskRun, type TaskRunStatus } from '@/lib/db/schema/task-model'
+import { taskDefinitions, taskRuns, type NewTaskDefinition, type NewTaskRun, type StartingRun, type TaskDefinition, type TaskRun, type TaskRunStatus } from '@/lib/db/schema/task-model'
 import { isUuid } from '@/lib/ids'
 
 export const REJECTED_REVIEWS_CARRIED = 3
@@ -202,14 +202,6 @@ export async function deleteDefinition(
   return deleted.length > 0
 }
 
-export async function touchDefinitionLastRun(definitionId: string, at: Date): Promise<void> {
-  const db = getDb()
-  await db
-    .update(taskDefinitions)
-    .set({ lastRunAt: at })
-    .where(eq(taskDefinitions.id, definitionId))
-}
-
 export async function ranWhenDelegated(definitionId: string, organizationId: string): Promise<boolean> {
   const rows = await getDb()
     .select({ id: taskRuns.id })
@@ -286,10 +278,66 @@ export async function listRunsByIds(organizationId: string, runIds: readonly str
     .limit(SUBJECT_LOOKUP_LIMIT)
 }
 
-export async function insertRun(values: NewTaskRun): Promise<TaskRun> {
+export async function listLastRuns(
+  organizationId: string,
+  definitionIds: readonly string[],
+  { grounded = false }: { grounded?: boolean } = {},
+): Promise<TaskRun[]> {
+  if (definitionIds.length === 0) return []
   const db = getDb()
-  const [row] = await db.insert(taskRuns).values(values).returning()
-  return row
+  const last = db
+    .select({ id: taskRuns.id })
+    .from(taskRuns)
+    .where(
+      and(
+        eq(taskRuns.definitionId, taskDefinitions.id),
+        eq(taskRuns.organizationId, organizationId),
+        grounded ? sql`jsonb_typeof(${taskRuns.plan}->'groundingSnapshot') = 'object'` : undefined,
+      ),
+    )
+    .orderBy(desc(taskRuns.createdAt), desc(taskRuns.id))
+    .limit(1)
+    .as('last')
+  const found = await db
+    .select({ id: last.id })
+    .from(taskDefinitions)
+    .innerJoinLateral(last, sql`true`)
+    .where(and(eq(taskDefinitions.organizationId, organizationId), inArray(taskDefinitions.id, [...definitionIds])))
+  return listRunsByIds(organizationId, found.map((run) => run.id))
+}
+
+/** Records the run and ends the start it came from in one step. A run recorded before is answered as it stands. */
+export async function insertRun(values: NewTaskRun): Promise<TaskRun> {
+  return getDb().transaction(async (tx) => {
+    const [inserted] = await tx.insert(taskRuns).values(values).onConflictDoNothing({ target: taskRuns.id }).returning()
+    if (!inserted) {
+      const [recorded] = await tx.select().from(taskRuns).where(and(eq(taskRuns.id, String(values.id)), eq(taskRuns.organizationId, values.organizationId)))
+      return recorded
+    }
+    if (!inserted.definitionId) return inserted
+    await tx
+      .update(taskDefinitions)
+      .set({
+        lastRunAt: inserted.createdAt,
+        startingRun: sql`CASE WHEN ${taskDefinitions.startingRun} ->> 'runId' = ${inserted.id} THEN NULL ELSE ${taskDefinitions.startingRun} END`,
+      })
+      .where(and(eq(taskDefinitions.id, inserted.definitionId), eq(taskDefinitions.organizationId, inserted.organizationId)))
+    return inserted
+  })
+}
+
+/** What a start sends, kept before it is sent. */
+export async function keepWhatStarts(definitionId: string, organizationId: string, runId: string, sent: NonNullable<StartingRun['sent']>): Promise<void> {
+  await getDb()
+    .update(taskDefinitions)
+    .set({ startingRun: sql`${taskDefinitions.startingRun} || ${JSON.stringify({ sent })}::jsonb` })
+    .where(
+      and(
+        eq(taskDefinitions.id, definitionId),
+        eq(taskDefinitions.organizationId, organizationId),
+        sql`${taskDefinitions.startingRun} ->> 'runId' = ${runId}`,
+      ),
+    )
 }
 
 export async function findRunInProject(
@@ -325,6 +373,21 @@ export async function countActiveRunsInProject(projectId: string, organizationId
       ),
     )
   return Number(row?.n ?? 0)
+}
+
+export async function hasRunInProgress(definitionId: string, organizationId: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: taskRuns.id })
+    .from(taskRuns)
+    .where(
+      and(
+        eq(taskRuns.definitionId, definitionId),
+        eq(taskRuns.organizationId, organizationId),
+        inArray(taskRuns.status, [...RUN_STATUSES_WITH_A_JOB]),
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
 }
 
 export async function findRunById(runId: string): Promise<TaskRun | null> {
@@ -382,7 +445,7 @@ const ACTIVE_RUN_STATUSES = TASK_RUN_LIFECYCLE.liveStates
 export async function closeActiveRun(
   runId: string,
   organizationId: string,
-  patch: Pick<NewTaskRun, 'status' | 'error' | 'filingStatus'>,
+  patch: Pick<NewTaskRun, 'status' | 'error' | 'filingStatus'> & Partial<Pick<NewTaskRun, 'plan'>>,
   from: readonly TaskRunStatus[] = ACTIVE_RUN_STATUSES,
 ): Promise<TaskRun | null> {
   const db = getDb()
