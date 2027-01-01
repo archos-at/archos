@@ -5,6 +5,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { AnimatePresence, motion } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
+import { PresentChips } from '@/components/motion/presence-list'
 import { EffortDial, type EffortDialHandle } from '@/features/chat/components/effort-dial'
 import { TemporaryChatToggle } from '@/features/chat/conversation-privacy'
 import { ConnectorSwitches } from '@/features/chat/connector-switches'
@@ -90,7 +91,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               className={LEAVES_AT_REST}
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
-              glyphWhenNarrow={controller.questionPanel !== null}
+              glyphWhenNarrow={controller.questionPanel !== null || controller.showStop}
             />
 
             {/* How hard the agent thinks, for this chat. A HITL response is
@@ -159,6 +160,28 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                 </Button>
               )}
 
+              {/* While something stands in the field, the button sends it into the
+                      running answer, and Stop steps out beside it. */}
+              <PresentChips>
+                {controller.addsNote && (
+                  <span key="stop" className="inline-flex justify-end">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-muted-foreground size-9 shrink-0 rounded-lg active:scale-[0.96] pointer-coarse:size-11"
+                      data-attr="chat-stop-while-writing"
+                      disabled={controller.cannotContribute}
+                      onClick={controller.handleStopClick}
+                      aria-label={controller.t('inputArea.stopStreaming')}
+                      aria-keyshortcuts="Escape"
+                      title={controller.t('inputArea.stopStreamingTitle')}
+                    >
+                      <Square className="size-3.5 fill-current" aria-hidden="true" />
+                    </Button>
+                  </span>
+                )}
+              </PresentChips>
+
               {/* Send and Stop are ONE button whose glyph changes, so the target the
                       reader just hit stays in place and stays focused. The spinner is
                       for a turn loading with no stop to offer (a HITL answer in flight);
@@ -176,16 +199,20 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                 onKeyDown={controller.handleSendControlKeyDown}
                 aria-busy={!controller.showStop && controller.isLoading ? true : undefined}
                 aria-label={
-                  controller.showStop
+                  controller.sendStops
                     ? controller.t('inputArea.stopStreaming')
+                    : controller.addsNote
+                    ? controller.t('inputArea.steerSend')
                     : controller.isResponseMode
                       ? controller.t('inputArea.sendResponse')
                       : controller.t('inputArea.sendMessage')
                 }
-                aria-keyshortcuts={controller.showStop ? 'Escape' : undefined}
+                aria-keyshortcuts={controller.sendStops ? 'Escape' : undefined}
                 title={
-                  controller.showStop
+                  controller.sendStops
                     ? controller.t('inputArea.stopStreamingTitle')
+                    : controller.addsNote
+                    ? controller.t('inputArea.steerSend')
                     : controller.pendingCount > 0
                       ? controller.t('inputArea.sendWhilePending')
                       : controller.t('inputArea.sendQuery')

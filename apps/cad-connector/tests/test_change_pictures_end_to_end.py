@@ -89,6 +89,8 @@ def test_a_change_over_several_stories_draws_each_of_them(open_office):
         (1, "1. Obergeschoss"),
         (2, "2. Obergeschoss"),
     ]
+    heights = [one["elevation"] for one in plans]
+    assert heights == sorted(set(heights))
     told = [{one["guid"] for one in plan["shapes"] if one["role"] == "changed"} for plan in plans]
     assert told == [{one.guid for one in found} for found in (walls[0], walls[1][:3], walls[2][:1])]
     assert all(any(one["role"] == "context" for one in plan["shapes"]) for plan in plans)

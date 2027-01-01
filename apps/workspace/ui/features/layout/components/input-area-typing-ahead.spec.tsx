@@ -340,6 +340,38 @@ describe('InputArea', () => {
           expect(input).toHaveValue('')
         })
 
+        test('with text in the field the button adds it by press, and Stop stands beside it', async () => {
+          const user = userEvent.setup()
+          offerSteering()
+          startOwnTurn()
+          render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+
+          const input = screen.getByRole('textbox')
+          await user.type(input, 'die Treppe')
+          const add = screen.getByRole('button', { name: 'Add to the answer' })
+          await new Promise((resolve) => setTimeout(resolve, 450))
+          await user.click(add)
+          expect(mockSteer).toHaveBeenCalledWith({ text: 'die Treppe' })
+          expect(mockStopStreaming).not.toHaveBeenCalled()
+
+          await user.type(input, 'das Podest')
+          await user.click(screen.getByRole('button', { name: /stop response/i }))
+          expect(mockStopStreaming).toHaveBeenCalledTimes(1)
+          expect(input).toHaveFocus()
+          expect(input).toHaveValue('das Podest')
+        })
+
+        test('a second press on the button that just sent a note does not stop the answer', async () => {
+          const user = userEvent.setup()
+          offerSteering()
+          startOwnTurn()
+          render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+
+          await user.type(screen.getByRole('textbox'), 'die Treppe{Enter}')
+          await user.click(screen.getByRole('button', { name: /stop response/i }))
+          expect(mockStopStreaming).not.toHaveBeenCalled()
+        })
+
         test('a note the turn could not take stays in the field', async () => {
           const user = userEvent.setup()
           offerSteering()

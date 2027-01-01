@@ -191,7 +191,8 @@ async def _building_around(instance: Instance, stories: Sequence[Story], own: St
     upright = [one for one in shapes if one["type"] in UPRIGHT] or shapes
     over = [spot for one in upright for spot in one["points"]]
     below = await unless_it_fails("the storeys below", _storeys_below(instance, stories, own, over))
-    return ({"height": height} if height else {}) | ({"below": below} if below else {})
+    around = {"elevation": round(own.elevation, 3)}
+    return around | ({"height": height} if height else {}) | ({"below": below} if below else {})
 
 
 async def _storeys_below(instance: Instance, stories: Sequence[Story], own: Story, over: Sequence[Spot]) -> list[dict]:

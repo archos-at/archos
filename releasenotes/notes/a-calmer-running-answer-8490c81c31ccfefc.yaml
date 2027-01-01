@@ -1,0 +1,14 @@
+---
+# area: answers
+# date: 2027-01-01
+improvements:
+  - >
+    While ARCHOS works on an answer, the line above it stays calm: only the
+    words for the current step change, everything else keeps its place.
+  - >
+    When ARCHOS reads something you added to a running answer, you see it move
+    from the message box to its place under your question.
+fixes:
+  - >
+    Opening a long chat no longer makes the message box stop halfway on its way
+    down.

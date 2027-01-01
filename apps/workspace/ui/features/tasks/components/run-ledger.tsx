@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { AnimatePresence, motion, motionQuick, useMotionToken } from '@/components/motion'
+import { PresentRows } from '@/components/motion/presence-list'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
@@ -137,6 +139,7 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canManage,
   const frameRef = useRef<HTMLDivElement>(null)
   const stateKey = failed ? 'failed' : runs === null ? 'loading' : runs.length === 0 ? 'empty' : 'ready'
   useSwapFade(frameRef, stateKey)
+  useHeightGlide(frameRef, stateKey === 'empty')
 
   const anyActive = runs?.some((run) => isActiveTaskRunStatus(run.status)) ?? false
   useEffect(() => {
@@ -174,6 +177,7 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canManage,
   return (
     <div ref={frameRef}>
       <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
+        <PresentRows>
         {page.runs.slice(0, page.shown).map((run, index) => (
           <RunRow
             key={run.id}
@@ -188,6 +192,7 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canManage,
             onStop={() => void stop(run)}
           />
         ))}
+        </PresentRows>
       </ul>
       {(page.runs.length > page.shown || page.olderUnread) && (
         <Button type="button" size="sm" variant="secondary" className="mt-3" loading={loadingOlder} onClick={() => void showOlder()} data-testid="run-ledger-older">
@@ -240,6 +245,9 @@ function RunRow({
   const hidden = grounding?.hiddenDocuments ?? 0
   const asOfDay = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
   const pinned = grounding?.pinnedFrom != null
+  const fade = useMotionToken(motionQuick)
+  const [stopStands, setStopStands] = useState(canStop)
+  if (canStop && !stopStands) setStopStands(true)
   const filesRef = useRef<HTMLDivElement>(null)
   const filesKey = grounding ? (open ? 'open' : 'closed') : 'none'
   useHeightGlide(filesRef, open)
@@ -297,13 +305,13 @@ function RunRow({
             </span>
           )}
         </span>
-        {canRepeat && (
+        {canRepeat && !stopStands && (
           <Button
             type="button"
             size="icon"
             variant="ghost"
             className={cn(
-              'text-muted-foreground hover:text-foreground relative z-10 size-8 shrink-0 transition-opacity duration-quick ease-out motion-reduce:transition-none',
+              'text-muted-foreground hover:text-foreground relative z-10 size-8 shrink-0 transition-opacity duration-quick ease-out starting:opacity-0! motion-reduce:transition-none',
               'group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
               open ? 'opacity-100' : 'opacity-0',
             )}
@@ -315,21 +323,31 @@ function RunRow({
             <RotateCcw className="size-4" aria-hidden />
           </Button>
         )}
-        {canStop && (
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="relative z-10 shrink-0"
-            loading={stopping}
-            aria-label={t('runs.stopLabel', { when })}
-            onClick={onStop}
-            data-testid="run-ledger-stop"
-          >
-            {t('runs.stop')}
-          </Button>
-        )}
-        <span className={cn('text-meta shrink-0', canStop && '@max-md/runs:sr-only')} data-testid="run-ledger-verdict" data-outcome={outcome}>
+        <AnimatePresence initial={false} onExitComplete={() => setStopStands(false)}>
+          {canStop && (
+            <motion.span
+              key="stop"
+              className="relative z-10 flex shrink-0"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                loading={stopping}
+                aria-label={t('runs.stopLabel', { when })}
+                onClick={onStop}
+                data-testid="run-ledger-stop"
+              >
+                {t('runs.stop')}
+              </Button>
+            </motion.span>
+          )}
+        </AnimatePresence>
+        <span className={cn('text-meta shrink-0 text-right transition-opacity duration-quick ease-out motion-reduce:transition-none @md/runs:min-w-20', stopStands && '@max-md/runs:sr-only @max-md/runs:opacity-0')} data-testid="run-ledger-verdict" data-outcome={outcome}>
           {t(`status.${outcome}`)}
         </span>
         <ChevronRight className={cn('text-muted-foreground size-4 shrink-0', !chatHref && 'invisible')} aria-hidden />

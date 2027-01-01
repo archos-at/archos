@@ -28,6 +28,7 @@ interface TaskPageProps {
   canManage: boolean
   canPin: boolean
   onChanged: (task: TaskView) => void
+  onToggle: (task: TaskView, enabled: boolean) => void
   onDelete: (task: TaskView) => void
   onChangeInChat: (task: TaskView) => void
   onEdit: (task: TaskView) => void
@@ -43,6 +44,7 @@ export function TaskPage({
   canManage,
   canPin,
   onChanged,
+  onToggle,
   onDelete,
   onChangeInChat,
   onEdit,
@@ -108,6 +110,7 @@ export function TaskPage({
         canManage={canManage}
         canPin={canPin}
         onChanged={onChanged}
+        onToggle={onToggle}
         onDelete={onDelete}
         onEdit={onEdit}
         onRun={() => void run({ mode: 'latest' })}

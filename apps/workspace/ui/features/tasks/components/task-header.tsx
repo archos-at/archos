@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useState } from 'react'
 import { MessageSquare, MoreHorizontal, Pencil, Pin, Play, BookmarkPlus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { ReceiptWord } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
@@ -16,10 +17,9 @@ import { useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
-import { saveJobAsTemplate, setJobPinned, updateJob } from '@/adapters/api/jobs-client'
-import { capturePosthog } from '@/lib/analytics/posthog'
+import { saveJobAsTemplate, setJobPinned } from '@/adapters/api/jobs-client'
 import { hadItsTurn } from '../lib/one-off'
-import { useWhenLine } from './use-when-line'
+import { WhenLine } from './when-line'
 
 interface TaskHeaderProps {
   projectId: string
@@ -29,6 +29,7 @@ interface TaskHeaderProps {
   canManage: boolean
   canPin: boolean
   onChanged: (task: TaskView) => void
+  onToggle: (task: TaskView, enabled: boolean) => void
   onDelete: (task: TaskView) => void
   onEdit: (task: TaskView) => void
   onRun: () => void
@@ -43,6 +44,7 @@ export function TaskHeader({
   canManage,
   canPin,
   onChanged,
+  onToggle,
   onDelete,
   onEdit,
   onRun,
@@ -62,16 +64,6 @@ export function TaskHeader({
     }
   }
 
-  const toggleEnabled = async () => {
-    const enabled = !task.enabled
-    try {
-      onChanged(await updateJob(projectId, task.id, { enabled }))
-      capturePosthog('job_enabled_changed', { enabled })
-    } catch {
-      toast.error(tj('list.toggleError'))
-    }
-  }
-
   const saveTemplate = async () => {
     try {
       await saveJobAsTemplate(projectId, task.id)
@@ -81,13 +73,11 @@ export function TaskHeader({
     }
   }
 
-  const when = useWhenLine(task, lastRun)
-
   return (
     <header className="flex flex-col gap-3" data-testid="task-header">
       <div className="flex flex-col gap-1">
         <h2 className="text-page-title text-balance min-w-0 break-words">{task.name}</h2>
-        <span className="text-muted-foreground text-sm">{when}</span>
+        <WhenLine task={task} lastRun={lastRun} className="text-muted-foreground text-sm" />
       </div>
       {canManage && (
         <div className="flex flex-wrap items-center gap-2">
@@ -100,8 +90,8 @@ export function TaskHeader({
             {t('pane.changeInChat')}
           </Button>
           {(scheduled || !task.enabled) && (
-            <Button type="button" size="sm" variant="secondary" onClick={() => void toggleEnabled()} data-testid="task-page-toggle-enabled">
-              {task.enabled ? t('pane.pause') : t('pane.resume')}
+            <Button type="button" size="sm" variant="secondary" onClick={() => onToggle(task, !task.enabled)} data-testid="task-page-toggle-enabled">
+              <ReceiptWord done={!task.enabled} word={t('pane.pause')} doneWord={t('pane.resume')} />
             </Button>
           )}
           <DropdownMenu>

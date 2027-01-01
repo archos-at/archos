@@ -207,6 +207,7 @@ export const ANSWER_PROVENANCE_FIELDS = [
   'answerDurationMs',
 ] as const satisfies readonly (keyof MessageProvenance)[]
 
+export const STEER_SLOT = 'steer'
 export const MAX_THINKING_STEPS = 600
 export const MAX_THINKING_STEPS_READ = 4 * MAX_THINKING_STEPS
 const DROP_ORDER: Readonly<Record<StepKind, number>> = {
@@ -221,7 +222,7 @@ const DROP_ORDER: Readonly<Record<StepKind, number>> = {
   todos: 2,
 }
 const dropTier = (step: StoredThinkingStep): number =>
-  step.kind === 'status' && step.id.startsWith('subagent:') ? DROP_ORDER.action : DROP_ORDER[step.kind]
+  step.slot === STEER_SLOT ? DROP_ORDER.action : step.kind === 'status' && step.id.startsWith('subagent:') ? DROP_ORDER.action : DROP_ORDER[step.kind]
 const MAX_REASON_CHARS = 600
 const MAX_REMOVED_REASONS = 20
 const MAX_REMOVED_REASON_CHARS = 120
@@ -233,6 +234,7 @@ const MAX_TURN_EVENT_KEY_CHARS = 64
 const MAX_TURN_EVENT_VALUES = 8
 const MAX_TURN_EVENT_VALUE_KEY_CHARS = 32
 const MAX_TURN_EVENT_VALUE_CHARS = 64
+const MAX_STEER_TEXT_CHARS = 2_000
 const MAX_NAME_CHARS = 200
 const ACTION_TEXTS = [['query', 160], ['target', 300], ['operation', 100], ['title', 300], ['documentId', 128], ['connectorTool', 200], ['pages', 40], ['shelf', 40]] as const
 const MAX_CALL_ID_CHARS = 64
@@ -423,7 +425,7 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
     kind: input.kind,
   }
   if (input.scope === 'deep') step.scope = 'deep'
-  const { turnEvent } = sanitizeTurnEvent(input.turnEvent)
+  const { turnEvent } = sanitizeTurnEvent(input.turnEvent, input.slot === STEER_SLOT ? MAX_STEER_TEXT_CHARS : MAX_TURN_EVENT_VALUE_CHARS)
   if (turnEvent) step.turnEvent = turnEvent
   const traceLanes = Array.isArray(input.traceLanes)
     ? input.traceLanes
@@ -485,7 +487,7 @@ export function boundSteps(steps: readonly StoredThinkingStep[]): StoredThinking
   return steps.filter((_, index) => !dropped.has(index))
 }
 
-function sanitizeTurnEvent(input: unknown): { turnEvent?: StoredThinkingStep['turnEvent'] } {
+function sanitizeTurnEvent(input: unknown, maxValueChars: number): { turnEvent?: StoredThinkingStep['turnEvent'] } {
   if (!isRecord(input)) return {}
   const stored = cappedText(input.key, MAX_TURN_EVENT_KEY_CHARS)
   if (!stored) return {}
@@ -494,7 +496,7 @@ function sanitizeTurnEvent(input: unknown): { turnEvent?: StoredThinkingStep['tu
   if (isRecord(input.values)) {
     for (const [name, value] of Object.entries(input.values).slice(0, MAX_TURN_EVENT_VALUES)) {
       const safeName = cappedText(modernizeTurnEventValueName(key, name), MAX_TURN_EVENT_VALUE_KEY_CHARS)
-      const safeValue = cappedText(value, MAX_TURN_EVENT_VALUE_CHARS)
+      const safeValue = cappedText(value, maxValueChars)
       if (safeName && safeValue !== undefined) values[safeName] = safeValue
     }
   }

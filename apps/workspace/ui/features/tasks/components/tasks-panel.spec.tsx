@@ -330,6 +330,15 @@ describe('the views', () => {
     expect(screen.getByTestId('task-board-toggle')).toHaveAttribute('aria-checked', 'false')
   })
 
+  test('pausing on the page answers the press before the server does', async () => {
+    vi.spyOn(await import('@/adapters/api/jobs-client'), 'updateJob').mockReturnValue(new Promise(() => {}))
+    renderPanel()
+    await settle()
+    await act(async () => void fireEvent.click(screen.getByTestId('task-board-row')))
+    fireEvent.click(screen.getByTestId('task-page-toggle-enabled'))
+    expect(screen.getByTestId('task-page-toggle-enabled')).toHaveAccessibleName('Resume')
+  })
+
   test('someone who edits but may not schedule starts what is on demand and leaves schedules alone', async () => {
     jobs = [jobFixture({ id: 'job-1' }), jobFixture({ id: 'job-2', scheduleCron: null })]
     renderPanel({ canManageJobs: false, canEdit: true })

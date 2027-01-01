@@ -23,7 +23,7 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
   const t = useTranslations(fileServerCopy)
   const { projectId, projectName } = workspace
   const now = useLinkedFolders(projectId, place)
-  const newer = useNewerOnServer(projectId, now.folders)
+  const { newer, reachable, settle } = useNewerOnServer(projectId, now.folders)
   return (
     <NewerOnServerProvider newer={newer} linked={now.folders.length > 0}>
     <ProjectFileWorkspace
@@ -31,7 +31,7 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
       officeServer={
         <>
           {place.mayKeep && <CopyRuns projectId={projectId} onFiles />}
-          <Arrival>{place.mayKeep && newer.size > 0 && <OlderCopies projectId={projectId} newer={[...newer.values()]} />}</Arrival>
+          <Arrival>{place.mayKeep && reachable && newer.size > 0 && <OlderCopies projectId={projectId} newer={[...newer.values()]} onUpdated={settle} />}</Arrival>
           <LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />
         </>
       }

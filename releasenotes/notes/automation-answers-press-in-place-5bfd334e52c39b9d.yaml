@@ -1,0 +1,12 @@
+---
+# area: tasks
+# date: 2027-01-01
+improvements:
+  - >
+    A new run of an automation slides into the list, a stopped run changes where
+    it stands, and a deleted automation that is brought back glides into its
+    place.
+fixes:
+  - >
+    Pausing or resuming an automation on a phone no longer makes the buttons
+    below it jump.

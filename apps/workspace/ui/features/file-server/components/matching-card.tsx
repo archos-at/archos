@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { listProjects } from '@/adapters/api/projects-client'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LoadError } from '@/components/ui/load-error'
@@ -90,6 +91,8 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
   const projects = useLoaded('projects', (signal) => listProjects({ signal }))
   const whole = useWholeFolder()
   const linking = useLinking(server.id, whole.ask)
+
+  useHeightGlide(list, listed.data ? 'folders' : listed.problem ? 'trouble' : 'loading')
 
   const folders = useMemo(() => withLinks((listed.data?.groups ?? []).flatMap((group) => group.folders), server.links, supplied), [listed.data, server.links, supplied])
   const links = useMemo(() => linksToMake(folders, choices).slice(0, LINKS_AT_ONCE), [folders, choices])

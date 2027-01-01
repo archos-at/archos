@@ -132,7 +132,7 @@ describe('thread chrome on a phone', () => {
 
     const button = container.querySelector('[data-attr="chat-scroll-to-latest"]') as HTMLElement
     expect(button).not.toBeNull()
-    expect([...button.classList]).toEqual(expect.arrayContaining(['size-9', 'touch-target']))
+    expect([...button.classList]).toEqual(expect.arrayContaining(['h-9', 'min-w-9', 'touch-target']))
     expect([...button.classList]).not.toContain('pointer-coarse:size-11')
     expect(container.querySelector('[data-testid="chat-scroll-to-latest-dock"]')).toHaveClass('max-sm:bottom-[calc(var(--composer-h,11rem)+0.25rem)]')
   })
