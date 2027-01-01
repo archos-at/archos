@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2027-01-01
+improvements:
+  - >
+    The picture on the card of an Archicad change now stands right under the title and keeps its size from one story to
+    the next. Stories that change but are not drawn have a tab of their own, which says so.

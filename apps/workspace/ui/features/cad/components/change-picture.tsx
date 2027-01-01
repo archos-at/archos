@@ -6,7 +6,7 @@ import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { CLAUSE_JOIN, formatCount } from '@/lib/format'
+import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useStoryTurn } from '../hooks/use-story-turn'
@@ -18,8 +18,9 @@ import { changedStories } from '../lib/changed-stories'
 import { layerChange } from '../lib/composites'
 import { takenOf, valueNowOf } from '../lib/deviations'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
-import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
+import { onlyWhereItStays, WIDTH, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
+import { roomOf } from '../lib/space'
 import type { PlanElement } from './plan-presses'
 import { StoryPicture, type StoryView } from './story-picture'
 import { StoryTabs } from './story-tabs'
@@ -127,19 +128,23 @@ function ChangePlan({
     if (status === 'refused') return conflicting
     return status === 'previewed' ? unlikeHere : revertedBy ? new Set() : taken.not
   }
-  const stories = changedStories(change, selection?.kept, toLookAt())
-  const drawnStories = stories.filter((one) => one.plan !== null)
-  const notDrawn = stories.filter((one) => one.plan === null && one.elements > 0)
-  const [chosen, setChosen] = useState<{ story: number; settled: boolean } | null>(null)
   const settled = status !== 'previewed' && status !== 'applying'
-  const chosenStory = drawnStories.find(({ story }) => story === chosen?.story)
-  const problemStory = settled ? drawnStories.find(({ needsALook }) => needsALook) : undefined
-  const plan = (chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory))?.plan ?? busiest
-  const turn = useStoryTurn(plan.story)
-  const unannounced = useMemo(
-    () => new Set(settled && !revertedBy ? alsoChangedOf(change).unexpected.flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])) : []),
-    [change, revertedBy, settled]
+  const unexpected = useMemo(() => (settled && !revertedBy ? alsoChangedOf(change).unexpected : []), [change, revertedBy, settled])
+  const unannounced = useMemo(() => new Set(unexpected.flatMap(({ guid }) => (guid ? [sameElement(guid)] : []))), [unexpected])
+  const stories = changedStories(change, selection?.kept, { elements: toLookAt(), stories: new Set(unexpected.map(({ story }) => story)) }).filter(
+    (one) => one.plan !== null || one.elements > 0
   )
+  const [chosen, setChosen] = useState<{ story: number; settled: boolean } | null>(null)
+  const chosenStory = stories.find(({ story }) => story === chosen?.story)
+  const problemStory = settled ? stories.find(({ needsALook, plan }) => needsALook && plan) : undefined
+  const shownStory = chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory)
+  const notDrawn = shownStory?.plan === null ? shownStory : null
+  const plan = shownStory?.plan ?? busiest
+  const room = useMemo(
+    () => Math.max(...[busiest, ...(change.picture?.furtherPlans ?? [])].filter(({ shapes }) => shapes.length > 0).map(roomOf)),
+    [busiest, change.picture]
+  )
+  const turn = useStoryTurn(notDrawn ? notDrawn.story : plan.story)
   const toneOf = (shape: PlanShape): PlanTone | null => {
     if (shape.guid && unannounced.has(sameElement(shape.guid))) return 'conflict'
     if (shape.role === 'context') return null
@@ -203,31 +208,29 @@ function ChangePlan({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {drawnStories.length > 1 && plan.story !== null && (
+      {stories.length > 1 && plan.story !== null && (
         <StoryTabs
-          stories={drawnStories}
-          shown={plan.story}
+          stories={stories}
+          shown={notDrawn?.story ?? plan.story}
           onShow={(story) => {
             rest(null)
             setChosen({ story, settled })
           }}
         />
       )}
-      {notDrawn.length > 0 && (
-        <p className="text-sm text-pretty" data-testid="cad-stories-not-drawn">
-          {[
-            drawnStories.length === 1 && t('plan.onlyDrawn', { drawn: words.story(drawnStories[0]) }),
-            t('plan.notDrawn', { others: new Intl.ListFormat(locale).format(notDrawn.map((one) => `${words.story(one)} (${formatCount(one.elements, locale)})`)) }),
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        </p>
-      )}
       <div ref={turn.frame} className="min-w-0">
+      {notDrawn ? (
+        <div ref={turn.drawing} className="mx-auto flex w-full max-w-[26rem] items-center" style={{ aspectRatio: `${WIDTH} / ${room}` }} data-testid="cad-story-not-drawn">
+          <p className="text-muted-foreground text-center text-sm text-balance">
+            {t('plan.notDrawn', { story: words.story(notDrawn), count: notDrawn.elements })}
+          </p>
+        </div>
+      ) : (
       <StoryPicture
         key={plan.story}
         belongsTo={id}
         drawing={turn.drawing}
+        room={room}
         action={action}
         plan={drawn}
         label={words.plan(plan)}
@@ -255,7 +258,7 @@ function ChangePlan({
                   {t(mark === 'added' && onlyNotesAreNew(changes) ? 'plan.annotated' : says)}
                 </Key>
               ))}
-              {selection.takenOut === 0 && unlike.size > 0 && (
+              {selection.takenOut === 0 && marks.has('unlike') && (
                 <span className="flex w-full min-w-0 flex-col items-start">
                   <Key className="border-info border-[1.5px]">
                     {unlikeWords}
@@ -287,6 +290,7 @@ function ChangePlan({
           </>
         )}
       </StoryPicture>
+      )}
       </div>
     </div>
   )

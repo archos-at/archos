@@ -1,7 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useRef, type JSX } from 'react'
-import { TriangleAlert } from 'lucide-react'
+import { ImageOff, TriangleAlert } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
@@ -9,7 +9,7 @@ import { formatCount } from '@/lib/format'
 import { useElementWords } from '../hooks/use-element-words'
 import type { ChangedStory } from '../lib/changed-stories'
 
-/** One tab for each story of a change that is drawn, with how many elements change there. */
+/** One tab for each story a change reaches, with how many elements change there. */
 export function StoryTabs({
   stories,
   shown,
@@ -47,11 +47,12 @@ export function StoryTabs({
             value={String(one.story)}
             size="sm"
             className="shrink-0 gap-1.5 px-[10px] text-xs whitespace-nowrap"
-            aria-label={[name, count, one.needsALook && t('plan.needsALook')].filter(Boolean).join(', ')}
+            aria-label={[name, count, !one.plan && t('plan.noPicture'), one.needsALook && t('plan.needsALook')].filter(Boolean).join(', ')}
             data-attr="cad-change-story"
           >
             {name}
             <span className="text-muted-foreground tabular-nums">{formatCount(one.elements, locale)}</span>
+            {!one.plan && <ImageOff className="text-muted-foreground size-3.5" aria-hidden />}
             {one.needsALook && <TriangleAlert className="text-warning size-3.5" aria-hidden />}
           </ToggleGroupItem>
         )

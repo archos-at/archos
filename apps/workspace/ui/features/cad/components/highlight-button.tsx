@@ -17,6 +17,7 @@ export function HighlightButton({
   dataAttr,
   state,
   label,
+  quiet = false,
 }: {
   problem: CadProblem | null
   note: string | null
@@ -25,11 +26,13 @@ export function HighlightButton({
   state?: string
   /** What the press shows, where it is not everything the card is about. */
   label?: string
+  /** Beside a picture, which it must not outweigh. */
+  quiet?: boolean
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5" data-testid="cad-shown" data-state={state}>
-      <Button type="button" variant="secondary" size="sm" className={WRAPPING_LABEL.sm} onClick={onShow} data-attr={dataAttr}>
+      <Button type="button" variant={quiet ? 'ghost' : 'secondary'} size="sm" className={cn(WRAPPING_LABEL.sm, quiet && '-mx-2 max-w-none flex-nowrap px-2 whitespace-nowrap')} onClick={onShow} data-attr={dataAttr}>
         <Focus aria-hidden />
         {label ?? t('shown.show')}
       </Button>

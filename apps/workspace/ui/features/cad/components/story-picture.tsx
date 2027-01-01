@@ -46,16 +46,23 @@ export function StoryPicture({
   if (!rises)
     return (
       <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
-        {action?.('plan')}
         <div ref={drawing} className="min-w-0">
           <StoryPlan {...picture} />
         </div>
+        {action?.('plan')}
       </div>
     )
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0 grow basis-40">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
+      <div ref={drawing} className="min-w-0">
+        {view === 'plan' && risen.value === 0 ? (
+          <StoryPlan {...picture} />
+        ) : (
+          <StorySpace {...picture} yaw={yaw} risen={risen.value} />
+        )}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-2">
+      <div className="min-w-0">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
       <ToggleGroup
         type="single"
         segmented
@@ -76,13 +83,6 @@ export function StoryPicture({
           {t('plan.space')}
         </ToggleGroupItem>
       </ToggleGroup>
-      </div>
-      <div ref={drawing} className="min-w-0">
-        {view === 'plan' && risen.value === 0 ? (
-          <StoryPlan {...picture} />
-        ) : (
-          <StorySpace {...picture} yaw={yaw} risen={risen.value} />
-        )}
       </div>
     </div>
   )
