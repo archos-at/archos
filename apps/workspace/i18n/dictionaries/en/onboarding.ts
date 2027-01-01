@@ -44,8 +44,6 @@ export const onboarding = {
     invitedHint:
       'Expecting to join an existing organization? Ask its admin for an invitation instead — invited members skip this step.',
   },
-  aiImage: 'AI-generated image',
-  aiTag: 'AI',
   next: {
     heading: 'What happens next',
     private: 'Documents, chats and research stay inside your organization.',

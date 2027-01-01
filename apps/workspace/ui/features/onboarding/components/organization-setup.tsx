@@ -84,21 +84,10 @@ export function OrganizationSetup({
         </div>
       </div>
 
-      <RoomPhoto />
+      <aside className="bg-desk sticky top-0 hidden h-dvh min-w-0 flex-[1.15] lg:block">
+        <Image src="/evening-house.webp" alt="" fill priority sizes="54vw" className="object-cover" />
+      </aside>
     </main>
-  )
-}
-
-/** The room the sign-in page showed, so the two screens read as one. */
-function RoomPhoto(): JSX.Element {
-  const t = useTranslations(onboardingCopy)
-  return (
-    <aside className="bg-desk sticky top-0 hidden h-dvh min-w-0 flex-[1.15] lg:block" data-testid="setup-photo">
-      <Image src="/art/sign-in-room.webp" alt="" fill priority sizes="54vw" className="object-cover" />
-      <span className="absolute bottom-3 right-4 rounded-control border border-current px-1.5 py-0.5 text-[11px] font-medium leading-[14px] text-white" title={t('aiImage')}>
-        {t('aiTag')}
-      </span>
-    </aside>
   )
 }
 
