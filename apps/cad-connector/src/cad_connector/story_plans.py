@@ -54,7 +54,7 @@ class Room(NamedTuple):
         return Room(self.shapes - len(plan["shapes"]), self.points - sum(len(one["points"]) for one in plan["shapes"]))
 
     def shared_by(self, count: int) -> "Room":
-        return Room(self.shapes // count, self.points // count)
+        return Room(min(SHAPES, self.shapes // count), min(POINTS, self.points // count))
 
 
 ROOM = Room(SHAPES, POINTS)

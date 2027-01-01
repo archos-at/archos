@@ -65,6 +65,26 @@ describe('a change over several stories', () => {
     expect(said()[2]).toContain('etwas fällt auf')
   })
 
+  it.each([
+    ['opens the story with a problem over the one chosen before the result', true, '3. OG8'],
+    ['keeps the story chosen before the result where nothing needs a look', false, '1. OG10'],
+  ])('%s', (_, missing, opened) => {
+    const id = `settles-${missing}`
+    const { rerender } = show(drawn(STORIES_SCENE, 'applying', { id }))
+    fireEvent.click(tabs()[0])
+    const [missed] = on(3)
+    const applied = drawn(STORIES_SCENE, 'applied', { id })
+    const notConfirmed = missing ? [{ ...missed, found: missed.before }] : []
+    rerender(
+      <I18nProvider initialLocale="de">
+        <Picture change={{ ...applied, outcome: { ...applied.outcome, notConfirmed } as ChangeOnCard['outcome'] }} />
+      </I18nProvider>
+    )
+    expect(shownTab()).toBe(opened)
+    fireEvent.click(tabs()[1])
+    expect(shownTab()).toBe('2. OG15')
+  })
+
   it('says nothing of stories where there is only one', () => {
     show(drawn(WALL_SCENE, 'previewed', { id: 'one' }))
     expect(screen.queryByTestId('cad-story-tabs')).toBeNull()

@@ -125,9 +125,11 @@ function ChangePlan({
   const stories = changedStories(change, selection?.kept, toLookAt())
   const drawnStories = stories.filter((one) => one.plan !== null)
   const notDrawn = stories.filter((one) => one.plan === null && one.elements > 0)
-  const [chosen, setChosen] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<{ story: number; settled: boolean } | null>(null)
   const settled = status !== 'previewed' && status !== 'applying'
-  const plan = (drawnStories.find(({ story }) => story === chosen) ?? drawnStories.find(({ needsALook }) => settled && needsALook))?.plan ?? busiest
+  const chosenStory = drawnStories.find(({ story }) => story === chosen?.story)
+  const problemStory = settled ? drawnStories.find(({ needsALook }) => needsALook) : undefined
+  const plan = (chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory))?.plan ?? busiest
   const toneOf = (shape: PlanShape): PlanTone | null => {
     if (shape.role === 'context') return null
     if (shape.role === 'left') return 'removed'
@@ -195,7 +197,7 @@ function ChangePlan({
           shown={plan.story}
           onShow={(story) => {
             rest(null)
-            setChosen(story)
+            setChosen({ story, settled })
           }}
         />
       )}

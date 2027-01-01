@@ -14,6 +14,10 @@ def test_what_one_story_leaves_of_the_room_goes_to_the_next():
     assert left.shared_by(3) == Room(30, 320)
 
 
+def test_no_story_is_given_more_room_than_the_workspace_takes_for_one():
+    assert FURTHER_ROOM.shared_by(1) == ROOM
+
+
 def test_many_stories_together_are_still_an_answer_that_can_be_sent():
     bytes_of_a_point, bytes_of_a_shape = 22, 160
     drawn = sum(one.points * bytes_of_a_point + one.shapes * bytes_of_a_shape for one in (ROOM, FURTHER_ROOM))
