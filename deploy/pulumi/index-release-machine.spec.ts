@@ -33,6 +33,19 @@ describe("the release machine", () => {
     expect(on["cloudnative-pg"]).toMatchObject(app);
   }, 120_000);
 
+  it("keeps the edge's proxies and rate limit service off it, and touches neither before", async () => {
+    const edge = (resources: Rendered[]) => {
+      const proxy = resources.find((r) => /:EnvoyProxy$/.test(r.type))!.inputs.spec.provider.kubernetes;
+      const gateway = resources.find((r) => r.name === "envoy-gateway" && /:Release$/.test(r.type))!.inputs.values;
+      const rateLimit = gateway.config.envoyGateway.provider?.kubernetes.rateLimitDeployment;
+      return [proxy.envoyDeployment.pod.nodeSelector, rateLimit?.pod?.nodeSelector];
+    };
+    const limited = { "grid-oib:rateLimitEnabled": "true" };
+    const app = { "k8s.at/node-group": otherNodeGroupsStackConfig()["grid-oib:nodeGroupApp"] };
+    expect(edge(await render({ ...ON, ...limited }))).toEqual([app, app]);
+    expect(edge(await render({ ...OFF, ...limited }))).toEqual([undefined, undefined]);
+  }, 120_000);
+
   it("changes no chart while there is none", async () => {
     const off = chartsAndIssuers(await render(OFF));
     for (const name of ["cert-manager", "letsencrypt-issuer", "envoy-gateway", "keda", "cloudnative-pg"]) {
