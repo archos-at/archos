@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { composeMinutes } from '@/lib/review-meetings/minutes'
@@ -8,6 +8,9 @@ import { absentNames, MeetingStatus } from './meeting-header'
 import { MeetingRecord } from './meeting-record'
 import { MinutesPaper } from './minutes-paper'
 import { StartMeetingDialog } from './start-meeting-dialog'
+
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T09:00:00Z') }))
+afterEach(() => void vi.useRealTimers())
 
 const MEETING: MeetingView = {
   id: 'meeting-1',
