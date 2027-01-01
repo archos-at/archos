@@ -162,7 +162,8 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
                 connectionNote || (controller.shared && controller.typists.length > 0)
                   ? 'bottom-[calc(var(--composer-h,11rem)+2.25rem)]'
                   : 'bottom-[calc(var(--composer-h,11rem)+1rem)] max-sm:bottom-[calc(var(--composer-h,11rem)+0.25rem)]',
-                controller.decisionAtFoot && 'max-sm:hidden'
+                'duration-quick transition-[visibility] motion-reduce:transition-none',
+                controller.scrollButtonInTheWay && 'invisible'
               )}
               data-testid="chat-scroll-to-latest-dock"
               initial={{ opacity: 0, y: 6 }}
@@ -180,7 +181,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
                   data-testid="chat-scroll-to-latest-halo"
                   className="bg-background/70 pointer-events-none absolute top-1/2 left-1/2 size-16 -translate-x-1/2 -translate-y-1/2 backdrop-blur-[2px] [mask-image:radial-gradient(closest-side,#000_55%,transparent)]"
                 />
-                <button data-attr="chat-scroll-to-latest"
+                <button ref={controller.scrollButtonRef} data-attr="chat-scroll-to-latest"
                   type="button"
                   onClick={controller.handleScrollToLatest}
                   aria-label={

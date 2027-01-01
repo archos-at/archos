@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { EyeOff, Files } from 'lucide-react'
+import { Check, EyeOff, Files } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
@@ -97,10 +97,15 @@ function stepsOf(unrehearsed: readonly CadUnrehearsed[]): Step[] {
 function StepList({ steps, ran = false }: { steps: readonly Step[]; ran?: boolean }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <ul className="flex flex-col gap-2.5 text-sm" data-testid="cad-steps">
+    <ul className="flex flex-col gap-2.5 text-sm" data-card-part="steps" data-testid="cad-steps">
       {steps.map(({ note, touches }, index) => (
         <li key={index} className="flex min-w-0 flex-col gap-0.5">
-          {note && <span className="text-pretty [overflow-wrap:anywhere]">{withUnitsBeside(note)}</span>}
+          {note && (
+            <span className="flex min-w-0 items-start gap-1.5">
+              {ran && <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />}
+              <span className="min-w-0 text-pretty [overflow-wrap:anywhere]">{withUnitsBeside(note)}</span>
+            </span>
+          )}
           {touches.map(({ does, what }) => (
             <span key={`${does} ${what}`} className="text-muted-foreground text-xs leading-snug">
               {t(`change.${ran ? 'touched' : 'touches'}.${does}`)}

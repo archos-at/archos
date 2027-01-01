@@ -95,7 +95,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
       {(change.status === 'applying' || change.status === 'applied') && !change.revertedBy && <StepsThatRan change={change} />}
       <Outcome change={change} onChanged={onChanged} onAsk={onAsk} />
       {change.status !== 'applied' && <NextStep change={change} onAsk={onAsk} />}
-      <Drawing change={change} selection={selection} />
+      <Part name="picture"><Drawing change={change} selection={selection} /></Part>
     </ChangeFrame>
   )
 }
@@ -113,10 +113,19 @@ export function ChangeDrawing({ change, selection }: Pick<ChangeBodyProps, 'chan
   if (!isDrawn(change, selection)) return null
   return (
     <ToldFieldsProvider value={told}>
-      <div className="flex min-w-0 flex-col gap-3" {...MODEL_CONTENT}>
+      <div className="flex min-w-0 flex-col gap-3" data-card-part="picture" {...MODEL_CONTENT}>
         <Drawing change={change} selection={selection} />
       </div>
     </ToldFieldsProvider>
+  )
+}
+
+/** What stands in more than one state of the card, so it can glide from one to the next. */
+function Part({ name, children }: { name: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="flex min-w-0 flex-col gap-3 empty:hidden" data-card-part={name}>
+      {children}
+    </div>
   )
 }
 
@@ -172,9 +181,11 @@ function Drawing({ change, selection }: Pick<ChangeBodyProps, 'change' | 'select
 }
 
 function WhatItWas({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element {
-  const { title, changes, leftOutByPerson } = change
-  const said = leftOutByPerson.length > 0 ? withoutCount(title, elementsIn(changes) + leftOutByPerson.length) : title
-  return <p className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto">{said}</p>
+  const t = useTranslations(cadCopy)
+  const { title, changes, leftOutByPerson, status, revertedBy } = change
+  const sentence = withoutCount(title, elementsIn(changes) + leftOutByPerson.length)
+  const said = status === 'applied' && !revertedBy ? t('change.approved', { change: sentence }) : leftOutByPerson.length > 0 ? sentence : title
+  return <p data-card-part={`about ${status}`} className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto">{said}</p>
 }
 
 function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
@@ -248,7 +259,7 @@ function ChangeHeadline({
   const said = unannounced > 0 ? t('change.andUnannounced', { planned, count: unannounced }) : planned
   return (
     <>
-    <div className={cn(STATE_LINE, 'flex min-w-0 items-start gap-2')} role="status" data-card-state="">
+    <div className={cn(STATE_LINE, 'flex min-w-0 items-start gap-2')} role="status" data-card-state="" data-card-part={`state ${revertedBy ? 'reverted' : status}`}>
       <GlyphSwap name={revertedBy ? 'reverted' : status} className="h-[1lh] items-center text-section">
         {revertedBy ? (
           <Undo2 className="text-muted-foreground size-5 shrink-0" aria-hidden />
@@ -298,7 +309,7 @@ export function ChangeDetails({
   if (changes.length === 0) return null
   return (
     <ToldFieldsProvider value={told}>
-      <Collapsible className="group/details flex min-w-0 flex-col" data-testid="cad-change-details" {...MODEL_CONTENT}>
+      <Collapsible className="group/details flex min-w-0 flex-col" data-card-part={`details ${status}`} data-testid="cad-change-details" {...MODEL_CONTENT}>
         <CollapsibleTrigger asChild>
           <Button
             type="button"

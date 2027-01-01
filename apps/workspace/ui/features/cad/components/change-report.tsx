@@ -47,13 +47,13 @@ export function AppliedReport({
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
-  const { revertible, revertedBy, stays } = decisionOf(change)
+  const { revertible, revertedBy, stays, takeBack } = decisionOf(change)
   const { followed, moreOfTheChangedElements: own } = alsoChangedOf(change)
   const followedWords = useFollowedWords(followed)
   const takingBack = useTakingBack(change)
   if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays.map(words.field)} /> : null
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex flex-col items-start gap-2 empty:hidden" data-card-part="report">
       {(change.outcome?.answered ?? 0) > 0 && (
         <FactLine icon={EyeOff} testId="cad-answered">
           {t('change.answered', { count: change.outcome?.answered ?? 0 })}
@@ -70,6 +70,7 @@ export function AppliedReport({
         </FactLine>
       )}
       <AppliedZones change={change} />
+      {takeBack === 'not' && <FactLine icon={Pin} testId="cad-cannot-take-back">{t('change.cannotTakeBack')}</FactLine>}
       {(revertible || takingBack) && onChanged ? (
         <div className="flex flex-wrap items-start gap-2">
           <TakeBackButton change={change} working={takingBack} onChanged={onChanged} />

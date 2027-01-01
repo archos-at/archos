@@ -796,7 +796,7 @@ export const chat: typeof en.chat = {
       notStored:
         'Konnte nicht als Vorschlag angelegt werden. Bitten Sie {productName}, die Änderung noch einmal vorzuschlagen.',
     },
-    textBeforeDecision: 'Das schrieb {productName} davor:',
+    textBeforeDecision: 'Das schrieb {productName} davor',
     proposalReceipt: {
       prompt: 'Übernehmen?',
       accept: 'Übernehmen',

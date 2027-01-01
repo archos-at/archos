@@ -788,7 +788,7 @@ export const chat = {
       dismissed: 'Discarded. Nothing was changed.',
       notStored: 'Could not be created as a proposal. Ask {productName} to propose the change again.',
     },
-    textBeforeDecision: 'What {productName} wrote before that:',
+    textBeforeDecision: 'What {productName} wrote before that',
     proposalReceipt: {
       prompt: 'Apply this?',
       accept: 'Apply',

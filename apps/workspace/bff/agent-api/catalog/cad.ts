@@ -100,7 +100,7 @@ export const cadOperations = [
         params: { id: EXAMPLE_PROJECT },
         body: {
           title: 'The folder “Permit” joins the view map',
-          steps: [{ command: 'view_create_view_map_folder', params: { folderParameters: { name: 'Permit' } }, note: 'A new folder “Permit” stands in the view map.' }],
+          steps: [{ command: 'view_create_view_map_folder', params: { folderParameters: { name: 'Permit' } }, note: 'Add the folder “Permit” to the view map' }],
         },
       },
     ],

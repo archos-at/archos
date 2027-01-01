@@ -33,7 +33,7 @@ export function StoryTabs({
     <ToggleGroup
       type="single"
       segmented
-      className="relative flex-wrap overflow-visible"
+      wraps
       aria-label={t('plan.stories')}
       value={shown === null ? ALL : String(shown)}
       onValueChange={(next: string) => next && onShow(next === ALL ? null : Number(next))}

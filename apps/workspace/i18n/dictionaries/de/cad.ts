@@ -185,6 +185,8 @@ export const cad: typeof en.cad = {
     },
     newInProject: 'Neu im Projekt: {names}',
     cautions: 'Hinweise vor der Änderung',
+    approved: 'Freigegeben: {change}',
+    cannotTakeBack: 'Lässt sich nicht zurücknehmen.',
     staysAll: 'Lässt sich danach nicht zurücknehmen.',
     staysSome: 'Bleibt, auch wenn Sie die Änderung zurücknehmen:',
     stayed: 'Geblieben ist:',
@@ -332,6 +334,7 @@ export const cad: typeof en.cad = {
     left: 'bisher',
     arrives: 'neu',
     wall: {
+      wasMost: 'Bei {count} von {total} bisher {name}',
       was: 'Bisher {name}',
       becomes: 'Neu {name}',
       before: 'Aufbau bisher: {name}, {thickness}',

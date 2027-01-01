@@ -1,3 +1,4 @@
+import { elementsIn } from '@/lib/cad/change-selection'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { valueSteps, writtenFields, writtenRows } from './change-table'
 
@@ -20,6 +21,8 @@ export type Composites = Readonly<Record<string, Composite>>
 export interface LayerChange {
   before: (Composite & { name: string }) | null
   after: Composite & { name: string }
+  /** How many of the elements had the one before. */
+  had: { count: number; total: number }
 }
 
 type Section = NonNullable<NonNullable<CadChangeRow['section']>['before']>
@@ -52,6 +55,7 @@ export function layerChange(
   return {
     before: before && onItsLine(before, from?.section?.before),
     after: onItsLine(after, (from ?? changed[0])?.section?.after),
+    had: { count: elementsIn(most?.rows ?? []), total: elementsIn(changed) },
   }
 }
 
