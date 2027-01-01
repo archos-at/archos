@@ -113,32 +113,27 @@ function useFollowedWords(followed: readonly CadChangeRow[]): string {
     : t('change.followedDepths', { count, elements })
 }
 
-/** What a person should know before pressing the button. */
-export function BeforeApplying({
-  change,
-  rows,
-  selection,
-}: {
+interface Before {
   change: ChangeOnCard
   rows: readonly CadChangeRow[]
   selection?: ChangeSelection
-}): JSX.Element | null {
+}
+
+export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const { zones, takeBack, stays } = decisionOf(change)
+  const { zones } = decisionOf(change)
   const words = useElementWords()
   const asked = askedRows(rows)
   const computed = computedRows(rows)
   const total = elementsIn(rows)
-  const valuesRead = change.picture?.valuesRead
-  const formulas = asked.filter(replacesFormula).length
   const written = writtenRows(readable(asked))
   const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
   const carried = change.picture?.carried ?? []
   const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
   const surface = words.surfaces(writtenFields(asked)) ? onlyAfter(asked) : null
   return (
-    <div className="flex flex-col gap-1.5 empty:hidden">
+    <>
       {fields.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-written-fields">
           {surface === null
@@ -146,28 +141,9 @@ export function BeforeApplying({
             : t('change.paints', { fields: fields.join(', '), surface })}
         </FactLine>
       )}
-      {formulas > 0 && (
-        <FactLine icon={AlertTriangle} tone="warning" testId="cad-replaces-formula">
-          {t('change.replacesFormula', { count: formulas })}
-        </FactLine>
-      )}
       {computed.length > 0 && (
         <FactLine icon={Calculator} testId="cad-computed">
           {t('change.computed', { fields: words.computed(computed, total) })}
-        </FactLine>
-      )}
-      {doorsWithOneRoomName(rows).map(({ elementId, room }, index) => (
-        <FactLine key={index} icon={AlertTriangle} tone="warning" testId="cad-door-one-room">
-          {t('change.doorOneRoom', { door: elementId ?? t('types.Door'), room })}
-        </FactLine>
-      ))}
-      {valuesRead && (
-        <FactLine icon={EyeOff} tone="warning" testId="cad-values-read">
-          {t('change.valuesRead', {
-            read: formatCount(valuesRead.elements, locale),
-            count: valuesRead.of,
-            shown: formatCount(valuesRead.of, locale),
-          })}
         </FactLine>
       )}
       {carried.length > 0 && (
@@ -184,13 +160,45 @@ export function BeforeApplying({
           {t('change.newInProject', { names: added.join(', ') })}
         </FactLine>
       )}
+    </>
+  )
+}
+
+/** What a person should know before pressing the button. */
+export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const { takeBack, stays } = decisionOf(change)
+  const valuesRead = change.picture?.valuesRead
+  const formulas = askedRows(rows).filter(replacesFormula).length
+  return (
+    <>
+      {formulas > 0 && (
+        <FactLine icon={AlertTriangle} tone="warning" testId="cad-replaces-formula">
+          {t('change.replacesFormula', { count: formulas })}
+        </FactLine>
+      )}
+      {doorsWithOneRoomName(rows).map(({ elementId, room }, index) => (
+        <FactLine key={index} icon={AlertTriangle} tone="warning" testId="cad-door-one-room">
+          {t('change.doorOneRoom', { door: elementId ?? t('types.Door'), room })}
+        </FactLine>
+      ))}
+      {valuesRead && (
+        <FactLine icon={EyeOff} tone="warning" testId="cad-values-read">
+          {t('change.valuesRead', {
+            read: formatCount(valuesRead.elements, locale),
+            count: valuesRead.of,
+            shown: formatCount(valuesRead.of, locale),
+          })}
+        </FactLine>
+      )}
       <Unrehearsed change={change} />
       <EveryPlaceReached change={change} />
       {stays.length > 0 && (
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
       )}
       <Cautions cautions={change.cautions} rows={change.changes} selection={selection} />
-    </div>
+    </>
   )
 }
 

@@ -37,6 +37,11 @@ function changeOf(guid: string | null, row: CadChangeRow | undefined): Change {
   return guid === null ? 'added' : 'changes'
 }
 
+export const hasPicture = (change: ChangeOnCard, rows: readonly CadChangeRow[] = change.changes): boolean => {
+  const { plan, composites } = decisionOf(change)
+  return plan !== null || layerChange(rows, composites) !== null
+}
+
 /** The change as a drawing: the story with its elements to press, and a wall's layers before and after. */
 export function ChangePicture({
   change,
@@ -138,7 +143,7 @@ function ChangePlan({
     const count = unlike.size
     const told = unlikeBy(change, [...unlike])
     const whichWords = ({ names, more, part }: Which): string =>
-      [[...names, ...(more > 0 ? [t('plan.moreNamed', { count: more })] : [])].join(', '), part].filter(Boolean).join(CLAUSE_JOIN)
+      [[names.join(', '), more > 0 && t('plan.moreNamed', { count: more })].filter(Boolean).join(' '), part].filter(Boolean).join(CLAUSE_JOIN)
     const withWhich = (unlike: string, which: Which): string => (whichWords(which) ? t('plan.unlikeWhich', { unlike, which: whichWords(which) }) : unlike)
     switch (told.by) {
       case 'values':
@@ -201,7 +206,7 @@ function ChangePlan({
                 </Key>
               ))}
               {selection.takenOut === 0 && unlike.size > 0 && (
-                <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-1">
+                <span className="flex w-full min-w-0 flex-col items-start">
                   <Key className="border-info border-[1.5px]">
                     {unlikeWords}
                   </Key>
@@ -209,7 +214,7 @@ function ChangePlan({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className={cn(WRAPPING_LABEL.sm, 'px-2')}
+                    className={cn(WRAPPING_LABEL.sm, 'ml-3 px-2')}
                     onClick={() =>
                       selection.set(changes.filter(({ guid }) => guid && unlike.has(guid)), false)
                     }
@@ -252,8 +257,8 @@ export function TakeAllIn({ selection, children }: { selection: ChangeSelection;
 
 function Key({ className, children }: { className: string; children: string }): JSX.Element {
   return (
-    <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere] tabular-nums">
-      <span className={cn('h-2 w-3.5 shrink-0', className)} aria-hidden />
+    <span className="flex min-w-0 items-start gap-1.5 [overflow-wrap:anywhere] tabular-nums">
+      <span className={cn('mt-1 h-2 w-3.5 shrink-0', className)} aria-hidden />
       {children}
     </span>
   )

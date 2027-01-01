@@ -51,7 +51,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
       className={cn(
         THREAD_COLUMN,
         THREAD_GUTTER,
-        'flex flex-col pt-3 pb-[max(0.75rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] sm:pt-4 sm:pb-4',
+        'flex flex-col pt-3 pb-[max(0.75rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] sm:pt-4 sm:pb-4 short:pt-2 short:pb-[max(0.5rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))]',
         'data-arriving:**:transition-none'
       )}
     >
@@ -159,7 +159,8 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           'text-muted-foreground mt-1.5 px-2 text-center text-xs leading-snug',
           'transition-opacity duration-quick ease-out motion-reduce:transition-none',
           !chatStarted && 'opacity-0 max-md:opacity-100',
-          keyboardUp && 'phone:hidden'
+          keyboardUp && 'phone:hidden',
+          chatStarted && 'short:hidden'
         )}
         data-testid="ai-disclosure"
         data-shown={chatStarted || undefined}

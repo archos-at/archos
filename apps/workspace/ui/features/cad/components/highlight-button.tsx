@@ -16,19 +16,22 @@ export function HighlightButton({
   onShow,
   dataAttr,
   state,
+  label,
 }: {
   problem: CadProblem | null
   note: string | null
   onShow: () => void
   dataAttr: string
   state?: string
+  /** What the press shows, where it is not everything the card is about. */
+  label?: string
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5" data-testid="cad-shown" data-state={state}>
       <Button type="button" variant="secondary" size="sm" className={WRAPPING_LABEL.sm} onClick={onShow} data-attr={dataAttr}>
         <Focus aria-hidden />
-        {t('shown.show')}
+        {label ?? t('shown.show')}
       </Button>
       <p
         role="status"

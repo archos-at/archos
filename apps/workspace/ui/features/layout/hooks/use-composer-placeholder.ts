@@ -38,5 +38,5 @@ export function useComposerPlaceholder(now: ComposerStanding): { open: string; r
     return now.placeholder ?? tChat(now.hasProject && !isPalette ? 'composer.placeholder' : 'composer.placeholderPersonal')
   }
   const open = wording()
-  return { open, resting: now.showStop || !now.canWrite ? open : tChat('composer.placeholderResting') }
+  return { open, resting: now.showStop || !now.canWrite || now.answering || now.isResponseMode ? open : tChat('composer.placeholderResting') }
 }

@@ -105,7 +105,7 @@ export const AgentPrompt: FC<AgentPromptProps> = ({
 
   return (
     <div className="flex w-full justify-start">
-      <div className="flex max-w-[85%] flex-col">
+      <div className="flex max-w-[85%] flex-col phone:max-w-full">
         <div ref={card} className="bg-card flex flex-col gap-3 overflow-hidden break-words rounded-surface rounded-bl-md p-4">
           {/* Agent icon and label */}
           <div

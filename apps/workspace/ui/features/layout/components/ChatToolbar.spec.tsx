@@ -149,6 +149,7 @@ describe('ChatToolbar', () => {
 
       const input = await screen.findByRole('textbox', { name: /session title/i }, { timeout: 5000 })
       expect(input).toHaveValue('My Session')
+      expect(input.closest('[data-slot="chat-title-slot"]')?.className).not.toContain(':hidden')
 
       await user.clear(input)
       await user.type(input, 'Fluchtweg OG2{Enter}')

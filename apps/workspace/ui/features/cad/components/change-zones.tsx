@@ -77,7 +77,7 @@ function ZonesLeft({ change, zones }: { change: ChangeOnCard; zones: readonly Ca
         {t('change.zonesLeft', { count: zones.length, names: nameZones(zones, whereItIs) })}{' '}
         <span className="font-normal">{t('change.zonesLeftDo', { count: zones.length })}</span>
       </FactLine>
-      <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} view="plan" />
+      <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} view="plan" label={t('shown.showRooms', { count: zones.length })} />
     </div>
   )
 }

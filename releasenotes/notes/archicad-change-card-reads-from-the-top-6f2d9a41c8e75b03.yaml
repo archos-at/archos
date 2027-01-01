@@ -1,0 +1,15 @@
+---
+# area: bim
+# date: 2027-01-01
+improvements:
+  - >
+    The card of a change to your Archicad model now reads from the top: what changes, what speaks against it, then the
+    picture. The button to apply it no longer covers the title or the warnings in a small window.
+  - >
+    Once a change is done, its card still says what it was about, and "Take back" stands above the picture instead of
+    below it.
+  - >
+    When a change never reached the model, its card now offers to work it out anew.
+  - >
+    In a low ARCHOS window inside Archicad there is more room to read the chat, and the message about a lost connection
+    can be read in full.
