@@ -6836,6 +6836,10 @@
     "de": "In einer geteilten Unterhaltung stört die Nachricht eines Kollegen nicht mehr eine laufende Antwort oder die Schaltflächen einer offenen Frage."
   },
   {
+    "en": "In a small Archicad window, a proposed change now shows its drawing and its button together without scrolling.",
+    "de": "In einem kleinen Archicad-Fenster werden bei einem Änderungsvorschlag jetzt Zeichnung und Schaltfläche gemeinsam ohne Scrollen angezeigt."
+  },
+  {
     "en": "In a table of a PDF, right-aligned and centred numbers now stay on the row they belong to.",
     "de": "In PDF-Tabellen bleiben rechtsbündige und zentrierte Zahlen jetzt in der Zeile, zu der sie gehören."
   },
@@ -8670,6 +8674,10 @@
   {
     "en": "Places ARCHOS points at on a plan carry one solid dark dot everywhere. An annotation always stays a drop whose tip points at its spot.",
     "de": "Stellen, auf die ARCHOS im Plan zeigt, sind stets mit einem ausgefüllten dunklen Punkt markiert. Eine Anmerkung bleibt immer tropfenförmig, wobei ihre Spitze auf die jeweilige Stelle zeigt."
+  },
+  {
+    "en": "Plans of a finished change no longer draw marks over door numbers, and a moved wall is shown only where it stands now.",
+    "de": "Pläne abgeschlossener Änderungen zeigen keine Markierungen mehr über Türnummern, und eine verschobene Wand wird nur noch an ihrer aktuellen Position angezeigt."
   },
   {
     "en": "Plans, sources and the building model are now also offered as views to assistants that do not say whether they show views. Buttons that change something stay in ARCHOS there.",
@@ -12578,6 +12586,10 @@
   {
     "en": "When ARCHOS tells you what a new revision changed, the document view, the change list and the answer now say the same thing, and say so while the comparison is still running. Work ARCHOS hands off to a background run can read the project's files again.",
     "de": "Wenn ARCHOS Ihnen mitteilt, was sich in einer neuen Revision geändert hat, zeigen Dokumentansicht, Änderungsliste und Antwort jetzt dasselbe an – schon während der Vergleich noch läuft. Aufgaben, die ARCHOS an einen Hintergrundlauf übergibt, können wieder die Projektdateien lesen."
+  },
+  {
+    "en": "When Archicad refuses a change, the reason stands right above the button. It was hidden behind it before.",
+    "de": "Wenn Archicad eine Änderung ablehnt, steht der Grund direkt über der Schaltfläche. Bisher war er dahinter verborgen."
   },
   {
     "en": "When Piloti compares two Fassungen of a plan in the chat, you now see the same page of both side by side, with the changes boxed on each, and the changes written out beneath. Pressing a page opens that Fassung with every change marked.",
