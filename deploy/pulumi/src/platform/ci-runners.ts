@@ -44,12 +44,21 @@ export interface RunnerService {
   beforeRun?: string;
 }
 
+export interface RunnerFiles {
+  resourceName: string;
+  name: string;
+  data: Record<string, string>;
+  env: { name: string; value: string }[];
+  mounts: { mountPath: string; subPath?: string }[];
+}
+
 export interface RunnerSet {
   namespace: string;
   resourceNames: { isolation: string; githubApp: string; scaleSet: string; priorityClass: string };
   priorityClass: { name: string; value: number };
   podAnnotations?: Record<string, string>;
   protect?: boolean;
+  files?: RunnerFiles;
 }
 
 export const PULL_REQUEST_SET: RunnerSet = {
@@ -108,6 +117,14 @@ export function installRunnerSet(
     { provider, dependsOn: [runnersNs] },
   );
 
+  const files =
+    set.files &&
+    new k8s.core.v1.ConfigMap(
+      set.files.resourceName,
+      { metadata: { name: set.files.name, namespace: name }, data: set.files.data },
+      { provider, dependsOn: [runnersNs], protect },
+    );
+
   new k8s.helm.v3.Release(
     resourceNames.scaleSet,
     {
@@ -118,7 +135,11 @@ export function installRunnerSet(
       namespace: name,
       values: scaleSetValues(runners, githubApp.metadata.name, services, set),
     },
-    { provider, dependsOn: [controller, githubApp, priorityClass, ...services.flatMap((s) => s.resources)], protect },
+    {
+      provider,
+      dependsOn: [controller, githubApp, priorityClass, ...(files ? [files] : []), ...services.flatMap((s) => s.resources)],
+      protect,
+    },
   );
 }
 
@@ -138,18 +159,18 @@ export function scaleSetValues(
     controllerServiceAccount: { namespace: ARC_SYSTEM_NAMESPACE, name: `${CONTROLLER_RELEASE}-gha-rs-controller` },
     template: {
       ...(set.podAnnotations ? { metadata: { annotations: set.podAnnotations } } : {}),
-      spec: runnerPodSpec(runners, services, set.priorityClass.name),
+      spec: runnerPodSpec(runners, services, set),
     },
   };
 }
 
-function runnerPodSpec(runners: RunnerSetConfig, services: RunnerService[], priorityClassName: string): Record<string, unknown> {
+function runnerPodSpec(runners: RunnerSetConfig, services: RunnerService[], set: RunnerSet): Record<string, unknown> {
   const { requests, limits } = runners.resources;
   const cores = String(wholeCores(limits.cpu));
   const diskRequest: Record<string, string> = runners.scratch.onNodeDisk ? { "ephemeral-storage": SCRATCH_REQUEST } : {};
   return {
     automountServiceAccountToken: false,
-    priorityClassName,
+    priorityClassName: set.priorityClass.name,
     securityContext: {
       runAsNonRoot: true,
       runAsUser: RUNNER_UID,
@@ -161,6 +182,7 @@ function runnerPodSpec(runners: RunnerSetConfig, services: RunnerService[], prio
     volumes: [
       { name: "shm", emptyDir: { medium: "Memory", sizeLimit: "1Gi" } },
       { name: "scratch", ...scratchVolume(runners.scratch) },
+      ...(set.files ? [{ name: "files", configMap: { name: set.files.name } }] : []),
     ],
     containers: [
       {
@@ -171,12 +193,14 @@ function runnerPodSpec(runners: RunnerSetConfig, services: RunnerService[], prio
           { name: "PYTEST_XDIST_AUTO_NUM_WORKERS", value: cores },
           { name: "RLS_CHECK_WORKERS", value: cores },
           { name: "HOSTNAME", value: "0.0.0.0" },
+          ...(set.files?.env ?? []),
         ],
         resources: scaledCpuRequest({ requests: { ...requests, ...diskRequest }, limits }),
         securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } },
         volumeMounts: [
           { name: "shm", mountPath: "/dev/shm" },
           ...SCRATCH_DIRS.map(([subPath, mountPath]) => ({ name: "scratch", mountPath, subPath })),
+          ...(set.files?.mounts ?? []).map((mount) => ({ name: "files", readOnly: true, ...mount })),
         ],
       },
     ],

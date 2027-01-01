@@ -47,6 +47,14 @@ def test_the_runner_image_carries_the_binary_the_script_would_download():
     assert runner_arg("QDRANT_SHA256") == linux
 
 
+def test_the_release_runners_job_guard_was_proven_on_the_runner_the_image_carries():
+    proof = "deploy/pulumi/scripts/prove_release_job_guard.py"
+    carried = one(r"^FROM ghcr\.io/actions/actions-runner:([0-9.]+)@", DOCKERFILE)
+    proven = one(r'^PROVEN_ON = "([0-9.]+)"$', proof)
+
+    assert carried == proven, f"run {proof} on the new runner, then move PROVEN_ON"
+
+
 def test_the_runner_image_runs_productions_postgres_major():
     production = one(r'imageName: "ghcr\.io/cloudnative-pg/postgresql:(\d+)"', "deploy/pulumi/src/data/cnpg.ts")
 

@@ -136,6 +136,20 @@ describe("release runners, rendered", () => {
     expect(runner.securityContext).toEqual({ allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } });
   });
 
+  it("runs the job guard before a job's first step, with the debugger unable to load", () => {
+    const { spec } = values.template;
+    const [runner] = spec.containers;
+    const { data } = named("kubernetes:core/v1:ConfigMap", "arc-release-job-guard");
+    expect(spec.volumes).toContainEqual({ name: "files", configMap: { name: "job-guard" } });
+    const hook = runner.env.find((entry: any) => entry.name === "ACTIONS_RUNNER_HOOK_JOB_STARTED").value;
+    const dir = runner.volumeMounts.find((mount: any) => mount.name === "files" && !mount.subPath);
+    expect(dir.readOnly).toBe(true);
+    expect(data[hook.slice(`${dir.mountPath}/`.length)]).toContain('kill -KILL "$PPID"');
+    const debuggerMount = runner.volumeMounts.find((mount: any) => mount.mountPath.endsWith("DevTunnels.Connections.dll"));
+    expect(debuggerMount).toMatchObject({ name: "files", readOnly: true });
+    expect(data[debuggerMount.subPath]).toBe("");
+  });
+
   it("never reads or writes what a pull request's job can write", () => {
     expect(RESOURCES.filter((r) => JSON.stringify(r.inputs).includes("ci-cache"))).toEqual([]);
     expect(values.template.spec.containers[0].command).toEqual(["eatmydata", "/home/runner/run.sh"]);
@@ -157,7 +171,7 @@ describe("release runners, rendered", () => {
   });
 
   it("protects what a running job depends on from the deploy that runs on it", () => {
-    for (const name of ["arc-systems-ns", "arc-controller", "arc-release-ns", "arc-release-isolation", "arc-release-scale-set"]) {
+    for (const name of ["arc-systems-ns", "arc-controller", "arc-release-ns", "arc-release-isolation", "arc-release-job-guard", "arc-release-scale-set"]) {
       expect(protectedByName.get(name), name).toBe(true);
     }
     expect(protectedByName.get("arc-release-github-app"), "a rotated key replaces the Secret").toBeUndefined();
