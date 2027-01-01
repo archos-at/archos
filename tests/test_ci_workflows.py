@@ -952,6 +952,29 @@ def test_a_prod_rollback_is_a_dispatch_tag_checked_before_it_reaches_a_command_l
     assert 'pulumi config set imageTag "$ROLLBACK_TAG"' in steps[plan]["run"]
 
 
+@pytest.mark.parametrize(("on_prod", "passes"), [("ahead", True), ("diverged", False)])
+def test_a_prod_rollback_takes_only_a_commit_of_develop_or_prod(tmp_path, on_prod, passes):
+    steps = DEPLOY["jobs"]["deploy-prod"]["steps"]
+    verify = _step_index(steps, "Verify the pinned images exist")
+    sha, develop, prod = "a" * 40, "b" * 40, "c" * 40
+    gh = f"""case "$2" in
+  repos/acme/grid/git/ref/heads/develop) echo {develop} ;;
+  repos/acme/grid/git/ref/heads/prod) echo {prod} ;;
+  'repos/acme/grid/compare/{sha}...{develop}?per_page=1&page=2') echo diverged ;;
+  'repos/acme/grid/compare/{sha}...{prod}?per_page=1&page=2') echo {on_prod} ;;
+  *) exit 2 ;;
+esac"""
+    _stubs(tmp_path, {"bin/gh": gh, "scripts/verify-image-tag.sh": "exit 0"})
+    (tmp_path / "Pulumi.prod.yaml").write_text(f"  grid-oib:imageTag: sha-{'d' * 40}\n", encoding="utf-8")
+    env = os.environ | {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "acme/grid"}
+    env |= {"ROLLBACK_TAG": f"sha-{sha}", "GITHUB_ENV": str(tmp_path / "env"), "GITHUB_REPOSITORY_OWNER": "acme"}
+
+    code = subprocess.run(["bash", "-e", "-c", steps[verify]["run"]], cwd=tmp_path, env=env, check=False).returncode
+
+    assert (code == 0) is passes
+    assert verify < _step_index(steps, "Install Pulumi")
+
+
 def _prod_plan_step(tmp_path: Path, op: str, allow: str) -> int:
     steps = DEPLOY["jobs"]["deploy-prod"]["steps"]
     step = steps[_step_index(steps, "Validate plan (CRD schemas + policy pack)")]
