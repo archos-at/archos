@@ -33,7 +33,8 @@ const downloadFetched = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}`, serverFileShownHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}&viewer=1` }))
 const members = vi.hoisted(() => ({ listPeopleWithAccess: vi.fn() }))
 vi.mock('@/adapters/api/project-members-client', () => members)
-vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
+const office = vi.hoisted(() => ({ changed: (): unknown => undefined }))
+vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: (changed: () => unknown) => void (office.changed = changed) }))
 vi.mock('next/navigation', () => ({ useRouter: () => nav, usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams(nav.search) }))
 vi.mock('next/link', () => ({ default: ({ replace: _, ...props }: ComponentProps<'a'> & { replace?: boolean }) => <a {...props} /> }))
 vi.mock('@/features/knowledge/file-preview', () => ({
@@ -740,6 +741,31 @@ describe('in a folder of the server', () => {
     expect(away).toHaveTextContent(/your office administrators are told automatically\.\s*SRV-BUERO, last reachable .*20/)
     expect(screen.queryByTestId('server-entries')).toBeNull()
     expect(api.listServerFiles).not.toHaveBeenCalled()
+  })
+
+  it('keeps the folder and the open file in place while the server drops out, and lets nothing be pressed in the list', async () => {
+    api.listServerFiles.mockResolvedValue(listing(PLANS))
+    browse(EG)
+    expect(await screen.findByRole('dialog', { name: /EP_Grundriss_EG/ })).toBeVisible()
+    api.listLinkedFolders.mockResolvedValue({ folders: [linkedFolder({ connected: false, awaySince: '2026-12-20T08:15:00Z' })] })
+    act(() => void office.changed())
+    expect(await screen.findByTestId('server-away')).toBeVisible()
+    expect(screen.getByRole('dialog', { name: /EP_Grundriss_EG/ })).toBeVisible()
+    expect(rowOf(EG).closest('[inert]')).not.toBeNull()
+    api.listLinkedFolders.mockResolvedValue({ folders: [linkedFolder()] })
+    act(() => void office.changed())
+    await waitFor(() => expect(screen.queryByTestId('server-away')).toBeNull())
+    expect(rowOf(EG).closest('[inert]')).toBeNull()
+  })
+
+  it('shows nothing of a folder that is no longer shared', async () => {
+    api.listServerFiles.mockResolvedValue(listing(PLANS))
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    api.listLinkedFolders.mockResolvedValue({ folders: [linkedFolder({ problem: 'not_shared' })] })
+    act(() => void office.changed())
+    expect(await screen.findByTestId('server-away')).toBeVisible()
+    expect(screen.queryByTestId('server-entries')).toBeNull()
   })
 
   it('promises no message about a server the office disconnected itself', async () => {
