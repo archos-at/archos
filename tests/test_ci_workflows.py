@@ -1227,7 +1227,8 @@ OUTSIDE_THE_RULE = {"deploy.yml", "archicad-addon.yml", "file-server.yml"}
 CLUSTER_WORKFLOWS = sorted(path.name for path in WORKFLOWS.glob("*.yml") if path.name not in OUTSIDE_THE_RULE)
 # A job holding one of these may move: the worst it can do is post on a pull request or an issue.
 POSTING = {"pull-requests", "issues"}
-DOCKER_ACTIONS = ("docker/", "google/osv-scanner-action/")
+DOCKER_ACTIONS = ("docker/",)
+CONTAINER_ACTIONS = ("docker://", "google/osv-scanner-action/")
 ON_GITHUB_BY_CHOICE = {("ci.yml", "browser-renderer"): "the container's own hardening, on the cluster path alone"}
 ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts|apps/files)/[\w./-]+\.sh)\b")
@@ -1243,7 +1244,6 @@ CLUSTER_ONLY_STEPS = {
     "Restore what Turbopack compiled on our runners",
     "The renderer's Chrome, out of its image, for a runner with no container runtime",
     "browser-renderer (allowlist; the container suites have a job of their own)",
-    "The same scan, from the released binary",
 }
 
 
@@ -1331,6 +1331,9 @@ def github_only(workflow: dict, job: dict, variables: dict = CLUSTER) -> list[st
         reasons.append("a service container")
     if job.get("container") and resolve(job["container"].get("image", ""), **context):
         reasons.append("a job container")
+    for step in job.get("steps", []):
+        if step.get("uses", "").startswith(CONTAINER_ACTIONS):
+            reasons.append(f"job setup pulls its image whatever the step's `if` says ({step['uses']})")
     return reasons + [reason for step in job.get("steps", []) for reason in _step_reasons(step, variables)]
 
 
@@ -1558,18 +1561,17 @@ def test_the_failure_proof_takes_its_stores_from_binaries_on_the_cluster():
     assert resolve(step["env"]["NO_DOCKER"], **run_context({})) is False
 
 
-def test_the_dependency_scan_runs_once_on_either_runner():
-    job = load("security.yml")["jobs"]["osv"]
+@pytest.mark.parametrize(
+    ("variables", "inputs", "scan"),
+    [({}, {}, "osv"), (CLUSTER, {}, "osv-binary"), (CLUSTER, {"runner": "ubuntu-latest"}, "osv")],
+)
+def test_the_dependency_scan_runs_once_on_either_runner(variables, inputs, scan):
+    jobs = load("security.yml")["jobs"]
+    inputs = {"runner": "as-configured"} | inputs
 
-    def scans(variables: dict) -> list[str]:
-        return [
-            step.get("uses", step.get("name"))
-            for step in job["steps"]
-            if "checkout" not in step.get("uses", "") and evaluate(step["if"], **run_context(variables))
-        ]
-
-    assert [found.partition("@")[0] for found in scans({})] == ["google/osv-scanner-action/osv-scanner-action"]
-    assert scans(CLUSTER) == ["The same scan, from the released binary"]
+    assert [name for name in ("osv", "osv-binary") if evaluate(jobs[name]["if"], vars=variables, inputs=inputs)] == [
+        scan
+    ]
 
 
 def test_on_the_cluster_the_local_stack_builds_from_what_it_compiled_itself():

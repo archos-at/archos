@@ -52,21 +52,30 @@ jobs:
 
   osv:
     name: Dependency vulns (OSV-Scanner)
-    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
+    if: (inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest') == 'ubuntu-latest'
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
-        if: runner.environment == 'github-hosted'
         continue-on-error: true
         with:
           scan-args: |-
             -r
             ./
+
+  osv-binary:
+    name: Dependency vulns (OSV-Scanner, released binary)
+    if: (inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest') != 'ubuntu-latest'
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: The same scan, from the released binary
-        if: runner.environment == 'self-hosted'
         continue-on-error: true
         env:
           OSV_SCANNER_VERSION: "2.8.1"

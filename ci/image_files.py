@@ -29,16 +29,20 @@ DESCRIPTION = (
 )
 
 
+def fetch(url: str, headers: dict[str, str]):
+    request = urllib.request.Request(url, headers=headers)
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+    return urllib.request.urlopen(request, timeout=300)  # noqa: S310 - https, the pinned registry
+
+
 class Registry:
     def __init__(self, host: str, repository: str) -> None:
         self.base = f"https://{host}/v2/{repository}"
-        query = f"https://{host}/token?scope=repository:{repository}:pull"
-        with urllib.request.urlopen(query, timeout=60) as answer:  # noqa: S310 - https, the pinned registry
+        with fetch(f"https://{host}/token?scope=repository:{repository}:pull", {}) as answer:
             self.headers = {"Authorization": f"Bearer {json.load(answer)['token']}", "Accept": MANIFESTS}
 
     def open(self, path: str):
-        request = urllib.request.Request(f"{self.base}/{path}", headers=self.headers)
-        return urllib.request.urlopen(request, timeout=300)  # noqa: S310 - https, the pinned registry
+        return fetch(f"{self.base}/{path}", self.headers)
 
     def manifest(self, reference: str) -> tuple[dict, str]:
         with self.open(f"manifests/{reference}") as answer:
