@@ -220,6 +220,7 @@ backend:
   - 'ci/code_runner_shard.sh'
   - 'ci/comment_baseline.json'
   - 'ci/english_names_baseline_py.json'
+  - 'ci/native_builds.py'
   - 'ci/size_baseline.json'
   - 'contracts/cards/schemas.json'
   - 'contracts/thread-index.json'

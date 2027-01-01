@@ -6,8 +6,9 @@
 |---|---|---|
 | Open a change request, capture sources, import territories, propose records, validate, submit | the operator's agent | the platform door (`/api/platform/mcp`) |
 | Paste the text of a page the fetcher cannot reach (`operator_supplied`) | the operator, through the agent | the door |
-| Review each claim; mark `sourceChecked` for each record citing an operator-supplied capture | a domain expert, never the author | Platform → Countries, or the door |
-| Approve, roll back | the person, on their own yes | asked in their client, or Platform → Countries |
+| Review each claim; mark `sourceChecked` for each record citing an operator-supplied capture | a domain expert, never the author, except as below | Platform → Countries, or the door |
+| Check sources, approve as domain expert | the person, on their own yes, or their agent once they handed it over in Platform → Agents: then only what the platform finds again at an official source and a second model reads without a doubt | asked in their client, or Platform → Countries |
+| Reject, give a second review, approve a new source, roll back | the person, on their own yes | asked in their client, or Platform → Countries |
 | Publish to preview, publish to stable | the person, on their own yes, or their agent once they handed it over in Platform → Agents | the same |
 | Entitle an office to the country | the person, on their own yes | asked in their client, or Platform → Countries |
 

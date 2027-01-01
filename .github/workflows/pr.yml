@@ -15,11 +15,11 @@ concurrency:
 jobs:
   text:
     name: Title, body and labels
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Title is a Conventional Commit
-        shell: python
+        shell: python3 {0}
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
@@ -34,7 +34,7 @@ jobs:
 
       - name: One closing keyword per issue
         if: ${{ !cancelled() }}
-        shell: python
+        shell: python3 {0}
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
@@ -56,7 +56,7 @@ jobs:
 
       - name: Title and body carry no skip marker
         if: ${{ !cancelled() }}
-        shell: python
+        shell: python3 {0}
         env:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}

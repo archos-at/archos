@@ -51,6 +51,8 @@ env:
   - CONSISTENCY_LLM_API_KEY
   - CONSISTENCY_LLM_BASE_URL
   - SKILL_REVIEW_LLM_BASE_URL
+  - SOURCE_READER_LLM_API_KEY
+  - SOURCE_READER_LLM_BASE_URL
 sdks:
   - 'py:langchain-openai'
   - 'py:openai'

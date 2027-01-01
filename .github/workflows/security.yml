@@ -15,10 +15,10 @@ concurrency:
 jobs:
   semgrep:
     name: SAST (Semgrep, full tree)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     container:
-      image: semgrep/semgrep:1.177.0
+      image: ${{ !vars.CI_RUNNER && 'semgrep/semgrep:1.177.0' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+      - uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
         continue-on-error: true
         with:
           scan-args: |-
@@ -61,20 +61,25 @@ jobs:
 
   gitleaks:
     name: Secret scan (gitleaks, full history)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: |
+      - name: Secret scan (gitleaks)
+        if: runner.environment == 'github-hosted'
+        run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/repo" \
             zricethezav/gitleaks:v8.30.1 detect --source /repo --redact -v
+      - name: Secret scan (gitleaks, the runner image's binary)
+        if: runner.environment == 'self-hosted'
+        run: gitleaks detect --source "$GITHUB_WORKSPACE" --redact -v
 
   expiring-boxes:
     name: Accepted image findings that expire before the next run
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,7 +89,7 @@ jobs:
 
   trivy:
     name: Image vulns (trivy, every pin)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       TRIVY_VERSION: "0.61.1"
@@ -99,6 +104,8 @@ jobs:
           path: .trivy-cache/fanal
           key: trivy-layers-${{ env.TRIVY_VERSION }}-${{ hashFiles('pins.txt') }}
       - run: bash ci/trivy_scan.sh pins.txt
+        env:
+          NO_DOCKER: ${{ runner.environment == 'self-hosted' }}
       - name: Save the layer analysis
         if: always() && hashFiles('.trivy-cache/fanal/**') != ''
         continue-on-error: true

@@ -42,6 +42,7 @@ function textView(row: ManifestationRow & { corpus_file: string }): AttachedText
     pages: text?.pages ?? null,
     sourceId: text?.sourceId ?? null,
     sourceOrigin: text?.sourceOrigin ?? null,
+    sourceRevisionId: text?.sourceRevisionId ?? null,
     countsAsFetched: row.counts_as_fetched === true,
     url: text?.url ?? null,
     attachedBy: text?.attachedBy ?? null,

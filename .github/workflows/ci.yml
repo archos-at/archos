@@ -10,6 +10,12 @@ on:
   schedule:
     - cron: "37 1 * * *" # every suite in full, on develop
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where this run's jobs run; `as-configured` follows the CI_RUNNER variable
+        type: choice
+        options: [as-configured, ubuntu-latest, dev-cluster]
+        default: as-configured
 
 permissions:
   contents: read
@@ -25,7 +31,7 @@ env:
 jobs:
   changes:
     name: Plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -33,6 +39,7 @@ jobs:
       packages: read # whether GHCR already has an image with these inputs
       pull-requests: read # the `ci:full` label as it is now, not when the event fired
     outputs:
+      runner: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
       depth: ${{ steps.depth.outputs.depth || 'full' }}
       reused: ${{ steps.owed.outputs.reused }}
       rls: ${{ steps.owed.outputs.rls }}
@@ -164,7 +171,7 @@ jobs:
     name: Repo checks (lint, secrets)
     needs: changes
     if: needs.changes.outputs.reused != 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -199,7 +206,7 @@ jobs:
       - name: Backend lint (ruff)
         run: task be:lint -- --output-format=github
       - name: Secret scan (gitleaks)
-        if: ${{ !vars.CI_RUNNER }}
+        if: runner.environment == 'github-hosted'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -210,7 +217,7 @@ jobs:
             zricethezav/gitleaks:v8.30.1 detect --source /repo --redact -v \
             --log-opts="$range"
       - name: Secret scan (gitleaks, the runner image's binary)
-        if: ${{ vars.CI_RUNNER }}
+        if: runner.environment == 'self-hosted'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -224,7 +231,7 @@ jobs:
     name: Repo checks (CI machinery tests)
     needs: changes
     if: needs.changes.outputs.reused != 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -241,7 +248,7 @@ jobs:
     name: Repo checks (release notes, skills, migrations)
     needs: changes
     if: needs.changes.outputs.reused != 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -261,7 +268,7 @@ jobs:
           ci/fetch_merge_base.sh "$BASE_SHA" "$HEAD_SHA"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: ${{ !vars.CI_RUNNER }}
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
       - uses: ./.github/actions/setup-task
       - name: Agent-skill lockfile (apm)
         if: needs.changes.outputs.skills == 'true'
@@ -319,10 +326,10 @@ jobs:
     name: SAST (Semgrep, new findings)
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.sast == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     container:
-      image: ${{ !vars.CI_RUNNER && 'semgrep/semgrep:1.177.0' || '' }}
+      image: ${{ needs.changes.outputs.runner == 'ubuntu-latest' && 'semgrep/semgrep:1.177.0' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Semgrep scan
@@ -343,7 +350,7 @@ jobs:
     name: Backend core (shard ${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -351,7 +358,7 @@ jobs:
         shard: [1, 2, 3, 4]
     services:
       qdrant:
-        image: ${{ !vars.CI_RUNNER && 'qdrant/qdrant:v1.19.2' || '' }}
+        image: ${{ needs.changes.outputs.runner == 'ubuntu-latest' && 'qdrant/qdrant:v1.19.2' || '' }}
         options: --tmpfs /qdrant/storage
         env:
           QDRANT__LOG_LEVEL: WARN
@@ -364,7 +371,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Start Qdrant from its binary
-        if: ${{ vars.CI_RUNNER }}
+        if: runner.environment == 'self-hosted'
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
       - uses: ./.github/actions/setup-task
@@ -384,7 +391,7 @@ jobs:
     name: Backend coverage gate
     needs: [changes, backend]
     if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -410,7 +417,7 @@ jobs:
     name: Backend suites (${{ matrix.suite }})
     needs: changes
     if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -418,7 +425,7 @@ jobs:
         suite: [agent_host, sources, claim queues]
     services:
       qdrant:
-        image: ${{ !vars.CI_RUNNER && 'qdrant/qdrant:v1.19.2' || '' }}
+        image: ${{ needs.changes.outputs.runner == 'ubuntu-latest' && 'qdrant/qdrant:v1.19.2' || '' }}
         options: --tmpfs /qdrant/storage
         env:
           QDRANT__LOG_LEVEL: WARN
@@ -431,7 +438,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Start Qdrant from its binary
-        if: ${{ vars.CI_RUNNER }}
+        if: runner.environment == 'self-hosted'
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
       - uses: ./.github/actions/setup-task
@@ -451,7 +458,7 @@ jobs:
     name: Backend affected tests (${{ matrix.suite }}${{ matrix.shard && format(' {0}/4', matrix.shard) || '' }})
     needs: changes
     if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'select'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -459,7 +466,7 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.py_matrix) }}
     services:
       qdrant:
-        image: ${{ !vars.CI_RUNNER && 'qdrant/qdrant:v1.19.2' || '' }}
+        image: ${{ needs.changes.outputs.runner == 'ubuntu-latest' && 'qdrant/qdrant:v1.19.2' || '' }}
         options: --tmpfs /qdrant/storage
         env:
           QDRANT__LOG_LEVEL: WARN
@@ -472,7 +479,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Start Qdrant from its binary
-        if: ${{ vars.CI_RUNNER }}
+        if: runner.environment == 'self-hosted'
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
       - uses: ./.github/actions/setup-task
@@ -527,7 +534,7 @@ jobs:
     name: Workspace (cards, lint, types)
     needs: changes
     if: needs.changes.outputs.workspace == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -543,7 +550,7 @@ jobs:
     needs: changes
     # Whole on every push that touches the workspace: a pull request ran the suites its change reaches.
     if: needs.changes.outputs.rls == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -572,7 +579,7 @@ jobs:
     name: Workspace tests (shard ${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.workspace == 'true' && needs.changes.outputs.ui_mode != 'none'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -601,7 +608,7 @@ jobs:
     name: Workspace browser tests (Playwright, Chromium)
     needs: changes
     if: needs.changes.outputs.workspace == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -614,7 +621,7 @@ jobs:
     name: Local stack, ${{ matrix.flags }} flags (${{ matrix.checks }})
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 35
     permissions:
       contents: read
@@ -640,19 +647,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Fetch Redis beside the next steps
-        if: ${{ !vars.CI_RUNNER }}
+        if: runner.environment == 'github-hosted'
         run: bash ci/beside.sh start redis bash -c 'command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }'
       - name: Fetch Turbopack's cache beside the next steps
-        if: ${{ !vars.CI_RUNNER }}
+        if: runner.environment == 'github-hosted'
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: bash ci/beside.sh start turbopack-cache bash ci/pull_turbopack_cache.sh
       - name: The day Turbopack's cache is kept under
-        if: ${{ vars.CI_RUNNER }}
+        if: runner.environment == 'self-hosted'
         id: day
         run: echo "today=$(date -u +%F)" >>"$GITHUB_OUTPUT"
       - name: Restore what Turbopack compiled on our runners
-        if: ${{ vars.CI_RUNNER }}
+        if: runner.environment == 'self-hosted'
         id: turbopack
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -666,7 +673,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/local-stack-files
-          key: local-stack-files-${{ runner.os }}-${{ vars.CI_RUNNER && 'cluster-' || '' }}${{ hashFiles('apps/files/**', '!apps/files/**/tests/**') }}
+          key: local-stack-files-${{ runner.os }}-${{ runner.environment == 'self-hosted' && 'cluster-' || '' }}${{ hashFiles('apps/files/**', '!apps/files/**/tests/**') }}
       - uses: ./.github/actions/setup-rust
         if: steps.file-service.outputs.cache-hit != 'true'
         with:
@@ -680,17 +687,17 @@ jobs:
         if: steps.file-service.outputs.cache-hit != 'true'
         run: bash ci/beside.sh wait file-service
       - name: Keep the file service for the next run
-        if: matrix.flags == 'usual' && (github.event_name == 'push' || vars.CI_RUNNER) && steps.file-service.outputs.cache-hit != 'true'
+        if: matrix.flags == 'usual' && (github.event_name == 'push' || runner.environment == 'self-hosted') && steps.file-service.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/local-stack-files
           key: ${{ steps.file-service.outputs.cache-primary-key }}
       - name: Redis, which stands in for Dragonfly, is installed
-        if: ${{ !vars.CI_RUNNER }}
+        if: runner.environment == 'github-hosted'
         run: bash ci/beside.sh wait redis
       - name: Turbopack's cache is there; without it the build starts cold
-        if: ${{ !vars.CI_RUNNER }}
+        if: runner.environment == 'github-hosted'
         continue-on-error: true
         run: bash ci/beside.sh wait turbopack-cache
       - name: The whole stack, the backend verifying tokens and request contexts as staging does
@@ -699,7 +706,7 @@ jobs:
         run: task local:check -- ${{ matrix.flags }}
       - name: Keep what Turbopack compiled
         if: >-
-          vars.CI_RUNNER && matrix.flags == 'usual' && steps.turbopack.outputs.cache-hit != 'true'
+          runner.environment == 'self-hosted' && matrix.flags == 'usual' && steps.turbopack.outputs.cache-hit != 'true'
           && (github.event_name != 'pull_request' || !steps.turbopack.outputs.cache-matched-key)
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -717,7 +724,7 @@ jobs:
     name: Website (Astro check, tests, build, a11y)
     needs: changes
     if: needs.changes.outputs.site == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -737,7 +744,7 @@ jobs:
     name: CMS (typecheck, lint, tests, Postgres suite)
     needs: changes
     if: needs.changes.outputs.cms == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -754,7 +761,7 @@ jobs:
     name: Infra (Pulumi typecheck + manifest tests)
     needs: changes
     if: needs.changes.outputs.infra == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -836,7 +843,7 @@ jobs:
     name: Building-model package (ifc-spatial-py)
     needs: changes
     if: needs.changes.outputs.packages == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -844,7 +851,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: ${{ !vars.CI_RUNNER }}
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
           cache-dependency-glob: packages/ifc-spatial-py/uv.lock
       - uses: ./.github/actions/setup-task
       - name: Install the package's own toolchain
@@ -862,12 +869,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - packages: browser-renderer
           - packages: code-runner skills
             shard: skills
           - packages: code-runner looks
             shard: looks
-          - packages: code-runner, document-design
+          - packages: code-runner, document-design, browser-renderer
             shard: rest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -881,10 +887,9 @@ jobs:
       - name: Install the code runner's own toolchain
         run: task runner:install
       - name: browser-renderer (allowlist and hardened container suites)
-        if: matrix.packages == 'browser-renderer'
+        if: matrix.shard == 'rest'
         run: task browser:test
       - name: code-runner (workerd isolate suite)
-        if: matrix.shard
         run: task runner:test SHARD=${{ matrix.shard }}
       - name: document-design (the compiler against the runner's libraries and Typst)
         if: matrix.shard == 'rest'
@@ -894,7 +899,7 @@ jobs:
     name: Files (rustfmt, clippy, cargo-deny)
     needs: changes
     if: needs.changes.outputs.files == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -945,7 +950,7 @@ jobs:
     name: Files (tests, index and contract on real stores)
     needs: changes
     if: needs.changes.outputs.files == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -954,7 +959,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_TERM_COLOR: always
-      FILES_TEST_STORES: ${{ vars.CI_RUNNER && 'binaries' || '' }}
+      FILES_TEST_STORES: ${{ needs.changes.outputs.runner != 'ubuntu-latest' && 'binaries' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -964,10 +969,10 @@ jobs:
         with:
           kept: tests
       - name: Start the vector stores and the cache beside the next step
-        if: ${{ !vars.CI_RUNNER }}
+        if: runner.environment == 'github-hosted'
         run: bash ci/beside.sh start stores task files:stores:up
       - name: Start the test stores from their binaries beside the next step
-        if: ${{ vars.CI_RUNNER }}
+        if: runner.environment == 'self-hosted'
         run: bash ci/beside.sh start stores task files:stores:up:binaries
       - name: Compile every test
         run: task files:test:build
@@ -1014,7 +1019,7 @@ jobs:
     name: Files (a bulk read's memory and time)
     needs: changes
     if: needs.changes.outputs.files_memory == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -1038,7 +1043,7 @@ jobs:
     name: Code runner end to end (execute tool)
     needs: changes
     if: needs.changes.outputs.runner_e2e == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1059,7 +1064,7 @@ jobs:
     name: Agent to engine tests
     needs: changes
     if: needs.changes.outputs.depth != 'light' && needs.changes.outputs.engine == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1070,7 +1075,7 @@ jobs:
           python-version: "3.14"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: ${{ !vars.CI_RUNNER }}
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
           cache-suffix: agent-engine
       - name: Install the root environment and the engine
         run: |
@@ -1091,7 +1096,7 @@ jobs:
     name: Image vulns (trivy, changed pins)
     needs: changes
     if: needs.changes.outputs.pins != '[]'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 20
     env:
       PINS: ${{ needs.changes.outputs.pins }}
@@ -1107,7 +1112,7 @@ jobs:
           key: trivy-layers-${{ env.TRIVY_VERSION }}-${{ hashFiles('pins.txt') }}
       - run: bash ci/trivy_scan.sh pins.txt
         env:
-          NO_DOCKER: ${{ vars.CI_RUNNER != '' }}
+          NO_DOCKER: ${{ runner.environment == 'self-hosted' }}
       - name: Save the layer analysis
         if: always() && hashFiles('.trivy-cache/fanal/**') != ''
         continue-on-error: true
@@ -1283,10 +1288,10 @@ jobs:
           PY
 
   ci-ok:
-    name: CI OK
+    name: ${{ github.event_name == 'workflow_dispatch' && 'CI OK (by hand)' || 'CI OK' }}
     if: always()
     needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.changes.outputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Require needed jobs to have passed (skipped is fine)

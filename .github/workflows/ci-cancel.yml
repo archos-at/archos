@@ -14,7 +14,7 @@ concurrency:
 jobs:
   cancel:
     name: Cancel CI
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:
       - run: echo "Pull request closed; any CI run still in progress for it was cancelled."

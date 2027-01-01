@@ -55,8 +55,10 @@ def test_the_runner_image_runs_productions_postgres_major():
 
 def test_the_runner_image_scanners_are_the_versions_ci_runs():
     trivy = one(r'^\s+TRIVY_VERSION: "([0-9.]+)"$', ".github/workflows/ci.yml")
-    gitleaks = set(re.findall(r"zricethezav/gitleaks:v([0-9.]+)", read(".github/workflows/ci.yml")))
-    semgrep = set(re.findall(r"semgrep/semgrep:([0-9.]+)", read(".github/workflows/ci.yml")))
+    scanning = read(".github/workflows/ci.yml") + read(".github/workflows/security.yml")
+    gitleaks = set(re.findall(r"zricethezav/gitleaks:v([0-9.]+)", scanning))
+    semgrep = set(re.findall(r"semgrep/semgrep:([0-9.]+)", scanning))
+    assert set(re.findall(r'TRIVY_VERSION: "([0-9.]+)"', scanning)) == {trivy}
 
     assert one(r"^FROM aquasec/trivy:([0-9.]+)@sha256:[a-f0-9]{64} AS trivy$", DOCKERFILE) == trivy
     assert {one(r"^FROM zricethezav/gitleaks:v([0-9.]+)@sha256:[a-f0-9]{64} AS gitleaks$", DOCKERFILE)} == gitleaks

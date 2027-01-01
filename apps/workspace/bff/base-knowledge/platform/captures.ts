@@ -105,6 +105,38 @@ export async function capturesOf(tx: Tx, changeRequestId: string, ids: readonly 
   return new Map(rows.map((row) => [row.id, { text: row.text, basis: row.basis }]))
 }
 
+export interface ComparableCapture {
+  id: string
+  sourceId: string | null
+  sourceRevisionId: string | null
+  url: string
+  finalUrl: string | null
+  sha256: string
+  text: string | null
+  retrievedAt: Date
+  countsAsFetched: boolean
+}
+
+export async function comparableCapturesOf(tx: Tx, changeRequestId: string, ids: readonly string[]): Promise<Map<string, ComparableCapture>> {
+  const wanted = [...new Set(ids)].filter((id) => isUuid(id))
+  if (wanted.length === 0) return new Map()
+  const rows = await tx
+    .select({
+      id: knowledgeCitationCaptures.id,
+      sourceId: knowledgeCitationCaptures.sourceId,
+      sourceRevisionId: knowledgeCitationCaptures.sourceRevisionId,
+      url: knowledgeCitationCaptures.url,
+      finalUrl: knowledgeCitationCaptures.finalUrl,
+      sha256: knowledgeCitationCaptures.sha256,
+      text: knowledgeCitationCaptures.text,
+      retrievedAt: knowledgeCitationCaptures.retrievedAt,
+      countsAsFetched: COUNTS_AS_FETCHED,
+    })
+    .from(knowledgeCitationCaptures)
+    .where(and(eq(knowledgeCitationCaptures.changeRequestId, changeRequestId), inArray(knowledgeCitationCaptures.id, wanted)))
+  return new Map(rows.map((row) => [row.id.toLowerCase(), { ...row, countsAsFetched: row.countsAsFetched === true }]))
+}
+
 const CUT_NOTE = 'read only in part'
 export const isCut = (note: string | null) => (note ?? '').includes(CUT_NOTE)
 

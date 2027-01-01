@@ -1,4 +1,4 @@
--- 0433: two skills split a change after 500 elements, though one card holds as many as a change takes. A set still holds 500.
+-- 0434: two skills split a change after 500 elements, though one card holds as many as a change takes. A set still holds 500.
 -- Only a skill as 0428 and 0431 left it is edited, one a person changed is left whole.
 
 DO $$
