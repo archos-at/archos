@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChatThinking } from '@/features/chat'
 import { AnswerExcerptAsk } from '@/features/chat/answer-excerpt'
+import { SteerNotes, steerNotesOf } from '@/features/chat/steer-notes'
 import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { FollowUpsRail } from '@/features/chat/components/FollowUpsRail'
 import { answerInShort, settledAnswer } from '@/features/chat/settled-answer'
@@ -211,6 +212,13 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
 
                     const messageAuthorship = controller.authorship.get(message.id)
 
+                    const mayHaveMissedNotes =
+                      turnView === undefined && shouldCheckPostState && !isRecovering && !isStopped && !isInterrupted && !failedHere && agentMsg !== undefined
+                    const notes = steerNotesOf(messageSteps).filter(
+                      (note) => note.read || (mayHaveMissedNotes && !controller.askedLater(message.id, note.text))
+                    )
+                    const ownQuestion = !turn?.question.authorUserId || turn.question.authorUserId === controller.currentUserId
+
                     return (
                       <motion.div
                         key={controller.threadLayout.rowKeyOf.get(message.id) ?? message.id}
@@ -258,6 +266,10 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               : null
                           }
                         />
+
+                        {turn && (
+                          <SteerNotes notes={notes} onTake={ownQuestion ? (content) => askAgain({ content }) : undefined} />
+                        )}
 
                         {/* Assistant-side thread spine: the Herleitung shares the
                             answer card's width and left alignment, so the reasoning and

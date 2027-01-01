@@ -10,6 +10,7 @@ export const composerHoldsMaterial = (controller: InputAreaController): boolean 
   controller.heldForUpload.held !== null
 
 export const composerSaysSomething = (controller: InputAreaController): boolean =>
+  controller.waitingNotes.length > 0 ||
   controller.isResponseMode ||
   controller.approvalPanel !== null ||
   controller.threadAwaitsHuman ||

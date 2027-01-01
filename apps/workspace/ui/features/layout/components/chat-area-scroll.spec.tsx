@@ -5,6 +5,7 @@ import type { ChatStoreWithHydration } from '@/features/chat/store'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { TurnView } from '@/lib/turns/turn-fold'
 import { useChatStore } from '@/features/chat/store'
+import { askedFromNotes } from '@/features/chat/asked-from-notes'
 
 type ChatStoreFixture = DeepPartial<ChatStoreWithHydration>
 
@@ -208,6 +209,54 @@ describe('ChatArea', () => {
       expect(scrollIntoView).not.toHaveBeenCalled()
     } finally {
       Element.prototype.scrollIntoView = originalScrollIntoView
+      Element.prototype.getBoundingClientRect = originalRect
+    }
+  })
+
+  test('a question that asked itself from a note leaves a reader above where they are, and is one press away', async () => {
+    const originalRect = Element.prototype.getBoundingClientRect
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const rect = originalRect.call(this)
+      const isSpacer = this.getAttribute('aria-hidden') === 'true' && (this as HTMLElement).style.minHeight !== ''
+      if (!isSpacer && this.id !== 'message-note-question') return rect
+      return { ...rect.toJSON(), top: 3000, y: 3000, bottom: 3040, height: 40, toJSON: () => ({}) } as DOMRect
+    }
+    const makeState = (currentUserMessageId: string): ChatStoreFixture => ({
+      currentConversation: {
+        id: 'c1',
+        messages: ['user-1', ...(currentUserMessageId === 'user-1' ? [] : [currentUserMessageId])].map((id) => ({
+          id, role: 'user' as const, content: id, messageType: 'user' as const,
+        })),
+      },
+      isLoading: false,
+      isStreaming: true,
+      currentUserMessageId,
+      hasHydrated: true,
+      isRecoveryPending: false,
+    })
+    const show = (id: string) =>
+      vi.mocked(useChatStore).mockImplementation((selector?: StoreSelector<ChatStoreWithHydration>) =>
+        selector ? selector(asStoreState<ChatStoreWithHydration>(makeState(id))) : makeState(id)
+      )
+    try {
+      show('user-1')
+      const { rerender } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
+      const thread = screen.getByRole('region')
+      fireEvent.scroll(thread)
+      fireEvent.wheel(thread)
+      fireEvent.scroll(thread)
+      mockGlideScrollTo.mockClear()
+
+      askedFromNotes.add('note-question')
+      show('note-question')
+      rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      expect(mockGlideScrollTo).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: /^Next question/ }))
+      expect(mockGlideScrollTo).toHaveBeenCalledTimes(1)
+    } finally {
+      askedFromNotes.clear()
       Element.prototype.getBoundingClientRect = originalRect
     }
   })

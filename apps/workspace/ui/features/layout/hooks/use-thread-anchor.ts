@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { askedFromNotes } from '@/features/chat/asked-from-notes'
 import { glideScrollTo } from '../lib/glide-scroll'
 import { readThreadPosition } from '../lib/thread-positions'
 import {
@@ -55,6 +56,8 @@ export function useThreadAnchor(
     shownConversationIdRef,
     positionRafRef,
     setShowScrollButton,
+    setQuestionBelow,
+    questionBelowRef,
   } = scroll
 
   const spectatorLive = isForeignTurn && spectatingLive
@@ -91,9 +94,19 @@ export function useThreadAnchor(
     prevAnchorIdRef.current = id
     const container = scrollContainerRef.current
     if (!container?.querySelector('[data-chat-anchor="true"]')) return
+    const waitsBelow = askedFromNotes.has(id) && !followRef.current && !sawQuestionArrive(id)
+    questionBelowRef.current = waitsBelow ? id : null
+    setQuestionBelow(questionBelowRef.current)
     followRef.current = false
     jumpedRef.current = false
     cancelAnimationFrame(followRafRef.current)
+    if (waitsBelow) {
+      anchoredRef.current = true
+      anchorSettledRef.current = false
+      fitAnchorSpacer()
+      setShowScrollButton(true)
+      return
+    }
     glideRef.current?.stop()
     setShowScrollButton(false)
     anchoredRef.current = true
@@ -114,7 +127,7 @@ export function useThreadAnchor(
       })
     })
     return () => cancelAnimationFrame(raf)
-  }, [anchorId, fitAnchorSpacer])
+  }, [anchorId, fitAnchorSpacer, sawQuestionArrive])
 
   const positionedConversationRef = useRef<string | null | undefined>(null)
   useLayoutEffect(() => {
@@ -132,6 +145,8 @@ export function useThreadAnchor(
       followRef.current = true
       jumpedRef.current = false
       setShowScrollButton(false)
+      questionBelowRef.current = null
+      setQuestionBelow(null)
       anchoredRef.current = false
       setSpectatorAnchor(null)
       if (anchorSpacerRef.current) anchorSpacerRef.current.style.minHeight = '0px'

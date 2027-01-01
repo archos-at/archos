@@ -399,6 +399,15 @@ describe('the turn event on a stored step', () => {
     expect(second).not.toHaveProperty('turnEvent')
     expect(third).not.toHaveProperty('turnEvent')
   })
+
+  it('keeps a note the person added in full, and lets go of it after the other status steps', () => {
+    const text = 'n'.repeat(2_000)
+    const note = step({ id: 'steer:1', kind: 'status', slot: 'steer', turnEvent: { key: 'status.steer.applied', values: { text, round: '2' } } })
+    const others = Array.from({ length: MAX_THINKING_STEPS }, (_, i) => step({ id: `s${i}`, kind: 'status' }))
+    const { thinkingSteps } = sanitizeProvenance({ thinkingSteps: [note, ...others] })!
+    expect(thinkingSteps).toHaveLength(MAX_THINKING_STEPS)
+    expect(thinkingSteps![0].turnEvent!.values).toEqual({ text, round: '2' })
+  })
 })
 
 describe('the retrieval ledger survives storage', () => {

@@ -1,0 +1,17 @@
+---
+# area: answers
+# date: 2027-01-01
+improvements:
+  - >
+    What you add while ARCHOS is still answering now stays in view: above the
+    message box until it is read, then under your question. If it comes too late
+    it is asked as your next question, and if you stop the answer it returns to
+    the message box.
+  - >
+    While you write, Send now stands beside Stop, so you can add to a running
+    answer on the phone too. When an answer is finished further down than you
+    are reading, the arrow above the message box says so.
+fixes:
+  - >
+    A message sent during an answer no longer disappears when you stop the
+    answer or the connection drops.

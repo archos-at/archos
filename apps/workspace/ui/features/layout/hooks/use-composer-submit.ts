@@ -36,7 +36,6 @@ interface ComposerSubmitInput {
   steering: boolean
   isResponseMode: boolean
   questions: OpenQuestions | null
-  showStop: boolean
   pendingCount: number
   uploadFailed: boolean
   /** The file has been read and the agent can open it. */
@@ -47,6 +46,8 @@ interface ComposerSubmitInput {
   screenChat: (text: string) => MaskedText
   onStoppedTyping: () => void
   textareaRef: RefObject<HTMLTextAreaElement | null>
+  /** The button beside the field stops the answer: nothing stands in the field that could be added to it. */
+  sendStops: boolean
   sendControlSwappedAtRef: { current: number }
 }
 
@@ -83,7 +84,6 @@ export function useComposerSubmit({
   steering,
   isResponseMode,
   questions,
-  showStop,
   pendingCount,
   uploadFailed,
   isReady,
@@ -93,6 +93,7 @@ export function useComposerSubmit({
   screenChat,
   onStoppedTyping,
   textareaRef,
+  sendStops,
   sendControlSwappedAtRef,
 }: ComposerSubmitInput) {
   const t = useTranslations(researchCopy)
@@ -298,12 +299,18 @@ export function useComposerSubmit({
 
   const handleSendControlClick = useCallback(() => {
     if (performance.now() - sendControlSwappedAtRef.current < SEND_CONTROL_SWAP_GUARD_MS) return
-    if (showStop) {
+    if (sendStops) {
       stopStreaming?.()
       return
     }
     submit()
-  }, [showStop, stopStreaming, submit])
+  }, [sendStops, stopStreaming, submit])
+
+  /** Stop beside Send: it leaves with the press, so the focus goes back to what is being written. */
+  const handleStopClick = useCallback(() => {
+    textareaRef.current?.focus()
+    stopStreaming?.()
+  }, [stopStreaming, textareaRef])
 
   const handleSendControlKeyDown = useCallback((e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.repeat && e.key === 'Enter') e.preventDefault()
@@ -316,6 +323,7 @@ export function useComposerSubmit({
     editScreened,
     sendHeldNow,
     handleSendControlClick,
+    handleStopClick,
     handleSendControlKeyDown,
   }
 }

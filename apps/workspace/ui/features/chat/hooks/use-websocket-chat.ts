@@ -32,6 +32,7 @@ import {
   type CanvasChatSteer,
   type CanvasFocus,
 } from '../lib/canvas-bridge'
+import { askedFromNotes } from '../asked-from-notes'
 import { askContextOf, chatInStore, isOpenChat, sendMetadataOf } from '../lib/ask-context'
 import { takeAskFrame } from '../ask-frame'
 import { keepAskedArea } from '../asked-area'
@@ -191,6 +192,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
   const [isConnected, setIsConnected] = useState(false)
   const [steerOffered, setSteerOffered] = useState(false)
 
+  const askNextRef = useRef<(conversationId: string, text: string) => void>(() => undefined)
   const isSessionExpired = authRequired && !user && !authLoading
   const hooks = {
     refreshAuth: async () => {
@@ -203,6 +205,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       if (useChatStore.getState().currentConversation?.messages.some(isTransientConnectionError)) return
       addErrorCard('connection.lost')
     },
+    askNext: (conversationId: string, text: string) => askNextRef.current(conversationId, text),
     onConnectorsNotSaved: (conversationId: string, turnId: string) => {
       useChatStore.getState().failTurn(turnId)
       addErrorCard('system.unknown', tConnectors('menu.turnHeld'), undefined, conversationId)
@@ -256,6 +259,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
             return hooksRef.current.onGaveUp(conversationId)
           },
           onOffline: () => hooksRef.current.onOffline(conversationId),
+          onUnreadNotes: (text) => hooksRef.current.askNext(conversationId, text),
         }
         return createTurnDriver(conversationId, projectId, driverHooks)
       },
@@ -545,14 +549,26 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       const { conversationId } = running
       const pointedAt = openCanvasFocus()
       const canvas = pointedAt ? { ...pointedAt, region: focusRegion ?? pointedAt.region } : undefined
-      const askNext = (leftover: string): void => {
-        if (isOpenChat(conversationId)) return onLeftover ? onLeftover(leftover) : void sendMessage(leftover)
+      const askNext = onLeftover && ((leftover: string): void => {
+        if (isOpenChat(conversationId)) return onLeftover(leftover)
         if (chatInStore(conversationId)) ask(leftover, { canvas }, conversationId)
-      }
+      })
       return driver.steer(running.turnId, text.trim(), { focusRegion, onLeftover: askNext })
     },
-    [ask, sendMessage, pool]
+    [ask, pool]
   )
+  useEffect(() => {
+    askNextRef.current = (conversationId, text) => {
+      if (!chatInStore(conversationId)) return
+      const open = isOpenChat(conversationId)
+      if (open) void sendMessage(text)
+      else ask(text, undefined, conversationId)
+      const { conversations, currentConversation } = useChatStore.getState()
+      const chat = open ? currentConversation : conversations.find(({ id }) => id === conversationId)
+      const question = chat?.messages.findLast((message) => message.messageType === 'user')
+      if (question) askedFromNotes.add(question.id)
+    }
+  }, [ask, sendMessage])
 
   useEffect(() => registerCanvasChatSteerer((request) => steer(request)), [steer])
   useEffect(
@@ -592,6 +608,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
     isLoading,
     pendingInteraction,
     steer,
-    canSteer: isConnected && steerOffered,
+    canSteer: steerOffered,
   }
 }
