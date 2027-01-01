@@ -9056,6 +9056,10 @@
     "de": "Die Suche und das „@“-Menü finden jetzt auch Dateien in Ihrem eigenen Regal. Nur Sie sehen sie dort."
   },
   {
+    "en": "Search engines get a list of the website's old addresses, so they find the new ones sooner.",
+    "de": "Suchmaschinen erhalten eine Liste der alten Adressen der Website und finden so schneller die neuen."
+  },
+  {
     "en": "Search finds anything the office holds, from anywhere with Ctrl+K: documents by their name, by what they are and by what they say, with the matching passage and page, plus annotations, folders, projects and conversations. It searches every project and the office shelf at once, or inside one project or folder.",
     "de": "Die Suche findet alles, was das Büro hat, von überall mit Strg+K: Dokumente nach ihrem Namen, nach ihrer Art und nach ihrem Inhalt, mit der passenden Fundstelle und Seite, dazu Anmerkungen, Ordner, Projekte und Unterhaltungen. Sie durchsucht alle Projekte und die Büroablage auf einmal oder nur ein Projekt oder einen Ordner."
   },
