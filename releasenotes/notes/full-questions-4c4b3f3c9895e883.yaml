@@ -1,0 +1,6 @@
+---
+# area: projects
+# date: 2027-01-01
+improvements:
+  - >
+    When you set up a project, the list of open questions shows each question in full. Long ones used to be cut off.

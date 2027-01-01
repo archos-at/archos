@@ -12,7 +12,7 @@ import type { RoundRow } from './use-round-memory'
 function Marker({ row, current }: { row: RoundRow; current: boolean }): JSX.Element {
   if (row.done) {
     return (
-      <span aria-hidden className="bg-primary text-primary-foreground flex size-[18px] shrink-0 items-center justify-center rounded-full">
+      <span aria-hidden className="bg-primary text-primary-foreground flex mt-px size-[18px] shrink-0 items-center justify-center rounded-full">
         <Check className="size-2.5" strokeWidth={4} />
       </span>
     )
@@ -21,7 +21,7 @@ function Marker({ row, current }: { row: RoundRow; current: boolean }): JSX.Elem
     <span
       aria-hidden
       className={cn(
-        'size-[18px] shrink-0 rounded-full',
+        'mt-px size-[18px] shrink-0 rounded-full',
         current ? 'border-primary border-[5px]' : 'border-[1.5px]',
         !current && (row.group === 'contradiction' ? 'border-warning' : 'border-muted-foreground/50')
       )}
@@ -66,16 +66,16 @@ export function RoundList({
                 const body = (
                   <>
                     <Marker row={row} current={current} />
-                    <span className={cn('min-w-0 flex-1 truncate', row.done && 'text-muted-foreground')}>{row.label}</span>
+                    <span className={cn('min-w-0 flex-1 text-pretty break-words', row.done && 'text-muted-foreground')}>{row.label}</span>
                     {row.value && (
                       <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-[13px]">{row.value}</span>
                     )}
                     <span className="sr-only">{tStatus(row, current)}</span>
                   </>
                 )
-                const rowClass = 'flex w-full items-center gap-2.5 rounded-[7px] px-2.5 py-[9px] text-left text-sm'
+                const rowClass = 'flex w-full items-start gap-2.5 rounded-[7px] px-2.5 py-[9px] text-left text-sm'
                 return (
-                  <li key={row.id} title={row.label}>
+                  <li key={row.id}>
                     {row.done ? (
                       <div className={rowClass}>{body}</div>
                     ) : (
