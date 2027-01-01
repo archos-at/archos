@@ -6980,6 +6980,10 @@
     "de": "Im Chat blenden die Denk-Punkte, der Hinweis, dass die Frage eines Kollegen beantwortet wird, und die Meldung über eine unterbrochene Antwort nun ein und aus, statt abrupt zu erscheinen und zu verschwinden. In „Letzte Chats“ wechselt die Kennzeichnung eines Chats als in Bearbeitung oder beantwortet nun fließend."
   },
   {
+    "en": "In the dark look, walls that stand out from the rest of a change no longer look like holes in the picture.",
+    "de": "Im Dark Look wirken Wände, die sich vom Rest einer Änderung abheben, nicht mehr wie Löcher im Bild."
+  },
+  {
     "en": "In the derivation, a source card read across many pages no longer lists every page one by one. It names the pages as ranges, shows the first three, and counts the rest, so the card stays readable.",
     "de": "In der Ableitung listet eine Quellenkarte mit vielen Seiten nicht mehr jede Seite einzeln auf. Stattdessen fasst sie Seiten zu Bereichen zusammen, zeigt die ersten drei an und zählt die übrigen, damit die Karte übersichtlich bleibt."
   },
@@ -12870,6 +12874,10 @@
   {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
     "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
+  },
+  {
+    "en": "When an Archicad change reaches several stories, its card can now show all of them in one picture of the building. Each story still has its own tab.",
+    "de": "Wenn eine Archicad-Änderung mehrere Geschosse betrifft, kann die zugehörige Karte jetzt alle Geschosse in einem Bild des Gebäudes anzeigen. Jedes Geschoss hat weiterhin einen eigenen Tab."
   },
   {
     "en": "When an Outlook import cannot start, the message now says so and asks you to choose the archive again. Where an archive cannot be imported, the message names it as an Outlook archive.",
