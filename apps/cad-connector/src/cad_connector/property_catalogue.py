@@ -234,7 +234,7 @@ class PropertyCatalogue:
 
 
 async def read_catalogue(archicad: ArchicadPort) -> PropertyCatalogue:
-    names = await archicad.everything("properties_get_all_property_names", None, "properties")
+    names = await archicad.call("properties_get_all_property_names")
     built_in = [one for one in names["properties"] if one["type"] == "BuiltIn"]
     ids = await archicad.call("properties_get_property_ids", {"properties": built_in})
     built_in_names = {
@@ -242,7 +242,7 @@ async def read_catalogue(archicad: ArchicadPort) -> PropertyCatalogue:
         for one, found in zip(built_in, ids["properties"], strict=True)
         if "propertyId" in found
     }
-    details = await archicad.everything("properties_get_all_properties", {"includeAvailability": False}, "properties")
+    details = await archicad.call("properties_get_all_properties", {"includeAvailability": False})
     found = (_property(one, built_in_names) for one in details["properties"])
     return PropertyCatalogue({one.key: one for one in found if one is not None})
 

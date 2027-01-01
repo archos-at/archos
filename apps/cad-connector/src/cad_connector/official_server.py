@@ -23,8 +23,11 @@ PROTOCOL_VERSION = "2025-06-18"
 START_SECONDS = 60
 ANSWER_WAIT_SECONDS = 10
 LINE_BYTES = 256 * 1024 * 1024
-JOBS_KEPT = 1024
-JOB_KEEP_SECONDS = 900
+INLINE_BYTES = 64 * 1024 * 1024
+UNSPLIT_ITEMS = 1_000_000_000
+"""The server would read long lists in parts, where the person drawing refuses one part and not the call."""
+JOBS_KEPT = 64
+JOB_KEEP_SECONDS = 120
 PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
 
 
@@ -131,6 +134,12 @@ def server_command() -> list[str]:
         str(JOBS_KEPT),
         "--job-ttl-seconds",
         str(JOB_KEEP_SECONDS),
+        "--read-part-items",
+        str(UNSPLIT_ITEMS),
+        "--result-auto-max-bytes",
+        str(INLINE_BYTES),
+        "--result-inline-max-bytes",
+        str(INLINE_BYTES),
     ]
 
 

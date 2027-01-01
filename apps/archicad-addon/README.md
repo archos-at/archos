@@ -38,7 +38,7 @@ that rule in `@supports`, which Chromium 118 does not look into
 | `platform/` | `platform.hpp` is all the rest needs from the operating system; `windows/` and `macos/` implement it, `posix/` is the part of macOS that is also tested on Linux |
 | `palette/` | The only code that uses the Archicad API |
 | `installer/` | `windows/` is the Windows installer, one C#/WPF program on the .NET Framework every Windows 10 and 11 has; `macos/` holds the scripts and pages of the macOS package |
-| `addon.json` | Release, default workspace address, and the pinned RapidJSON, DevKits and Tapir release, with the SHA-256 of the schema files Tapir publishes, which the connector's simulator holds itself to. A build's version is the release and its `--build` number, the CI run's or 0 for one of your own, so a later build counts as newer to both installers and to the workspace; the add-on itself carries the release |
+| `addon.json` | Release, default workspace address, and the pinned RapidJSON, DevKits and Tapir release, with the SHA-256 of the schema files Tapir publishes, which the connector's simulator holds itself to, also those of the last release, which many computers still have. A build's version is the release and its `--build` number, the CI run's or 0 for one of your own, so a later build counts as newer to both installers and to the workspace; the add-on itself carries the release |
 
 ## Build and test
 

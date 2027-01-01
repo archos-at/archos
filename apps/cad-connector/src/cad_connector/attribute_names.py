@@ -75,7 +75,7 @@ def closest_names(wanted: str, names: Iterable[str]) -> list[str]:
 
 
 async def read_attributes(archicad: ArchicadPort, kind: str) -> AttributeList:
-    answer = await archicad.everything("attributes_get_attributes_by_type", {"attributeType": kind}, "attributes")
+    answer = await archicad.call("attributes_get_attributes_by_type", {"attributeType": kind})
     return AttributeList(
         kind,
         tuple(

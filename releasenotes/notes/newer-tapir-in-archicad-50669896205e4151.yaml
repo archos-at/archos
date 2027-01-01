@@ -1,0 +1,12 @@
+---
+# area: bim
+# date: 2026-12-31
+improvements:
+  - >
+    The Archicad installer now brings Tapir 3.2.0 and keeps a Tapir 3 that you
+    installed yourself. ARCHOS still works with 3.1.0 and says so when a step
+    needs the newer one.
+  - >
+    When a door, window or stair has to be made anew, for example in another
+    wall, the card now names the labels that are lost with the old one. This
+    needs Tapir 3.2.0.

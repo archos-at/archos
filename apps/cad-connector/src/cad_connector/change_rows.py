@@ -42,7 +42,8 @@ async def announced_rows(instance: Instance, plan: Plan, tried: Tried) -> tuple[
     shown = await ShownFields.reading(instance, kinds)
     places = _places(plan)
     deleted = dict.fromkeys(guid for step in plan.steps if step.action == "delete" for guid in _own(step.items))
-    dependents = [guid for guid in _dependents(tried.answers.values()) if guid not in deleted]
+    lost = [*_dependents(tried.answers.values()), *_lost_labels(tried.checked.values())]
+    dependents = [guid for guid in dict.fromkeys(lost) if guid not in deleted]
     gone = await read_details(instance, dependents)
     settings = await ObjectSettings.reading(instance, _settings_told(plan, tried))
     rows = [
@@ -147,6 +148,14 @@ def _places(plan: Plan) -> dict[str, tuple[Place, ...]]:
 def _dependents(results: Iterable[dict]) -> list[str]:
     found = (one for response in results for one in response.get("deletedDependentElements", []))
     return list(dict.fromkeys(one["elementId"]["guid"].upper() for one in found))
+
+
+def _lost_labels(results: Iterable[dict]) -> Iterator[str]:
+    for response in results:
+        for recreated in response.get("results", []):
+            for one in recreated.get("notCarriedOver", []):
+                if one["relation"] == "Label":
+                    yield one["elementId"]["guid"].upper()
 
 
 def _made_row(made: Made) -> ChangeRow:

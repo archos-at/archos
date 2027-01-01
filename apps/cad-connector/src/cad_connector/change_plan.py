@@ -12,7 +12,6 @@ from cad_connector.asked_elements import FLOOR_PLAN
 from cad_connector.attribute_names import COMPOSITE, KIND_WORDS, LAYER, AttributeProperty
 from cad_connector.automatic_rooms import finds_rooms, refuse_overlapping_rooms, refuse_unnamed_rooms
 from cad_connector.build_up import Fields, from_tool_settings, item_fields, refuse_unnamed_build_up
-from cad_connector.command_policy import command_policy
 from cad_connector.command_reads import reviewed_schema
 from cad_connector.created_elements import OPENINGS, Creation, created_type
 from cad_connector.element_details import exists, read_details, row_of
@@ -148,6 +147,10 @@ class PlannedStep:
     @property
     def places_anew(self) -> bool:
         return self.title.startswith(PLACES_ANEW)
+
+    @property
+    def recreates(self) -> bool:
+        return self.title.startswith("Recreate")
 
     @property
     def places(self) -> bool:
@@ -298,7 +301,7 @@ async def make_plan(instance: Instance, wanted: ChangeInput, new: NewAttributes)
 
 
 async def _planned(instance: Instance, number: int, step: Step, new: NewAttributes) -> PlannedStep:
-    command = command_policy().allowed(step.command, ("change",), instance.version)
+    command = instance.policy.allowed(step.command, ("change",), instance.version)
     schema = await reviewed_schema(instance, step.command)
     said = f"Step {number + 1}, {step.command}"
     if DRY_RUN in step.params:
@@ -328,7 +331,7 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
         is_one_thing=command.touches_one_thing,
         finishes=command.finishes,
     )
-    if not planned.rehearsed and not planned.runs_dry and not step.note:
+    if not planned.rehearsed and (planned.recreates or not planned.runs_dry) and not step.note:
         raise CallFailed("invalid", f"{said}: {NOTE_NEEDED}")
     if planned.action == "create":
         refuse_unnamed_build_up(said, dict(enumerate(planned.items)), planned.fields)
@@ -473,7 +476,7 @@ async def _attribute_steps(
         items[command, list_name, prop.key].append({"elementId": {"guid": guid}, **given})
     steps = []
     for number, ((command, list_name, key), given) in enumerate(items.items(), start=first):
-        title = command_policy().allowed(command, ("change",), instance.version).title
+        title = instance.policy.allowed(command, ("change",), instance.version).title
         await reviewed_schema(instance, command)
         steps.append(PlannedStep(number, command, title, {list_name: given}, key))
     return steps, already

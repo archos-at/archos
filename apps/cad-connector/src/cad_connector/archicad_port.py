@@ -2,10 +2,11 @@ import asyncio
 import json
 import re
 import time
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 from cad_connector import phases
@@ -19,6 +20,8 @@ QUESTION_SECONDS = 4.0
 LAST_LOOK_SECONDS = 1.0
 AGAIN_SECONDS = 0.5
 RUNNING = "running"
+TOO_LONG = "byte_limit"
+ENTRIES_READ = 100
 TOOL_PREFIX = re.compile(r"^Error executing tool \w+: ")
 API_ERROR = re.compile(r"^error: \{code=(?P<code>-?\d+|None), message='(?P<message>.*)\}'", re.DOTALL)
 UNKNOWN_COMMAND = ("2002", "4010")
@@ -103,11 +106,10 @@ class ArchicadPort:
     seconds_held_up: float = 0.0
     seconds_answering: float = 0.0
     longest_answer: float = 0.0
-    sent_for: dict[str, dict | None] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.unchanging.set()
-        self.former_panels = FormerPanels(self.everything)
+        self.former_panels = FormerPanels(self.call)
 
     @property
     def blocked(self) -> bool:
@@ -138,28 +140,21 @@ class ArchicadPort:
     async def call(self, command: str, params: dict | None = None, seconds: float = READ_SECONDS) -> dict:
         return dict((await self.answer(command, params, seconds=seconds)).content)
 
-    async def answer(
-        self, command: str, params: dict | None = None, page_token: str | None = None, seconds: float = READ_SECONDS
-    ) -> ToolAnswer:
-        sent = (
-            self.sent_for.pop(page_token, params) if page_token else await self.former_panels.left_out(command, params)
-        )
+    async def answer(self, command: str, params: dict | None = None, seconds: float = READ_SECONDS) -> ToolAnswer:
+        sent = await self.former_panels.left_out(command, params)
         try:
-            answer = await self.send(command, sent, page_token, seconds)
+            return await self.send(command, sent, seconds)
         except NoAnswer as error:
             raise CallFailed("unavailable", BLOCKED) from error
-        if sent is not params and (following := answer.content.get("next_page_token")):
-            self.sent_for[following] = sent
-        return answer
 
-    async def send(self, command: str, params: dict | None, page_token: str | None, seconds: float) -> ToolAnswer:
+    async def send(self, command: str, params: dict | None, seconds: float) -> ToolAnswer:
         left, attempt, turn = time_left.get(), object(), own_turn.get()
         try:
             while True:
                 if turn is not None:
                     await turn.comes()
                 try:
-                    return await self._send_once(command, params, page_token, seconds)
+                    return await self._send_once(command, params, seconds)
                 except WrongMoment as refused:
                     if left is None or left() < LAST_LOOK_SECONDS:
                         raise
@@ -189,7 +184,7 @@ class ArchicadPort:
                 return isinstance(error, WrongMoment)
         return False
 
-    async def _send_once(self, command: str, params: dict | None, page_token: str | None, seconds: float) -> ToolAnswer:
+    async def _send_once(self, command: str, params: dict | None, seconds: float) -> ToolAnswer:
         changes = self.change_left is not None
         if self.change_left is not None:
             seconds = max(LAST_LOOK_SECONDS, self.change_left())
@@ -203,8 +198,6 @@ class ArchicadPort:
         arguments: dict[str, Any] = {"port": self.port}
         if params is not None:
             arguments["params"] = params
-        if page_token is not None:
-            arguments["page_token"] = page_token
         self.patience_ends = time.monotonic() + (min(QUESTION_SECONDS, seconds) if changes else seconds)
         exchange = asyncio.create_task(self._exchange(command, arguments))
         exchange.add_done_callback(self._open_gate)
@@ -223,9 +216,12 @@ class ArchicadPort:
         server = await self._running_server()
         started = time.monotonic()
         try:
-            answer = await server.call_tool("archicad_call_tool", {"name": command, "arguments": arguments})
+            asked = {"name": command, "arguments": arguments, "resultMode": "inline"}
+            answer = await server.call_tool("archicad_call_tool", asked)
             while answer.content.get("status") == RUNNING and "jobHandle" in answer.content:
                 answer = await self._finished_job(server, answer.content["jobHandle"])
+            if "resultHandle" in answer.content and "deliveryReason" in answer.content:
+                answer = ToolAnswer(await _kept(server, command, answer.content))
         except ToolRefused as error:
             raise self._failure(command, str(error)) from error
         except ServerGone as error:
@@ -248,17 +244,9 @@ class ArchicadPort:
             raise ToolRefused(answer.content["error"]["message"])
         return ToolAnswer(answer.content.get("result", answer.content), answer.images)
 
-    async def everything(self, command: str, params: dict | None, field_name: str) -> dict:
-        first = await self.call(command, params)
-        items, page = list(first[field_name]), first
-        while token := page.get("next_page_token"):
-            page = dict((await self.answer(command, params, page_token=token)).content)
-            items.extend(page[field_name])
-        return {**first, field_name: items}
-
     def _failure(self, command: str, text: str) -> CallFailed:
         message = TOOL_PREFIX.sub("", text)
-        if message.startswith("Invalid arguments provided") or "page_token" in message:
+        if message.startswith("Invalid arguments provided"):
             return CallFailed("invalid", message)
         if "is not an active Archicad connection" in message:
             return ConnectionLost()
@@ -279,6 +267,45 @@ class ArchicadPort:
 
     def _missing(self, command: str) -> CallFailed:
         return CallFailed("refused", f"{command} is not available in Archicad {self.version} with its installed Tapir.")
+
+
+async def _kept(server: OfficialServer, command: str, told: Mapping[str, Any]) -> dict:
+    if told["deliveryReason"] == TOO_LONG:
+        raise CallFailed("invalid", f"The answer of {command} is too long. Ask for less.")
+    asked: dict[str, Any] = {"resultHandle": told["resultHandle"], "maxEntries": ENTRIES_READ}
+    entries: list[dict] = []
+    while True:
+        page = (await server.call_tool("result_read", asked)).content
+        entries += page["entries"]
+        if not page["truncated"]:
+            return joined_entries(entries)
+        asked["continuation"] = page["continuation"]
+
+
+def joined_entries(entries: Iterable[Mapping[str, Any]]) -> dict:
+    whole: dict = {}
+    for entry in entries:
+        path, value = entry["path"], entry["value"]
+        if not path:
+            return value
+        place: Any = whole
+        for step, following in pairwise(path):
+            place = _entered(place, step, [] if isinstance(following, int) else {})
+        begun = entry.get("textOffset", 0)
+        _entered(place, path[-1], value) if not begun else _continue_text(place, path[-1], value)
+    return whole
+
+
+def _entered(place: Any, step: str | int, new: Any) -> Any:
+    if isinstance(place, list):
+        if step == len(place):
+            place.append(new)
+        return place[step]
+    return place.setdefault(step, new)
+
+
+def _continue_text(place: Any, step: str | int, more: str) -> None:
+    place[step] += more
 
 
 def canonical(document: Any) -> str:

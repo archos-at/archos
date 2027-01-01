@@ -11,6 +11,7 @@ from cad_simulator import (
     model_facts,
     office_files,
     reading,
+    recreating,
     sections,
     undo_list,
     viewing,
@@ -33,6 +34,7 @@ TAPIR: dict[str, Handler] = {
     "CopyElements": alone.copy_elements,
     "ModifyColumns": alone.modify_columns,
     "ModifyDoors": alone.modify_doors,
+    "RecreateDoors": recreating.recreate_doors,
     "SetGDLParametersOfElements": library_settings.set_parameters,
     "SaveProject": alone.save_project,
     "SetProjectInfoField": alone.set_project_info,
@@ -168,7 +170,7 @@ def _answer(archicad: Archicad, request: dict) -> dict:
     given = parameters.get("addOnCommandParameters") or {}
     if not _is_registered(archicad, command):
         return _refused(UNKNOWN_ADD_ON_COMMAND, f"The add-on command '{command}' is not registered.")
-    problem = input_problem(command, given)
+    problem = input_problem(command, given, archicad.schemas)
     if problem:
         return _refused(BAD_ADD_ON_PARAMETERS, f"The parameters of '{command}' do not match its schema: {problem}")
     return {"succeeded": True, "result": {"addOnCommandResponse": _tapir(archicad, command, given)}}
@@ -177,7 +179,8 @@ def _answer(archicad: Archicad, request: dict) -> dict:
 def _is_registered(archicad: Archicad, command: str) -> bool:
     if archicad.tapir_version is None or command not in TAPIR:
         return False
-    return archicad.version >= available_since(command)
+    since = available_since(command, archicad.schemas)
+    return since is not None and archicad.version >= since
 
 
 def _tapir(archicad: Archicad, command: str, given: dict) -> dict:
@@ -185,7 +188,7 @@ def _tapir(archicad: Archicad, command: str, given: dict) -> dict:
         response = _run(archicad, command, TAPIR[command], given)
     except CommandError as error:
         return error.as_item()
-    if archicad.checks_schemas and (problem := output_problem(command, given, response)):
+    if archicad.checks_schemas and (problem := output_problem(command, given, response, archicad.schemas)):
         archicad.schema_problems.append(f"{command}: {problem}")
     return response
 

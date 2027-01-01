@@ -159,7 +159,7 @@ async def _chosen_guids(instance: Instance, wanted: ElementsInput) -> list[str] 
         chosen = list(dict.fromkeys([*wanted.guids, *itertools.chain(*by_ifc_id.values())]))
     if not wanted.selected:
         return chosen
-    answer = await instance.archicad.everything("elements_get_selected_elements", None, "elements")
+    answer = await instance.archicad.call("elements_get_selected_elements")
     selected = [one["elementId"]["guid"].upper() for one in answer["elements"]]
     return selected if chosen is None else [one for one in chosen if one in set(selected)]
 
@@ -168,7 +168,7 @@ async def guids_by_ifc_id(instance: Instance, ifc_ids: Sequence[str]) -> dict[st
     if not ifc_ids:
         return {}
     unique = list(dict.fromkeys(ifc_ids))
-    answer = await instance.archicad.everything("ifc_get_elements_by_ifc_ids", {"ifcIds": unique}, "elementsByIFCIds")
+    answer = await instance.archicad.call("ifc_get_elements_by_ifc_ids", {"ifcIds": unique})
     return {
         one["ifcId"]: [item["elementId"]["guid"].upper() for item in one["elements"]]
         for one in answer["elementsByIFCIds"]
@@ -239,9 +239,7 @@ def _criterion(prop: Property, operator: str, value: str | None = None) -> dict:
 
 
 async def _table(instance: Instance, asked: dict) -> Page:
-    answer = await instance.archicad.everything(
-        "elements_get_element_table", {"columns": HEAD_COLUMNS, **asked}, "rows"
-    )
+    answer = await instance.archicad.call("elements_get_element_table", {"columns": HEAD_COLUMNS, **asked})
     stories = await instance.stories() if answer["rows"] else ()
     rows = await _with_story_indexes(instance, answer["rows"], stories)
     return Page(rows, answer["totalRowCount"])
@@ -265,7 +263,7 @@ async def _with_story_indexes(
 
 async def _story_indexes(instance: Instance, guids: list[str]) -> dict[str, int]:
     asked = {"elements": as_elements(guids), "fields": ["floorIndex"]}
-    answer = await instance.archicad.everything("elements_get_details_of_elements", asked, "detailsOfElements")
+    answer = await instance.archicad.call("elements_get_details_of_elements", asked)
     details = zip(guids, answer["detailsOfElements"], strict=True)
     return {guid: int(one["floorIndex"]) for guid, one in details if "floorIndex" in one}
 
@@ -311,9 +309,7 @@ async def with_values(
             "elements": as_elements(one.guid for one in rows),
             "properties": [{"propertyId": {"guid": one.guid}} for one in typed],
         }
-        answer = await instance.archicad.everything(
-            "properties_get_typed_property_values_of_elements", asked, "propertyValuesForElements"
-        )
+        answer = await instance.archicad.call("properties_get_typed_property_values_of_elements", asked)
         found = [_shown(typed, one) for one in answer["propertyValuesForElements"]]
     detailed = await _attribute_names(instance, rows, [one for one in columns if isinstance(one, AttributeProperty)])
     return tuple(
@@ -330,7 +326,7 @@ async def _attribute_names(
     if not wanted:
         return [{} for _ in rows]
     asked = {"elements": as_elements(one.guid for one in rows), "fields": ["layerIndex", "details"]}
-    answer = await instance.archicad.everything("elements_get_details_of_elements", asked, "detailsOfElements")
+    answer = await instance.archicad.call("elements_get_details_of_elements", asked)
     lists = {one.key: await instance.attributes(one.attribute) for one in wanted}
     return [
         {one.key: _attribute_name(lists[one.key], one.path, detail) for one in wanted}

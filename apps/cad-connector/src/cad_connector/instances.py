@@ -9,9 +9,11 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 from uuid import uuid4
 
+from cad_connector.answer_pages import AnswerPages
 from cad_connector.archicad_port import GATE_SECONDS, ArchicadPort, holding_what_others_need
 from cad_connector.attribute_names import SETTABLE, AttributeList, read_attributes, with_attributes
 from cad_connector.camera import PersonsCamera
+from cad_connector.command_policy import Policy, policy_under
 from cad_connector.composite_builds import CompositeBuild
 from cad_connector.model_copy import ModelCopy
 from cad_connector.persons_sight import PersonsSight
@@ -103,6 +105,7 @@ class Instance:
     story_caches: dict[int, Cached[StoryElements]] = field(default_factory=dict)
     build_caches: dict[str, Cached[CompositeBuild]] = field(default_factory=dict)
     previews: SeenPreviews = field(default_factory=SeenPreviews)
+    pages: AnswerPages = field(default_factory=AnswerPages)
     copy: ModelCopy | None = None
     camera: PersonsCamera = field(default_factory=PersonsCamera)
     sight: PersonsSight = field(default_factory=PersonsSight)
@@ -111,6 +114,10 @@ class Instance:
     @property
     def version(self) -> int:
         return self.archicad.version
+
+    @property
+    def policy(self) -> Policy:
+        return policy_under(self.tapir_version)
 
     @property
     def project_key(self) -> str:
@@ -165,7 +172,7 @@ class Instance:
     async def read_selection(self) -> tuple[int, tuple[str, ...]]:
         answer = await self.archicad.call("elements_get_selected_elements", seconds=GATE_SECONDS)
         guids = tuple(one["elementId"]["guid"].upper() for one in answer["elements"])
-        return answer["pagination"]["total"], guids[:SELECTION_GUIDS]
+        return len(guids), guids[:SELECTION_GUIDS]
 
     async def read_selection_types(self, selection: tuple[int, tuple[str, ...]]) -> dict[str, int] | None:
         count, guids = selection
@@ -293,10 +300,20 @@ class OpenInstances:
         known = self.by_port.get(one["port"])
         same_program = known is not None and known.version == version
         if same_program and known.project == project and known.project_info != SWITCHED:
-            known.tapir_version, known.warning = one["tapirVersion"], one["warning"]
+            known.tapir_version, known.warning = one["tapirVersion"], _warning(one)
             return known
         archicad = known.archicad if same_program else port_for(one["port"], version)
-        return Instance(archicad, project, one["tapirVersion"], one["warning"])
+        return Instance(archicad, project, one["tapirVersion"], _warning(one))
+
+
+def _warning(one: dict) -> str | None:
+    """The server asks for an update of any Tapir but its own; here each command says which one it needs."""
+    told = one["warning"] and "older than supported" in one["warning"]
+    return (
+        f"Tapir {one['tapirVersion']} is installed: a command that needs a later one says so."
+        if told
+        else one["warning"]
+    )
 
 
 def _major(version: str) -> int:

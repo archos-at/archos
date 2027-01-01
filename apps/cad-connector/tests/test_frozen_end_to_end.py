@@ -8,6 +8,7 @@ import psutil
 import pytest
 
 from cad_connector.credentials import SERVICE
+from cad_connector.official_server_process import LEFT_OUT
 from cad_simulator.archicad import Archicad
 from cad_simulator.building import FIRST_DOOR
 from cad_simulator.server import start_server
@@ -85,3 +86,14 @@ def test_the_frozen_program_keeps_its_credential_in_the_keychain(tmp_path, works
     assert "Connected with" in run_cli(tmp_path, "status", program=program, own_store=True).stdout
     assert run_cli(tmp_path, "disconnect", program=program, own_store=True).stdout == "Disconnected.\n"
     assert not in_keychain(workspace.url)
+
+
+def test_every_package_in_the_program_brings_its_licence_and_none_is_left_out_by_half():
+    folder = Path(BUILD) / "_internal"
+    without = [one.name for one in folder.glob("*.dist-info") if not any(map(tells_its_licence, one.rglob("*")))]
+    assert [one for one in without if not one.startswith("cad_connector-")] == []
+    assert [one.name for one in folder.rglob("*") if one.name.startswith((*LEFT_OUT, "geos", "libgeos"))] == []
+
+
+def tells_its_licence(file: Path) -> bool:
+    return file.is_file() and any(word in str(file).lower() for word in ("license", "licence", "copying"))

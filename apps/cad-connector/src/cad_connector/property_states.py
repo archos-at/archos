@@ -46,9 +46,7 @@ async def _typed_values(
         "elements": as_elements(guids),
         "properties": [{"propertyId": {"guid": one.guid}} for one in properties],
     }
-    answer = await instance.archicad.everything(
-        "properties_get_typed_property_values_of_elements", asked, "propertyValuesForElements"
-    )
+    answer = await instance.archicad.call("properties_get_typed_property_values_of_elements", asked)
     for guid, found in zip(guids, answer["propertyValuesForElements"], strict=True):
         if "propertyValues" in found:
             yield guid, found["propertyValues"]
@@ -61,7 +59,7 @@ async def with_calculated(instance: Instance, properties: Iterable[Property]) ->
         return set()
     asked = {"properties": [{"propertyId": {"guid": guid}} for guid in guids], "includeAvailability": False}
     try:
-        answer = await instance.archicad.everything("properties_get_all_properties", asked, "properties")
+        answer = await instance.archicad.call("properties_get_all_properties", asked)
     except CallFailed as error:
         if error.code not in ("archicad", "refused"):
             raise

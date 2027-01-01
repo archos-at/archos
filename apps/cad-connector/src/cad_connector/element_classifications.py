@@ -32,7 +32,7 @@ async def _read(instance: Instance, guids: Sequence[str]) -> list[list[dict]]:
         "elements": as_elements(guids),
         "classificationSystemIds": [{"classificationSystemId": {"guid": one}} for one in systems],
     }
-    answer = await instance.archicad.everything(OF_ELEMENTS, asked, "elementClassifications")
+    answer = await instance.archicad.call(OF_ELEMENTS, asked)
     found = [_places(one) for one in answer["elementClassifications"]]
     if len(found) != len(guids):
         raise CallFailed("archicad", f"{OF_ELEMENTS} answered for {len(found)} of {len(guids)} elements.")

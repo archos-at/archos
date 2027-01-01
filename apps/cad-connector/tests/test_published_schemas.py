@@ -15,7 +15,7 @@ def test_the_simulator_answers_only_commands_the_pinned_tapir_publishes():
 
 
 def test_the_simulator_reads_the_schemas_where_the_fetch_puts_them():
-    assert fetch.tapir_schema_folder(TAPIR_VERSION) == SCHEMA_FOLDER
+    assert fetch.tapir_schema_folder(TAPIR_VERSION) == SCHEMA_FOLDER / TAPIR_VERSION
 
 
 def test_without_the_fetched_schemas_the_simulator_names_the_setup_step(tmp_path):

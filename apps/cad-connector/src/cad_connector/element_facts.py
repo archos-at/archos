@@ -48,7 +48,7 @@ async def _facts(instance: Instance, read: tuple[str, str], guids: Sequence[str]
     if not guids:
         return []
     command, field = read
-    answer = await instance.archicad.everything(command, {"elements": as_elements(guids), **asked}, field)
+    answer = await instance.archicad.call(command, {"elements": as_elements(guids), **asked})
     if len(answer[field]) != len(guids):
         raise CallFailed("archicad", f"{command} answered for {len(answer[field])} of {len(guids)} elements.")
     return answer[field]

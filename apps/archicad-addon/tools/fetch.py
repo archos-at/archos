@@ -4,6 +4,8 @@ import json
 import shutil
 import stat
 import sys
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -15,15 +17,30 @@ TAPIR_URL = "https://github.com/ENZYME-APD/tapir-archicad-automation/releases/do
 TAPIR_SCHEMA_URL = (
     "https://raw.githubusercontent.com/ENZYME-APD/tapir-archicad-automation/{version}/docs/archicad-addon/{name}"
 )
+WAITS = (2, 10, 30)
+
+
+def copy_from(url: str, target: Path) -> None:
+    for wait in (*WAITS, None):
+        try:
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+            with urllib.request.urlopen(url, timeout=60) as response, target.open("wb") as file:
+                shutil.copyfileobj(response, file)
+            return
+        except urllib.error.HTTPError:
+            raise
+        except OSError as error:
+            if wait is None:
+                raise
+            print(f"{url}: {error}. Trying again in {wait} s.", file=sys.stderr)
+            time.sleep(wait)
 
 
 def download(url: str, sha256: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists():
         partial = target.with_name(f"{target.name}.part")
-        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-        with urllib.request.urlopen(url, timeout=60) as response, partial.open("wb") as file:
-            shutil.copyfileobj(response, file)
+        copy_from(url, partial)
         partial.replace(target)
     with target.open("rb") as file:
         found = hashlib.file_digest(file, "sha256").hexdigest()
@@ -70,9 +87,10 @@ def tapir_schema_folder(version: str) -> Path:
 
 
 def fetch_tapir_schemas(pins: dict) -> None:
-    version = pins["tapir"]["version"]
-    for name, sha256 in pins["tapir"]["schemaSha256"].items():
-        download(TAPIR_SCHEMA_URL.format(version=version, name=name), sha256, tapir_schema_folder(version) / name)
+    pin = pins["tapir"]
+    for version, files in {pin["version"]: pin["schemaSha256"], **pin["olderSchemaSha256"]}.items():
+        for name, sha256 in files.items():
+            download(TAPIR_SCHEMA_URL.format(version=version, name=name), sha256, tapir_schema_folder(version) / name)
 
 
 def main() -> None:

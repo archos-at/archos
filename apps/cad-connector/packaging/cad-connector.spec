@@ -18,18 +18,21 @@ told.write_text(str(given.parse_args(sys.argv[1:]).build), encoding="utf-8")
 
 source = Path(SPECPATH).parent / "src"
 bundled = ("cad_connector", "tapir_archicad_mcp", "multiconn_archicad")
-described = ("cad-connector", "tapir-archicad-mcp", "multiconn-archicad", "mcp", "keyring")
+sys.path.insert(0, str(source))
+from cad_connector.official_server_process import LEFT_OUT, SHAPES
+
+licences = copy_metadata("cad-connector", recursive=True)
 
 analysis = Analysis(
     [str(source / "cad_connector" / "__main__.py")],
     pathex=[str(source)],
     datas=[
         *(file for name in bundled for file in collect_data_files(name)),
-        *(file for name in described for file in copy_metadata(name)),
+        *((file, to) for file, to in licences if not to.startswith(LEFT_OUT)),
         (str(told), "cad_connector"),
     ],
     hiddenimports=[*(name for package in (*bundled, "keyring.backends") for name in collect_submodules(package))],
-    excludes=["tkinter", "pytest", "ifcopenshell", "cad_simulator", "jsonschema.benchmarks"],
+    excludes=[*LEFT_OUT, SHAPES, "tkinter", "pytest", "ifcopenshell", "cad_simulator", "jsonschema.benchmarks"],
 )
 program = EXE(
     PYZ(analysis.pure),

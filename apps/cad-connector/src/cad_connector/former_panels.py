@@ -13,14 +13,14 @@ LISTED_PANELS = {
     "limit": 1000,
 }
 NO_ELEMENT = "00000000-0000-0000-0000-000000000000"
-Everything = Callable[[str, dict, str], Awaitable[dict]]
+Call = Callable[[str, dict, str], Awaitable[dict]]
 
 
 @dataclass
 class FormerPanels:
     """A panel a curtain wall gave up still has a type, but Archicad crashes when its details are read."""
 
-    everything: Everything
+    call: Call
     no_panels: set[str] = field(default_factory=set)
 
     async def left_out(self, command: str, params: dict | None) -> dict | None:
@@ -36,7 +36,7 @@ class FormerPanels:
             return set()
         ordered = sorted(guids)
         asked = {"elements": as_elements(ordered), "fields": ["type"]}
-        found = (await self.everything(DETAILS_COMMAND, asked, "detailsOfElements"))["detailsOfElements"]
+        found = (await self.call(DETAILS_COMMAND, asked))["detailsOfElements"]
         types = {guid: one["type"] for guid, one in zip(ordered, found, strict=True) if "type" in one}
         self.no_panels |= {guid for guid, kind in types.items() if kind != PANEL}
         panels = types.keys() - self.no_panels
@@ -46,7 +46,7 @@ class FormerPanels:
         listed: set[str] = set()
         offset: int | None = 0
         while offset is not None:
-            page = await self.everything("elements_get_element_table", {**LISTED_PANELS, "offset": offset}, "rows")
+            page = await self.call("elements_get_element_table", {**LISTED_PANELS, "offset": offset})
             listed |= {row[0].upper() for row in page["rows"]}
             offset = page.get("nextOffset")
         return listed

@@ -30,7 +30,7 @@ async def same_selection(instance: Instance) -> AsyncIterator[KeptSelection]:
 
 
 async def selected(instance: Instance) -> list[str]:
-    answer = await instance.archicad.everything("elements_get_selected_elements", None, "elements")
+    answer = await instance.archicad.call("elements_get_selected_elements")
     return [one["elementId"]["guid"].upper() for one in answer["elements"]]
 
 

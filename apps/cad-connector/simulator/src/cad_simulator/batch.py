@@ -29,7 +29,7 @@ BATCHABLE: dict[str, Handler] = {
 def execute_commands(archicad: Archicad, given: dict) -> dict:
     commands, dry_run = given["commands"], given.get("dryRun", False)
     for index, one in enumerate(commands):
-        reason = _refusal(one)
+        reason = _refusal(archicad, one)
         if reason:
             return _answer([], dry_run, failure=_failure(index, one["command"], reason), rolled_back=False)
     before, steps = archicad.elements, len(archicad.undo_steps)
@@ -44,7 +44,7 @@ def execute_commands(archicad: Archicad, given: dict) -> dict:
     return _answer(results, dry_run, None, rolled_back=None)
 
 
-def _refusal(command: dict) -> str | None:
+def _refusal(archicad: Archicad, command: dict) -> str | None:
     name, parameters = command["command"], command.get("parameters", {})
     if name not in BATCHABLE:
         return f"The command '{name}' is not registered in this simulator, so nothing was run."
@@ -52,7 +52,7 @@ def _refusal(command: dict) -> str | None:
         return "databaseId is not accepted in a batch yet, so nothing was run."
     if _has_reference(parameters):
         return None
-    problem = input_problem(name, parameters)
+    problem = input_problem(name, parameters, archicad.schemas)
     return f"The parameters of '{name}' were refused, so nothing was run: {problem}" if problem else None
 
 
@@ -64,7 +64,7 @@ def _run(archicad: Archicad, commands: list[dict]) -> tuple[list[dict], dict | N
             parameters = _resolved(command.get("parameters", {}), results)
         except (LookupError, ValueError, TypeError) as error:
             return results, _failure(index, name, f"The parameters of '{name}' were refused ({error}).")
-        problem = input_problem(name, parameters)
+        problem = input_problem(name, parameters, archicad.schemas)
         if problem:
             return results, _failure(index, name, f"The parameters of '{name}' were refused ({problem}).")
         response = _response(archicad, name, parameters)
@@ -80,7 +80,7 @@ def _response(archicad: Archicad, name: str, parameters: dict) -> dict:
         response = BATCHABLE[name](archicad, parameters)
     except CommandError as error:
         return error.as_item()
-    problem = output_problem(name, parameters, response)
+    problem = output_problem(name, parameters, response, archicad.schemas)
     if problem:
         archicad.schema_problems.append(f"{name}: {problem}")
     return response

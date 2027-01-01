@@ -1,24 +1,22 @@
 import asyncio
-import json
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from cad_connector.command_answers import answer_paths
-from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
+from cad_connector.command_policy import Command, Policy, schema_hash
 from cad_connector.instances import Instance
 from cad_connector.measured_units import ANSWERED_UNITS, with_units
 from cad_connector.official_server import ToolAnswer, ToolRefused
 from cad_connector.sent_pictures import fitted
-from cad_connector.step_schema import describing, params_problem, withholding
+from cad_connector.step_schema import describing, params_problem, requiring, withholding
 from cad_connector.view_image import STOOD_IN_DESCRIPTION, VIEW_IMAGE, picture_of_the_view
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
 SEARCH_PAGES = 4
 ENOUGH_COMMANDS = 12
 DESCRIPTION_CHARACTERS = 240
-JOINED_BYTES = RESULT_BYTES * 3 // 4
 schemas: dict[str, dict] = {}
 
 
@@ -35,7 +33,7 @@ ANSWERED_HERE: Mapping[str, OwnAnswer] = {VIEW_IMAGE: OwnAnswer(picture_of_the_v
 
 
 async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
-    policy, server = command_policy(), await instance.archicad.server()
+    policy, server = instance.policy, await instance.archicad.server()
     found: dict[str, dict] = {}
     query_id = ""
     for _ in range(SEARCH_PAGES):
@@ -82,14 +80,15 @@ async def reviewed_schema(instance: Instance, name: str) -> dict:
         except ToolRefused as error:
             raise CallFailed("refused", str(error)) from error
         schemas[name] = answer.content["input_schema"]
-    command = command_policy().commands[name]
+    command = instance.policy.commands[name]
     if schema_hash(schemas[name]) != command.reviewed:
         raise CallFailed("refused", f"{name} is refused: its parameters changed since it was reviewed.")
-    return describing(withholding(schemas[name], command.withheld), command.described)
+    offered = requiring(withholding(schemas[name], command.withheld), command.needs)
+    return describing(offered, command.described)
 
 
 async def describe_command(instance: Instance, wanted: CommandInput) -> dict:
-    command = command_policy().allowed(wanted.name, ("read", "screen", "change"), instance.version)
+    command = instance.policy.allowed(wanted.name, ("read", "screen", "change"), instance.version)
     whole = await reviewed_schema(instance, wanted.name)
     params = whole["properties"].get("params", {"type": "object", "properties": {}, "additionalProperties": False})
     schema = {**_resolved(params, whole), "$defs": whole["$defs"]} if "$defs" in whole else params
@@ -104,7 +103,7 @@ def _resolved(params: dict, whole: dict) -> dict:
 
 
 async def call_command(instance: Instance, wanted: CallInput) -> dict:
-    policy = command_policy()
+    policy = instance.policy
     command = policy.allowed(wanted.name, ("read", "screen"), instance.version)
     schema = await reviewed_schema(instance, wanted.name)
     params = wanted.params if "params" in schema["properties"] else None
@@ -116,7 +115,7 @@ async def call_command(instance: Instance, wanted: CallInput) -> dict:
     if (own := ANSWERED_HERE.get(command.name)) is not None:
         found, more = await own.answer(instance, wanted.params, not stood_in), None
     else:
-        found, more = await _joined(instance, command, params, wanted.page_token)
+        found, more = await _paged(instance, command.name, params, wanted.page_token)
     answer = await with_units(instance, params, found.content)
     if found.images:
         answer["images"] = await asyncio.to_thread(fitted, found.images)
@@ -124,29 +123,18 @@ async def call_command(instance: Instance, wanted: CallInput) -> dict:
     return {"answer": answer, "units": dict(ANSWERED_UNITS), "nextPageToken": more, **screen}
 
 
-async def _joined(
-    instance: Instance, command: Command, params: dict | None, token: str | None
+async def _paged(
+    instance: Instance, name: str, params: dict | None, token: str | None
 ) -> tuple[ToolAnswer, str | None]:
-    """The official server answers a list in short pages: here they are one list, as long as it can be sent."""
-    first = await instance.archicad.answer(command.name, params, token)
-    whole, token = dict(first.content), first.content.get("next_page_token")
-    size = _bytes(whole)
-    while token and not first.images:
-        page = (await instance.archicad.answer(command.name, params, token)).content
-        size += _bytes(page)
-        if size > JOINED_BYTES:
-            break
-        whole[command.pages] = [*whole[command.pages], *page[command.pages]]
-        token = page.get("next_page_token")
-    whole.pop("next_page_token", None)
-    if "pagination" in whole:
-        returned = len(whole[command.pages])
-        whole["pagination"] = {**whole["pagination"], "returned": returned, "truncated": token is not None}
-    return ToolAnswer(whole, first.images), token
-
-
-def _bytes(content: Mapping[str, Any]) -> int:
-    return len(json.dumps(content, ensure_ascii=False).encode())
+    """A list that is too long to be sent whole goes on with its token."""
+    if token is not None:
+        page = instance.pages.following(name, token)
+        return ToolAnswer(page.content), page.token
+    answer = await instance.archicad.answer(name, params)
+    if answer.images:
+        return answer, None
+    page = instance.pages.first(name, answer.content)
+    return ToolAnswer(page.content), page.token
 
 
 def too_large(size: int) -> CallFailed:

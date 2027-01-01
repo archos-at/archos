@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
-from cad_connector.command_policy import Command, command_policy
+from cad_connector.command_policy import Command
 from cad_connector.instances import Instance
 from cad_connector.model_publish import export_translator
 from cad_connector.step_schema import holds_reference, is_reference
@@ -126,7 +126,7 @@ def _problem(does: Reach, name: str, value: Any) -> str | None:
 async def _in_full(instance: Instance, does: Reach, name: str, said: str) -> str:
     if does == "publishes":
         return await _publisher_set(instance, name, said)
-    if does == "changes" and command_policy().commands[PART_DETAILS].runs_in(instance.version):
+    if does == "changes" and instance.policy.commands[PART_DETAILS].runs_in(instance.version):
         asked = {"libraryParts": [{"name": name}]}
         (found,) = (await instance.archicad.call(PART_DETAILS, asked))["libraryParts"]
         return PROJECTS_OWN_LIBRARY.sub("", found.get("path") or name)
@@ -147,7 +147,7 @@ async def _hotlink_sources(instance: Instance, nodes: Sequence[Any], said: str) 
     wanted = [one["guid"].upper() for one in nodes if not is_reference(one)]
     if not wanted:
         return []
-    listed = (await instance.archicad.everything(HOTLINKS, {}, "hotlinks"))["hotlinks"]
+    listed = (await instance.archicad.call(HOTLINKS, {}))["hotlinks"]
     sources = dict(_sources(listed))
     if unknown := [one for one in wanted if one not in sources]:
         raise CallFailed("invalid", f"{said}: {', '.join(unknown)} is no hotlink of this project.")
