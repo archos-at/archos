@@ -1,11 +1,10 @@
 'use client'
 
 import * as React from 'react'
+import Image from 'next/image'
 import { z } from 'zod'
-import { useStore } from '@tanstack/react-form'
 import { Compass, Lock, LogOut, UserPlus, type LucideIcon } from 'lucide-react'
 
-import { FloorPlan } from '@/components/brand/floor-plan'
 import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { FadeIn } from '@/components/motion'
@@ -19,7 +18,6 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { onboardingCopy } from '@/i18n/namespaces/onboarding'
 import type { JSX } from 'react'
-import { cn } from '@/lib/utils'
 import { HOME_COUNTRIES, homeCountryInTimeZone, type HomeCountry } from '@/lib/organizations/home-country'
 
 const isHomeCountry = (value: string): value is HomeCountry => (HOME_COUNTRIES as readonly string[]).includes(value)
@@ -35,13 +33,6 @@ export interface OrganizationSetupProps {
   children?: React.ReactNode
 }
 
-interface SetupDraft {
-  name: string
-  homeCountry: string
-}
-
-const EMPTY_DRAFT: SetupDraft = { name: '', homeCountry: '' }
-
 export function OrganizationSetup({
   email,
   selfServeDisabled,
@@ -53,8 +44,6 @@ export function OrganizationSetup({
 }: OrganizationSetupProps): JSX.Element {
   const t = useTranslations(onboardingCopy)
   const tc = useTranslations(commonCopy)
-  const [draft, setDraft] = React.useState(EMPTY_DRAFT)
-  const drawn = createdName ? { ...draft, name: createdName } : draft
 
   return (
     <main id="main-content" className="bg-background flex min-h-dvh">
@@ -80,7 +69,6 @@ export function OrganizationSetup({
           {createdName ? (
             <FadeIn className="w-full max-w-md" key="done">
               <SetupDone name={createdName} />
-              <DrawingSheet draft={drawn} email={email} className="mt-10 lg:hidden" />
             </FadeIn>
           ) : (
             <FadeIn className="w-full max-w-md" key={children ? 'instead' : selfServeDisabled ? 'invite-only' : 'form'}>
@@ -89,68 +77,28 @@ export function OrganizationSetup({
               ) : selfServeDisabled ? (
                 <InviteOnly onSignOut={onSignOut} />
               ) : (
-                <SetupForm error={error} onCreate={onCreate} onDraft={setDraft} />
+                <SetupForm error={error} onCreate={onCreate} />
               )}
             </FadeIn>
           )}
         </div>
       </div>
 
-      {(createdName || (!selfServeDisabled && !children)) && (
-        <aside className="bg-desk sticky top-0 hidden h-dvh min-w-0 flex-[1.15] items-center justify-center p-10 lg:flex xl:p-16">
-          <DrawingSheet draft={drawn} email={email} className="max-w-3xl" />
-        </aside>
-      )}
+      <RoomPhoto />
     </main>
   )
 }
 
-/** The office's first sheet: what the form is told stands in its title block. */
-function DrawingSheet({
-  draft: { name, homeCountry },
-  email,
-  className,
-}: {
-  draft: SetupDraft
-  email?: string | null
-  className?: string
-}): JSX.Element {
+/** The room the sign-in page showed, so the two screens read as one. */
+function RoomPhoto(): JSX.Element {
   const t = useTranslations(onboardingCopy)
   return (
-    <div aria-hidden className={cn('bg-sheet w-full rounded-control p-3 shadow-sm', className)} data-testid="setup-drawing">
-      <div className="border-foreground/60 border">
-        <FloorPlan className="w-full px-[14%] py-[9%]" />
-        <div className="border-foreground/60 grid grid-cols-2 border-t">
-          <TitleCell label={t('sheet.office')} className="col-span-2 border-b" valueClassName="text-xl">
-            {name.trim()}
-          </TitleCell>
-          <TitleCell label={t('sheet.country')}>{isHomeCountry(homeCountry) && t(`form.homeCountries.${homeCountry}`)}</TitleCell>
-          <TitleCell label={t('sheet.setUpBy')} className="border-l">
-            {email}
-          </TitleCell>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/** Its height holds while it is empty, so the sheet never moves under what is typed. */
-function TitleCell({
-  label,
-  className,
-  valueClassName = 'text-sm',
-  children,
-}: {
-  label: string
-  className?: string
-  valueClassName?: string
-  children: React.ReactNode
-}): JSX.Element {
-  return (
-    <div className={cn('border-foreground/60 min-w-0 px-3.5 py-2.5', className)}>
-      <p className="text-muted-foreground text-xs">{label}</p>
-      <p className={cn('mt-0.5 truncate font-medium', valueClassName)}>{children || '\u00a0'}</p>
-    </div>
+    <aside className="bg-desk sticky top-0 hidden h-dvh min-w-0 flex-[1.15] lg:block" data-testid="setup-photo">
+      <Image src="/art/sign-in-room.webp" alt="" fill priority sizes="54vw" className="object-cover" />
+      <span className="absolute bottom-3 right-4 rounded-control border border-current px-1.5 py-0.5 text-[11px] font-medium leading-[14px] text-white" title={t('aiImage')}>
+        {t('aiTag')}
+      </span>
+    </aside>
   )
 }
 
@@ -169,11 +117,9 @@ export function SetupHeading({ eyebrow, title, children }: { eyebrow: string; ti
 function SetupForm({
   error,
   onCreate,
-  onDraft,
 }: {
   error: string | null
   onCreate: (input: { name: string; homeCountry: HomeCountry }) => Promise<void>
-  onDraft: (draft: SetupDraft) => void
 }): JSX.Element {
   const t = useTranslations(onboardingCopy)
 
@@ -183,15 +129,13 @@ function SetupForm({
   })
 
   const form = useAppForm({
-    defaultValues: EMPTY_DRAFT,
+    defaultValues: { name: '', homeCountry: '' },
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) => {
       if (!isHomeCountry(value.homeCountry)) return
       await onCreate({ name: value.name.trim(), homeCountry: value.homeCountry })
     },
   })
-  const draft = useStore(form.store, (state) => state.values)
-  React.useEffect(() => onDraft(draft), [draft, onDraft])
   React.useEffect(() => {
     const suggested = homeCountryInTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone)
     if (suggested && !form.getFieldValue('homeCountry')) form.setFieldValue('homeCountry', suggested, { dontUpdateMeta: true })

@@ -46,11 +46,8 @@ export const onboarding: typeof en.onboarding = {
     invitedHint:
       'Sie möchten einer bestehenden Organisation beitreten? Bitten Sie deren Administrator um eine Einladung — eingeladene Mitglieder überspringen diesen Schritt.',
   },
-  sheet: {
-    office: 'Büro',
-    country: 'Land',
-    setUpBy: 'Angelegt von',
-  },
+  aiImage: 'KI-generiertes Bild',
+  aiTag: 'KI',
   next: {
     heading: 'Wie es weitergeht',
     private: 'Dokumente, Chats und Recherchen bleiben in Ihrer Organisation.',

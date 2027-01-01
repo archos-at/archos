@@ -18,22 +18,18 @@ function Setup({ invited = false }: { invited?: boolean }) {
   )
 }
 
-const sheet = () => screen.getAllByTestId('setup-drawing').at(-1)
-
 describe('setting up an office', () => {
-  test('the title block of the sheet says what the form is told', async () => {
+  test('the office is created under the name and country of the form', async () => {
     render(<Setup />)
     const name = screen.getByRole('textbox', { name: 'Organization name' })
     await userEvent.type(name, 'Atelier Nord')
-    expect(sheet()).toHaveTextContent('Atelier Nord')
     await userEvent.click(screen.getByRole('combobox'))
     await userEvent.click(screen.getByRole('option', { name: 'Austria' }))
-    expect(sheet()).toHaveTextContent('Austria')
     await userEvent.click(screen.getByRole('button', { name: 'Create organization' }))
     expect(await screen.findByRole('heading', { name: 'Atelier Nord' })).toBeInTheDocument()
   })
 
-  test('what stands in for the form is shown without a sheet to fill in', () => {
+  test('what stands in for the form takes its place', () => {
     render(
       <OrganizationSetup email={null} selfServeDisabled={false} createdName={null} error={null} onCreate={async () => {}} onSignOut={() => {}}>
         An invitation waits
@@ -41,11 +37,5 @@ describe('setting up an office', () => {
     )
     expect(screen.getByText('An invitation waits')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByTestId('setup-drawing')).toBeNull()
-  })
-
-  test('nobody is shown an office of their own where new ones are not made', () => {
-    render(<Setup invited />)
-    expect(screen.queryByTestId('setup-drawing')).toBeNull()
   })
 })
