@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2027-01-01
+improvements:
+  - >
+    When you choose another story on the card of a change, its picture comes in from above or below, as the story lies in
+    the building, and the card glides to its new height after you approve. With reduced motion switched on, nothing moves.

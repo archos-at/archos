@@ -34,6 +34,7 @@ import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { useStateInView } from '../hooks/use-state-in-view'
 import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
 import type { OperationReceiptProps } from './operation-receipts'
@@ -79,7 +80,9 @@ function ChangeProposal({
   const gone = server.problem === 'load' && refused === 'gone' && (change ? change.status === 'previewed' : problem === 'gone')
   const stage = decided && change?.status === 'previewed' ? 'applying' : change?.status
   useHighlightEndsWithCard(projectId, changeId, decided || closed !== null || gone || (change !== null && change.status !== 'previewed'))
-  const card = useStateInView<HTMLDivElement>(change && (closed ?? `${stage}:${change.revertedBy !== null}`))
+  const state = change && (closed ?? `${stage}:${change.revertedBy !== null}`)
+  const card = useStateInView<HTMLDivElement>(state)
+  useHeightGlide(card, state)
   if (closed || gone)
     return (
       <div ref={card} className={CARD_WIDTH}>
