@@ -101,7 +101,7 @@ export default function CreateProjectPreviewPage({
       <CreateProjectDialog
         defaultOpen
         addressClients={{ client: geocoder, sameAddressClient: sameAddress }}
-        initial={filled ? FILLED : undefined}
+        initial={filled ? FILLED : { country: 'AT' }}
       />
     </main>
   )

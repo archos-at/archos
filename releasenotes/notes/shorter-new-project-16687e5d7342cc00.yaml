@@ -1,0 +1,7 @@
+---
+# area: projects
+# date: 2027-01-01
+improvements:
+  - >
+    The window for a new project is shorter: it asks for name, address and folder, and everything else stands under
+    "More details". One line under the address shows the country and federal state it assumes, with a way to change them.
