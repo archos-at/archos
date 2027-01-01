@@ -12,11 +12,9 @@ namespace PanelSetup
     internal sealed class Motion
     {
         private const int PressTime = 100, SettleTime = 180, ArriveTime = 240, FollowTime = 240, ProgressTime = 450, StaggerTime = 60;
-        private const int UnveilTime = 800;
-        private const double Rise = 7, Unveiling = 1.03;
+        private const double Rise = 7;
         private static readonly KeySpline Out = new KeySpline(0.23, 1, 0.32, 1);
         private static readonly KeySpline Travel = new KeySpline(0.32, 0.72, 0, 1);
-        private static readonly KeySpline Unveil = new KeySpline(0.25, 1, 0.5, 1);
         private static readonly TimeSpan Crossing = TimeSpan.FromSeconds(1.6);
 
         /// <param name="moves">False when Windows is set to show no animations: everything then stands where it ends.</param>
@@ -54,15 +52,6 @@ namespace PanelSetup
         /// <summary>It sets off quickly, so that under many small steps what is seen stays close to what is done.</summary>
         public void Progress(DependencyObject element, DependencyProperty property, double to, bool fromHere = true) =>
             Animate(element, property, null, to, fromHere ? ProgressTime : 0, Out);
-
-        public void Light(DependencyObject element, DependencyProperty property, double to) => Animate(element, property, null, to, UnveilTime, Unveil);
-
-        /// <summary>The picture is uncovered once, when the window opens, and then rests.</summary>
-        public void Uncover(ScaleTransform picture)
-        {
-            Animate(picture, ScaleTransform.ScaleXProperty, Unveiling, 1, UnveilTime, Unveil);
-            Animate(picture, ScaleTransform.ScaleYProperty, Unveiling, 1, UnveilTime, Unveil);
-        }
 
         /// <summary>A light crosses the track again and again, only while the computer itself is at work.</summary>
         public void Cross(TranslateTransform light, double from, double to, bool crosses)

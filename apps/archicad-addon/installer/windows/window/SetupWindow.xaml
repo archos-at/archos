@@ -120,25 +120,7 @@
       <ColumnDefinition Width="420" />
       <ColumnDefinition />
     </Grid.ColumnDefinitions>
-    <Border ClipToBounds="True">
-      <Grid>
-        <Image x:Name="Photo" Source="/art/photo.jpg" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-               RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin="0.5,1">
-          <Image.RenderTransform>
-            <ScaleTransform x:Name="Frame" />
-          </Image.RenderTransform>
-        </Image>
-        <!-- Daylight crosses the room from the window side, as far as the installation is. -->
-        <Rectangle x:Name="Night">
-          <Rectangle.Fill>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.15">
-              <GradientStop x:Name="Day" Color="#00170E07" Offset="-0.5" />
-              <GradientStop x:Name="Dusk" Color="#170E07" Offset="0" />
-            </LinearGradientBrush>
-          </Rectangle.Fill>
-        </Rectangle>
-      </Grid>
-    </Border>
+    <Border x:Name="Frame" ClipToBounds="True" />
     <Grid x:Name="Column" Grid.Column="1" Margin="56,52,56,56">
       <Path x:Name="Wordmark" Fill="{DynamicResource Ink}" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <StackPanel VerticalAlignment="Bottom">

@@ -19,6 +19,7 @@ namespace PanelSetup
     {
         private const double WordmarkSize = 0.26;
         private readonly Motion motion;
+        private readonly Evening evening = new Evening();
         private Screen? current;
         private bool unfolded;
         private Texts texts;
@@ -38,8 +39,8 @@ namespace PanelSetup
             };
             PreviewKeyDown += (_, _) => Action.FocusVisualStyle = (Style)Resources["Focus"];
             FitSmallDisplay();
-            Night.Opacity = 1;
-            motion.Uncover(Frame);
+            Frame.Child = evening;
+            motion.Settle(Frame, 0);
             Action.PreviewMouseLeftButtonDown += (_, _) => motion.Press(Give, true);
             Action.PreviewMouseLeftButtonUp += (_, _) => motion.Press(Give, false);
             Action.MouseLeave += (_, _) => motion.Press(Give, false);
@@ -78,7 +79,7 @@ namespace PanelSetup
             current = screen;
             Say(before, screen);
             Answer(before, screen, share);
-            Illuminate(screen, share);
+            Illuminate(screen);
             TellTaskbar(screen, share);
         }
 
@@ -174,13 +175,9 @@ namespace PanelSetup
             }
         }
 
-        private void Illuminate(Screen screen, double share)
+        private void Illuminate(Screen screen)
         {
-            double day = screen.Dawns ? share : screen.Light >= 1 ? 1 : 0;
-            System.Action<DependencyObject, DependencyProperty, double> cross = screen.Dawns ? (stop, offset, to) => motion.Progress(stop, offset, to) : motion.Light;
-            cross(Day, GradientStop.OffsetProperty, 1.5 * day - 0.5);
-            cross(Dusk, GradientStop.OffsetProperty, 1.5 * day);
-            motion.Light(Night, OpacityProperty, screen.Light >= 1 ? 0 : 0.68 * (1 - screen.Light));
+            if (screen.Lit is double lit) motion.Progress(evening, Evening.LitProperty, lit);
         }
 
         /// <summary>Green while it works, yellow while it waits for the person, red when it could not.</summary>

@@ -32,19 +32,18 @@ namespace PanelSetup
     /// <summary>One moment of the window: a title, a sentence and at most one button.</summary>
     internal sealed class Screen
     {
-        private Screen(string title, string body, string button = "", Track track = Track.None, double light = 0.45, string note = "", string label = "",
-            IReadOnlyList<Fact>? rows = null, bool failed = false, bool dawns = false)
+        private Screen(string title, string body, string button = "", Track track = Track.None, double? lit = 0, string note = "", string label = "",
+            IReadOnlyList<Fact>? rows = null, bool failed = false)
         {
             Title = title;
             Body = body;
             Button = button;
             Track = track;
-            Light = light;
+            Lit = lit;
             Note = note;
             Label = label;
             Rows = rows ?? Array.Empty<Fact>();
             Failed = failed;
-            Dawns = dawns;
         }
 
         public string Title { get; }
@@ -61,13 +60,10 @@ namespace PanelSetup
         public IReadOnlyList<Fact> Rows { get; }
 
         public bool Failed { get; }
-
-        /// <summary>The picture lights up with the progress.</summary>
-        public bool Dawns { get; }
         public Track Track { get; }
 
-        /// <summary>How much of the day has come up in the picture, from 0 to 1.</summary>
-        public double Light { get; }
+        /// <summary>How much of the house in the picture is lit, from 0 to 1: as much as is installed. Null leaves it as it is.</summary>
+        public double? Lit { get; }
 
         public static Screen Looking(Texts texts) => new Screen(texts.Looking, "", track: Track.Running, label: texts.LookingLabel);
 
@@ -80,46 +76,45 @@ namespace PanelSetup
 
         public static Screen Interrupted(Texts texts) => new Screen(texts.Interrupted, texts.InterruptedBody, texts.Continue);
         public static Screen Repair(Texts texts) => new Screen(texts.RepairTitle, texts.RepairBody, texts.Repair);
-        public static Screen InstalledDemo(Texts texts, int archicad) => new Screen(texts.RepairTitle, texts.InstalledDemoBody, OpenButton(texts, archicad), light: 1, note: NamingStartMenuEntry(texts.InStartMenu, archicad));
-        public static Screen Newer(Texts texts, int archicad) => new Screen(texts.NewerTitle, texts.NewerBody, OpenButton(texts, archicad), light: 1);
-        public static Screen Asking(Texts texts) => new Screen(texts.AskingTitle, texts.AskingBody, track: Track.Waiting, label: texts.AskingLabel);
+        public static Screen InstalledDemo(Texts texts, int archicad) => new Screen(texts.RepairTitle, texts.InstalledDemoBody, OpenButton(texts, archicad), lit: 1, note: NamingStartMenuEntry(texts.InStartMenu, archicad));
+        public static Screen Newer(Texts texts, int archicad) => new Screen(texts.NewerTitle, texts.NewerBody, OpenButton(texts, archicad), lit: 1);
+        public static Screen Asking(Texts texts) => new Screen(texts.AskingTitle, texts.AskingBody, track: Track.Waiting, lit: null, label: texts.AskingLabel);
         public static Screen Working(Texts texts, bool removing, double share) =>
-            new Screen(removing ? texts.Removing : texts.Working, removing ? texts.RemovingBody : texts.WorkingBody, "", Track.Measured, removing ? 0.45 - 0.2 * share : 0.45, dawns: !removing);
+            new Screen(removing ? texts.Removing : texts.Working, removing ? texts.RemovingBody : texts.WorkingBody, "", Track.Measured, removing ? 1 - share : share);
 
         public static Screen Open(Texts texts, bool removing, bool canShow) =>
-            new Screen(texts.Open, removing ? texts.RemoveOpenBody : texts.OpenBody, canShow ? texts.ShowArchicad : "", Track.Waiting, label: texts.OpenLabel, note: canShow ? texts.OpenLabel : "");
+            new Screen(texts.Open, removing ? texts.RemoveOpenBody : texts.OpenBody, canShow ? texts.ShowArchicad : "", Track.Waiting, lit: null, label: texts.OpenLabel, note: canShow ? texts.OpenLabel : "");
 
-        public static Screen None(Texts texts) => new Screen(texts.None, texts.NoneBody, texts.LookAgain, light: 0.25);
+        public static Screen None(Texts texts) => new Screen(texts.None, texts.NoneBody, texts.LookAgain);
         public static Screen TooOld(Texts texts, int version) =>
-            new Screen(string.Format(texts.TooOld, "Archicad " + version), string.Format(texts.TooOldBody, "", Facts.FirstArchicad), texts.Close, light: 0.25);
+            new Screen(string.Format(texts.TooOld, "Archicad " + version), string.Format(texts.TooOldBody, "", Facts.FirstArchicad), texts.Close);
 
         public static Screen TooNew(Texts texts, int version) => new Screen(string.Format(texts.TooNew, "Archicad " + version), texts.TooNewBody, texts.OpenWorkspace);
 
         public static Screen Done(Texts texts, int archicad) =>
-            new Screen(texts.Done, texts.DoneBody, OpenButton(texts, archicad), light: 1, note: Facts.OnlyInDemoMode ? NamingStartMenuEntry(texts.InStartMenu, archicad) : "");
-        public static Screen Starting(Texts texts, int archicad) => new Screen(string.Format(texts.Starting, "Archicad " + archicad), texts.StartingBody, track: Track.Running, light: 1, label: texts.StartingLabel);
-        public static Screen AskRemove(Texts texts) => new Screen(texts.AskRemove, texts.AskRemoveBody, texts.Remove);
-        public static Screen Removed(Texts texts) => new Screen(texts.Removed, texts.RemovedBody, texts.Close, light: 0.25);
+            new Screen(texts.Done, texts.DoneBody, OpenButton(texts, archicad), lit: 1, note: Facts.OnlyInDemoMode ? NamingStartMenuEntry(texts.InStartMenu, archicad) : "");
+        public static Screen Starting(Texts texts, int archicad) => new Screen(string.Format(texts.Starting, "Archicad " + archicad), texts.StartingBody, track: Track.Running, lit: 1, label: texts.StartingLabel);
+        public static Screen AskRemove(Texts texts) => new Screen(texts.AskRemove, texts.AskRemoveBody, texts.Remove, lit: 1);
+        public static Screen Removed(Texts texts) => new Screen(texts.Removed, texts.RemovedBody, texts.Close);
 
         /// <summary>What the person sees when the work ended without success.</summary>
         public static Screen Trouble(Texts texts, Result result)
         {
-            const double dim = 0.25;
             switch (result.Outcome)
             {
-                case Outcome.UnsuitableTapir: return new Screen(texts.NewTapir, texts.NewTapirBody, texts.OpenWorkspace, failed: true);
+                case Outcome.UnsuitableTapir: return new Screen(texts.NewTapir, texts.NewTapirBody, texts.OpenWorkspace, lit: null, failed: true);
                 case Outcome.NoArchicad: return None(texts);
-                case Outcome.NoRights: return new Screen(texts.NoRights, texts.NoRightsBody, texts.Again, light: dim, failed: true);
-                case Outcome.FileLocked: return new Screen(texts.Locked, texts.LockedBody, texts.Again, light: dim, failed: true);
+                case Outcome.NoRights: return new Screen(texts.NoRights, texts.NoRightsBody, texts.Again, lit: null, failed: true);
+                case Outcome.FileLocked: return new Screen(texts.Locked, texts.LockedBody, texts.Again, lit: null, failed: true);
                 case Outcome.DiskFull:
                     string[] parts = (result.Detail + " ").Split(' ');
                     return parts[1].Length > 0
-                        ? new Screen(texts.Full, string.Format(texts.FullBody, parts[0], parts[1]), texts.Again, light: dim, failed: true)
-                        : new Screen(texts.Full, texts.FailedBody, texts.Again, light: dim, failed: true);
-                case Outcome.Damaged: return new Screen(texts.Damaged, texts.DamagedBody, texts.OpenWorkspace, light: dim, failed: true);
-                case Outcome.AlreadyRunning: return new Screen(texts.Busy, texts.BusyBody, texts.Again, light: dim, failed: true);
-                case Outcome.BadAddress: return new Screen(texts.BadAddress, texts.BadAddressBody, texts.Close, light: dim, failed: true);
-                default: return new Screen(texts.Failed, texts.FailedBody, texts.Again, light: dim, failed: true);
+                        ? new Screen(texts.Full, string.Format(texts.FullBody, parts[0], parts[1]), texts.Again, lit: null, failed: true)
+                        : new Screen(texts.Full, texts.FailedBody, texts.Again, lit: null, failed: true);
+                case Outcome.Damaged: return new Screen(texts.Damaged, texts.DamagedBody, texts.OpenWorkspace, lit: null, failed: true);
+                case Outcome.AlreadyRunning: return new Screen(texts.Busy, texts.BusyBody, texts.Again, lit: null, failed: true);
+                case Outcome.BadAddress: return new Screen(texts.BadAddress, texts.BadAddressBody, texts.Close, lit: null, failed: true);
+                default: return new Screen(texts.Failed, texts.FailedBody, texts.Again, lit: null, failed: true);
             }
         }
 

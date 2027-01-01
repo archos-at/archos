@@ -89,6 +89,11 @@ tasks:
     cmds:
       - uv run packages/brand/art/engraving/viaduct.py {{.CLI_ARGS}}
 
+  art:evening:
+    desc: "Render the Windows installer's picture again, or a proof of it: task art:evening -- [--proof folder] [--moment 7] [--percent 50]"
+    cmds:
+      - uv run packages/brand/art/evening/house.py {{.CLI_ARGS}}
+
   art:verify:
     desc: The kit's determinism check on every riso job, in both engines (minutes; not in art:check)
     dir: packages/brand
