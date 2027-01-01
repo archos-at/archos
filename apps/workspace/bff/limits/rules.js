@@ -596,7 +596,25 @@ const FILE_SERVER_CALL_LIMIT = {
   burst: { limit: 120, windowMs: 10 * 1000 },
 }
 
+/** @type {LimitRule} */
+const RELEASE_CLIENT_LIMIT = {
+  name: 'release-client',
+  limit: 200,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 40, windowMs: 10 * 1000 },
+}
+
+/** Each file costs two requests of the source token's 5,000 an hour. @type {LimitRule} */
+const RELEASE_FILE_LIMIT = {
+  name: 'release-file',
+  limit: 300,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 10 * 1000 },
+}
+
 module.exports = {
+  RELEASE_CLIENT_LIMIT,
+  RELEASE_FILE_LIMIT,
   FILE_SERVER_CONNECT_CLIENT_LIMIT,
   FILE_SERVER_PROGRAM_LIMIT,
   FILE_SERVER_CALL_LIMIT,

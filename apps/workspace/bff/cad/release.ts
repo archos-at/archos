@@ -24,7 +24,8 @@ export interface CadRelease {
   files: CadReleaseFile[]
 }
 
-const releases = signedReleases({
+export const releases = signedReleases({
+  product: 'cad',
   variable: 'CAD_RELEASE_URL',
   manifestSchema,
   pinned: CAD_RELEASE_KEYS,

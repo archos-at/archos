@@ -421,6 +421,8 @@ jobs:
         env:
           SIGNING_KEY: ${{ secrets.FILE_SERVER_RELEASE_SIGNING_KEY }}
           RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases/download
+          # Where a private repository's files are handed out: the install scripts have the address written into them.
+          SERVED_AT: ${{ vars.FILE_SERVER_RELEASE_ADDRESS }}
           COMMIT: ${{ github.sha }}
         run: |
           version="$(jq -r .version dist/programs.json)"
@@ -433,7 +435,7 @@ jobs:
             signed=(--key-id file-server-release-build)
             check=(--release-key "file-server-release-build=$RUNNER_TEMP/release.pub")
           fi
-          FILE_SERVER_RELEASE_KEY="$SIGNING_KEY" node build/release.mjs --from dist --address "$RELEASES/file-server-$version" --commit "$COMMIT" \
+          FILE_SERVER_RELEASE_KEY="$SIGNING_KEY" node build/release.mjs --from dist --address "${SERVED_AT:-$RELEASES/file-server-$version}" --commit "$COMMIT" \
             --image "ghcr.io/${GITHUB_REPOSITORY,,}/file-server:$version" "${signed[@]}"
           node build/check-release.mjs --from dist "${check[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,6 +1,7 @@
 import 'server-only'
-import { createPublicKey, verify } from 'node:crypto'
+import { createHash, createPublicKey, verify } from 'node:crypto'
 import { z } from 'zod'
+import { originOf, type ReleaseOrigin, type ReleaseProduct } from './origin'
 import { DOTTED_VERSION } from './versions'
 
 export const RELEASE_MS = 5 * 60_000
@@ -29,11 +30,34 @@ export const artifactFields = {
   bytes: z.number().int().positive(),
 }
 
-/** Public keys in PEM, by the `keyId` an envelope names. */
+export interface ReleaseArtifact {
+  file: string
+  sha256: string
+  bytes: number
+}
+
+/** Passes on what arrives and hashes it. The last piece waits for the proof, so another file never ends up complete. */
+export function proven({ sha256, bytes }: ReleaseArtifact): TransformStream<Uint8Array, Uint8Array> {
+  const hash = createHash('sha256')
+  let seen = 0
+  let held: Uint8Array | null = null
+  return new TransformStream({
+    transform(piece, controller) {
+      hash.update(piece)
+      seen += piece.byteLength
+      if (held) controller.enqueue(held)
+      held = piece
+    },
+    flush(controller) {
+      if (seen !== bytes || hash.digest('hex') !== sha256) return controller.error(new Error('The downloaded file is not the one that was released.'))
+      if (held) controller.enqueue(held)
+    },
+  })
+}
+
 export type ReleaseKeys = Readonly<Record<string, string>>
 
-export interface SignedRelease<Manifest> {
-  address: URL
+export interface SignedRelease<Manifest> extends Pick<ReleaseOrigin, 'address' | 'served' | 'file'> {
   envelope: ReleaseEnvelope
   manifest: Manifest
 }
@@ -52,9 +76,9 @@ function releaseAddress(given: string): URL | null {
   return address.protocol === 'https:' && !address.username && !address.password ? address : null
 }
 
-async function fetchEnvelope(address: URL, fetcher: typeof fetch): Promise<ReleaseEnvelope | null> {
+async function fetchEnvelope(origin: ReleaseOrigin): Promise<ReleaseEnvelope | null> {
   try {
-    const response = await fetcher(address, { signal: AbortSignal.timeout(FETCH_MS), headers: { accept: 'application/json' }, cache: 'no-store' })
+    const response = await origin.envelope({ signal: AbortSignal.timeout(FETCH_MS), headers: { accept: 'application/json' }, cache: 'no-store' })
     const body = response.ok ? await response.arrayBuffer() : null
     if (body === null || body.byteLength > MOST_RELEASE_BYTES) return null
     return envelopeSchema.safeParse(JSON.parse(new TextDecoder().decode(body))).data ?? null
@@ -64,13 +88,14 @@ async function fetchEnvelope(address: URL, fetcher: typeof fetch): Promise<Relea
 }
 
 interface ReleasesOf<Manifest> {
+  product: ReleaseProduct
   variable: string
   manifestSchema: z.ZodType<Manifest>
   pinned: ReleaseKeys
   kept: (load: Load) => ReturnType<Load>
 }
 
-export function signedReleases<Manifest>({ variable, manifestSchema, pinned, kept }: ReleasesOf<Manifest>) {
+export function signedReleases<Manifest>({ product, variable, manifestSchema, pinned, kept }: ReleasesOf<Manifest>) {
   /** The manifest an envelope carries, only when its key is pinned and its signature (ECDSA P-256, SHA-256, r‖s) holds. */
   function verifiedManifest(envelope: unknown, keys: ReleaseKeys = pinned): Manifest | null {
     const { data } = envelopeSchema.safeParse(envelope)
@@ -89,11 +114,13 @@ export function signedReleases<Manifest>({ variable, manifestSchema, pinned, kep
 
   /** Fetched at most every few minutes and verified on every read; none when unset, unreachable or not genuine. */
   async function currentRelease({ env = process.env, keys = pinned, fetcher = fetch }: ReleaseSource = {}): Promise<SignedRelease<Manifest> | null> {
-    const address = releaseAddress(env[variable]?.trim() ?? '')
-    if (address === null) return null
-    const envelope = await kept(() => fetchEnvelope(address, fetcher))
+    const named = releaseAddress(env[variable]?.trim() ?? '')
+    const origin = named && originOf(product, named, env, fetcher)
+    if (!origin) return null
+    const envelope = await kept(() => fetchEnvelope(origin))
     const manifest = envelope && verifiedManifest(envelope, keys)
-    return envelope && manifest ? { address, envelope, manifest } : null
+    const { address, served, file } = origin
+    return envelope && manifest ? { address, served, file, envelope, manifest } : null
   }
 
   return { verifiedManifest, currentRelease }

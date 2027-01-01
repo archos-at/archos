@@ -32,6 +32,7 @@ const middleware = authkitMiddleware({
       '/api/guest/(.*)',
       '/api/cad/connector/(.*)',
       '/api/cad/installer/reports',
+      '/api/releases/(.*)',
       '/legal/(.*)',
       '/connect-server',
       '/api/file-server/connection',

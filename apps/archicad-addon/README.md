@@ -75,6 +75,13 @@ GitHub prerelease `cad-<version>` and as the rolling `cad-develop`. A workspace 
 `CAD_INSTALLER_*` addresses, and a connector that may update itself takes it, as `contracts/cad-addon-pipe.json`
 says under `versions`.
 
+A private repository answers 404 to browsers and computers. With `RELEASE_SOURCE_TOKEN` set beside a GitHub release
+address (a fine-grained token that may read this repository's contents and nothing else; Pulumi:
+`releaseSourceToken`, with `--secret`), the workspace reads the release with it and hands the files out itself, at
+`/api/releases/cad/release.json` and the names beside it, without a session. It serves only files the verified
+manifest names. Another workspace can use that address as its `CAD_RELEASE_URL` without a token. The token reads the
+whole repository and expires: renew it before it does, or no release is offered.
+
 ## Installing silently on Windows
 
 The Windows installer builds on Linux too, with the .NET SDK 8:

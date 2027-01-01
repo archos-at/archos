@@ -63,6 +63,10 @@ export interface FileServerConfig {
   releaseUrl: string;
 }
 
+export interface ReleaseSourceConfig {
+  token?: pulumi.Output<string>;
+}
+
 /** Where the installers of the CAD add-on can be downloaded; empty means the workspace offers none. */
 export interface CadInstallersConfig {
   windowsUrl: string;
@@ -91,7 +95,7 @@ function officeModelKeys(cfg: pulumi.Config): Pick<LlmConfig, "openrouterManagem
 
 export function loadAppServices(
   cfg: pulumi.Config,
-): { llm: LlmConfig; auth: AuthConfig; internal: InternalConfig; webPush: WebPushConfig; cadInstallers: CadInstallersConfig; fileServer: FileServerConfig; skills: SkillsConfig } {
+): { llm: LlmConfig; auth: AuthConfig; internal: InternalConfig; webPush: WebPushConfig; cadInstallers: CadInstallersConfig; fileServer: FileServerConfig; releaseSource: ReleaseSourceConfig; skills: SkillsConfig } {
   const jobPayloadKek = cfg.getSecret("jobPayloadKek");
   const allowPlaintextJobPayloads = bool(cfg, "allowPlaintextJobPayloads", false);
   if (jobPayloadKek === undefined && !allowPlaintextJobPayloads) {
@@ -155,6 +159,7 @@ export function loadAppServices(
       releaseUrl: cfg.get("cadReleaseUrl") ?? "",
     },
     fileServer: { releaseUrl: cfg.get("fileServerReleaseUrl") ?? "" },
+    releaseSource: { token: cfg.getSecret("releaseSourceToken") },
     skills: {
       minIntervalMinutes: num(cfg, "skillMinIntervalMinutes", 15),
     },

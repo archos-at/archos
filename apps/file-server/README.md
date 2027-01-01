@@ -83,3 +83,5 @@ It makes the key, hands it to GitHub, switches publishing on and pins the public
 GitHub keeps the first container image private: make the package public once, or the publishing job stops before it releases a program.
 
 The workspace reads the address of `release.json` from `FILE_SERVER_RELEASE_URL`.
+
+In a private repository, set `RELEASE_SOURCE_TOKEN` on the workspace ([the connector's README](../archicad-addon/README.md#updates-that-arrive-by-themselves) says what it is): the workspace then hands out `/api/releases/file-server/`. The install scripts have their download address written into them when a release is built, so also set the repository variable `FILE_SERVER_RELEASE_ADDRESS` to `https://<the workspace>/api/releases/file-server`. The container image on `ghcr.io` has a visibility of its own; keep it public.
