@@ -210,7 +210,7 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
 function LoadingRows(): JSX.Element {
   const t = useTranslations(fileServerCopy)
   return (
-    <div role="status" aria-label={t('matching.loading')} className="flex flex-col gap-3 py-1">
+    <div role="status" aria-label={t('matching.loading')} className="animate-in fade-in-0 flex flex-col gap-3 fill-mode-backwards py-1 delay-300 motion-reduce:animate-none">
       {[0, 1, 2, 3].map((row) => (
         <Skeleton key={row} className="h-10 w-full" />
       ))}

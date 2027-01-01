@@ -1,6 +1,7 @@
 'use client'
 
 import type { ComponentProps, JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { NewerOnServerProvider } from '@/features/documents'
 import { ProjectFileWorkspace } from '@/features/documents/project-files'
 import { useTranslations } from '@/i18n'
@@ -30,7 +31,7 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
       officeServer={
         <>
           {place.mayKeep && <CopyRuns projectId={projectId} onFiles />}
-          {place.mayKeep && newer.size > 0 && <OlderCopies projectId={projectId} newer={[...newer.values()]} />}
+          <Arrival>{place.mayKeep && newer.size > 0 && <OlderCopies projectId={projectId} newer={[...newer.values()]} />}</Arrival>
           <LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />
         </>
       }

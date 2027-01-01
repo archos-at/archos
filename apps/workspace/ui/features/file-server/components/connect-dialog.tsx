@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { Check, ChevronDown, Link, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { listFileServers } from '@/adapters/api/file-server-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ReceiptGlyph } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -113,7 +114,7 @@ function Invite({ onTaken }: { onTaken: (what: Taken) => void }): JSX.Element {
           {t('connect.someone.mail.write')}
         </Button>
       </div>
-      {link && <CopyLine text={link} label={t('connect.someone.copy')} copied={t('connect.commandCopied')} onCopied={() => onTaken('link')} data-attr="file-server-invitation-line-copy" />}
+      <Arrival>{link && <CopyLine text={link} label={t('connect.someone.copy')} copied={t('connect.commandCopied')} onCopied={() => onTaken('link')} data-attr="file-server-invitation-line-copy" />}</Arrival>
     </section>
   )
 }
@@ -178,20 +179,26 @@ function Waiting({ before, taken, arrived, onConnected }: WaitingProps): JSX.Ele
     if (found) tell.current(found, data)
   }, [data, arrived, known])
   return (
-    <p role="status" className="flex items-start gap-2 text-sm empty:hidden" data-testid="file-server-waiting">
-      {arrived ? (
-        <>
-          <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
-          <span className="arrives font-medium" data-testid="file-server-arrived">
-            {t('connect.connected', { name: arrived.name })}
-          </span>
-        </>
-      ) : taken ? (
-        <>
-          {taken !== 'link' && taken !== 'mail' && <Spinner size="sm" className="mt-0.5 shrink-0" aria-hidden />}
-          <span className="arrives text-pretty">{t(problem ? 'connect.waitingError' : `connect.taken.${taken}`)}</span>
-        </>
-      ) : null}
-    </p>
+    <div role="status" className="-mt-6 text-sm" data-testid="file-server-waiting">
+      <Arrival>
+        {(arrived || taken) && (
+          <p className="flex items-start gap-2 pt-6">
+            {arrived ? (
+              <>
+                <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
+                <span className="arrives font-medium" data-testid="file-server-arrived">
+                  {t('connect.connected', { name: arrived.name })}
+                </span>
+              </>
+            ) : (
+              <>
+                {taken !== 'link' && taken !== 'mail' && <Spinner size="sm" className="mt-0.5 shrink-0" aria-hidden />}
+                <span className="arrives text-pretty">{t(problem ? 'connect.waitingError' : `connect.taken.${taken}`)}</span>
+              </>
+            )}
+          </p>
+        )}
+      </Arrival>
+    </div>
   )
 }

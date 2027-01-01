@@ -1,7 +1,8 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import { useRef, type JSX, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { LoadError } from '@/components/ui/load-error'
@@ -29,10 +30,12 @@ export interface OtherWaysProps {
 
 export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false, downloadFailed = false, onRetry, onTaken }: OtherWaysProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, `${kind} ${code !== null}`)
   const installer = offer.installers.find(({ system }) => system === kind)
   const notes: ComposeNotes = { user: t('connect.nasNotes.user'), group: t('connect.nasNotes.group'), hide: t('connect.nasNotes.hide'), folders: t('connect.nasNotes.folders') }
   return (
-    <div className="flex flex-col gap-4 text-sm">
+    <div ref={frame} className="flex flex-col gap-4 text-sm">
       <ToggleGroup type="single" segmented size="sm" className="w-full" value={kind} onValueChange={(next) => isServerKind(next) && onKind(next)} aria-label={t('connect.system')}>
         {kindsOffered(offer).map((one) => (
           <ToggleGroupItem key={one} value={one} className="flex-1" data-testid={`file-server-kind-${one}`}>

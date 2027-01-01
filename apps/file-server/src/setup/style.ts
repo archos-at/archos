@@ -34,7 +34,7 @@ const properties = (colours: Record<string, string>): string => Object.entries(c
 
 export const STYLE = `
 @font-face{font-family:"General Sans";src:url(/font.woff2) format("woff2");font-weight:200 700;font-display:block}
-:root{color-scheme:light;--settle:cubic-bezier(.16,1,.3,1);${properties(COLOURS.light)}}
+:root{color-scheme:light;--edge:32px;--stand:max(48px,50vh - 210px);--settle:cubic-bezier(.16,1,.3,1);${properties(COLOURS.light)}}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;${properties(COLOURS.dark)}}}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -42,7 +42,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:440 16px/24px "Gener
 h1,h2,p,ul,ol,form,fieldset,legend{min-width:0;margin:0;padding:0;border:0}
 ul,ol{list-style:none}
 [hidden]{display:none!important}
-.page{display:flex;flex-direction:column;max-width:624px;min-height:100vh;margin:0 auto;padding:32px 32px 0}
+.page{display:flex;flex-direction:column;max-width:624px;min-height:100vh;margin:0 auto;padding:var(--edge) var(--edge) 0}
 .brand{display:flex;align-items:center;gap:9px;font-size:15px;line-height:22px;font-weight:600;letter-spacing:-.005em}
 .brand svg{width:20px;height:20px;fill:currentColor}
 main,main>form{flex:1;display:flex;flex-direction:column}
@@ -147,12 +147,24 @@ summary{display:inline-block;padding:4px 0;list-style:none;cursor:pointer;font-s
 summary::-webkit-details-marker{display:none}
 details>*:not(summary){margin-top:8px}
 .settled{display:flex;flex-wrap:wrap;gap:8px 24px;margin:32px 0}
-.arrival{align-items:center;justify-content:center;text-align:center;margin:0;padding-bottom:32px}
-.arrival .mark{width:72px;height:72px;margin-bottom:24px;fill:currentColor}
+.arrival{align-items:center;text-align:center;margin:0;padding:calc(var(--stand) - var(--edge)) 0 32px}
+.arrival>[data-later]{min-height:190px}
+.mark{--read:0;display:grid;width:96px;height:96px}
+.mark svg{grid-area:1/1;width:100%;height:100%;overflow:visible}
+.half{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;view-transition-name:half}
+.half.other{view-transition-name:other-half}
+.filled{fill:currentColor;clip-path:inset(calc(13.5% + (1 - var(--read))*73.5%) 0 0);transition:clip-path 1.6s linear}
+.arrival .done-reading{padding-top:0}
+.meeting{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;gap:20px;padding:var(--stand) var(--edge) 0;background:var(--paper);outline:none}
+.meeting p{font-weight:500;text-align:center}
+.meeting .half{transform:translate(-12.5%,-7.2%)}
+.meeting .other{transform:translate(12.5%,7.2%)}
+.arrival .mark{margin-bottom:20px}
+.arrival progress{position:absolute;opacity:0;pointer-events:none}
 .arrival h1{font-size:32px;line-height:38px}
 .arrival .lead{text-wrap:balance}
 .arrival .notice{max-width:480px;margin-inline:auto;text-align:left}
-.arrival .onward{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:36px}
+.arrival .onward{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:32px}
 .reading{max-width:400px;margin:32px auto 0}
 .reading p{margin-top:12px;font-size:14px;line-height:20px;font-weight:500;font-variant-numeric:tabular-nums}
 .reading p+p{margin-top:8px;color:var(--muted);font-weight:440;text-wrap:balance}
@@ -166,20 +178,23 @@ progress:indeterminate::-webkit-progress-value{width:0}
 @media (prefers-reduced-motion:no-preference){
 @view-transition{navigation:auto}
 ::view-transition-group(root){animation-duration:180ms}
-.mark path{animation:lock 240ms var(--settle) 60ms backwards}
-.mark path+path{animation-name:lock-back}
+::view-transition-group(half),::view-transition-group(other-half){animation-duration:480ms;animation-timing-function:var(--settle)}
+.meeting{animation:appear 240ms ease-out 120ms backwards}
+.meeting .half{animation:draw 900ms cubic-bezier(.65,0,.35,1) 120ms backwards,near 1300ms cubic-bezier(.65,0,.35,1) 800ms infinite alternate}
+.meeting .other{animation-name:draw,near-back}
 progress:indeterminate{background:linear-gradient(90deg,var(--line) 35%,var(--field) 50%,var(--line) 65%) 100% 0/300% 100%;animation:seek 1600ms linear infinite}
 progress:indeterminate::-webkit-progress-bar{background:transparent}
 .office span{animation:appear 240ms ease-out}
 @keyframes appear{from{opacity:0}}
 @keyframes seek{to{background-position:0 0}}
-@keyframes lock{from{opacity:0;transform:translate(-14px,8.1px)}}
-@keyframes lock-back{from{opacity:0;transform:translate(14px,-8.1px)}}
+@keyframes draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes near{to{transform:translate(-3.5%,-2%)}}
+@keyframes near-back{to{transform:translate(3.5%,2%)}}
 }
 @media (prefers-reduced-motion:reduce){*,*::before{transition:none!important}}
 @media (forced-colors:active){.box{appearance:auto}.box::before{content:none}}
 @media (max-width:480px){
-.page{padding:20px 20px 0}
+:root{--edge:20px}
 main{margin-top:32px}
 h1,.office{font-size:26px;line-height:32px}
 .office{min-height:32px}

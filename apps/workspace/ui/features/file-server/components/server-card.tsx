@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { Server, TriangleAlert } from 'lucide-react'
 import { listServerCopies } from '@/adapters/api/file-server-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -80,13 +81,15 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
                 </p>
               )
           )}
-          {going && (
-            <>
-              <Progress value={readingPercent(reading)} aria-label={t('server.readingLabel')} className="bg-desk [&>div]:bg-muted-foreground my-1.5 h-1 rounded-full" />
-              <TimeLeft waiting={reading.waiting} />
-              <p className="text-meta text-pretty">{t('server.readingNoWait')}</p>
-            </>
-          )}
+          <Arrival>
+            {going && (
+              <div className="flex flex-col gap-1">
+                <Progress value={readingPercent(reading)} aria-label={t('server.readingLabel')} className="bg-desk [&>div]:bg-muted-foreground my-1.5 h-1 rounded-full" />
+                <TimeLeft waiting={reading.waiting} />
+                <p className="text-meta text-pretty">{t('server.readingNoWait')}</p>
+              </div>
+            )}
+          </Arrival>
         </div>
         <Button type="button" variant="ghost" size="sm" className="text-muted-foreground absolute top-2.5 right-2.5 max-sm:top-1" onClick={() => setAsking(signedOff ? 'remove' : 'disconnect')} aria-label={t(signedOff ? 'server.removeNamed' : 'server.disconnectNamed', { name })} data-attr="file-server-disconnect" data-testid="file-server-disconnect">
           {t(signedOff ? 'server.remove' : 'server.disconnect')}

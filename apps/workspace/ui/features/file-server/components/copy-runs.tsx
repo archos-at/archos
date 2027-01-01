@@ -4,6 +4,7 @@ import { useState, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, FolderInput, TriangleAlert, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { SuggestionActions, SuggestionButton, SuggestionPanel, SuggestionPanelLine } from '@/components/ui/suggestion-panel'
@@ -27,16 +28,19 @@ export interface CopyRunsProps {
 }
 
 /** The copies of many files this person has going, or that ended and were not put away yet. */
-export function CopyRuns({ projectId, onFiles = false }: CopyRunsProps): JSX.Element | null {
+export function CopyRuns({ projectId, onFiles = false }: CopyRunsProps): JSX.Element {
   const { runs, store } = useCopyRuns(projectId)
-  if (runs.length === 0) return null
   return (
-    <div className="mb-3 flex flex-col gap-2" data-testid="copy-runs">
-      {runs.map((run) => (
-        <SuggestionPanel key={run.id} data-testid="copy-run" data-status={run.status}>
-          {isKeepRunWorking(run) ? <Going run={run} store={store} /> : <Ended projectId={projectId} onFiles={onFiles} run={run} store={store} />}
-        </SuggestionPanel>
-      ))}
+    <div className="flex flex-col" data-testid="copy-runs">
+      <PresentRows>
+        {runs.map((run) => (
+          <div key={run.id} className="pb-3">
+            <SuggestionPanel data-testid="copy-run" data-status={run.status}>
+              {isKeepRunWorking(run) ? <Going run={run} store={store} /> : <Ended projectId={projectId} onFiles={onFiles} run={run} store={store} />}
+            </SuggestionPanel>
+          </div>
+        ))}
+      </PresentRows>
     </div>
   )
 }

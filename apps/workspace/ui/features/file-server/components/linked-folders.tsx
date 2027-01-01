@@ -3,6 +3,7 @@
 import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Ellipsis, Folder, Plus, TriangleAlert, Unlink } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -89,11 +90,6 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
 const NOBODY: readonly string[] = []
 const dismissedKey = (projectId: string): string => `file-server.offer.dismissed:${projectId}`
 
-function LinkOffer(props: LinkOfferProps): JSX.Element | null {
-  const { shown, dismiss } = useOffer([dismissedKey(props.projectId), ...props.askedBy].join(':'))
-  return shown ? <OpenOffer {...props} onDismiss={dismiss} /> : null
-}
-
 interface LinkOfferProps {
   projectId: string
   serverName: string
@@ -101,54 +97,64 @@ interface LinkOfferProps {
   onChoose: (start?: LikelyFolder) => void
 }
 
-function OpenOffer({ projectId, serverName, askedBy, onChoose, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
+function LinkOffer({ projectId, serverName, askedBy, onChoose }: LinkOfferProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
-  const { likely, looking } = useLikelyFolder(projectId)
-  if (looking) return null
+  const { shown, dismiss } = useOffer([dismissedKey(projectId), ...askedBy].join(':'))
+  const { likely, looking } = useLikelyFolder(projectId, shown)
   const more = askedBy.length - 1
   const asked = askedBy.length > 0 && t(more > 0 ? 'place.askedByMore' : 'place.askedBy', { name: askedBy[0], count: more, formatted: count(more) })
   const offer = likely ? t(asked ? 'place.offerIsIt' : 'place.offerPossible', { folder: likely.folder.name, name: likely.server.name }) : !asked && t('place.offer', { name: serverName })
   return (
-    <OfferPanel text={[asked, offer].filter(Boolean).join(' ')} onDismiss={onDismiss}>
-      <Button type="button" size="sm" variant="secondary" onClick={() => onChoose(likely ?? undefined)} data-attr="server-folder-link" data-testid="server-folder-link">
-        {t(likely ? 'place.offerLook' : 'place.offerChoose')}
-      </Button>
-    </OfferPanel>
+    <Arrival>
+      {shown && !looking && (
+        <OfferPanel text={[asked, offer].filter(Boolean).join(' ')} onDismiss={dismiss}>
+          <Button type="button" size="sm" variant="secondary" onClick={() => onChoose(likely ?? undefined)} data-attr="server-folder-link" data-testid="server-folder-link">
+            {t(likely ? 'place.offerLook' : 'place.offerChoose')}
+          </Button>
+        </OfferPanel>
+      )}
+    </Arrival>
   )
 }
 
-function AskOffer({ projectId, initial }: { projectId: string; initial: FolderRequest }): JSX.Element | null {
+function AskOffer({ projectId, initial }: { projectId: string; initial: FolderRequest }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { shown, dismiss } = useOffer(`file-server.ask.dismissed:${projectId}`)
   const { locale } = useLocale()
   const { asked, askedOf, asking, ask } = useFolderRequest(projectId, initial)
-  if (!shown) return null
   const names = askedOf.length > 0 && new Intl.ListFormat(locale, { type: asked ? 'conjunction' : 'disjunction' }).format(askedOf)
   const text = names ? t(asked ? 'place.askedNamed' : 'place.askOfferNamed', { names, count: 1 }) : t(asked ? 'place.asked' : 'place.askOffer')
   return (
-    <OfferPanel text={text} onDismiss={dismiss}>
-      {!asked && (
-        <Button type="button" size="sm" variant="secondary" loading={asking} onClick={() => void ask()} data-attr="server-folder-ask" data-testid="server-folder-ask">
-          {t('place.askForFolder')}
-        </Button>
+    <Arrival>
+      {shown && (
+        <OfferPanel text={text} onDismiss={dismiss}>
+          {!asked && (
+            <Button type="button" size="sm" variant="secondary" loading={asking} onClick={() => void ask()} data-attr="server-folder-ask" data-testid="server-folder-ask">
+              {t('place.askForFolder')}
+            </Button>
+          )}
+        </OfferPanel>
       )}
-    </OfferPanel>
+    </Arrival>
   )
 }
 
-function ConnectOffer(): JSX.Element | null {
+function ConnectOffer(): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { shown, dismiss } = useOffer('file-server.connect-offer.dismissed')
-  if (!shown) return null
   return (
-    <OfferPanel text={t('place.connectOffer')} onDismiss={dismiss}>
-      <Button asChild variant="inline" className="touch-target" data-attr="server-connect-offer">
-        <Link href={FILE_SERVER_SETTINGS} data-testid="server-connect-offer">
-          {t('place.connect')}
-        </Link>
-      </Button>
-    </OfferPanel>
+    <Arrival>
+      {shown && (
+        <OfferPanel text={t('place.connectOffer')} onDismiss={dismiss}>
+          <Button asChild variant="inline" className="touch-target" data-attr="server-connect-offer">
+            <Link href={FILE_SERVER_SETTINGS} data-testid="server-connect-offer">
+              {t('place.connect')}
+            </Link>
+          </Button>
+        </OfferPanel>
+      )}
+    </Arrival>
   )
 }
 

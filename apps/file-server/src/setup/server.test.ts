@@ -154,6 +154,8 @@ describe('from the window to the office', () => {
     const second = (await get('hidden')).page
     expect(ticks(second)).toEqual(['[x] Honorar', '[ ] Pläne'])
     expect(second).toContain('>Mit Berger Architekten verbinden<')
+    expect(second, 'the press that connects shows the two halves of the mark').toMatch(/<button[^>]* data-meets /)
+    expect(second).toMatch(/<div class="meeting"[^>]* hidden><div class="mark"/)
     expect(workspace.looks).toBe(1)
     expect(await post('hidden', { do: 'next', seen: 'yes', hide: 'Honorar', ...named })).toMatchObject({ status: 303, location: '/' })
     expect(keeper.install).toHaveBeenCalledOnce()
@@ -161,6 +163,7 @@ describe('from the window to the office', () => {
 
     const last = (await get()).page
     expect(last).toContain('Verbunden mit Berger Architekten')
+    expect(last, 'the mark stands outside of what is asked for again, or its filling would start anew').toMatch(/<main class="arrival"><div class="mark".*?<\/svg><\/div><div data-later="\/doing">/)
     expect(last).toContain('<button class="button">Fenster schließen</button>')
     expect(last).toContain('<button class="text">Weiter zu Ihren Projekten</button>')
     expect(last).not.toContain(workspace.token)
