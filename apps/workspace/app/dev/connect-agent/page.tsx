@@ -6,7 +6,6 @@ import { notFound } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
 import { CONNECT_AGENT_FIXTURES } from '@/features/agent-connect/components/fixtures'
-import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
 import { SectionLabel } from '@/components/ui/section-label'
 
 function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
@@ -25,19 +24,19 @@ export default function ConnectAgentDevPage(): JSX.Element {
     <I18nProvider initialLocale="de">
       <main data-testid="connect-agent-preview" className="mx-auto flex max-w-3xl flex-col gap-10 p-4 text-foreground sm:p-8">
         <Section title="Eingeschaltet, Adresse und Schritte">
-          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.ready} guideHref={CONNECT_AGENT_GUIDE_URL} />
+          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.ready} />
         </Section>
         <Section title="Für die Organisation aus · Mitglied">
-          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.orgDisabledMember} guideHref={CONNECT_AGENT_GUIDE_URL} />
+          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.orgDisabledMember} />
         </Section>
         <Section title="Für die Organisation aus · Administration">
-          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.orgDisabledAdmin} guideHref={CONNECT_AGENT_GUIDE_URL} />
+          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.orgDisabledAdmin} />
         </Section>
         <Section title="Installation nicht eingerichtet · Mitglied">
-          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.notConfigured} guideHref={CONNECT_AGENT_GUIDE_URL} />
+          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.notConfigured} />
         </Section>
         <Section title="Installation nicht eingerichtet · Administration">
-          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.notConfiguredAdmin} guideHref={CONNECT_AGENT_GUIDE_URL} />
+          <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.notConfiguredAdmin} />
         </Section>
       </main>
     </I18nProvider>

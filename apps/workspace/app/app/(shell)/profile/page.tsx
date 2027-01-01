@@ -25,7 +25,6 @@ import { skillsInReachOf } from '@/features/skills/lib/skills-in-reach'
 import { isCadConnectorEnabled, isConnectorsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
-import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
 import { listSkills } from '@/lib/skills/service'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
 
@@ -184,7 +183,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
 
           {isSkillsEnabled(session) && <SkillsSection holder="user" canWrite initial={skills} />}
 
-          <ConnectAgentCard state={loadAgentConnectState(session)} guideHref={CONNECT_AGENT_GUIDE_URL} />
+          <ConnectAgentCard state={loadAgentConnectState(session)} />
 
           <ProfileControls
             authRequired={isAuthRequired()}

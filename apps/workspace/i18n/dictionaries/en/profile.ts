@@ -153,7 +153,7 @@ export const profile = {
       sensitive: 'Access changes and API keys work only once your organization switches them on, and your agent always asks you first.',
       rights: 'Your agent never gets more rights than you have. If you lose access, so does it.',
     },
-    guide: 'Read the full guide',
-    guideHint: 'Per client, what happens at sign-in, revoking access and troubleshooting.',
+    guide: 'More about assistants',
+    guideHint: 'What your assistant can do and what reaches its provider.',
   },
 }

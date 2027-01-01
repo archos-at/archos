@@ -155,7 +155,7 @@ export const profile: typeof en.profile = {
       sensitive: 'Zugriffsänderungen und API-Schlüssel funktionieren erst, wenn Ihre Organisation sie freischaltet, und Ihr Agent fragt Sie immer zuerst.',
       rights: 'Ihr Agent bekommt nie mehr Rechte als Sie. Verlieren Sie den Zugang, verliert er ihn auch.',
     },
-    guide: 'Zur ausführlichen Anleitung',
-    guideHint: 'Je Client, was bei der Anmeldung passiert, Zugang widerrufen und Fehlersuche.',
+    guide: 'Mehr über Assistenten',
+    guideHint: 'Was Ihr Assistent tun kann und was dabei an seinen Anbieter geht.',
   },
 }

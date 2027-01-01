@@ -3,7 +3,8 @@
   "paths": {
     "projectMail": { "de": "/e-mail-eingang/", "en": "/en/project-mail/" },
     "privacy": { "de": "/datenschutz/", "en": "/en/privacy/" },
-    "security": { "de": "/datensicherheit/", "en": "/en/security/" }
+    "security": { "de": "/datensicherheit/", "en": "/en/security/" },
+    "assistants": { "de": "/claude-und-chatgpt-im-architekturbuero/", "en": "/en/claude-and-chatgpt-for-architecture-firms/" }
   },
   "anchors": {
     "projectMail": ["dkim"]
