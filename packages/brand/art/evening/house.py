@@ -10,8 +10,8 @@ from pathlib import Path
 
 import bpy
 from building import building
+from furnishing import Room
 from rooms import ROOMS
-from rooms import Room
 
 REPO = Path(__file__).resolve().parents[4]
 INSTALLER = REPO / "apps/archicad-addon/installer/windows/art/evening"

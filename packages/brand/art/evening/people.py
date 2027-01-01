@@ -127,131 +127,123 @@ def sitting(seat=0.46, **more):
     )
 
 
-def person(at, facing, tall, pose: Pose, look: Look):
-    k, a = tall / 1.75, math.radians(facing)
-    forward, side, up = Vector((math.sin(a), -math.cos(a), 0)), Vector((math.cos(a), math.sin(a), 0)), Vector((0, 0, 1))
-    ground, b = Vector(at), look.build
-    child = tall < 1.35
+UP = Vector((0, 0, 1))
+SIDES = (-1, 1)
 
-    def there(p):
-        return ground + (side * p[0] + forward * p[1] + up * p[2]) * k
 
-    lean, sway = math.radians(pose.lean), math.radians(pose.sway)
-    spine = (up * math.cos(lean) + forward * math.sin(lean)).normalized()
-    spine = (spine * math.cos(sway) + side * math.sin(sway)).normalized()
-    across = (side - spine * side.dot(spine)).normalized()
-    hips = there((0, 0, pose.hips))
+class Figure:
+    def __init__(self, at, facing, tall, pose: Pose, look: Look):
+        a = math.radians(facing)
+        self.pose, self.look = pose, look
+        self.k, self.b = tall / 1.75, look.build
+        self.child = tall < 1.35
+        self.forward, self.side = Vector((math.sin(a), -math.cos(a), 0)), Vector((math.cos(a), math.sin(a), 0))
+        self.ground = Vector(at)
+        lean, sway = math.radians(pose.lean), math.radians(pose.sway)
+        spine = (UP * math.cos(lean) + self.forward * math.sin(lean)).normalized()
+        self.spine = (spine * math.cos(sway) + self.side * math.sin(sway)).normalized()
+        self.across = (self.side - self.spine * self.side.dot(self.spine)).normalized()
+        self.hips = self.there((0, 0, pose.hips))
 
-    def at_spine(high):
-        return hips + spine * high * k
+    def there(self, p):
+        return self.ground + (self.side * p[0] + self.forward * p[1] + UP * p[2]) * self.k
 
-    if not look.dress:
-        tube(
-            [at_spine(-0.05), at_spine(0.02), at_spine(0.09)],
-            [0.150 * k * b, 0.162 * k * b, 0.146 * k * b],
-            [0.100 * k * b, 0.110 * k * b, 0.102 * k * b],
-            across,
-            look.legs,
+    def at_spine(self, high):
+        return self.hips + self.spine * high * self.k
+
+    def along_spine(self, highs, widths, depths, of):
+        full = self.k * self.b
+        tube([self.at_spine(h) for h in highs], [w * full for w in widths], [d * full for d in depths], self.across, of)
+
+    def torso(self):
+        if not self.look.dress:
+            self.along_spine((-0.05, 0.02, 0.09), (0.150, 0.162, 0.146), (0.100, 0.110, 0.102), self.look.legs)
+        self.along_spine(
+            (0.07, 0.12, 0.24, 0.40, 0.50),
+            (0.155, 0.140, 0.140, 0.175, 0.120),
+            (0.105, 0.10, 0.098, 0.108, 0.075),
+            self.look.top,
         )
-    tube(
-        [at_spine(0.07), at_spine(0.12), at_spine(0.24), at_spine(0.40), at_spine(0.50)],
-        [0.155 * k * b, 0.140 * k * b, 0.140 * k * b, 0.175 * k * b, 0.120 * k * b],
-        [0.105 * k * b, 0.10 * k * b, 0.098 * k * b, 0.108 * k * b, 0.075 * k * b],
-        across,
-        look.top,
-    )
-    # head
-    nod, tilt, turn = math.radians(pose.nod), math.radians(pose.tilt), math.radians(pose.look)
-    face = forward * math.cos(turn) + side * math.sin(turn)
-    crown = (spine * math.cos(nod) + face * math.sin(nod)).normalized()
-    ear = (crown.cross(face)).normalized() * -1
-    crown = (crown * math.cos(tilt) + ear * math.sin(tilt)).normalized()
-    nose = ear.cross(crown) * -1
-    nose = nose if nose.dot(face) > 0 else -nose
-    grow = 1.22 if child else 1.0
-    neck = at_spine(0.53)
-    head = neck + crown * 0.165 * k * (1.1 if child else 1)
-    tube([at_spine(0.49), head], [0.05 * k, 0.048 * k], [0.052 * k, 0.05 * k], across, look.skin)
-    blob(head, (0.076 * k * grow, 0.094 * k * grow, 0.115 * k * grow), (ear, nose, crown), look.skin)
-    back, r = head - nose * 0.022 * k * grow + crown * 0.022 * k * grow, k * grow
-    if look.hair_cut != "bald":
-        blob(back, (0.086 * r, 0.096 * r, 0.112 * r), (ear, nose, crown), look.hair)
-    if look.hair_cut == "bun":
-        blob(head + crown * 0.125 * r - nose * 0.06 * r, (0.05 * r, 0.05 * r, 0.05 * r), (ear, nose, crown), look.hair)
-    if look.hair_cut == "long":
-        tube(
-            [back, back - crown * 0.13 * r - nose * 0.03 * r, back - crown * 0.25 * r - nose * 0.03 * r],
-            [0.088 * r, 0.10 * r, 0.085 * r],
-            [0.07 * r, 0.06 * r, 0.04 * r],
-            ear,
-            look.hair,
-        )
-    if look.hair_cut == "tail":
-        tube(
-            [
-                back - nose * 0.09 * r + crown * 0.03 * r,
-                back - nose * 0.15 * r - crown * 0.05 * r,
-                back - nose * 0.12 * r - crown * 0.20 * r,
-            ],
-            [0.03 * r, 0.04 * r, 0.018 * r],
-            [0.03 * r, 0.04 * r, 0.018 * r],
-            ear,
-            look.hair,
-        )
-    # arms
-    for i, sign in enumerate((-1, 1)):
-        shoulder = at_spine(0.445) + across * sign * 0.178 * k * b
-        hint = side * pose.elbows[i][0] + forward * pose.elbows[i][1] + up * pose.elbows[i][2]
-        elbow, hand = bend(shoulder, there(pose.hands[i]), 0.29 * k, 0.265 * k, hint)
-        tube([shoulder, elbow], [0.052 * k * b, 0.042 * k * b], [0.052 * k * b, 0.042 * k * b], across, look.top)
-        tube(
-            [elbow, hand],
-            [0.041 * k * b, 0.030 * k],
-            [0.041 * k * b, 0.030 * k],
-            across,
-            look.top if look.sleeves else look.skin,
-        )
+
+    def head_axes(self):
+        nod, tilt, turn = (math.radians(d) for d in (self.pose.nod, self.pose.tilt, self.pose.look))
+        face = self.forward * math.cos(turn) + self.side * math.sin(turn)
+        crown = (self.spine * math.cos(nod) + face * math.sin(nod)).normalized()
+        ear = crown.cross(face).normalized() * -1
+        crown = (crown * math.cos(tilt) + ear * math.sin(tilt)).normalized()
+        nose = ear.cross(crown) * -1
+        return ear, nose if nose.dot(face) > 0 else -nose, crown
+
+    def head(self):
+        k, skin, axes = self.k, self.look.skin, self.head_axes()
+        r = k * (1.22 if self.child else 1.0)
+        middle = self.at_spine(0.53) + axes[2] * 0.165 * k * (1.1 if self.child else 1)
+        tube([self.at_spine(0.49), middle], [0.05 * k, 0.048 * k], [0.052 * k, 0.05 * k], self.across, skin)
+        blob(middle, (0.076 * r, 0.094 * r, 0.115 * r), axes, skin)
+        self.hair(middle, axes, r)
+
+    def hair(self, head, axes, r):
+        ear, nose, crown = axes
+        cut, of = self.look.hair_cut, self.look.hair
+        back = head - nose * 0.022 * r + crown * 0.022 * r
+
+        def lock(places, widths, depths):
+            path = [back + nose * n * r + crown * c * r for n, c in places]
+            tube(path, [w * r for w in widths], [d * r for d in depths], ear, of)
+
+        blob(back, (0.086 * r, 0.096 * r, 0.112 * r), axes, of)
+        if cut == "bun":
+            blob(head + crown * 0.125 * r - nose * 0.06 * r, (0.05 * r, 0.05 * r, 0.05 * r), axes, of)
+        if cut == "long":
+            lock(((0, 0), (-0.03, -0.13), (-0.03, -0.25)), (0.088, 0.10, 0.085), (0.07, 0.06, 0.04))
+        if cut == "tail":
+            lock(((-0.09, 0.03), (-0.15, -0.05), (-0.12, -0.20)), (0.03, 0.04, 0.018), (0.03, 0.04, 0.018))
+
+    def arm(self, i):
+        k, b, look = self.k, self.b, self.look
+        shoulder = self.at_spine(0.445) + self.across * SIDES[i] * 0.178 * k * b
+        out, ahead, high = self.pose.elbows[i]
+        hint = self.side * out + self.forward * ahead + UP * high
+        elbow, hand = bend(shoulder, self.there(self.pose.hands[i]), 0.29 * k, 0.265 * k, hint)
+        upper, lower = [0.052 * k * b, 0.042 * k * b], [0.041 * k * b, 0.030 * k]
+        tube([shoulder, elbow], upper, upper, self.across, look.top)
+        tube([elbow, hand], lower, lower, self.across, look.top if look.sleeves else look.skin)
         reach = (hand - elbow).normalized()
-        blob(
-            hand + reach * 0.045 * k,
-            (0.032 * k, 0.032 * k, 0.055 * k),
-            (reach.orthogonal().normalized(), reach.cross(reach.orthogonal().normalized()), reach),
-            look.skin,
-        )
-    # legs
-    ends = []
-    for i, sign in enumerate((-1, 1)):
-        root = hips + side * sign * 0.082 * k * b
-        knee, foot = bend(root, there(pose.feet[i]) + up * 0.03 * k, 0.43 * k, 0.43 * k, forward + side * sign * 0.15)
-        ends.append((knee, foot))
+        palm = reach.orthogonal().normalized()
+        blob(hand + reach * 0.045 * k, (0.032 * k, 0.032 * k, 0.055 * k), (palm, reach.cross(palm), reach), look.skin)
+
+    def leg(self, i):
+        k, b, look = self.k, self.b, self.look
+        outwards = self.side * SIDES[i]
+        root = self.hips + outwards * 0.082 * k * b
+        goal = self.there(self.pose.feet[i]) + UP * 0.03 * k
+        knee, foot = bend(root, goal, 0.43 * k, 0.43 * k, self.forward + outwards * 0.15)
+        of = look.skin if look.dress else look.legs
+        tube([root, knee], [0.082 * k * b, 0.056 * k * b], [0.085 * k * b, 0.058 * k * b], self.side, of)
+        tube([knee, foot], [0.055 * k * b, 0.038 * k], [0.058 * k * b, 0.038 * k], self.side, of)
+        toe = (self.forward + outwards * 0.2).normalized()
+        sole = foot + toe * 0.06 * k - UP * 0.03 * k
+        blob(sole, (0.042 * k, 0.12 * k, 0.045 * k), (toe.cross(UP), toe, UP), look.shoes)
+        return knee
+
+    def skirt(self, knees):
+        k, hem = self.k, (knees[0] + knees[1]) / 2
         tube(
-            [root, knee],
-            [0.082 * k * b, 0.056 * k * b],
-            [0.085 * k * b, 0.058 * k * b],
-            side,
-            look.skin if look.dress else look.legs,
-        )
-        tube(
-            [knee, foot],
-            [0.055 * k * b, 0.038 * k],
-            [0.058 * k * b, 0.038 * k],
-            side,
-            look.skin if look.dress else look.legs,
-        )
-        toe = (forward + side * sign * 0.2).normalized()
-        blob(
-            foot + toe * 0.06 * k - up * 0.03 * k,
-            (0.042 * k, 0.12 * k, 0.045 * k),
-            (toe.cross(up), toe, up),
-            look.shoes,
-        )
-    if look.dress:
-        middle = (ends[0][0] + ends[1][0]) / 2
-        tube(
-            [at_spine(0.10), hips, hips.lerp(middle, 0.6), middle],
+            [self.at_spine(0.10), self.hips, self.hips.lerp(hem, 0.6), hem],
             [0.13 * k, 0.17 * k, 0.215 * k, 0.24 * k],
             [0.10 * k, 0.13 * k, 0.17 * k, 0.19 * k],
-            side,
-            look.top,
+            self.side,
+            self.look.top,
         )
-    return head
+
+
+def person(at, facing, tall, pose: Pose, look: Look):
+    figure = Figure(at, facing, tall, pose, look)
+    figure.torso()
+    figure.head()
+    knees = []
+    for i in range(len(SIDES)):
+        figure.arm(i)
+        knees.append(figure.leg(i))
+    if look.dress:
+        figure.skirt(knees)
