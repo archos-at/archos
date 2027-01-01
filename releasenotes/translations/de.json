@@ -10192,6 +10192,10 @@
     "de": "Der Pfeil nach unten zur neuesten Antwort verdeckt keinen Text mehr, und „Kollegin oder Kollegen erwähnen“ sieht nicht mehr wie ein Link aus."
   },
   {
+    "en": "The arrow to the latest message no longer covers buttons in the chat.",
+    "de": "Der Pfeil zur neuesten Nachricht verdeckt keine Schaltflächen im Chat mehr."
+  },
+  {
     "en": "The assistant can now measure a PDF drawing between points it places freely, as you do with Ctrl held, and can keep a measurement on the sheet for you.",
     "de": "Der Assistent kann jetzt in einer PDF-Zeichnung zwischen frei platzierten Punkten messen – wie beim Messen mit gedrückter Strg-Taste – und eine Messung für Sie am Planblatt belassen."
   },
@@ -13598,6 +13602,10 @@
   {
     "en": "When you assign folders of your office server to projects, only a folder with the project's own number or exact name is chosen for you, with the reason beside it; a folder that is merely similar is asked about, never ticked.",
     "de": "Wenn Sie Ordner Ihres Büroservers Projekten zuweisen, wird nur ein Ordner mit der Projektnummer oder dem exakten Projektnamen vorausgewählt und der Grund daneben angezeigt; bei einem lediglich ähnlichen Ordner werden Sie gefragt, er wird nie angehakt."
+  },
+  {
+    "en": "When you choose a storey or approve an Archicad change, the chat no longer jumps: the card glides to its result, and \"Take back\" appears in its place. A finished change says what was approved, ticks off its steps and says when it cannot be taken back.",
+    "de": "Wenn Sie ein Geschoss auswählen oder eine Archicad-Änderung genehmigen, springt der Chat nicht mehr: Die Karte gleitet zum Ergebnis, und an ihrer Stelle erscheint „Zurücknehmen“. Eine abgeschlossene Änderung zeigt, was genehmigt wurde, hakt ihre Schritte ab und weist darauf hin, wenn sie nicht zurückgenommen werden kann."
   },
   {
     "en": "When you choose another story on the card of a change, its picture comes in from above or below, as the story lies in the building, and the card glides to its new height after you approve. With reduced motion switched on, nothing moves.",
