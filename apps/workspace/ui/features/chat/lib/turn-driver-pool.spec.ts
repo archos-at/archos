@@ -21,6 +21,7 @@ const setup = () => {
         deliver: vi.fn(),
         cancel: vi.fn(),
         steer: vi.fn(() => true),
+        withdrawSteer: vi.fn(),
       } satisfies TurnDriver
       made.push(driver)
       return driver

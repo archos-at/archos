@@ -859,7 +859,8 @@
           "cancel_turn": "#/$defs/CancelTurn",
           "interaction_response": "#/$defs/InteractionResponse",
           "steer": "#/$defs/Steer",
-          "user_message": "#/$defs/UserMessage"
+          "user_message": "#/$defs/UserMessage",
+          "withdraw_steer": "#/$defs/WithdrawSteer"
         },
         "propertyName": "type"
       },
@@ -878,6 +879,9 @@
         },
         {
           "$ref": "#/$defs/Steer"
+        },
+        {
+          "$ref": "#/$defs/WithdrawSteer"
         }
       ]
     },
@@ -2196,7 +2200,8 @@
             "turn_not_found",
             "invalid_message",
             "busy",
-            "steer_limit"
+            "steer_limit",
+            "steer_read"
           ],
           "title": "Code",
           "type": "string"
@@ -2220,6 +2225,7 @@
             "cancel_turn",
             "attach",
             "steer",
+            "withdraw_steer",
             "unknown"
           ],
           "title": "Of",
@@ -3169,6 +3175,80 @@
         "text"
       ],
       "title": "SteerReceivedValue",
+      "type": "object"
+    },
+    "SteerWithdrawn": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation_id": {
+          "minLength": 1,
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "name": {
+          "const": "steer_withdrawn",
+          "default": "steer_withdrawn",
+          "title": "Name",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "ts": {
+          "minimum": 0,
+          "title": "Ts",
+          "type": "integer"
+        },
+        "turn_id": {
+          "minLength": 1,
+          "title": "Turn Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "CUSTOM",
+          "default": "CUSTOM",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 2,
+          "default": 2,
+          "title": "V",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/SteerWithdrawnValue"
+        }
+      },
+      "required": [
+        "value",
+        "conversation_id",
+        "turn_id",
+        "seq",
+        "ts",
+        "type",
+        "name",
+        "v"
+      ],
+      "title": "SteerWithdrawn",
+      "type": "object"
+    },
+    "SteerWithdrawnValue": {
+      "additionalProperties": false,
+      "properties": {
+        "steer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Steer Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "steer_id"
+      ],
+      "title": "SteerWithdrawnValue",
       "type": "object"
     },
     "StepFinished": {
@@ -4664,6 +4744,7 @@
                 "stage": "#/$defs/Stage",
                 "steer_applied": "#/$defs/SteerApplied",
                 "steer_received": "#/$defs/SteerReceived",
+                "steer_withdrawn": "#/$defs/SteerWithdrawn",
                 "viewer_action": "#/$defs/ViewerAction"
               },
               "propertyName": "name"
@@ -4695,6 +4776,9 @@
               },
               {
                 "$ref": "#/$defs/SteerApplied"
+              },
+              {
+                "$ref": "#/$defs/SteerWithdrawn"
               },
               {
                 "$ref": "#/$defs/ViewerAction"
@@ -4753,6 +4837,7 @@
               "stage": "#/$defs/Stage",
               "steer_applied": "#/$defs/SteerApplied",
               "steer_received": "#/$defs/SteerReceived",
+              "steer_withdrawn": "#/$defs/SteerWithdrawn",
               "viewer_action": "#/$defs/ViewerAction"
             },
             "propertyName": "name"
@@ -4784,6 +4869,9 @@
             },
             {
               "$ref": "#/$defs/SteerApplied"
+            },
+            {
+              "$ref": "#/$defs/SteerWithdrawn"
             },
             {
               "$ref": "#/$defs/ViewerAction"
@@ -4841,6 +4929,49 @@
         "content"
       ],
       "title": "WireSource",
+      "type": "object"
+    },
+    "WithdrawSteer": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation_id": {
+          "minLength": 1,
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "steer_id": {
+          "description": "The note to take back. One that has not arrived yet is refused when it does.",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Steer Id",
+          "type": "string"
+        },
+        "turn_id": {
+          "minLength": 1,
+          "title": "Turn Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "withdraw_steer",
+          "default": "withdraw_steer",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 2,
+          "default": 2,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "conversation_id",
+        "turn_id",
+        "steer_id",
+        "v",
+        "type"
+      ],
+      "title": "WithdrawSteer",
       "type": "object"
     }
   },

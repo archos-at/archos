@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { AlertTriangle, Calculator, EyeOff, Files, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
+import { AlertTriangle, Calculator, EyeOff, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { FactLine } from '@/components/ui/fact-line'
@@ -14,19 +14,22 @@ import { cn } from '@/lib/utils'
 import { useElementWords } from '../hooks/use-element-words'
 import { useTakeBack, useTakingBack } from '../hooks/use-take-back'
 import type { CadCaution } from '@/lib/cad/caution-wire'
-import { CAD_REACHES, type CadChangeRow, type CadConflict } from '@/lib/cad/wire'
+import { type CadChangeRow, type CadConflict } from '@/lib/cad/wire'
 import {
   alsoChangedOf,
   canTakeOut,
   decisionOf,
-  reachedBy,
+  unlikeBy,
+  unlikeOthers,
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
 import { elementsIn, guidKey, guidSet } from '@/lib/cad/change-selection'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
+import { isToldByCuts, layerChange } from '../lib/composites'
 import { withUnitsBeside } from '../lib/values'
+import { StepNotes, UnrehearsedSteps } from './change-steps'
 import { AppliedZones, ZonesLine } from './change-zones'
 
 const NAMED_CONFLICTS = 4
@@ -104,7 +107,7 @@ interface Before {
 export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const { zones } = decisionOf(change)
+  const { zones, plan, composites } = decisionOf(change)
   const words = useElementWords()
   const asked = askedRows(rows)
   const computed = computedRows(rows)
@@ -113,10 +116,14 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
   const carried = change.picture?.carried ?? []
   const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
+  const cuts = layerChange(rows, composites)
+  const unlike = plan && rows.length === change.changes.length ? unlikeOthers(change) : []
+  const toldApart = new Set(unlike.length > 0 && unlikeBy(change, unlike).by === 'values' ? unlike : [])
+  const isDrawn = change.status === 'previewed' && cuts !== null && isToldByCuts(readable(asked), cuts, toldApart)
   const surface = words.surfaces(writtenFields(asked)) ? onlyAfter(asked) : null
   return (
     <>
-      {fields.length > 0 && (
+      {fields.length > 0 && !isDrawn && (
         <FactLine icon={PencilLine} testId="cad-written-fields">
           {surface === null
             ? t('change.writes', { fields: words.adjusted(written, total) })
@@ -174,8 +181,7 @@ export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
           })}
         </FactLine>
       )}
-      <Unrehearsed change={change} />
-      <EveryPlaceReached change={change} />
+      <UnrehearsedSteps change={change} />
       {stays.length > 0 && (
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
       )}
@@ -238,66 +244,11 @@ function LeaveOutNamed({
   )
 }
 
-const NAMED_STEPS = 3
-
-function StepNotes({ notes }: { notes: readonly string[] }): JSX.Element | null {
-  const t = useTranslations(cadCopy)
-  const named = notes.length === NAMED_STEPS + 1 ? notes : notes.slice(0, NAMED_STEPS)
-  const more = notes.length - named.length
-  if (notes.length === 0) return null
-  return (
-    <ul className="flex flex-col gap-0.5 pl-5 text-sm">
-      {named.map((note) => (
-        <li key={note} className="text-pretty [overflow-wrap:anywhere]">
-          {withUnitsBeside(note)}
-        </li>
-      ))}
-      {more > 0 && <li className="text-muted-foreground">{t('change.moreSteps', { count: more })}</li>}
-    </ul>
-  )
-}
-
 function Remains({ lead, what }: { lead: string; what: readonly string[] }): JSX.Element {
   return (
     <div className="flex flex-col gap-1" data-testid="cad-stays">
       <FactLine icon={Pin}>{lead}</FactLine>
       <StepNotes notes={what} />
-    </div>
-  )
-}
-
-function Unrehearsed({ change }: { change: ChangeOnCard }): JSX.Element | null {
-  const t = useTranslations(cadCopy)
-  const { rehearsed, unrehearsed } = decisionOf(change)
-  const notes = [...new Set(unrehearsed.flatMap(({ note }) => (note ? [note] : [])))]
-  if (rehearsed) return null
-  return (
-    <div className="flex flex-col gap-1" data-testid="cad-unrehearsed">
-      <FactLine icon={EyeOff}>{t(notes.length > 0 ? 'change.notRehearsedSteps' : 'change.notRehearsed')}</FactLine>
-      <StepNotes notes={notes} />
-    </div>
-  )
-}
-
-function EveryPlaceReached({ change }: { change: ChangeOnCard }): JSX.Element | null {
-  const t = useTranslations(cadCopy)
-  const reached = reachedBy(change)
-  const reaches = CAD_REACHES.filter((does) => reached.has(does))
-  if (reaches.length === 0) return null
-  return (
-    <div className="flex flex-col gap-1.5" data-testid="cad-reached">
-      {reaches.map((does) => (
-        <div key={does} className="flex flex-col gap-0.5">
-          <FactLine icon={Files}>{t(`change.touches.${does}`)}</FactLine>
-          <ul className="flex flex-col gap-0.5 pl-5 text-sm">
-            {reached.get(does)?.map((what) => (
-              <li key={what} className="[overflow-wrap:anywhere]">
-                <bdi>{what}</bdi>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
     </div>
   )
 }
@@ -326,7 +277,7 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const keys = modifier === '⌘' ? '⌘Z' : `${modifier}+Z`
   const { following, updated } = decisionOf(change).zones
   const words = following.length + updated.length > 0 ? 'change.undoWithZones' : 'change.undo'
-  return change.outcome?.undoName ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
+  return change.outcome?.undoName && change.takeBack !== 'not' ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
 }
 
 function TakeBackButton({

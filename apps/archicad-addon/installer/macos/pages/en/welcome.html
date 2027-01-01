@@ -5,8 +5,17 @@
   body { font: 14px/1.5 -apple-system, sans-serif; margin: 28px 24px }
   h1 { font-size: 24px; line-height: 1.2; font-weight: 600; margin: 0 0 12px }
   p { margin: 0 0 10px }
+  table { border-collapse: collapse; margin-top: 20px; font-size: 12px; line-height: 1.45 }
+  th, td { text-align: left; vertical-align: top; padding: 0 0 8px }
+  th { font-weight: 400; opacity: 0.65; padding-right: 20px }
+  code { font: 11px/1.45 ui-monospace, Menlo, monospace }
 </style>
 <h1>{productName} in Archicad</h1>
 <p>{productName} will appear as its own window in Archicad. Your projects stay as they are.</p>
 <p class="preview">This preview only shows up in Archicad’s demo mode. It changes nothing about how your Archicad saves.</p>
 <p>If Archicad is still open, the installation waits until you close it.</p>
+<table>
+<tr><th>New</th><td>{productName} and, for the connection, the free add-on Tapir if it is missing</td></tr>
+<tr class="updates"><th>Updates</th><td>Arrive by themselves once you sign in. Your office chooses when; your IT can hold them back.</td></tr>
+<tr><th>Remove</th><td>In Terminal with <code>sudo "/Library/Application Support/WorkspacePanel/uninstall.sh"</code></td></tr>
+</table>

@@ -161,7 +161,8 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
                 'pointer-events-none absolute inset-x-0 z-10 flex justify-center max-sm:justify-end max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]',
                 connectionNote || (controller.shared && controller.typists.length > 0)
                   ? 'bottom-[calc(var(--composer-h,11rem)+2.25rem)]'
-                  : 'bottom-[calc(var(--composer-h,11rem)+1rem)] max-sm:bottom-[calc(var(--composer-h,11rem)+0.25rem)] max-sm:group-has-data-pinned/thread:bottom-[calc(var(--composer-h,11rem)+5.25rem)] short:max-sm:group-has-data-pinned/thread:bottom-[calc(var(--composer-h,11rem)+0.25rem)]'
+                  : 'bottom-[calc(var(--composer-h,11rem)+1rem)] max-sm:bottom-[calc(var(--composer-h,11rem)+0.25rem)]',
+                controller.decisionAtFoot && 'max-sm:hidden'
               )}
               data-testid="chat-scroll-to-latest-dock"
               initial={{ opacity: 0, y: 6 }}

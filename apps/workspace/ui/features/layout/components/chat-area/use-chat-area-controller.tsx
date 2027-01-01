@@ -142,6 +142,7 @@ export function useChatAreaController({
     retryAtRef,
     deepLinkedConversationRef,
     showScrollButton,
+    decisionAtFoot,
     questionBelow,
   } = scroll
   const instantExitIdsRef = useRef(new Set<string>())
@@ -429,6 +430,7 @@ export function useChatAreaController({
     askedLater,
     scrollButtonNote,
     showScrollButton,
+    decisionAtFoot,
     anchorSpacerRef,
     prefersReducedMotion,
     rowEnter,

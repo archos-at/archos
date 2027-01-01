@@ -86,6 +86,17 @@ export const coveredAtFoot = (container: HTMLElement): number => {
 
 export const visibleBottom = (container: HTMLElement): number => container.getBoundingClientRect().bottom - coveredAtFoot(container)
 
+const ARROW_PX = 40
+
+/** Whether the buttons of an open decision stand where the way to the latest message would lie on a phone. */
+export const holdsDecisionAtFoot = (container: HTMLElement): boolean => {
+  const foot = visibleBottom(container) + LIST_END_GAP_PX
+  return [...container.querySelectorAll('[data-pinned]')].some((decision) => {
+    const { top, bottom } = decision.getBoundingClientRect()
+    return top < foot && bottom > foot - ARROW_PX
+  })
+}
+
 export const welcomeEntrance = ({
   readerActed,
   reducedMotion,

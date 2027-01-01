@@ -98,6 +98,7 @@ const GATED_FIELDS = [
 
 export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>): SentMessage | null => {
   if (message.type === 'steer') return accepts.has('steer') ? withRegionFor(message, accepts) : null
+  if (message.type === 'withdraw_steer') return accepts.has('withdraw_steer') ? message : null
   if (message.type === 'cancel_turn' && message.shown && !accepts.has('cancel_turn.shown')) {
     const { shown: _unread, ...rest } = message
     return rest

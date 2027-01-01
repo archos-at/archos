@@ -412,6 +412,15 @@ describe('a note the asker typed while the turn ran (steer)', () => {
     expect(isSteerRead(view, 'steer_01JA1')).toBe(false)
   })
 
+  it('leaves no trace once it was taken back', () => {
+    const view = fold(wireEvents('turn-note-withdrawn.jsonl'))
+
+    expect(view.steers).toEqual({})
+    expect(view.steps['steer:steer_01JA1']).toBeUndefined()
+    expect(view.stepOrder).toEqual(['status:retrieval:0'])
+    expect(view.phase).toBe('finished')
+  })
+
   it('then says which round read it, in the same row', () => {
     const view = fold(steered)
 

@@ -1,5 +1,5 @@
 import { deferChatStorageWrites } from './chat-storage'
-import { foldTurnEvents, initialTurnView, stopTurnView, withSentSteer, withSteerForLater, type TurnView } from '@/lib/turns/turn-fold'
+import { foldTurnEvents, initialTurnView, stopTurnView, withSentSteer, withSteerForLater, withSteerWithdrawing, type TurnView } from '@/lib/turns/turn-fold'
 import { projectTurn } from '../lib/turn-projection'
 import { answerCompletionOf, type AnswerCompletion } from '../lib/answer-analytics'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -36,6 +36,7 @@ export const createTurnActions = (
   | 'keepStoppedAnswer'
   | 'noteSteerSent'
   | 'deferSteer'
+  | 'noteSteerWithdrawing'
 > => {
   const persistSettled = (conversationId: string, answer: ChatMessage, view: TurnView): void => {
     const appended = Promise.resolve(get()._appendMessage(answer, conversationId))
@@ -126,6 +127,7 @@ export const createTurnActions = (
   return {
     noteSteerSent: (turnId, steerId, text) => revise(turnId, (view) => withSentSteer(view, steerId, text), 'noteSteerSent'),
     deferSteer: (turnId, steerId) => revise(turnId, (view) => withSteerForLater(view, steerId), 'deferSteer'),
+    noteSteerWithdrawing: (turnId, steerId) => revise(turnId, (view) => withSteerWithdrawing(view, steerId), 'noteSteerWithdrawing'),
 
     applyTurnEvents: (events) => {
       let turns = get().turns

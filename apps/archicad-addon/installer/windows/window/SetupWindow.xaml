@@ -39,10 +39,56 @@
         <Trigger Property="IsMouseOver" Value="True">
           <Setter Property="Background" Value="{DynamicResource InkHover}" />
         </Trigger>
-        <Trigger Property="IsPressed" Value="True">
-          <Setter Property="Opacity" Value="0.85" />
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Link" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent" Padding="0,8">
+              <TextBlock Text="{TemplateBinding Content}" TextDecorations="Underline" />
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         </Trigger>
       </Style.Triggers>
+    </Style>
+    <!-- The button's own shape while the work runs: it empties, fills with what is done, and is the next button when full. -->
+    <Style x:Key="Way" TargetType="ProgressBar">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track" Background="{DynamicResource Sunken}" />
+              <TextBlock Text="{TemplateBinding Tag}" FontSize="17" FontWeight="Medium" Foreground="{DynamicResource Muted}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource Ink}" ClipToBounds="True">
+                <Canvas>
+                  <Grid Width="388" Height="56">
+                    <TextBlock Text="{TemplateBinding Tag}" FontSize="17" FontWeight="Medium" Foreground="{DynamicResource Surface}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
+                </Canvas>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsIndeterminate" Value="True">
+                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style x:Key="Corner" TargetType="Button">
       <Setter Property="Width" Value="44" />
@@ -74,40 +120,54 @@
       <ColumnDefinition Width="420" />
       <ColumnDefinition />
     </Grid.ColumnDefinitions>
-    <Border ClipToBounds="True">
-      <Grid>
-        <Image x:Name="Photo" Source="/art/photo.jpg" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-               RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin="0.4,0.5">
-          <Image.RenderTransform>
-            <ScaleTransform x:Name="Drift" />
-          </Image.RenderTransform>
-        </Image>
-        <Rectangle x:Name="Night" Fill="#170E07" />
-      </Grid>
-    </Border>
-    <Grid Grid.Column="1" Margin="56,52,56,56">
+    <Border x:Name="Frame" ClipToBounds="True" />
+    <Grid x:Name="Column" Grid.Column="1" Margin="56,52,56,56">
       <Path x:Name="Wordmark" Fill="{DynamicResource Ink}" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <StackPanel VerticalAlignment="Bottom">
         <StackPanel x:Name="Words">
-          <TextBlock x:Name="Heading" FontSize="36" LineHeight="42" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" TextWrapping="Wrap" />
-          <TextBlock x:Name="Body" FontSize="17" LineHeight="26" LineStackingStrategy="BlockLineHeight" Margin="0,14,0,0" MinHeight="78"
-                     Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
-          <TextBlock x:Name="Note" FontSize="14" LineHeight="21" LineStackingStrategy="BlockLineHeight" Margin="0,12,0,0"
-                     Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+          <TextBlock x:Name="Heading" FontSize="34" LineHeight="40" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" TextWrapping="Wrap" />
+          <Grid Margin="0,14,0,0" MinHeight="78">
+            <TextBlock x:Name="Body" FontSize="17" LineHeight="26" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+            <Grid x:Name="Rows" VerticalAlignment="Bottom" Visibility="Collapsed">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="88" />
+                <ColumnDefinition />
+              </Grid.ColumnDefinitions>
+            </Grid>
+          </Grid>
         </StackPanel>
         <Grid Height="56" Margin="0,30,0,0">
-          <Button x:Name="Action" Style="{StaticResource Main}" IsDefault="True" Click="Pressed" />
-          <Grid x:Name="Line" VerticalAlignment="Center" Height="3" ClipToBounds="True" Background="{DynamicResource Hairline}">
-            <Rectangle x:Name="Runner" Width="110" HorizontalAlignment="Left" Fill="{DynamicResource Ink}">
+          <Grid x:Name="Slot" Visibility="Collapsed">
+            <Grid.Clip>
+              <RectangleGeometry Rect="0,0,388,56" RadiusX="4" RadiusY="4" />
+            </Grid.Clip>
+            <ProgressBar x:Name="Way" Style="{StaticResource Way}" Maximum="1" />
+            <Rectangle x:Name="Runner" Width="194" HorizontalAlignment="Left">
+              <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                  <GradientStop Color="#00808080" Offset="0" />
+                  <GradientStop Color="#2E808080" Offset="0.5" />
+                  <GradientStop Color="#00808080" Offset="1" />
+                </LinearGradientBrush>
+              </Rectangle.Fill>
               <Rectangle.RenderTransform>
-                <TranslateTransform x:Name="RunnerShift" X="-110" />
+                <TranslateTransform x:Name="RunnerShift" X="-194" />
               </Rectangle.RenderTransform>
             </Rectangle>
-            <Rectangle x:Name="Reached" HorizontalAlignment="Left" Width="0" Fill="{DynamicResource Ink}" />
+            <Rectangle x:Name="Pressed" Fill="{DynamicResource Ink}" Opacity="0" IsHitTestVisible="False" />
           </Grid>
+          <Button x:Name="Action" Style="{StaticResource Main}" IsDefault="True" Visibility="Collapsed" FocusVisualStyle="{x:Null}" Click="Press" RenderTransformOrigin="0.5,0.5">
+            <Button.RenderTransform>
+              <ScaleTransform x:Name="Give" />
+            </Button.RenderTransform>
+          </Button>
         </Grid>
       </StackPanel>
     </Grid>
+    <DockPanel x:Name="Foot" Grid.Column="1" Margin="56,0,56,12" Height="36" VerticalAlignment="Bottom" LastChildFill="True">
+      <Button x:Name="More" Visibility="Collapsed" DockPanel.Dock="Right" Style="{StaticResource Link}" VerticalAlignment="Center" Click="Unfold" />
+      <TextBlock x:Name="Note" FontSize="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0">
       <Button x:Name="ToTaskbar" Style="{StaticResource Corner}" Tag="M0,0 H11" Click="Minimized" />
       <Button x:Name="Leave" Style="{StaticResource Corner}" Tag="M0,0 L11,11 M11,0 L0,11" Click="Dismissed" />

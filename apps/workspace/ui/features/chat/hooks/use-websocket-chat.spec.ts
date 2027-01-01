@@ -1394,6 +1394,93 @@ describe('steering the running turn', () => {
     expect(sentOf('steer')).toHaveLength(before + 1)
   })
 
+  describe('taking a note back', () => {
+    const waiting = (offers: string[] = ['withdraw_steer']) => {
+      const { result } = openTurn(steered)
+      for (const offer of ['steer', ...offers]) socket().offers.add(offer)
+      status('open')
+      deliver(started)
+      act(() => void result.current.steer({ text: 'Klasse 4' }))
+      const steer_id = sentOf('steer')[0]!.steer_id as string
+      deliver([inConversation(custom(2, 'steer_received', { steer_id, text: 'Klasse 4' }))])
+      return { result, steer_id }
+    }
+    const view = () => useChatStore.getState().turns[TURN]!
+    const box = () => useChatStore.getState().getComposerDraft(STEERED_CONVERSATION)
+
+    it('puts it into the message box once the server has let go of it, and never asks it', async () => {
+      vi.useFakeTimers()
+      const { result, steer_id } = waiting()
+      act(() => useChatStore.getState().setComposerDraft(STEERED_CONVERSATION, 'und das Podest'))
+      act(() => result.current.withdrawNote!(steer_id))
+      act(() => result.current.withdrawNote!(steer_id))
+
+      expect(sentOf('withdraw_steer')).toEqual([{ type: 'withdraw_steer', conversation_id: STEERED_CONVERSATION, turn_id: TURN, steer_id }])
+      expect(view().steers).toEqual({ [steer_id]: { text: 'Klasse 4', withdrawing: true } })
+      expect(box()).toBe('und das Podest')
+
+      deliver([inConversation(custom(3, 'steer_withdrawn', { steer_id }))])
+      expect(view()).toMatchObject({ steers: {}, steps: {}, stepOrder: [] })
+      expect(box()).toMatch(/^Klasse 4\s+und das Podest$/)
+      expect(useChatStore.getState().composerPrefill).toMatchObject({ byPress: true })
+
+      deliver([finished(4)])
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1)))
+      expect(sentOf('user_message')).toHaveLength(0)
+    })
+
+    it('leaves it read when the answer was faster, and the box as it was', () => {
+      const { result, steer_id } = waiting()
+      act(() => result.current.withdrawNote!(steer_id))
+      deliver([
+        inConversation(eventOf({ ...frameOf(0, { type: 'CUSTOM', name: 'rejected', value: { of: 'withdraw_steer', code: 'steer_read' } }, TURN) })),
+        inConversation(custom(3, 'steer_applied', { steer_id, round: 2 })),
+      ])
+
+      expect(view().phase).toBe('running')
+      expect(view().steers).toEqual({ [steer_id]: { text: 'Klasse 4', round: 2 } })
+      expect(box()).toBe('')
+    })
+
+    it('gives it back instead of asking it when the answer ends before the server has said so', async () => {
+      vi.useFakeTimers()
+      const { result, steer_id } = waiting()
+      act(() => result.current.withdrawNote!(steer_id))
+      deliver([finished(3)])
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1)))
+
+      expect(sentOf('user_message')).toHaveLength(0)
+      expect(box()).toBe('Klasse 4')
+    })
+
+    it('asks again for it after a lost connection, and does not send the note again', () => {
+      const { result } = waiting()
+      act(() => void result.current.steer({ text: 'Klasse 5' }))
+      const unsure = sentOf('steer').at(-1)!.steer_id as string
+      status('connecting')
+      act(() => result.current.withdrawNote!(unsure))
+      const before = { steer: sentOf('steer').length, back: sentOf('withdraw_steer').length }
+      status('open')
+
+      expect(sentOf('steer')).toHaveLength(before.steer)
+      expect(sentOf('withdraw_steer').slice(before.back)).toEqual([expect.objectContaining({ steer_id: unsure })])
+    })
+
+    it('is offered only by a server that can, and only to the one who asked', () => {
+      expect(waiting([]).result.current.withdrawNote).toBeUndefined()
+
+      const { result } = waiting()
+      expect(result.current.withdrawNote).toBeDefined()
+      act(() => {
+        const open = useChatStore.getState().currentConversation!
+        useChatStore.setState({
+          currentConversation: { ...open, messages: open.messages.map((m) => (m.id === TURN ? { ...m, authorUserId: 'colleague' } : m)) },
+        })
+      })
+      expect(result.current.withdrawNote).toBeUndefined()
+    })
+  })
+
   it('keeps a note longer than the server takes for the next question', () => {
     const { result } = steering()
     act(() => void result.current.steer({ text: 'x'.repeat(2_001) }))

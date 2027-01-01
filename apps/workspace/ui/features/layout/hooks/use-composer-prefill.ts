@@ -56,7 +56,7 @@ export function useComposerPrefill({
     if (prefill.mentions && prefill.mentions.length > 0) setMentions(prefill.mentions)
     else if (prefill.replace) setMentions([])
     if (currentSessionId) setComposerDraft(currentSessionId, prefill.text)
-    if (returnedTo !== undefined) return
+    if (returnedTo !== undefined && !prefill.byPress) return
     requestAnimationFrame(() => {
       const el = textareaRef.current
       if (!el) return
