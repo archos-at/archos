@@ -440,7 +440,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           LEVEL: ${{ github.event_name == 'workflow_dispatch' && 'warning' || 'error' }}
-        run: python3 ci/promotion_proof.py
+        run: |
+          [ -f ci/promotion_proof.py ] || { echo "::$LEVEL::this commit cannot prove itself"; [ "$LEVEL" = warning ]; exit; }
+          python3 ci/promotion_proof.py
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

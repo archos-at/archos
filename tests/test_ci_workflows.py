@@ -258,6 +258,17 @@ def test_the_production_deploy_asks_for_proof_before_it_touches_anything():
     assert DEPLOY["jobs"]["deploy-prod"]["permissions"]["actions"] == "read"
 
 
+@pytest.mark.parametrize(("level", "code"), [("error", 1), ("warning", 0)])
+def test_a_deploy_of_a_commit_without_the_proof_script_stops_a_push_and_warns_a_hand(tmp_path, level, code):
+    steps = DEPLOY["jobs"]["deploy-prod"]["steps"]
+    script = next(step["run"] for step in steps if "ci/promotion_proof.py" in step.get("run", ""))
+    env = os.environ | {"LEVEL": level}
+
+    ran = subprocess.run(["bash", "-e", "-c", script], cwd=tmp_path, env=env, capture_output=True, check=False)
+
+    assert ran.returncode == code
+
+
 def test_the_night_run_alone_keeps_the_nightly_issue():
     job = JOBS["report-nightly"]
     needs = {"changes": Ctx(result="success", outputs={})}
