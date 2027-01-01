@@ -38,7 +38,7 @@ async function lookFor(projectId: string, signal: AbortSignal): Promise<LikelyFo
 }
 
 /** The one folder on the office's servers that is this project's, for certain or worth asking. Only an administrator can ask. */
-export function useLikelyFolder(projectId: string): { likely: LikelyFolder | null; looking: boolean } {
-  const { data, loading } = useLoaded(`likely:${projectId}`, async (signal) => ({ likely: await lookFor(projectId, signal) }))
+export function useLikelyFolder(projectId: string, asks: boolean): { likely: LikelyFolder | null; looking: boolean } {
+  const { data, loading } = useLoaded(`likely:${projectId}:${asks}`, async (signal) => ({ likely: asks ? await lookFor(projectId, signal) : null }))
   return { likely: data?.likely ?? null, looking: loading && data === null }
 }

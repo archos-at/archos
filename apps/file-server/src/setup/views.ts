@@ -21,7 +21,12 @@ export interface Look {
   nonce: string
 }
 
-const MARK = html`<svg class="mark" viewBox="0 0 96 96" aria-hidden="true"><path d="M44 13.36L60 22.6L60 45.69L44 36.45L12 54.93L12 31.83Z"/><path d="M52 82.64L36 73.4L36 50.31L52 59.55L84 41.07L84 64.17Z"/></svg>`
+const HALF = html`<path pathLength="1" d="M44 13.36L60 22.6L60 45.69L44 36.45L12 54.93L12 31.83Z"/>`
+const OTHER_HALF = html`<path pathLength="1" d="M52 82.64L36 73.4L36 50.31L52 59.55L84 41.07L84 64.17Z"/>`
+/** Drawn in lines, and filled from below with `--read`, the share of the files that are read. */
+const MARK = html`<div class="mark" aria-hidden="true"><svg class="half" viewBox="0 0 96 96">${HALF}</svg><svg class="half other" viewBox="0 0 96 96">${OTHER_HALF}</svg><svg class="filled" viewBox="0 0 96 96">${HALF}${OTHER_HALF}</svg></div>`
+/** Stands in front of the page while it connects: the two halves look for each other until the next page locks them. */
+const MEETING = html`<div class="meeting" role="status" tabindex="-1" hidden>${MARK}<p></p></div>`
 const BRAND = html`<header class="brand"><svg viewBox="0 0 96 96" aria-hidden="true"><path d="M44 13.36L60 22.6L60 45.69L44 36.45L12 54.93L12 31.83ZM52 82.64L36 73.4L36 50.31L52 59.55L84 41.07L84 64.17Z"/></svg>${PRODUCT_NAME}</header>`
 const WINDOW_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#0f0e0d"/><path transform="translate(16 16)" fill="#fafaf9" d="M44 13.36L60 22.6L60 45.69L44 36.45L12 54.93L12 31.83ZM52 82.64L36 73.4L36 50.31L52 59.55L84 41.07L84 64.17Z"/></svg>')}`
 const FOLDER = html`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"/></svg>`
@@ -46,7 +51,7 @@ function frame({ words, language, nonce }: Look, title: string, main: Markup, he
   return html`<!doctype html>
 <html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>${title.replace(/\.$/, '')} · ${words.windowTitle}</title><link rel="icon" href="${WINDOW_ICON}"><link rel="preload" href="/font.woff2" as="font" type="font/woff2" crossorigin><style nonce="${nonce}">${new Markup(STYLE)}</style></head>
-<body><div class="page">${header}${main}</div><script type="module" nonce="${nonce}">${new Markup(PAGE_SCRIPT)}</script></body></html>`.text
+<body><div class="page">${header}${main}</div>${MEETING}<script type="module" nonce="${nonce}">${new Markup(PAGE_SCRIPT)}</script></body></html>`.text
 }
 
 const page = (look: Look, { first, title, lead, problem, body }: PageParts): string =>
@@ -108,7 +113,7 @@ ${at.more > 0 && html`<p class="hint">${words.more(at.more)}</p>`}<div class="ba
   return page(look, { first, title: first ? words.firstTitle : words.title, lead: first ? look.words.folders.lead : words.lead, problem, body })
 }
 
-const connectButton = ({ words: { code }, office }: Look, wish: string): Markup => html`<input type="hidden" name="office" value="${office()}"><button class="button" name="do" value="${wish}" data-busy="${code.connecting}" data-still="${code.settingUp}">${code.connect(office())}</button>`
+const connectButton = ({ words: { code }, office }: Look, wish: string): Markup => html`<input type="hidden" name="office" value="${office()}"><button class="button" name="do" value="${wish}" data-meets data-busy="${code.connecting}" data-still="${code.settingUp}">${code.connect(office())}</button>`
 
 export function accountPage(look: Look, { name, back, connects, missing }: { name: string; back: string; connects: boolean; missing?: boolean }): string {
   const { account: words, code } = look.words

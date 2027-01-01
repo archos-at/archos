@@ -8,7 +8,7 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 export function OfferPanel({ text, onDismiss, children }: { text: string; onDismiss: () => void; children: ReactNode }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   return (
-    <SuggestionPanel className="animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none" data-testid="server-folder-offer">
+    <SuggestionPanel data-testid="server-folder-offer">
       <div className="flex min-w-0 items-center gap-2 pl-2">
         <Server className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
