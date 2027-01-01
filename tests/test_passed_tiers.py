@@ -316,6 +316,13 @@ def test_develop_reads_only_the_run_of_the_merged_final_head(repository, edit, k
     assert tiers.passed_by_the_merged_head(get, repo=REPO, merge=merge) == keys
 
 
+def test_a_job_left_to_the_push_still_belongs_to_its_tiers():
+    jobs = tiers.tier_jobs(WORKFLOW, tiers.parse_filters(FILTERS))
+
+    for job, (starts_it, _) in tiers.ci_depth.LEFT_TO_PROMOTION.items():
+        assert all(job in jobs[tier] for tier in starts_it), job
+
+
 def test_the_name_of_the_record_fits_an_artifact():
     recorded = [t for t in tiers.parse_filters(FILTERS) if t not in tiers.STEP_FLAGS_AND_DIFF_SCANS] + [tiers.TREE]
 

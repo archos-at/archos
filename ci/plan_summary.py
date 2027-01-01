@@ -11,6 +11,30 @@ def _short(sha: str) -> str:
     return f"`{sha[:12]}`" if sha else "none"
 
 
+def _light_run(env: dict[str, str], *, backend: bool) -> list[str]:
+    lines = [
+        f"**Light run** ({env.get('DEPTH_REASON')}). The local stacks, browser tests, runner and "
+        "building-model packages, engine tests, memory check and full backend suite run on a promotion "
+        "and each night.",
+        "",
+    ]
+    if env.get("EVENT") == "pull_request":
+        lines += [
+            "Add the label `ci:full` to start a run of all of it, the image builds and the infra preview "
+            "here (a private repository builds images only after a push).",
+            "",
+        ]
+    if keep := json.loads(env.get("KEEP") or "[]"):
+        lines += [f"Runs here anyway, as the change touches its tests: {', '.join(keep)}.", ""]
+    if backend and env.get("PY_MODE") == "full":
+        lines += [
+            "**Not the whole backend suite:** testmon cannot see all of this change. The tests it selects, "
+            "those naming a changed file and the agent host's suite run here; the full suite runs on a promotion.",
+            "",
+        ]
+    return lines
+
+
 def render(env: dict[str, str]) -> str:
     event = env.get("EVENT", "")
     reused = env.get("REUSED") == "true"
@@ -22,12 +46,7 @@ def render(env: dict[str, str]) -> str:
 
     lines = ["## Plan", ""]
     if env.get("DEPTH") == "light":
-        lines += [
-            f"**Light run** ({env.get('DEPTH_REASON')}). The image builds and the agent-to-engine tests "
-            "run on the push to develop. Label the pull request `ci:full`, then push or use "
-            "Re-run all jobs, to run them here (a private repository builds images only after a push).",
-            "",
-        ]
+        lines += _light_run(env, backend=tiers.get("backend") == "true")
     if event == "pull_request":
         base = _short(env.get("BASE", ""))
         lines.append(f"Diffed against the pull request's base, {base}. What passed on the same files is not run again.")
@@ -39,7 +58,7 @@ def render(env: dict[str, str]) -> str:
     if reused:
         lines.append(
             "**Reused.** The pull request passed on this exact tree, "
-            "so only the whole isolation suite and the engine tests run."
+            "so only the whole isolation suite and the jobs that read no record run."
         )
     else:
         lines += ["| Tier | Runs |", "|---|---|"]

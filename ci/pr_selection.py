@@ -378,17 +378,25 @@ SUITE_ROOTS = {
     "api": ("apps/agent-host/tests/",),
     "sources": tuple(f"packages/{n}/" for n in ("knowledge-layer", "public-sources", "tavily-web-search")),
 }
-CLAIM_QUEUES = ("deploy/postgres/**", UI + "migrations/**")
+
+
+def tests_to_run_by_name(changed: list[str], test_files: dict[str, str]) -> list[str]:
+    found = {path for path in changed if path in test_files} | _tree_readers(test_files)
+    for path in changed:
+        if not path.endswith(".py"):
+            found |= _readers(path, test_files) | _declarers(path, test_files)
+    if any(_matches(path, PY_PACKAGE_SRC) for path in changed):
+        spawners, measured, _ = _spawners(test_files)
+        found |= spawners | measured
+    return sorted(path for path in found if run_time_inputs.is_test(path))
 
 
 def python_jobs(changed: list[str], extra: list[str]) -> list[dict[str, Any]]:
-    """The affected-test jobs: testmon only selects by Python, so without any the named files are all."""
-    if any(path.endswith(".py") for path in changed):
+    """testmon selects by Python, so without any the named files are all. The agent host's job always runs."""
+    if any(path.endswith((".py", "uv.lock", "pyproject.toml")) for path in changed):
         return [*({"suite": "core", "shard": shard} for shard in (1, 2, 3, 4)), {"suite": "api"}, {"suite": "sources"}]
     named = {suite for suite, roots in SUITE_ROOTS.items() if any(path.startswith(roots) for path in extra)}
-    if any(_matches(path, CLAIM_QUEUES) for path in changed):
-        named.add("api")
-    return [{"suite": suite} for suite in SUITE_ROOTS if suite in named] or [{"suite": "core"}]
+    return [{"suite": suite} for suite in SUITE_ROOTS if suite in named | {"api"}]
 
 
 def _git(*args: str) -> str:
@@ -525,6 +533,8 @@ def main(argv: list[str]) -> int:
         ui_mode, ui_specs, ui_reason = "full", [], "the job that runs it changed"
     if "rls" in redefined:
         rls_mode, rls_reason = "full", "the job that runs it changed"
+    if py_mode == "full":
+        py_extra = tests_to_run_by_name(changed, test_files)
     print(f"changes since {since}: {len(changed)} files")
     print(f"python: {py_mode} ({py_reason})")
     print(f"ui: {ui_mode} ({ui_reason})")

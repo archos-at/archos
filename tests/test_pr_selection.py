@@ -879,10 +879,37 @@ def test_the_real_tree_readers_are_found(mod):
     assert "tests/test_generated_files.py" in extra
 
 
-def test_without_python_only_the_suites_with_a_named_test_run(mod):
-    assert mod.python_jobs(["apps/workspace/public/sw.js"], ["tests/test_names.py"]) == [{"suite": "core"}]
-    assert mod.python_jobs(["docs/x.json"], ["packages/public-sources/tests/test_a.py"]) == [{"suite": "sources"}]
+def test_without_python_the_suites_with_a_named_test_run_beside_the_agent_hosts(mod):
+    assert mod.python_jobs(["apps/workspace/public/sw.js"], ["tests/test_names.py"]) == [
+        {"suite": "core"},
+        {"suite": "api"},
+    ]
+    assert mod.python_jobs(["docs/x.json"], ["packages/public-sources/tests/test_a.py"]) == [
+        {"suite": "api"},
+        {"suite": "sources"},
+    ]
     assert mod.python_jobs(["apps/workspace/migrations/1.sql"], []) == [{"suite": "api"}]
+
+
+@pytest.mark.parametrize("changed", ["uv.lock", "packages/agent/pyproject.toml"])
+def test_a_changed_dependency_runs_every_suite_testmon_can_select_from(mod, changed):
+    suites = [job["suite"] for job in mod.python_jobs([changed], [])]
+
+    assert suites == ["core"] * 4 + ["api", "sources"]
+
+
+def test_without_the_full_suite_the_changed_tests_the_namers_and_the_tree_readers_run(mod):
+    test_files = {
+        "tests/test_flows.py": "open('configs/flows.yaml')",
+        "tests/test_other.py": "pass",
+        "tests/test_mine.py": "pass",
+        "tests/test_tree.py": "subprocess.run(['git', 'ls-files'])",
+        "tests/testing/flow_testing.py": "'flows.yaml'",
+    }
+
+    named = mod.tests_to_run_by_name(["configs/flows.yaml", "tests/test_mine.py", "uv.lock"], test_files)
+
+    assert named == ["tests/test_flows.py", "tests/test_mine.py", "tests/test_tree.py"]
 
 
 def test_a_python_change_runs_every_affected_suite(mod):

@@ -15,6 +15,7 @@ from collections.abc import Callable
 from collections.abc import Iterable
 from pathlib import Path
 
+import ci_depth
 from github_api import Get
 from github_api import github_get
 
@@ -62,6 +63,9 @@ def tier_jobs(workflow: str, tiers: Iterable[str]) -> dict[str, dict[str, str]]:
     jobs = {name: text for name, text in jobs_of(workflow).items() if name not in ("changes", "ci-ok")}
     reads = {name: set(re.findall(r"needs\.changes\.outputs\.(\w+)", text)) for name, text in jobs.items()}
     also = {"workspace": "rls"}
+    for name, (starts_it, _) in ci_depth.LEFT_TO_PROMOTION.items():
+        if name in reads:
+            reads[name] |= set(starts_it)
     return {tier: {n: jobs[n] for n, read in reads.items() if read & {tier, also.get(tier)}} for tier in tiers}
 
 
@@ -254,7 +258,11 @@ def main() -> int:
     outputs |= {
         "reused": "false" if owed[TREE] else "true",
         "rls": outputs["workspace"] if event == "pull_request" else str(whole or "workspace" in touched).lower(),
-        "engine": str(whole or bool(touched & {"backend", "packages"})).lower(),
+        "slow": json.dumps(
+            ci_depth.owed_slow(
+                whole=whole, depth=env.get("DEPTH", ""), touched=touched, keep=json.loads(env.get("KEEP") or "[]")
+            )
+        ),
         "tested": reference,
         "record": json.dumps({key: gates[tier] for tier, key in record.items()}),
     }
