@@ -61,9 +61,14 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
 ---
 
 <BaseLayout locale={locale} title={c.meta.title} brandFirst description={c.meta.description} graph={[product]}>
-  <Hero title={c.hero.title} text={c.hero.text}>
+  <Hero title={c.hero.title} text={c.hero.text} class="home-hero">
     <RevisionPicture slot="media" locale={locale} alt={c.hero.alt} />
   </Hero>
+
+  <section class="ui-container home-offices">
+    <p class="small">{c.offices}</p>
+    <LogoRow logos={PILOT_OFFICES} label={c.offices} />
+  </section>
 
   <section class="ui-container ui-section">
     <SectionIntro layout="split" title={c.workload.title} lead={c.workload.lead} text={c.workload.text} />
@@ -144,9 +149,6 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
       wide
       credit={c.quote.photoCredit}
     />
-    <div style="margin-top: calc(var(--space-24) + var(--space-4));">
-      <LogoRow logos={PILOT_OFFICES} />
-    </div>
   </section>
 
   <section class="ui-container ui-section">
@@ -161,7 +163,7 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
       <div class="home-founders-action">
         <RaisedSymbol plot class="home-raised" />
         <p class="lead" style="margin: 0;">{c.founders.lead}</p>
-        <Button href={nav.demo.href} variant="secondary" size="lg" cta="founders" ctaLabel="demo">{nav.demo.label}</Button>
+        <Button href={nav.demo.href} variant="primary" size="lg" cta="founders" ctaLabel="demo">{nav.demo.label}</Button>
       </div>
     </div>
   </section>
@@ -169,6 +171,8 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
 
 <style>
   :global(.home-raised) { width: 100%; max-width: 520px; }
+  .home-offices { padding-top: var(--space-12); }
+  .home-offices > p { margin: 0; color: var(--ink-muted); text-align: center; }
   .home-built-picture { margin-block: var(--space-8) var(--space-16); }
   .home-frontier { display: grid; gap: var(--space-12); }
   .home-frontier > p { margin-block: 0; text-align: center; }

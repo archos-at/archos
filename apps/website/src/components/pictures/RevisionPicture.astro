@@ -40,10 +40,13 @@ const person = notes.people.jonathan;
       <p class="app-rail-head"><strong>{identity.name}</strong><Icon name="search" /><Icon name="panel-left" /></p>
       <p class="app-switch"><span>{rail.mine}</span><span class="is-on">{rail.project}</span></p>
       <p class="app-rail-project">{rail.name}<Icon name="chevron-down" /></p>
-      <p class="app-rail-item is-on"><Icon name="square-pen" />{rail.chat}</p>
+      <p class="app-rail-item"><Icon name="square-pen" />{rail.chat}</p>
       <p class="app-rail-item"><Icon name="folder" />{rail.files}</p>
       <p class="app-rail-item"><Icon name="zap" />{rail.automation}</p>
       <p class="app-rail-item"><Icon name="settings" />{rail.settings}</p>
+      <p class="app-rail-label">{rail.recent}</p>
+      <p class="app-rail-chat is-on">{c.name}</p>
+      {rail.chats.map((chat) => <p class="app-rail-chat">{chat}</p>)}
       <p class="app-rail-item is-last"><Icon name="bell" />{rail.inbox}<b>3</b></p>
       <p class="app-rail-item"><Icon name="archive" />{rail.library}</p>
       <p class="app-rail-person"><Face name={person} person="jonathan" /><span>{person}<small>{rail.office}</small></span><Icon name="chevrons-up-down" /></p>

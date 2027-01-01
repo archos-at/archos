@@ -37,7 +37,7 @@ const de = {
     mine: { label: 'Ihre Anmerkung', placeholder: 'Was ist hier zu tun?', send: 'Anmerkung setzen' },
   },
   revision: {
-    rail: { mine: 'Persönlich', project: 'Projekt', name: 'Above Vienna', chat: 'Neuer Chat', files: 'Ablage', automation: 'Automatisierung', settings: 'Projekteinstellungen', inbox: 'Postfach', library: 'Bürobibliothek', office: '{name}' },
+    rail: { mine: 'Persönlich', project: 'Projekt', name: 'Above Vienna', chat: 'Neuer Chat', files: 'Ablage', automation: 'Automatisierung', settings: 'Projekteinstellungen', recent: 'Letzte Chats', chats: ['Fluchtweg im 2. OG', 'Abluft der Cafeteria', 'Raumprogramm, offene Punkte'], inbox: 'Postfach', library: 'Bürobibliothek', office: '{name}' },
     name: 'Planänderungen seit Rev. C',
     file: 'Grundriss_Modul_1.25.pdf',
     drawing: 'Grundriss eines Moduls, Rev. D',
@@ -180,7 +180,7 @@ const en: typeof de = {
     mine: { label: 'Your annotation', placeholder: 'What needs doing here?', send: 'Add the annotation' },
   },
   revision: {
-    rail: { mine: 'Personal', project: 'Project', name: 'Above Vienna', chat: 'New chat', files: 'Files', automation: 'Automation', settings: 'Project settings', inbox: 'Inbox', library: 'Office library', office: '{name}' },
+    rail: { mine: 'Personal', project: 'Project', name: 'Above Vienna', chat: 'New chat', files: 'Files', automation: 'Automation', settings: 'Project settings', recent: 'Recent chats', chats: ['Escape route, 2nd floor', 'Cafeteria exhaust air', 'Room schedule, open points'], inbox: 'Inbox', library: 'Office library', office: '{name}' },
     name: 'Plan changes since Rev. C',
     file: 'FloorPlan_Module_1.25.pdf',
     drawing: 'Floor plan of one module, Rev. D',

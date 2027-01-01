@@ -25,7 +25,7 @@ const de = {
     newsletterMail: { label: 'Newsletter', yes: 'ja', no: 'nein' },
     delivered: {
       title: 'Danke, Ihre Anfrage ist bei uns angekommen.',
-      text: 'Wir melden uns in der Regel innerhalb eines Werktags an die angegebene E-Mail-Adresse, um einen Termin zu vereinbaren.',
+      text: 'Wir melden uns an die angegebene E-Mail-Adresse, um einen Termin zu vereinbaren.',
     },
     sent: {
       title: 'Ihre Anfrage liegt in Ihrem E-Mail-Programm bereit.',
@@ -69,7 +69,7 @@ const en: typeof de = {
     newsletterMail: { label: 'Newsletter', yes: 'yes', no: 'no' },
     delivered: {
       title: 'Thank you, your request has reached us.',
-      text: 'We usually get back to you within one working day, at the email address you gave, to arrange a date.',
+      text: 'We will get back to you at the email address you gave to arrange a date.',
     },
     sent: {
       title: 'Your request is ready in your email program.',

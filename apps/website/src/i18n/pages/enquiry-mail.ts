@@ -11,7 +11,7 @@ const de = {
     subject: 'Ihre Anfrage an {name}',
     title: 'Danke für Ihre Nachricht.',
     body: [
-      'Ihre Anfrage ist bei uns angekommen. Wir melden uns in der Regel innerhalb eines Werktags bei Ihnen.',
+      'Ihre Anfrage ist bei uns angekommen. Wir melden uns bei Ihnen.',
       'Falls Sie diese Anfrage nicht gestellt haben, können Sie diese E-Mail ignorieren.',
       'Ihr {name}-Team',
     ],
@@ -29,7 +29,7 @@ const en: typeof de = {
     subject: 'Your enquiry to {name}',
     title: 'Thank you for your message.',
     body: [
-      'Your enquiry has reached us. We usually reply within one working day.',
+      'Your enquiry has reached us. We will get back to you.',
       'If you did not send this enquiry, you can ignore this email.',
       'The {name} team',
     ],

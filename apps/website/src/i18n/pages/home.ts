@@ -6,9 +6,10 @@ const de = {
   },
   hero: {
     title: 'Der Workspace für Architekturbüros.',
-    text: '{name} bringt KI in den Planungsprozess.\nFür Teams, die neue Standards setzen.',
+    text: 'Damit Sie entwerfen können,\nerledigt {name} den Rest.',
     alt: '{name}: Planänderungen seit Rev. C – drei Änderungen und ihre Quellen, daneben der Grundriss mit markierten Stellen',
   },
+  offices: 'Unsere Pilotbüros',
   workload: {
     title: 'Jede Planungsrunde erzeugt Arbeit.\n{name} reduziert sie.',
     lead: 'Planungsprozesse werden sich grundlegend verändern.',
@@ -169,9 +170,10 @@ const en: typeof de = {
   },
   hero: {
     title: 'The workspace for architecture firms.',
-    text: '{name} brings AI into the planning process.\nFor teams that set new standards.',
+    text: 'So that you can design,\n{name} does the rest.',
     alt: '{name}: changes to the plan since Rev. C, three changes with their sources, beside the floor plan with the changes marked',
   },
+  offices: 'Our pilot firms',
   workload: {
     title: 'Every planning round creates work.\n{name} reduces it.',
     lead: 'Planning processes are about to change fundamentally.',

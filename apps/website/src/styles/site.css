@@ -324,6 +324,11 @@ button.ui-nav-link {
   margin-top: 0;
 }
 
+/* The home page's first view holds the title and most of the product picture. */
+@media (min-width: 1024px) {
+  .home-hero .ui-hero { padding-block: var(--space-16) var(--space-12); }
+}
+
 /* The hero lead set as deliberate lines: each line keeps its length on a desktop, as on
    the reference, instead of wrapping inside the design system's 400px column. */
 @media (min-width: 1024px) {

@@ -6,7 +6,7 @@ const de = {
   },
   hero: {
     title: 'Datenschutz.',
-    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 24.12.2026.',
+    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 29.12.2026.',
   },
   notice: '',
   responsible: {
@@ -27,7 +27,7 @@ const de = {
       {
         key: 'Reichweitenmessung ohne Cookies',
         value:
-          'Mit PostHog messen wir, wie die Website genutzt wird: aufgerufene Seiten, Verweildauer und Scrolltiefe, Klicks und ihre Position auf der Seite, abgeschickte Formulare und gestartete Videos, Ladezeiten und technische Fehler, die verweisende Seite und Kampagnenangaben in der Adresse, Gerätetyp und Browser. Was Sie in Formularfelder eingeben, erfassen wir nicht; von einer Anfrage über ein Formular zählt die Website nur, welches Formular in welcher Sprache abgeschickt wurde und ob die Zustellung gelang, ohne Bezug zu Ihrer Person. Solange Sie nicht zugestimmt haben, geschieht das ohne Cookies und ohne Speicher in Ihrem Browser: Um Besuche zu zählen, bildet PostHog aus IP-Adresse, Browserangaben und einem täglich wechselnden Zufallswert eine Kennung. Die IP-Adresse selbst wird nicht gespeichert, und wir verknüpfen die Daten nicht mit Ihrer Person. Sendet Ihr Browser „Do Not Track“, messen wir nichts. Rechtsgrundlage: berechtigtes Interesse an einer verständlichen und gut funktionierenden Website, Art. 6 Abs. 1 lit. f DSGVO. Anbieter: PostHog, Inc., Speicherort: EU. Wir speichern die Daten nur so lange, wie wir sie für die Auswertung brauchen.',
+          'Mit PostHog messen wir, wie die Website genutzt wird: aufgerufene Seiten, Verweildauer und Scrolltiefe, Klicks und ihre Position auf der Seite, welche Schaltflächen ins Bild kommen, abgeschickte Formulare und gestartete Videos, Ladezeiten und technische Fehler, die verweisende Seite und Kampagnenangaben in der Adresse, Gerätetyp und Browser. Was Sie in Formularfelder eingeben, erfassen wir nicht; von einer Anfrage über ein Formular zählt die Website nur, welches Formular in welcher Sprache abgeschickt wurde und ob die Zustellung gelang, ohne Bezug zu Ihrer Person. Solange Sie nicht zugestimmt haben, geschieht das ohne Cookies und ohne Speicher in Ihrem Browser: Um Besuche zu zählen, bildet PostHog aus IP-Adresse, Browserangaben und einem täglich wechselnden Zufallswert eine Kennung. Die IP-Adresse selbst wird nicht gespeichert, und wir verknüpfen die Daten nicht mit Ihrer Person. Sendet Ihr Browser „Do Not Track“, messen wir nichts. Rechtsgrundlage: berechtigtes Interesse an einer verständlichen und gut funktionierenden Website, Art. 6 Abs. 1 lit. f DSGVO. Anbieter: PostHog, Inc., Speicherort: EU. Wir speichern die Daten nur so lange, wie wir sie für die Auswertung brauchen.',
       },
       {
         key: 'Mit Ihrer Zustimmung',
@@ -139,7 +139,7 @@ const en: typeof de = {
   },
   hero: {
     title: 'Privacy.',
-    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 24 December 2026.',
+    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 29 December 2026.',
   },
   notice: 'This translation is provided for convenience; the German version is legally binding.',
   responsible: {
@@ -160,7 +160,7 @@ const en: typeof de = {
       {
         key: 'Audience measurement without cookies',
         value:
-          'We use PostHog to measure how the website is used: pages viewed, time on page and scroll depth, clicks and where on the page they land, forms sent and videos started, loading times and technical errors, the referring page and campaign details in the address, device type and browser. We do not record what you type into form fields; of an enquiry sent through a form, the website counts only which form was sent in which language and whether delivery succeeded, with no link to you. As long as you have not consented, this happens without cookies and without storage in your browser: to count visits, PostHog derives an identifier from the IP address, browser details and a random value that changes every day. The IP address itself is not stored, and we do not link the data to you as a person. If your browser sends “Do Not Track”, we measure nothing. Legal basis: legitimate interest in a clear and well-functioning website, Art. 6(1)(f) GDPR. Provider: PostHog, Inc., storage location: EU. We keep the data only as long as we need it for the analysis.',
+          'We use PostHog to measure how the website is used: pages viewed, time on page and scroll depth, clicks and where on the page they land, which buttons come into view, forms sent and videos started, loading times and technical errors, the referring page and campaign details in the address, device type and browser. We do not record what you type into form fields; of an enquiry sent through a form, the website counts only which form was sent in which language and whether delivery succeeded, with no link to you. As long as you have not consented, this happens without cookies and without storage in your browser: to count visits, PostHog derives an identifier from the IP address, browser details and a random value that changes every day. The IP address itself is not stored, and we do not link the data to you as a person. If your browser sends “Do Not Track”, we measure nothing. Legal basis: legitimate interest in a clear and well-functioning website, Art. 6(1)(f) GDPR. Provider: PostHog, Inc., storage location: EU. We keep the data only as long as we need it for the analysis.',
       },
       {
         key: 'With your consent',

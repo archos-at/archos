@@ -1,5 +1,5 @@
 [data-picture="revision"] .revision-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-[data-picture="revision"] .app-window { display: grid; grid-template-columns: 212px 1fr 456px; inset: 46px 68px; border-radius: 14px; }
+[data-picture="revision"] .app-window { display: grid; grid-template-columns: 220px 1fr 492px; inset: 36px 56px; border-radius: 14px; }
 .revision-chat { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--app-canvas); border-right: 1px solid var(--app-line); }
 .revision-chat > .app-bar { background: none; }
 .revision-talk { flex: 1; min-height: 0; padding: 14px 20px 0; }
@@ -47,4 +47,4 @@
 .revision-pane > .app-legend { left: 50%; bottom: 14px; translate: -50%; }
 
 [data-crop="middle"] .app-rail { display: none; }
-[data-picture="revision"] [data-crop="middle"] .app-window { grid-template-columns: 1fr 392px; inset: 24px 28px 44px; }
+[data-picture="revision"] [data-crop="middle"] .app-window { grid-template-columns: 1fr 440px; inset: 28px 32px 44px; }
