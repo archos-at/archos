@@ -356,6 +356,10 @@
     "de": "Das Änderungslabel verschiebt sich beim Öffnen einer Änderung nicht mehr um ein Pixel und reagiert bei Mausbedienung nur noch auf Klicks direkt darauf. Das rote Label einer Brandschutz-Änderung und die Zahl auf einem „△“-Symbol sind im Dunkelmodus jetzt genauso gut lesbar wie im Hellmodus."
   },
   {
+    "en": "A change over several stories now has a picture of each of them on its card, with how many elements change there. A story where something stands out carries a warning sign.",
+    "de": "Eine Änderung über mehrere Geschosse zeigt auf ihrer Karte jetzt für jedes Geschoss ein Bild und die Anzahl der dort geänderten Elemente. Für ein Geschoss mit Auffälligkeiten wird ein Warnsymbol angezeigt."
+  },
+  {
     "en": "A change that gives a wall the width of a window is refused in the preview. Before, the card promised it and Archicad refused it afterwards.",
     "de": "Eine Änderung, bei der eine Wand auf die Breite eines Fensters gesetzt wird, wird bereits in der Vorschau abgelehnt. Bisher verspricht die Karte die Änderung, Archicad lehnt sie aber erst danach ab."
   },
@@ -12574,6 +12578,10 @@
   {
     "en": "When a building model is too large to measure or the file cannot be read, the assistant now says so and gives the reason, instead of claiming a temporary outage. You can split the model or export it again rather than wait for an outage that was never there.",
     "de": "Wenn ein Gebäudemodell zu groß zum Messen ist oder die Datei nicht gelesen werden kann, weist der Assistent jetzt darauf hin und nennt den Grund, statt eine vorübergehende Störung zu melden. Sie können das Modell aufteilen oder erneut exportieren, anstatt auf eine Störung zu warten, die es gar nicht gibt."
+  },
+  {
+    "en": "When a change also reaches a story that the picture on the card does not show, the card now names that story and how many elements change there.",
+    "de": "Wenn eine Änderung auch eine Story betrifft, die das Bild auf der Karte nicht zeigt, nennt die Karte nun diese Story und die Anzahl der Elemente, die sich dort ändern."
   },
   {
     "en": "When a change never reached the model, its card now offers to work it out anew.",
