@@ -25,6 +25,7 @@ import {
   NARROWER,
   ROOM_SCENE,
   SURFACE_SCENE,
+  STORIES_SCENE,
   WALL_SCENE,
   WORDED_SCENE,
 } from '../_fixtures/cad-plan'
@@ -33,6 +34,8 @@ import { CadFrame } from '../_fixtures/cad-frame'
 
 const SHOWN: (DecidedChange & { name: string })[] = [
   { name: 'walls', change: drawn(WALL_SCENE, 'previewed', { id: 'walls' }), decided: 'proposed' },
+  { name: 'stories', change: drawn(STORIES_SCENE, 'previewed', { id: 'stories' }), decided: 'proposed' },
+  { name: 'stories-applied', change: drawn(STORIES_SCENE, 'applied', { id: 'stories-done' }), decided: 'applied' },
   { name: 'walls-caution', change: drawn(WALL_SCENE, 'previewed', { id: 'caution', cautions: [{ text: NARROWER, elements: [] }] }), decided: 'proposed' },
   {
     name: 'walls-caution-named',

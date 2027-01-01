@@ -6,6 +6,7 @@ const MAX_COMPOSITES = 200
 const MAX_LAYERS = 60
 const MAX_STORIES_BELOW = 60
 const MAX_OUTLINES = 8
+const MAX_FURTHER_PLANS = 200
 const MAX_UNLIKE = 5000
 const MAX_FIELDS = 200
 const MAX_CARRIED = 10
@@ -81,8 +82,14 @@ export type CadValuesRead = z.infer<typeof cadValuesReadSchema>
 export const valuesReadOf = (picture: unknown): CadValuesRead | undefined =>
   cadValuesReadSchema.safeParse(typeof picture === 'object' && picture !== null ? (picture as { valuesRead?: unknown }).valuesRead : undefined).data
 
+const furtherPlansSchema = z
+  .array(z.unknown())
+  .max(MAX_FURTHER_PLANS)
+  .transform((plans) => plans.flatMap((plan) => cadPlanSchema.safeParse(plan).data ?? []))
+
 export interface CadPicture {
   plan: CadPlan | null
+  furtherPlans?: CadPlan[]
   /** The wall, slab and roof builds the rows name, by that name. */
   composites: Record<string, CadComposite>
   unlike?: string[]
@@ -118,9 +125,10 @@ export const saysMoreThanItsPlan = ({ composites, unlike, carried, identities, v
   Object.keys(composites).length > 0 || Boolean(unlike?.length) || Boolean(carried?.length) || Object.keys(identities ?? {}).length > 0 || valuesRead !== undefined
 
 /** A drawing that cannot be read costs the drawing, never the answer it came with. */
-export function pictureOf({ plan, composites, unlike, fields, carried, identities, valuesRead }: Partial<Record<keyof CadPicture, unknown>>): CadPicture | null {
+export function pictureOf({ plan, furtherPlans, composites, unlike, fields, carried, identities, valuesRead }: Partial<Record<keyof CadPicture, unknown>>): CadPicture | null {
   const picture = {
     plan: cadPlanSchema.safeParse(plan).data ?? null,
+    furtherPlans: furtherPlansSchema.safeParse(furtherPlans).data,
     composites: cadCompositesSchema.safeParse(composites).data ?? {},
     unlike: unlikeSchema.safeParse(unlike).data,
     fields: cadFieldsSchema.safeParse(fields).data,

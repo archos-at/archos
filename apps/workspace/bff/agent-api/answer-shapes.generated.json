@@ -1206,8 +1206,9 @@
     "}",
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
-    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
-    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
+    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
+    "  valuesRead?: { elements: number; of: number };",
     "}",
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
@@ -1256,6 +1257,11 @@
   ],
   "cad-change-apply#Field": [
     "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-change-apply#FurtherPlan": [
+    "FurtherPlan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
   ],
   "cad-change-apply#Missed": [
     "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
@@ -1322,8 +1328,9 @@
     "}",
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
-    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
-    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
+    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
+    "  valuesRead?: { elements: number; of: number };",
     "}",
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
@@ -1372,6 +1379,11 @@
   ],
   "cad-change-preview#Field": [
     "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-change-preview#FurtherPlan": [
+    "FurtherPlan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
   ],
   "cad-change-preview#Missed": [
     "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
@@ -1438,8 +1450,9 @@
     "}",
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
-    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
-    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
+    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
+    "  valuesRead?: { elements: number; of: number };",
     "}",
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
@@ -1488,6 +1501,11 @@
   ],
   "cad-change-revert#Field": [
     "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-change-revert#FurtherPlan": [
+    "FurtherPlan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
   ],
   "cad-change-revert#Missed": [
     "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
@@ -1554,8 +1572,9 @@
     "}",
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
-    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
-    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
+    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
+    "  valuesRead?: { elements: number; of: number };",
     "}",
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
@@ -1604,6 +1623,11 @@
   ],
   "cad-change-withdraw#Field": [
     "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-change-withdraw#FurtherPlan": [
+    "FurtherPlan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
   ],
   "cad-change-withdraw#Missed": [
     "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
@@ -1870,8 +1894,9 @@
     "}",
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
-    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
-    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
+    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
+    "  valuesRead?: { elements: number; of: number };",
     "}"
   ],
   "cad-read#After": [
@@ -1963,6 +1988,11 @@
   ],
   "cad-read#Field": [
     "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-read#FurtherPlan": [
+    "FurtherPlan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
   ],
   "cad-read#MeasuredFrom": [
     "MeasuredFrom = {",

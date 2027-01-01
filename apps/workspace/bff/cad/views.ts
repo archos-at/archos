@@ -60,7 +60,7 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
 function withoutDrawings(picture: CadPicture | null, changes: readonly CadChangeRow[]): CadPicture | null {
   if (!picture) return null
   const named = Object.keys(picture.identities ?? {}).length > 0 || changes.some((row) => row.follows)
-  return saysMoreThanItsPlan(picture) || named ? { ...picture, plan: null, fields: named ? picture.fields : undefined } : null
+  return saysMoreThanItsPlan(picture) || named ? { ...picture, plan: null, furtherPlans: undefined, fields: named ? picture.fields : undefined } : null
 }
 
 export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadChangeView['waiting'] = null): CadChangeView => ({

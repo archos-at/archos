@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import pytest
 
 from cad_simulator.drawing import draw_ground_floor
-from change_requests import rehearsed
+from change_requests import rehearsed, setting
 from drawing_requests import NOTE, rewriting
 
 pytestmark = pytest.mark.e2e
@@ -77,3 +77,15 @@ def test_a_label_that_changed_since_the_preview_is_not_written(drawn):
     error = drawn.workspace.error("apply", wanted)
     assert (error["code"], error["changed"]) == ("drift", "none")
     assert drawn.raw(label) == "EI2 90-C"
+
+
+@pytest.mark.parametrize("walls", [2, 1])
+def test_a_story_with_nothing_to_draw_is_named_beside_the_one_that_is_drawn(drawn, walls):
+    upstairs = [one for one in drawn.archicad.elements.values() if (one.kind, one.story) == ("Wall", 1)][:walls]
+    labels = rewriting((drawn.drawn["typed label"], "EI2 60-C"), (drawn.drawn["lost label"], "siehe Detail 5"))
+    wanted = labels | {"properties": [setting("EI 90", guid=one.guid) for one in upstairs]}
+    found = drawn.preview(wanted)
+    assert [one["guid"] for one in found["plan"]["shapes"] if one["role"] == "changed"] == [
+        one.guid for one in upstairs
+    ]
+    assert found["furtherPlans"] == [{"story": 0, "storyName": "Erdgeschoss", "shapes": []}]

@@ -1,0 +1,93 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { drawn } from '@/app/dev/_fixtures/cad'
+import { STORIES_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { I18nProvider } from '@/i18n'
+import type { ChangeOnCard } from '../lib/change-decision'
+import { ChangePicture } from './change-picture'
+import { useChangeSelection, useTakenOutStore } from '../hooks/use-change-selection'
+
+function Picture({ change }: { change: ChangeOnCard }) {
+  const selection = useChangeSelection(change.id, change)
+  return <ChangePicture change={change} selection={change.status === 'previewed' ? selection : undefined} />
+}
+const show = (change: ChangeOnCard, without: readonly (string | null)[] = []) => {
+  useTakenOutStore.setState({ byChange: { [change.id]: without.flatMap((guid) => guid ?? []) } })
+  return render(
+    <I18nProvider initialLocale="de">
+      <Picture change={change} />
+    </I18nProvider>
+  )
+}
+const tabs = () => within(screen.getByTestId('cad-story-tabs')).getAllByRole('radio')
+const said = () => tabs().map((tab) => tab.getAttribute('aria-label'))
+const shownTab = () => tabs().find((tab) => tab.getAttribute('aria-checked') === 'true')?.textContent
+const notDrawn = () => screen.queryByTestId('cad-stories-not-drawn')?.textContent ?? null
+const on = (story: number) => STORIES_SCENE.changes.filter((row) => row.story === story)
+
+describe('a change over several stories', () => {
+  it('has one tab for each story it drew, from the lowest up, and opens the one with the most changes', () => {
+    show(drawn(STORIES_SCENE, 'previewed', { id: 'tabs' }))
+    expect(said()).toEqual(['1. OG, 10 Elemente', '2. OG, 15 Elemente, etwas fällt auf', '3. OG, 8 Elemente'])
+    expect(shownTab()).toBe('2. OG15')
+  })
+
+  it('draws the story the person presses', () => {
+    show(drawn(STORIES_SCENE, 'previewed', { id: 'press' }))
+    expect(screen.queryByLabelText('Grundriss 3. OG')).toBeNull()
+    fireEvent.click(tabs()[2])
+    expect(shownTab()).toBe('3. OG8')
+    expect(screen.getAllByLabelText('Grundriss 3. OG').length).toBeGreaterThan(0)
+  })
+
+  it('names every story that changes and is not in the picture, with how many elements', () => {
+    show(drawn(STORIES_SCENE, 'previewed', { id: 'named' }))
+    expect(notDrawn()).toBe('Auch betroffen, aber nicht im Bild: Dachgeschoss (5).')
+  })
+
+  it('names them from the rows where an older connector sent the one plan it knew', () => {
+    show(drawn({ ...STORIES_SCENE, picture: WALL_SCENE.picture }, 'previewed', { id: 'older' }))
+    expect(screen.queryByTestId('cad-story-tabs')).toBeNull()
+    expect(notDrawn()).toBe('Das Bild zeigt nur 2. OG. Auch betroffen, aber nicht im Bild: Geschoss 1 (10), Geschoss 3 (8) und Geschoss 4 (5).')
+  })
+
+  it('counts what stays in the change, and speaks of no story the person left out whole', () => {
+    show(drawn(STORIES_SCENE, 'previewed', { id: 'without' }), [...on(4), ...on(1).slice(0, 3)].map(({ guid }) => guid))
+    expect(said()[0]).toBe('1. OG, 7 Elemente')
+    expect(notDrawn()).toBeNull()
+  })
+
+  it('opens the story where something was not confirmed once it is applied', () => {
+    const [missed] = on(3)
+    const change = drawn(STORIES_SCENE, 'applied', { id: 'missed' })
+    show({ ...change, outcome: { ...change.outcome, notConfirmed: [{ ...missed, found: missed.before }] } as ChangeOnCard['outcome'] })
+    expect(shownTab()).toBe('3. OG8')
+    expect(said()[2]).toContain('etwas fällt auf')
+  })
+
+  it.each([
+    ['opens the story with a problem over the one chosen before the result', true, '3. OG8'],
+    ['keeps the story chosen before the result where nothing needs a look', false, '1. OG10'],
+  ])('%s', (_, missing, opened) => {
+    const id = `settles-${missing}`
+    const { rerender } = show(drawn(STORIES_SCENE, 'applying', { id }))
+    fireEvent.click(tabs()[0])
+    const [missed] = on(3)
+    const applied = drawn(STORIES_SCENE, 'applied', { id })
+    const notConfirmed = missing ? [{ ...missed, found: missed.before }] : []
+    rerender(
+      <I18nProvider initialLocale="de">
+        <Picture change={{ ...applied, outcome: { ...applied.outcome, notConfirmed } as ChangeOnCard['outcome'] }} />
+      </I18nProvider>
+    )
+    expect(shownTab()).toBe(opened)
+    fireEvent.click(tabs()[1])
+    expect(shownTab()).toBe('2. OG15')
+  })
+
+  it('says nothing of stories where there is only one', () => {
+    show(drawn(WALL_SCENE, 'previewed', { id: 'one' }))
+    expect(screen.queryByTestId('cad-story-tabs')).toBeNull()
+    expect(notDrawn()).toBeNull()
+  })
+})

@@ -224,6 +224,30 @@ export const WALL_SCENE = {
   ),
 } satisfies Scene
 
+const upstairs = (story: number, { guid, ...one }: (typeof WALL_SCENE.changes)[number]): CadChangeRow => ({ ...one, guid: aboveOf(story, guid), story })
+const aboveOf = (story: number, guid: string | null): string | null => guid && `${story}${guid.slice(1)}`
+const WALLS_ON = { 1: WALL_SCENE.changes.slice(0, 10), 2: WALL_SCENE.changes, 3: WALL_SCENE.changes.slice(0, 8), 4: WALL_SCENE.changes.slice(0, 5) }
+const wallsOf = (story: 1 | 3, storyName: string): Plan => {
+  const changed = new Set(WALLS_ON[story].map(({ guid }) => guid))
+  const plan = planWith(({ guid }) => (changed.has(guid) ? 'changed' : 'context'), story, storyName)
+  return { ...plan, shapes: plan.shapes.map((shape) => ({ ...shape, guid: aboveOf(story, shape.guid) })) }
+}
+
+/** Three stories drawn, and a fourth that Archicad did not answer for in time. */
+export const STORIES_SCENE = {
+  ...WALL_SCENE,
+  title: `38 Außenwände bekommen ${NEW}`,
+  reason: null,
+  leftOut: [],
+  changes: [
+    ...WALL_SCENE.changes,
+    ...WALLS_ON[1].map((row) => upstairs(1, row)),
+    ...WALLS_ON[3].map((row) => upstairs(3, row)),
+    ...WALLS_ON[4].map((row) => upstairs(4, row)),
+  ],
+  picture: { ...WALL_SCENE.picture, furtherPlans: [wallsOf(1, '1. OG'), wallsOf(3, '3. OG'), { story: 4, storyName: 'Dachgeschoss', shapes: [] }] },
+} satisfies Scene
+
 export const NARROWER = 'Vor dem Lift im Stiegenhaus bleiben 1,13 m, bisher waren es 1,20 m.'
 
 const doors = STORY.filter(({ part }) => part === 'door')

@@ -33,6 +33,7 @@ export interface ElementWords {
   /** Whether these are nothing but surfaces, whose colour the CAD program does not tell. */
   surfaces: (fields: readonly string[]) => boolean
   plan: (plan: Pick<StoryPlan, 'story' | 'storyName'>) => string
+  story: (story: Pick<StoryPlan, 'story' | 'storyName'>) => string
 }
 
 type Pair = { before: string; after: string }
@@ -161,6 +162,7 @@ export function useElementWords(): ElementWords {
     field,
     heading: (name, rows) => named(name, commonReference(rows)),
     computed: fieldsWithSteps,
+    story: ({ story, storyName }) => storyName || t('table.story', { index: story ?? '' }),
     plan: ({ story, storyName }) =>
       t('plan.label', {
         story: storyName ?? (story === null ? '' : t('table.story', { index: story })),

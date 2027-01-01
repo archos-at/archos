@@ -13,7 +13,7 @@ from cad_connector.property_catalogue import UNITS, Property
 from cad_connector.story_plans import (
     named_zones,
     read_builds,
-    read_plan,
+    read_plans,
     unless_it_fails,
     unlike_others,
     zones_behind,
@@ -159,12 +159,13 @@ async def pictures_of(
         guid: one.after | {name: one.before[name] for name in THICK if name in one.before}
         for guid, one in plan.drafts.items()
     }
-    drawn = await unless_it_fails("the floor plan", read_plan(instance, marked, plan.details, plan.creations, there))
+    drawn = await read_plans(instance, marked, plan.details, plan.creations, there)
     composites = await unless_it_fails("the composites", _named_composites(instance, plan, rows))
     carried = await unless_it_fails("the openings that go along", _carried(instance, plan, rows))
     found = {
         "plan": drawn and drawn.plan,
-        "unlike": drawn.unlike if drawn else unlike_others(plan.details, marked),
+        "furtherPlans": (drawn and drawn.further) or None,
+        "unlike": unlike_others(drawn.details if drawn else plan.details, marked),
         "composites": composites or None,
         "fields": _named_fields(plan, shown) or None,
         "identities": identities or None,
