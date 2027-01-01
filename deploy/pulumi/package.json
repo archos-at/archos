@@ -14,14 +14,14 @@
     "policy": "pulumi preview --policy-pack ./policy"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261217.1",
+    "@cloudflare/workers-types": "5.20261223.1",
     "@kubernetes-models/cert-manager": "^6.0.0",
     "@kubernetes-models/envoy-gateway": "^2.0.0",
     "@kubernetes-models/gateway-api": "^2.0.0",
     "@types/node": "^22.20.8",
     "ajv": "^8.20.0",
     "dockerfile-ast": "0.7.1",
-    "http-message-signatures": "1.1.2",
+    "http-message-signatures": "1.1.6",
     "structured-headers": "2.1.1",
     "tsrs": "7.1.0",
     "typescript": "^6.0.3",
@@ -30,7 +30,7 @@
   "dependencies": {
     "@pulumi/cloudflare": "^6.25.0",
     "@pulumi/kubernetes": "^4.35.2",
-    "@pulumi/pulumi": "^3.281.0",
+    "@pulumi/pulumi": "^3.283.0",
     "js-yaml": "^5.6.1"
   },
   "overrides": {
