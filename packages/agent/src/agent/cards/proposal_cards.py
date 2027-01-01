@@ -91,7 +91,7 @@ class ProjectProfilePatchCard(CardModel):
     )
 
     type: Literal["project_profile_patch"] = "project_profile_patch"
-    title: str = Field(description='Short action title, e.g. "Projektkontext aktualisieren: Fluchtniveau"')
+    title: str = Field(description='Short action title, e.g. "Steckbrief aktualisieren: Fluchtniveau"')
     rationale: str = Field(
         description="One or two sentences: what was learned in this conversation and why it changes the brief"
     )

@@ -32,6 +32,8 @@ COOKIE=$(task local:session -- anna 2>/dev/null)
 
 - A stand-in model answers every turn with one fixed text, and nothing leaves the machine. `LOCAL_STACK_LLM=provider task local:up` asks a real one with your `OPENROUTER_API_KEY`, and pays for it; files uploaded under one are not found by their text under the other.
 - PDFs are read and found once `task local:files` has built the file service (seven to nine minutes, once per machine). Until then a double keeps files and reads plain text only.
+- Scripts run (`script-run`, `script-read`, the agent's `execute`) once `task runner:install` has installed the code runner; the next `task local:up` starts it, boxed in with pasta and bubblewrap where the machine has them.
+- An outside agent's way in is `/api/mcp`: `task local:flags -- +agent-mcp`, then `Authorization: Bearer $(task local:token -- clara 2>/dev/null)`.
 - `LOCAL_STACK_UI_MODE=dev task local:up` puts `next dev` behind the same address, for watching an edit land. `explore`, `measure` and `check` refuse it.
 
 A fresh office has no projects, no notes, no chats. Every journey creates what

@@ -1,13 +1,12 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { useState, type FC, type MouseEvent } from 'react'
-import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { AuthorshipLine } from '@/features/documents/chat-card-parts'
 import { useIsMobile } from '@/hooks/use-is-mobile'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
@@ -49,7 +48,6 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   const { title, path, bytes, version } = props
   const t = useTranslations(chatCopy)
   const isMobile = useIsMobile()
-  const reduced = useReducedMotion()
   const filing = useDraftFiling(props)
   const life = useDraftLife(props)
   const { conversationId, projectId, shownFiled, shownDocumentId, href, isFiling } = filing
@@ -117,17 +115,9 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
       {head}
 
       <p className="card-caption flex flex-wrap items-center gap-x-3 text-muted-foreground">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={filing.stateLabel}
-            data-testid="document-draft-state"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: reduced ? motionInstant : motionQuick }}
-            exit={{ opacity: 0, transition: reduced ? motionInstant : motionSnapExit }}
-          >
-            {filing.stateLabel}
-          </motion.span>
-        </AnimatePresence>
+        <span data-testid="document-draft-state">
+          {filing.stateLabel}
+        </span>
 
         {!filing.filedKnown && conversationId && (
           <button type="button" className={DRAFT_ACTION} onClick={() => setPreviewOpen(true)}>
@@ -182,11 +172,13 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
         )}
       </p>
 
-      {filing.error && !saveOpen && (
-        <p className="card-caption text-destructive" data-testid="document-draft-error">
-          {filing.error}
-        </p>
-      )}
+      <Arrival>
+        {filing.error && !saveOpen && (
+          <p className="card-caption text-destructive" data-testid="document-draft-error">
+            {filing.error}
+          </p>
+        )}
+      </Arrival>
 
       <DraftConflictNotice filing={filing} />
       <ConfidentialReleaseNotice filing={filing} />

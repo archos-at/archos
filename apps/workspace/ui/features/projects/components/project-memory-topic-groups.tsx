@@ -1,10 +1,11 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
-import { Fragment, useRef } from 'react'
+import type { JSX, ReactNode, Ref } from 'react'
+import { useRef } from 'react'
 import { Check, CircleAlert, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { PresentRows } from '@/components/motion/presence-list'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import {
   MemoryNoteAction,
@@ -117,6 +118,7 @@ export function ProjectMemoryTopicGroups({
   const projectTopics = new Set(items.filter((item) => item.scope === 'project').map((item) => item.topic))
   const renderItem = (item: MemoryItem): ReactNode => (
     <ProjectMemoryNote
+      key={item.id}
       item={item}
       projectId={projectId}
       topicNames={pickableTopicNames(
@@ -170,21 +172,20 @@ function KindGroups({
   })).filter((group) => group.items.length > 0)
   return (
     <ItemList data-testid="kind-groups">
-      {groups.map((group) => (
-        <Fragment key={group.kind}>
-          <div className="bg-muted px-5 py-2">
+      <PresentRows>
+        {groups.flatMap((group) => [
+          <div key={group.kind} className="bg-muted px-5 py-2">
             <SectionLabel as="h3">{kindLabels.group(group.kind)}</SectionLabel>
-          </div>
-          {group.items.map((item) => (
-            <Fragment key={item.id}>{renderItem(item)}</Fragment>
-          ))}
-        </Fragment>
-      ))}
+          </div>,
+          ...group.items.map(renderItem),
+        ])}
+      </PresentRows>
     </ItemList>
   )
 }
 
 interface ProjectMemoryNoteProps {
+  ref?: Ref<HTMLDivElement>
   item: MemoryItem
   projectId: string
   topicNames: string[]
@@ -202,6 +203,7 @@ function ProjectMemoryNote({
   readOnly,
   controls,
   onChanged,
+  ref,
 }: ProjectMemoryNoteProps): JSX.Element {
   const t = useTranslations(projectsCopy)
   const { locale } = useLocale()
@@ -218,7 +220,7 @@ function ProjectMemoryNote({
   useSwapFade(content, isEditing)
 
   return (
-    <MemoryNoteItem>
+    <MemoryNoteItem ref={ref}>
       <ItemContent ref={content}>
         {isEditing ? (
           <MemoryNoteEditor
@@ -291,20 +293,18 @@ function ProjectMemoryNote({
               {' · '}
               <TimeAgo date={item.updatedAt} locale={locale} short />
             </p>
-            {!readOnly && (
-              <ProjectNoteTopicMove
-                projectId={projectId}
-                item={item}
-                topics={topicNames}
-                onChanged={onChanged}
-              />
-            )}
           </>
         )}
       </ItemContent>
 
       {!isEditing && !readOnly && (
         <MemoryNoteActions>
+          <ProjectNoteTopicMove
+            projectId={projectId}
+            item={item}
+            topics={topicNames}
+            onChanged={onChanged}
+          />
           <MemoryNoteAction
             icon={item.pinned ? PinOff : Pin}
             label={item.pinned ? t('memory.unpin') : t('memory.pin')}

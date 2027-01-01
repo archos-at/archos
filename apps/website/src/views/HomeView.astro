@@ -9,6 +9,7 @@ import Hero from '../components/Hero.astro';
 import KnowledgeStory from '../components/KnowledgeStory.astro';
 import LogoRow from '../components/LogoRow.astro';
 import Quote from '../components/Quote.astro';
+import RaisedSymbol from '../components/RaisedSymbol.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import TeamRow from '../components/TeamRow.astro';
 import TextLink from '../components/TextLink.astro';
@@ -158,6 +159,7 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
         <p class="small" style="margin: var(--space-4) 0 0; color: var(--ink-muted);">{c.founders.caption}</p>
       </div>
       <div class="home-founders-action">
+        <RaisedSymbol plot class="home-raised" />
         <p class="lead" style="margin: 0;">{c.founders.lead}</p>
         <Button href={nav.demo.href} variant="secondary" size="lg" cta="founders" ctaLabel="demo">{nav.demo.label}</Button>
       </div>
@@ -166,6 +168,7 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
 </BaseLayout>
 
 <style>
+  :global(.home-raised) { width: 100%; max-width: 520px; }
   .home-built-picture { margin-block: var(--space-8) var(--space-16); }
   .home-frontier { display: grid; gap: var(--space-12); }
   .home-frontier > p { margin-block: 0; text-align: center; }

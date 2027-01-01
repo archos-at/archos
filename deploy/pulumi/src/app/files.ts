@@ -45,7 +45,8 @@ export const FILES = {
   modelCallsPerKey: 32,
   patience: 1,
   resources: {
-    requests: { cpu: "500m", memory: `${MEMORY_GIB}Gi` },
+    // Peaks in the 21 days to 2026-12-28: files 479Mi, files-bulk 528Mi.
+    requests: { cpu: "500m", memory: "768Mi" },
     limits: { cpu: "2", memory: `${MEMORY_GIB}Gi` },
   },
   maxBytes: MEMORY_GIB * 1024 ** 3 * FILE_BYTES_PER_MEMORY,

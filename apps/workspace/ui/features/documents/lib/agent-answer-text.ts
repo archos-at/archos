@@ -1,6 +1,6 @@
 import { MAX_ANNOTATION_BODY } from '@/lib/annotations/types'
 import { stripDirectives } from '@/lib/text/answer-directives'
-import { withoutMarks } from '@/lib/text/markdown-words'
+import { withoutMarks } from '@/lib/text/without-marks'
 
 const CARD_MARKER = /[ \t]*\[\[card:[0-9]+\]\][ \t]*\n?/g
 

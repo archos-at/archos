@@ -67,9 +67,23 @@ describe('captureUpstreamError', () => {
         request_id: 'req_1',
         operation: 'ensureTenantBucket',
         code: 'InternalError',
+        $exception_fingerprint: 'upstream|local|Object storage is unavailable|ensureTenantBucket|InternalError',
+        $issue_name: '[upstream] Object storage is unavailable',
       },
       options: { process_person_profile: false },
     })
+  })
+
+  test('the same fault on staging and in production is two issues', () => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_HOST', 'https://eu.i.posthog.com')
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN', 'phc_test')
+    const fingerprints = ['dev', 'prod'].map((deployment) => {
+      vi.stubEnv('POSTHOG_DEPLOYMENT', deployment)
+      captureUpstreamError(storeDown(), 'req_1')
+      return captureException.mock.lastCall?.[1].properties.$exception_fingerprint as string
+    })
+
+    expect(new Set(fingerprints).size).toBe(2)
   })
 
   test('an outage every client retries costs one burst per window', () => {

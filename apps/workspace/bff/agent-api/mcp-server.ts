@@ -39,7 +39,7 @@ import {
 } from './discovery'
 import { type AgentOperation, annotationsOf } from './operation'
 import { CALL_TOOLS } from './operation-class'
-import { type AgentDoor, doorOfPrincipal } from './policy'
+import { type AgentDoor, doorOfPrincipal, offersOfficeServer } from './policy'
 import type { AgentPrincipal } from './principal'
 import { GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersInboxResource, offersListening, readableUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
@@ -72,14 +72,16 @@ import { ONBOARDING_GUIDE_URI, offersOnboardingGuide, registerOnboardingGuide } 
 
 export const MCP_INSTRUCTIONS = [
   `${PRODUCT_NAME} is the workspace for architects: a planning office runs its projects and processes in it, and ${PRODUCT_NAME}, the agent, is a colleague in that office.`,
-  'Through this server you act for the signed-in person, with exactly the rights they have.',
-  `${GUIDE_URI} says how the workspace fits together and how ids flow, ${GLOSSARY_URI} what the office’s German words mean.`,
+  'Through this server you act for the signed-in person, with their rights.',
+  `${GUIDE_URI} says how the workspace fits together, ${GLOSSARY_URI} what the office’s German words mean.`,
   'project-list with `nameContains` finds a project, search-operations everything else.',
   'People write pages here. A Notion page moves over as a page, never a file: document-upload `as: page` with the text as it came.',
   "Skills (office procedures; PowerPoint, Word, Excel, PDF) are at skill://<name>/SKILL.md, or skill-get `view: search`: load the one for the work.",
-  'Ask the person before a destructive operation. If nothing fits what they asked for, say so and call report-missing-operation.',
-  IDEMPOTENCY_KEY_DESCRIPTION,
+  'Ask the person before a destructive operation. If nothing fits, say so and call report-missing-operation.',
+  'Every write takes a top-level `idempotencyKey`, a fresh UUID per intended write; the same call with the same key changes nothing.',
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
+
+export const OFFICE_SERVER_INSTRUCTION = 'Most of a project lies on the office’s own server: `tools.files_browse({ projectId, path: "/server/", how: "grep", pattern })`. Only folders linked to that project are there; say so about others. Link the file, copy nothing; document-upload `as: server` copies one when asked.'
 
 export const CODE_MODE_FIRST = `More than one call? Write one ${SCRIPT_READ} or ${SCRIPT_RUN} script.`
 
@@ -141,6 +143,9 @@ function naming<T>(ctx: McpCallContext, run: () => T): T {
   return takesOneCallTool(ctx.principal) ? namingOneTool(run) : run()
 }
 
+/** Without a session the transport never learns that the caller hung up; the request itself does. */
+const givenUp = (ctx: McpCallContext, req: ServerContext): AbortSignal => (ctx.signal ? AbortSignal.any([ctx.signal, req.mcpReq.signal]) : req.mcpReq.signal)
+
 function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra, retiredCall: boolean): void {
   const handlers: Record<MetaToolName, (callCtx: McpCallContext, args: unknown, req: ServerContext) => ToolAnswer> = {
     'search-operations': searchOperations,
@@ -170,7 +175,7 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra, 
         _meta: ALWAYS_LOAD_META,
       },
       async (args: unknown, req: ServerContext) => {
-        const callCtx = codeRunOf(ctx, req.mcpReq._meta)
+        const callCtx = { ...codeRunOf(ctx, req.mcpReq._meta), signal: givenUp(ctx, req) }
         return naming(ctx, async () => forReader(callCtx, await handlers[name](callCtx, args, req)))
       },
     )
@@ -222,7 +227,7 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, op: Agent
   }
   const handler = async (args: unknown, req: ServerContext) => {
     const input = (args ?? {}) as OperationInput
-    const answer = await naming(ctx, () => confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input))))
+    const answer = await naming(ctx, () => confirmThenRun({ ...ctx, signal: givenUp(ctx, req) }, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input))))
     return view ? sayingPresses(ctx, answer) : forReader(ctx, answer)
   }
   if (view) registerAppTool(server, op.name, { ...config, _meta: view }, handler)
@@ -252,6 +257,7 @@ export function buildMcpServer(
   clientCapabilities?: unknown,
   traceparent?: string,
   retiredCall = false,
+  signal?: AbortSignal,
 ): McpServer {
   const { name, title, instructions } = SERVER_IDENTITY[doorOfPrincipal(principal)]
   const confirmation = era === 'modern' ? confirmationFor(principal) : null
@@ -266,13 +272,14 @@ export function buildMcpServer(
     protocol,
     ...(confirmation ? { confirmation } : {}),
     appHost,
+    ...(signal ? { signal } : {}),
   }
   const websiteUrl = configuredAppOrigin()
   const capabilities = capabilitiesFor(ctx, era)
   const server = new McpServer(
     { name, title, version: '1.0.0', icons: serverIcons(websiteUrl), ...(websiteUrl ? { websiteUrl } : {}) },
     {
-      instructions: [offersScriptRun(principal) && CODE_MODE_FIRST, instructions, offersPresses(ctx) && ASK_PERSON_INSTRUCTION].filter(Boolean).join('\n\n'),
+      instructions: [offersScriptRun(principal) && CODE_MODE_FIRST, offersOfficeServer(principal) && OFFICE_SERVER_INSTRUCTION, instructions, offersPresses(ctx) && ASK_PERSON_INSTRUCTION].filter(Boolean).join('\n\n'),
       capabilities,
       cacheHints: DOOR_CACHE_HINTS,
       extensions: [
@@ -339,7 +346,7 @@ function acceptingJson(request: Request): Request {
 async function serveLegacyAsJson(request: Request, authInfo: AuthInfo | undefined, onerror: (error: Error) => void): Promise<Response> {
   const { principal } = authInfo?.extra as unknown as AgentDoorRequest
   const body: unknown = await request.clone().json().catch(() => null)
-  const server = buildMcpServer(principal, 'legacy', undefined, undefined, callsRetiredTool(body))
+  const server = buildMcpServer(principal, 'legacy', undefined, undefined, callsRetiredTool(body), request.signal)
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   transport.onerror = onerror
   await server.connect(transport)

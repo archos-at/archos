@@ -60,6 +60,13 @@ describe('checkPassages', () => {
     expect((await check())?.url).toContain(path)
   })
 
+  it('opens the page a quote stands on with its words marked, and only the document where it does not stand', async () => {
+    const link = new URL(String((await check())?.url), 'https://office.example.test')
+    expect(Object.fromEntries(link.searchParams)).toEqual({ doc: DOC, highlight: QUOTE, page: '3' })
+    const absent = new URL(String((await check({ quote: 'höchstens 40 m' }))?.url), 'https://office.example.test')
+    expect(Object.fromEntries(absent.searchParams)).toEqual({ doc: DOC })
+  })
+
   it('corrects a page that was named wrongly', async () => {
     vi.mocked(files.pageWords).mockResolvedValue(null)
     expect(await check({ page: 1 })).toMatchObject({ verdict: 'verbatim', page: 3 })
@@ -93,6 +100,7 @@ describe('checkPassages', () => {
     expect(source).toMatchObject({ verdict: 'absent' })
     expect((await check({ page: 3 }))?.regions).toBeUndefined()
     expect((await check({ page: 3 }))?.storedDocumentId).toBeUndefined()
+    expect(String((await check({ page: 3 }))?.url)).not.toContain('highlight')
   })
 
   it('says a licensed copy’s quote was not checked, never that it is missing, once the day’s checks are spent', async () => {

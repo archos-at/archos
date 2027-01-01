@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { ListChecks, Wand2 } from 'lucide-react'
+import { Lightbulb, ListChecks } from 'lucide-react'
 import { ProjectSectionTabs } from '@/components/shell/project-section-frame'
 import { SectionNav, type SectionNavItem } from '@/components/shell/section-nav'
 import { useTranslations } from '@/i18n'
@@ -20,7 +20,7 @@ export function AutomationPlaces({ projectId, basePath, pathname, onTasks }: Aut
   const hrefs = automationHrefs(projectId, basePath)
   const items: SectionNavItem[] = [
     { key: 'tasks', href: hrefs.tasks, icon: ListChecks, label: t('places.tasks'), onNavigate: onTasks },
-    { key: 'recommended', href: hrefs.recommended, icon: Wand2, label: t('places.recommended') },
+    { key: 'recommended', href: hrefs.recommended, icon: Lightbulb, label: t('places.recommended') },
   ]
   return (
     <ProjectSectionTabs>

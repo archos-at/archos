@@ -38,7 +38,7 @@ export const documentRooms: typeof en.documentRooms = {
     corner: 'Ecke {number} von {name}',
     cornerHint: 'Ecke ziehen, oder mit den Pfeiltasten verschieben und Enter drücken.',
     changed: 'Jemand hat diesen Raum gerade geändert. Er zeigt sich jetzt, wie er ist.',
-    failed: 'Die Korrektur konnte nicht gespeichert werden.',
+    failed: 'Die Korrektur konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     undoFailed: 'Die Korrektur konnte nicht zurückgenommen werden.',
   },
   table: {
@@ -56,7 +56,7 @@ export const documentRooms: typeof en.documentRooms = {
     outdoorNote: 'nicht in der Summe',
     withoutArea: '+ {count, plural, one {# Raum} other {# Räume}} ohne Fläche',
     export: 'Als Excel',
-    exportFailed: 'Die Raumliste konnte nicht exportiert werden.',
+    exportFailed: 'Die Raumliste konnte nicht exportiert werden. Bitte versuchen Sie es erneut.',
     more: 'Weitere Seiten laden',
     covers: 'Zeilen aus {shown} von {count} gelesenen Seiten',
     reading: 'Die Räume werden gelesen …',

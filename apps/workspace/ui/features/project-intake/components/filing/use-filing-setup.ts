@@ -26,6 +26,8 @@ export interface FilingChoice {
   summary: ChoiceSummary
 }
 
+const NO_FOLDERS: FolderItem[] = []
+
 export function useFilingSetup({
   projectId,
   client,
@@ -37,7 +39,7 @@ export function useFilingSetup({
 }) {
   const [screening, setScreening] = useState<ProjectUploadScreeningState | null>(null)
   const [screeningFailed, setScreeningFailed] = useState(false)
-  const [folders, setFolders] = useState<FolderItem[]>([])
+  const [folders, setFolders] = useState<FolderItem[] | null>(null)
   const [foldersFailed, setFoldersFailed] = useState(false)
   const [initial] = useState(() => {
     if (!initialChoice?.length) return null
@@ -125,7 +127,8 @@ export function useFilingSetup({
     screening,
     screeningFailed,
     retryScreening: () => setAttempt((count) => count + 1),
-    folders,
+    folders: folders ?? NO_FOLDERS,
+    foldersLoading: folders === null && !foldersFailed,
     foldersFailed,
     reloadFolders,
     choice,

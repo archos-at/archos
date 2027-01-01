@@ -36,6 +36,20 @@ describe('the project selector is one press', () => {
     expect(selector()).toHaveAccessibleName(/Wohnbau Seestadt Baufeld D12/)
   })
 
+  test('the name it opens with is simply there, and the next project’s rises into its place', () => {
+    const at = (activeProjectId: string) => (
+      <I18nProvider initialLocale="en">
+        <TooltipProvider>
+          <ProjectSwitcher projects={PROJECTS} activeProjectId={activeProjectId} />
+        </TooltipProvider>
+      </I18nProvider>
+    )
+    const { rerender } = render(at('p-1'))
+    expect(selector().querySelector('.animate-text-lands')).toBeNull()
+    rerender(at('p-2'))
+    expect(selector().querySelector('.animate-text-lands')).toHaveTextContent('Sanierung Amtshaus Favoriten')
+  })
+
   test('ends under a rule in two equal buttons: the overview of every project, and a new one', async () => {
     const user = userEvent.setup()
     show()
@@ -52,6 +66,18 @@ describe('the project selector is one press', () => {
     expect(useProjectOverview.getState()).toMatchObject({ open: true, create: true })
     expect(push).not.toHaveBeenCalled()
     useProjectOverview.getState().setOpen(false)
+  })
+
+  test('beside a drawing it only switches: no overview, no new project and no settings', async () => {
+    Object.assign(window, { CadHost: {} })
+    const user = userEvent.setup()
+    show()
+    await user.click(selector())
+    expect(await screen.findByRole('row', { name: 'Sanierung Amtshaus Favoriten' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Overview' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New project' })).toBeNull()
+    expect(screen.queryByTestId('project-switcher-settings')).toBeNull()
+    Reflect.deleteProperty(window, 'CadHost')
   })
 
   test('the menu names itself, so a screen reader says what opened', async () => {

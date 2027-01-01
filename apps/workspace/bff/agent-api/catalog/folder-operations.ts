@@ -1,13 +1,14 @@
 import { mergeOperations } from '../variants'
 import { binOperations } from './bins'
+import { fileServerOperations } from './file-servers'
 import { foldersOperations } from './folders'
 import { personalShelfOperations } from './personal-shelf'
 import { MERGED_ROUTES } from './merged-routes'
 import { routeNamed } from './route-named'
 
-type FolderRouteName = (typeof foldersOperations | typeof binOperations | typeof personalShelfOperations)[number]['name']
+type FolderRouteName = (typeof foldersOperations | typeof fileServerOperations | typeof binOperations | typeof personalShelfOperations)[number]['name']
 
-const route = <const N extends FolderRouteName>(name: N) => routeNamed([...foldersOperations, ...binOperations, ...personalShelfOperations], name)
+const route = <const N extends FolderRouteName>(name: N) => routeNamed([...foldersOperations, ...fileServerOperations, ...binOperations, ...personalShelfOperations], name)
 
 const onShelves = <const P extends FolderRouteName, const O extends FolderRouteName, const M extends FolderRouteName>(names: {
   project: P
@@ -36,6 +37,11 @@ export const folderList = mergeOperations({
     'project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted ' +
     'each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned ' +
     'folder with folder-change `act: restore`, a binned document with document-update `act: restore`.',
+  valueText: {
+    'server-linked': '`server-linked` (`projectId`) the folders of the office’s own file server a project looks into, with what files-browse calls them.',
+    'server-choices': '`server-choices` (`serverId` from organization-get `view: file-servers`) the folders of a file server to link, with the likely project.',
+    'server-copies': '`server-copies` (`serverId`) what was copied from a file server into projects, by whom and when.',
+  },
   discriminator: 'view',
   defaultValue: 'folders',
   variants: {
@@ -47,6 +53,9 @@ export const folderList = mergeOperations({
       summary: 'The shelf’s bin: deleted folders and documents, newest first',
       ...onShelves(LIST.bin),
     },
+    'server-linked': route(LIST['server-linked']),
+    'server-choices': route(LIST['server-choices']),
+    'server-copies': route(LIST['server-copies']),
   },
 })
 
@@ -61,6 +70,9 @@ export const folderChange = mergeOperations({
     'a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; ' +
     '`restore` brings a deleted folder back from the bin; `purge` permanently deletes a binned folder, which cannot be undone. Folder ' +
     'ids come from folder-list.',
+  valueText: {
+    'server-link': '`server-link` and `server-unlink` say which folders of the office’s own file server a project looks into (`projectId`, `serverId`, `folder`).',
+  },
   discriminator: 'act',
   variants: {
     create: {
@@ -87,6 +99,8 @@ export const folderChange = mergeOperations({
       summary: 'Permanently delete a binned folder',
       ...onShelves(CHANGE.purge),
     },
+    'server-link': route(CHANGE['server-link']),
+    'server-unlink': route(CHANGE['server-unlink']),
   },
 })
 

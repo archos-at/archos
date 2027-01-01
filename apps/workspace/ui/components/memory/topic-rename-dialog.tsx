@@ -10,6 +10,7 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { memoryTopicsCopy } from '@/i18n/namespaces/memory-topics'
 import { normalizeTopic } from '@/lib/memory-topics/topic'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 function typedTopic(raw: string): { topic: string | null; tooLong: boolean } {
   try {
@@ -20,9 +21,9 @@ function typedTopic(raw: string): { topic: string | null; tooLong: boolean } {
 }
 
 function mergeOptions(name: string, topic: string, topics: readonly string[]): SuggestOption[] {
-  const query = name === topic ? '' : name.trim().toLocaleLowerCase('de')
+  const query = name === topic ? '' : name
   return topics
-    .filter((other) => other !== topic && other.toLocaleLowerCase('de').includes(query))
+    .filter((other) => other !== topic && matchesEveryWord([other], query))
     .map((other) => ({ value: other, label: other }))
 }
 
@@ -135,7 +136,7 @@ function RenameForm({ topic, topics, officeKeepsTopic, pending, onCancel, onSubm
             aria-describedby={typed.tooLong ? errorId : undefined}
           />
           {typed.tooLong && (
-            <p id={errorId} className="text-destructive mt-1 text-xs">
+            <p id={errorId} className="text-destructive text-xs">
               {t('topicTooLong')}
             </p>
           )}

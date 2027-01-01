@@ -15,9 +15,9 @@ import {
   Moon,
   Palette,
   ServerCog,
-  Sparkles,
   Sun,
   UserRound,
+  Megaphone,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -135,7 +135,7 @@ export function AccountMenu({
       <Place href={HELP_PATH} icon={CircleHelp} label={t('userMenu.help')} testId="user-menu-help" />
       {!insideProgram && (
         <>
-          <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} mark={unseenNews ? t('userMenu.whatsNewUnseen') : undefined} />
+          <Place href="/app/whats-new" icon={Megaphone} label={t('userMenu.whatsNew')} mark={unseenNews ? t('userMenu.whatsNewUnseen') : undefined} />
           <DropdownMenuItem onSelect={() => onStartTour()} className={ACCOUNT_MENU_ROW}>
             <Compass aria-hidden />
             {t('userMenu.productTour')}

@@ -12,8 +12,8 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   Palette,
-  Sparkles,
   Users,
+  Toolbox,
 } from 'lucide-react'
 import { DocumentsSettings } from '@/features/projects/components/settings/documents-settings'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
@@ -228,7 +228,7 @@ const ICONS = {
   overview: LayoutDashboard,
   members: Users,
   memory: Brain,
-  skills: Sparkles,
+  skills: Toolbox,
   usage: Gauge,
   documents: FileStack,
   design: Palette,

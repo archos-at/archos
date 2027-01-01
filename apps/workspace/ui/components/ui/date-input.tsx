@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from 'react'
-
 import { Arrival } from '@/components/motion/height-arrival'
+
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useLocale, useTranslations } from '@/i18n'

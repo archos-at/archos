@@ -136,3 +136,25 @@ describe('ModelAdvancedSheet — revisions of one name in several folders', () =
     expect(compared()[0]).toMatchObject({ url: '/api/bim/models/m-2/query', body: { baseModelId: 'm-1' } })
   })
 })
+
+describe('ModelAdvancedSheet — closing', () => {
+  afterEach(() => {
+    delete (HTMLElement.prototype as { animate?: unknown }).animate
+  })
+
+  it('fades out where it stood, out of reach and no longer covering the drawing', async () => {
+    const fade: { onfinish?: () => void } = {}
+    HTMLElement.prototype.animate = vi.fn(() => fade as unknown as Animation) as never
+    const stage = (open: boolean) => <main>{open && sheet()}</main>
+    const { rerender, container } = render(stage(true))
+    expect(container.querySelectorAll('[data-viewer-cover]')).toHaveLength(1)
+
+    rerender(stage(false))
+
+    await waitFor(() => expect(container.querySelector('[inert]')).not.toBeNull())
+    expect(container.querySelectorAll('[data-viewer-cover]')).toHaveLength(0)
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    fade.onfinish?.()
+    expect(container.querySelector('main')).toBeEmptyDOMElement()
+  })
+})

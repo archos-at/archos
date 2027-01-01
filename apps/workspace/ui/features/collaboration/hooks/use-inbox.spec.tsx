@@ -94,7 +94,7 @@ describe('useInboxList', () => {
     pages.first = page(['new', 'a'], 'c2')
     pages.c2 = page(['b', 'c'], 'c3')
     pages.c3 = page(['d'], null)
-    act(() => result.current.refresh())
+    act(() => void result.current.refresh())
 
     await waitFor(() => expect(result.current.items.map((item) => item.id)).toEqual(['new', 'a', 'b', 'c']))
     expect(result.current.hasMore).toBe(true)

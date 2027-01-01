@@ -40,6 +40,7 @@ export const LoadError = React.forwardRef<HTMLDivElement, LoadErrorProps>(
               <div className="mt-2 flex flex-wrap gap-2">
                 {onRetry ? (
                   <BusyButton
+                    type="button"
                     variant="secondary"
                     size="sm"
                     busy={busy}

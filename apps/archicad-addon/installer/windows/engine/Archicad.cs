@@ -12,11 +12,15 @@ namespace PanelSetup
             Version = version;
             Folder = folder;
             AddOns = addOns;
+            Workspace = OwnConnection.AddressIn(Panel) ?? OwnConnection.AddressIn(Previous);
         }
 
         public int Version { get; }
         public string Folder { get; }
         public string AddOns { get; }
+
+        /// <summary>The address its panel uses, read when it was found: a removal takes the panel away before it reports.</summary>
+        public string? Workspace { get; }
 
         public string Program => Path.Combine(Folder, "Archicad.exe");
         public string Panel => Path.Combine(AddOns, "WorkspacePanel");

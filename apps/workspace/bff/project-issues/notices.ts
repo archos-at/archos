@@ -57,6 +57,17 @@ const keepDueDay = (issue: NoticedIssue, recipientUserId: string) =>
     facts: { dueOn: issue.dueOn, reminder: null, variant: 'issue' },
   })
 
+/** New wording is no news either: the holder's entry only reads what the point says now. */
+export const onIssueReworded = (issue: NoticedIssue): Promise<void> =>
+  bestEffortInbox(`wording of issue ${issue.id}`, issue.organizationId, async () => {
+    await rewriteInboxPayloadsAnchoredOn({
+      organizationId: issue.organizationId,
+      types: ['annotation.assigned_to_you'],
+      anchorId: issue.id,
+      facts: { excerpt: excerptAround(issue.body, null, EXCERPT_LENGTH) },
+    })
+  })
+
 export async function onIssueHeld(
   issue: NoticedIssue,
   { assigneeUserId, previous, actorUserId, byAgent }: { assigneeUserId: string | null; previous: string | null; actorUserId: string; byAgent: boolean }

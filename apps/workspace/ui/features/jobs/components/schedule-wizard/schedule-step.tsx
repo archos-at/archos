@@ -42,7 +42,6 @@ export function ScheduleStep({
   dueAtLocal,
   onDueAtLocalChange,
   minDueAtLocal,
-  dueAt,
   customCron,
   onCustomCronChange,
   parts,
@@ -61,7 +60,6 @@ export function ScheduleStep({
   dueAtLocal: string
   onDueAtLocalChange: (next: string) => void
   minDueAtLocal: string
-  dueAt: Date | null
   customCron: boolean
   onCustomCronChange: (next: boolean) => void
   parts: CronParts
@@ -125,8 +123,6 @@ export function ScheduleStep({
                 aria-invalid={error ? true : undefined}
               />
             </Field>
-
-            <UpcomingRuns cron={null} dueAt={dueAt} timezone={timezone} locale={locale} />
 
             <ScheduleError error={error} />
           </div>
@@ -200,7 +196,7 @@ function RecurringSchedule({
                 chosen one stays visible while the time below it is set. */}
             <ToggleGroup
               type="single"
-              variant="chip"
+              variant="inverted"
               value={parts.frequency}
               onValueChange={(next) => {
                 if (next) onPartsChange({ ...parts, frequency: next as ScheduleFrequency })
@@ -289,7 +285,7 @@ function RecurringSchedule({
                   <FieldLabel id="schedule-weekdays-label">{t('builder.weekdayLabel')}</FieldLabel>
                   <ToggleGroup
                     type="multiple"
-                    variant="chip"
+                    variant="inverted"
                     value={parts.weekdays.map(String)}
                     onValueChange={(next) => {
                       if (next.length > 0) onPartsChange({ ...parts, weekdays: next.map(Number) })

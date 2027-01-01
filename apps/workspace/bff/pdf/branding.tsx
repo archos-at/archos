@@ -177,7 +177,7 @@ export const CoverContent: React.FC<{ cover: CoverInfo }> = ({ cover }) => (
       ))}
     </View>
 
-    {/* The icon's glyph at the foot of the cover, with the accent rule
+    {/* The symbol at the foot of the cover, with the accent rule
         running out of it — the one loud gesture on an otherwise quiet page. */}
     <View style={styles.coverFooter}>
       <BrandMark size={12} color={PDF_THEME.ink} />

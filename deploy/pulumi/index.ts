@@ -43,6 +43,7 @@ import { installHatchet, installHatchetNamespace } from "./src/platform/hatchet"
 import { installHatchetNetworkPolicies } from "./src/platform/hatchet-network-policies";
 import { installRabbitmq, installRabbitmqOperator } from "./src/platform/rabbitmq";
 import { installKeda } from "./src/platform/keda";
+import { installCiCache } from "./src/platform/ci-cache";
 import { installCiRunners } from "./src/platform/ci-runners";
 import { installHttpRoutes } from "./src/app/httproutes";
 import { installOtelCollector } from "./src/platform/otel-collector";
@@ -76,7 +77,7 @@ if (cfg.ingress.installMetricsServer) {
   installMetricsServer(provider);
 }
 if (cfg.ciRunners.enabled) {
-  installCiRunners(cfg.ciRunners, provider);
+  installCiRunners(cfg.ciRunners, provider, installCiCache(cfg.ciRunners, provider));
 }
 
 const extraBuckets = [

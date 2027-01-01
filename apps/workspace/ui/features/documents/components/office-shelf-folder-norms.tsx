@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState, type JSX } from 'react'
-import { Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -36,8 +35,6 @@ export function OfficeShelfFolderNorms({ folderId, onChanged, onRecorded, classN
     }
   }, [folderId, reads])
 
-  if (total === 0) return null
-
   const announce = (decision: FolderNormsDecision): void => {
     if (decision.action === 'keep') toast.success(t('folderNorms.kept'))
     else if (decision.done.length > 0 && onRecorded) {
@@ -67,10 +64,9 @@ export function OfficeShelfFolderNorms({ folderId, onChanged, onRecorded, classN
     }
   }
 
-  return (
+  return total > 0 ? (
     <div className={className}>
       <Alert data-testid="office-shelf-folder-norms">
-        <Sparkles aria-hidden />
         <AlertTitle className="line-clamp-none">
           {total === 1 ? t('folderNorms.foundOne') : t('folderNorms.foundMany', { count: total })}
         </AlertTitle>
@@ -100,5 +96,5 @@ export function OfficeShelfFolderNorms({ folderId, onChanged, onRecorded, classN
         </AlertDescription>
       </Alert>
     </div>
-  )
+  ) : null
 }

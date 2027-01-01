@@ -18,7 +18,7 @@ type Preset = 'top' | 'front' | 'back' | 'left' | 'right'
 const WHOLE: FreeSpan = { from: 0, to: 1 }
 const GAP_PX = 8
 const NARROWEST = 0.35
-const RENDERER_ZOOM_EXTENT_PADDING = 1.5
+export const RENDERER_ZOOM_EXTENT_PADDING = 1.5
 const DRAWING_PADDING = 1.2
 
 export interface ScreenRight {

@@ -6,6 +6,7 @@ import { cadChange, cadCheck, cadRead, cadShow } from './cad'
 import { officeReports } from './cad-reports'
 import { cadReleases, officeUpdates } from './cad-updates'
 import { isEmpty, quotedWord, type Row } from './cell'
+import { fileServers, linkedServerFolders, onOfficeServer, serverCopies, serverCopiesInProjects, serverCopy, serverCopyPlan, serverFolderChoices } from './file-servers'
 import { connectedComputers, modelCopies, modelSharing } from './connected-models'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
@@ -350,6 +351,9 @@ const search: Chosen = (body) => {
       ...(typeof body.stillReading === 'number' && body.stillReading > 0
         ? [`${body.stillReading} documents are still being read: only their names were searched.`]
         : []),
+      ...(typeof body.projectsOnServer === 'number' && body.projectsOnServer > 0
+        ? [`The office’s own server was not searched: ${body.projectsOnServer} of these projects have folders there. document-find \`mode: on-server\` finds files there by name.`]
+        : []),
       ...daysMeant(body.days),
       ...nearestSpelling(body),
       ...(body.contentFailed === true
@@ -476,6 +480,14 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'help-get': helpAnswer,
   'organization-model-sharing-get': modelSharing,
   'organization-computers-get': connectedComputers,
+  'file-servers-get': fileServers,
+  'server-folders-get': linkedServerFolders,
+  'server-folder-choices': serverFolderChoices,
+  'server-copies-get': serverCopiesInProjects,
+  'server-files-keep-run-get': serverCopy,
+  'server-files-keep-runs-get': serverCopies,
+  'server-files-keep-plan': serverCopyPlan,
+  'server-files-search': onOfficeServer,
   'organization-cad-updates-get': officeUpdates,
   'organization-cad-reports-get': officeReports,
   'platform-cad-releases-get': cadReleases,

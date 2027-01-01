@@ -163,6 +163,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                       controller.live && controller.mountedLive && 'invisible opacity-0'
                     )}
                     data-testid="answer-footer"
+                    data-opens-in-view
                   >
                     <LookupFoundNothingNote show={controller.lookupFoundNothing === true} />
                     {controller.reserveMetaRow ? (

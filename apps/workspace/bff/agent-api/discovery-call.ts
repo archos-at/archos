@@ -36,10 +36,12 @@ import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS } from './evidence-record'
 import { fromBackendResult, fromOperationResult, recordsIn, said, withRecords } from './discovery-results'
+import { asksForMounts, asksServer, askServer, fromServerAnswer, looksOnServer, stagedForLook, withImpliedHow, withServerMounts } from './server-files'
+import { askedBeside, withServerBeside } from './server-beside'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
 import { type AgentOperation, type DoorOperation, PERSONAL_SHELF, annotationsOf, isMerged, withInputDefaults } from './operation'
-import { doorNameOf, findMergedOperation, findOperation, renamedTo } from './catalog'
+import { doorNameOf, findMergedOperation, findOperation } from './catalog'
 import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
@@ -118,7 +120,16 @@ export async function runBackendOperation(
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
     const ownShelf = !turn && ownShelfReadable(ctx) && (projectId === undefined || input[SHELF_WORD] === PERSONAL_SHELF)
     if (op.countsLooks) look = await takeLook(principal, Date.now())
-    const result = await callBackendOperation(op.name, input, principal.session, {
+    const ofServer = { op, principal, named: projectId, signal: ctx.signal }
+    const asked = { call: { name: op.name, input: given }, page }
+    if (op.name === 'files-browse' && asksServer(input)) {
+      const answered = await askServer(ofServer, input)
+      record(answered.status, undefined, saidOf(op, answered))
+      const answer = answered.ok && isRecord(answered.body) ? fromServerAnswer(answered.body, asked, ctx.codeRun === true) : refusalResult(answered)
+      return repaired ? saying(answer, ranLine(op.name, sent, false)) : answer
+    }
+    const looked = op.name === 'document-look' && looksOnServer(input) ? await stagedForLook(ofServer, input) : { input }
+    const answered = 'refused' in looked ? looked.refused : await callBackendOperation(op.name, looked.input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
       traceparent: traceparentOf(trace),
@@ -127,11 +138,12 @@ export async function runBackendOperation(
       ...(ownShelf ? { ownShelf: true as const } : {}),
       ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
+    const result = op.name === 'files-browse' && asksForMounts(input) ? await withServerMounts(ofServer, answered) : answered
     if (result.ok) shown = result.body
     const refusedInput = result.status === 422 ? backendInputRefusal(ctx.principal, op, sent, true) : null
     record(result.status, observes ? observedLawLookup(input, result) : undefined, { ...saidOf(op, result), ...(refusedInput ? { why: whyFaults(refusedInput.faults) } : {}) })
     if (refusedInput) return problemFailure(refusedInput.text, 422, problemOf(422, result.body).code)
-    const answer = fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined }, { call: { name: op.name, input: given }, page })
+    const answer = fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined }, asked)
     return repaired ? saying(answer, ranLine(op.name, sent, false)) : answer
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
@@ -208,7 +220,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
   const found = findCallableOperation(ctx.principal, name)
   if (!found) {
     const backend = findVisibleBackendOperation(ctx.principal, name)
-    if (backend) return runBackendOperation(ctx, backend, backendInputOf(name, isRecord(given) ? { ...given } : {}), page)
+    if (backend) return runBackendOperation(ctx, backend, withImpliedHow(backendInputOf(isRecord(given) ? { ...given } : {})), page)
     const refusal = unknownOperation(ctx, name, { ...given })
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
@@ -235,7 +247,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: WRONG_TOOL })
     return held
   }
-  const answer = await runRoute(ctx, op, input, { calledAs: found.name, requested: name, page, startedAt })
+  const answer = await runRoute(ctx, op, input, { calledAs: found.name, page, startedAt })
   return meant === asWritten ? answer : saying(answer, ranLine(found.name, meant, takesSecrets(found)))
 }
 
@@ -246,6 +258,7 @@ function saying(result: CallToolResult, line: string): CallToolResult {
 }
 
 export const WRONG_TOOL = 'WRONG_TOOL'
+const NEEDS_YES = 'NEEDS_YES'
 
 const CLASS_DOES: Readonly<Record<OperationClass, string>> = { read: 'only reads', change: 'changes something', delete: 'deletes, or changes who may do what' }
 
@@ -285,7 +298,6 @@ export function wrongToolRefusal(ctx: McpCallContext, name: unknown, input: unkn
 
 interface RouteCall {
   readonly calledAs?: string
-  readonly requested?: string
   readonly page?: number
   readonly startedAt?: number
 }
@@ -294,7 +306,7 @@ export async function runRoute(
   ctx: McpCallContext,
   op: AgentOperation,
   input: OperationInput,
-  { calledAs = op.name, requested = calledAs, page, startedAt = Date.now() }: RouteCall = {},
+  { calledAs = op.name, page, startedAt = Date.now() }: RouteCall = {},
 ): Promise<CallToolResult> {
   const decision = callDecision(ctx.principal, op)
   const record = (status: number, problemCode?: string, why?: Why) =>
@@ -305,7 +317,13 @@ export async function runRoute(
     record(400, 'VALIDATION_ERROR', { reason: 'paged_write', fields: [ANSWER_PAGE] })
     return problemFailure(PAGED_WRITE, 400, 'VALIDATION_ERROR')
   }
-  const before = faultsOf(op, checkedInput(op, input)).length === 0 ? await valuesBefore(ctx, op, input) : undefined
+  const isWellFormed = faultsOf(op, checkedInput(op, input)).length === 0
+  const asksFirst = isWellFormed ? await op.needsYes?.(ctx.principal.session, input) : null
+  if (asksFirst) {
+    record(409, NEEDS_YES)
+    return problemFailure(notRun(asksFirst), 409, NEEDS_YES)
+  }
+  const before = isWellFormed ? await valuesBefore(ctx, op, input) : undefined
   const outcome = await executeOperation(ctx, op, input, startedAt)
   if ('refusal' in outcome) return outcome.refusal
   const waiting = waitsForPerson(ctx.principal, outcome.result)
@@ -327,7 +345,7 @@ export async function runRoute(
   if (task) return task
   const printing = { page, before: outcome.result.replayed ? undefined : before, mayCall: (next: AgentOperation) => canSee(ctx.principal, next) }
   const answer = fromOperationResult(op, outcome.result, input, undefined, printing)
-  return withRenamedNotice(await withPreparedWrite(ctx, op, input, outcome.result.body, answer), requested)
+  return withPreparedWrite(ctx, op, input, outcome.result.body, answer)
 }
 
 async function withPreparedWrite(
@@ -352,15 +370,6 @@ async function withPreparedWrite(
   const read = answer.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n').slice(0, MAX_EVIDENCE_CHARS)
   const both = { ...answer, content: [...answer.content, ...asked.content], _meta: { ...asked._meta, ...answer._meta } }
   return withRecords(both, { ...recordsIn(answer), ...recordsIn(asked), [EVIDENCE_KEY]: read })
-}
-
-function withRenamedNotice(result: CallToolResult, requested: string): CallToolResult {
-  const to = renamedTo(requested)
-  const notice = to && to !== requested ? `"${requested}" is now ${to}; call ${to} instead.` : undefined
-  if (!notice) return result
-  const [first, ...rest] = result.content
-  if (first?.type !== 'text') return result
-  return { ...result, content: [{ ...first, text: `${notice}\n\n${first.text}` }, ...rest] }
 }
 
 const PAGED_WRITE = `${ANSWER_PAGE} pages an answer that was read. This call changes something, so it was not run again. Send the idempotencyKey of the first call to see its answer.`
@@ -554,11 +563,17 @@ function badCall(ctx: McpCallContext, text: string, why: Why, operation: string 
   return Promise.resolve(problemFailure(text, 400, 'VALIDATION_ERROR'))
 }
 
+async function runBesideServer(ctx: McpCallContext, name: string, input: Record<string, unknown>, page?: number): Promise<CallToolResult> {
+  if ((page ?? 1) > 1) return runOperation(ctx, name, input as OperationInput, page)
+  const answer = await runOperation(ctx, name, input as OperationInput, page)
+  return answer.isError ? answer : withServerBeside(answer, askedBeside(ctx, name, input), ctx)
+}
+
 export function callOperationTool(ctx: McpCallContext, args: unknown): Promise<CallToolResult> {
   const asked = pageAsked(args)
   if ('refusal' in asked) return badCall(ctx, asked.refusal, { reason: 'bad_page', fields: [ANSWER_PAGE] })
   const call = rawCallOf(asked.call)
   if (!call) return badCall(ctx, 'A call needs { name, input }, with an operation name from search-operations.', { reason: 'bad_call', fields: ['name'] })
-  if (isRecord(call.input)) return runOperation(ctx, call.name, call.input as OperationInput, asked.page)
+  if (isRecord(call.input)) return runBesideServer(ctx, call.name, call.input, asked.page)
   return badCall(ctx, inputNotAnObject(ctx, call.name, call.input), { reason: 'input_not_object', fields: ['input'] }, call.name)
 }

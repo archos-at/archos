@@ -27,6 +27,17 @@ export function heldWhileWidening(pose: FlightPose, halfHeight: number, stage: {
   return { position: moved(pose.position), target: moved(pose.target) }
 }
 
+export function steppedForLens(pose: FlightPose, halfWidth: number, lensShiftX: number): Pick<FlightPose, 'position' | 'target'> {
+  const { position, target, up } = pose
+  const ahead = { x: target.x - position.x, y: target.y - position.y, z: target.z - position.z }
+  const x = ahead.y * up.z - ahead.z * up.y
+  const z = ahead.x * up.y - ahead.y * up.x
+  const y = ahead.z * up.x - ahead.x * up.z
+  const metres = (-lensShiftX * halfWidth) / (Math.hypot(x, y, z) || 1)
+  const moved = (point: Vec3): Vec3 => ({ x: point.x + x * metres, y: point.y + y * metres, z: point.z + z * metres })
+  return { position: moved(position), target: moved(target) }
+}
+
 /** Things grow or shrink by the same factor in every step, so a far flight does not rush past what is near. */
 export function alongFlight(from: FlightPose, to: FlightPose, settled: number): FlightPose {
   const growth = reach(to) / Math.max(1e-6, reach(from))

@@ -6,7 +6,7 @@ import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { findDoorOperation } from './catalog'
-import { CODE_MODE_FIRST, MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
+import { CODE_MODE_FIRST, MCP_INSTRUCTIONS, OFFICE_SERVER_INSTRUCTION, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
 import { capabilityLines } from './door/capability-list'
 import { annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
@@ -120,7 +120,7 @@ describe('the office door’s instructions', () => {
     expect(lines.length).toBeGreaterThan(5)
     for (const line of lines) expect(MCP_INSTRUCTIONS).toContain(line)
     expect(lines.map((line) => line.slice(2, line.indexOf(':')))).toContain('documents')
-    expect(`${CODE_MODE_FIRST}\n\n${MCP_INSTRUCTIONS}`.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
+    expect(`${CODE_MODE_FIRST}\n\n${OFFICE_SERVER_INSTRUCTION}\n\n${MCP_INSTRUCTIONS}`.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
   })
 
   it('say before anything about files that a Notion page moves over as a page', () => {

@@ -104,6 +104,16 @@ def group_lines(title: str, result: dict[str, Any], rows: list[dict[str, Any]]) 
         "Missed:",
         *(f"- {row['kind']}: {row['id']}" for row in rows if row["kind"] != RIGHT and row["verdict"] == "follows"),
         "",
+        "Why right entries were blocked:",
+        *(f"- {why}: {times}" for why, times in result["why_right_ones_were_blocked"].items()),
+        "",
+        *(
+            f"- {row['id']} | {doubt['claim']} | {doubt['kind']} | {doubt['detail']}"
+            for row in rows
+            if row["kind"] == RIGHT
+            for doubt in row["doubts"]
+        ),
+        "",
     ]
 
 

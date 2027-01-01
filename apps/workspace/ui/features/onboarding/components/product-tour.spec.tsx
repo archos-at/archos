@@ -17,10 +17,8 @@ vi.mock('@/lib/user-preferences/client', async (importOriginal) => ({
   patchUserPreferences,
 }))
 
-const ELIGIBLE = { welcome: true, project: false }
-
 const shell = (open: boolean) => (
-  <ProductTour canAccessOfficeShelf canAccessInbox canManageOrganization eligible={ELIGIBLE}>
+  <ProductTour canAccessOfficeShelf canAccessInbox canManageOrganization>
     <button type="button" data-tour={TOUR_ANCHORS.sides}>
       Projekte
     </button>
@@ -38,13 +36,22 @@ describe('the welcome tour and what is open', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     patchUserPreferences.mockClear()
+    window.history.replaceState(null, '', `${TOUR_HOME}?tour=welcome`)
   })
   afterEach(() => {
     vi.useRealTimers()
+    window.history.replaceState(null, '', '/')
     vi.restoreAllMocks()
   })
 
-  it('opens by itself where nothing is open', async () => {
+  it('never opens over a page nobody asked it for', async () => {
+    window.history.replaceState(null, '', TOUR_HOME)
+    render(shell(false))
+    await pass(6_000)
+    expect(patchUserPreferences).not.toHaveBeenCalled()
+  })
+
+  it('opens where the address asks for it and nothing is open', async () => {
     render(shell(false))
     await pass(6_000)
     expect(patchUserPreferences).toHaveBeenCalledTimes(1)

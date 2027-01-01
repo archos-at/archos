@@ -228,7 +228,7 @@ export function CitationHealth({ scope }: { scope: QualityScope }): JSX.Element 
       ) : (
         <div
           className={cn(
-            'duration-base flex flex-col gap-4 transition-opacity motion-reduce:transition-none',
+            'arrives duration-base flex flex-col gap-4 transition-opacity motion-reduce:transition-none',
             refreshing && 'opacity-60'
           )}
         >
@@ -236,7 +236,11 @@ export function CitationHealth({ scope }: { scope: QualityScope }): JSX.Element 
             <StatCard
               icon={<tone.icon className={tone.className} aria-hidden />}
               label={t('citations.stats.cleanRate')}
-              value={<span className={tone.className}>{percent(snapshot.totals.cleanRate)}</span>}
+              value={
+                <span className={tone.className}>
+                  {percent(snapshot.totals.cleanRate)}
+                </span>
+              }
               hint={t('citations.stats.cleanRateHint', {
                 clean: count(snapshot.totals.cleanTurns),
                 turns: count(snapshot.totals.turns),

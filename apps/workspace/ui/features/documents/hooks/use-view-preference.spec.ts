@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { fileViewFor, LIST_VIEW_ABOVE } from './use-view-preference'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { fileViewFor, LIST_VIEW_ABOVE, useViewPreference } from './use-view-preference'
 
 const files = (count: number, contentType = 'application/pdf') => Array.from({ length: count }, () => ({ contentType }))
 
@@ -18,5 +19,26 @@ describe('how a folder is drawn', () => {
   it('is what the reader chose, on a phone too', () => {
     expect(fileViewFor('cards', files(LIST_VIEW_ABOVE + 1), true)).toBe('cards')
     expect(fileViewFor('list', files(1), false)).toBe('list')
+  })
+})
+
+describe('the view the reader keeps', () => {
+  afterEach(() => window.localStorage.clear())
+
+  it('is there from the first render, so a placeholder is never drawn in the other view', () => {
+    window.localStorage.setItem('files.view', 'list')
+    const drawn: (string | null)[] = []
+    renderHook(() => {
+      const [view] = useViewPreference()
+      drawn.push(view)
+    })
+    expect(drawn[0]).toBe('list')
+  })
+
+  it('takes a new choice at once and remembers it', () => {
+    const { result } = renderHook(() => useViewPreference())
+    act(() => result.current[1]('cards'))
+    expect(result.current[0]).toBe('cards')
+    expect(window.localStorage.getItem('files.view')).toBe('cards')
   })
 })

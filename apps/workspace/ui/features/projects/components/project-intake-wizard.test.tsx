@@ -525,7 +525,7 @@ describe('ProjectIntakeWizard — edit-mode save preserves agent-recorded knowle
 
     await user.click(await screen.findByRole('button', { name: /save changes/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}`))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     const body = putProfileCalls(stub)[0].body as {
       facts: Record<string, { value?: unknown }>
       goals: Record<string, unknown>
@@ -553,7 +553,7 @@ describe('ProjectIntakeWizard — Fix 1 salvage banner', () => {
     )
     expect(
       await screen.findByText(
-        /parts of the existing project brief could not be loaded and will be replaced/i
+        /parts of the existing project profile could not be loaded and will be replaced/i
       )
     ).toBeInTheDocument()
   })
@@ -563,7 +563,7 @@ describe('ProjectIntakeWizard — Fix 1 salvage banner', () => {
     render(<ProjectIntakeWizard projectId={PROJECT_ID} projectName="Test" salvageNotice="full" />)
     expect(
       await screen.findByText(
-        /the existing project brief could not be loaded\. anything you enter/i
+        /the existing project profile could not be loaded\. anything you enter/i
       )
     ).toBeInTheDocument()
   })
@@ -613,7 +613,7 @@ describe('ProjectIntakeWizard — assumptions-only edit preserves assumptions', 
 
     await user.click(await screen.findByRole('button', { name: /save changes/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}`))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     const body = putProfileCalls(stub)[0].body as {
       assumptions?: Record<string, { value?: unknown }>
     }

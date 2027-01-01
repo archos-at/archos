@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type FC } from 'react'
-import { ChevronDown, Sparkles } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { ClampedText } from '@/components/ui/clamped-text'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTranslations } from '@/i18n'
@@ -43,7 +43,6 @@ export const SkillsUsedDisclosure: FC<SkillsUsedDisclosureProps> = ({
         )}
         data-testid="skills-used-trigger"
       >
-        <Sparkles className="size-3 shrink-0" aria-hidden />
         <span>{summary}</span>
         <ChevronDown
           className={cn(

@@ -1,0 +1,8 @@
+---
+# area: tasks
+# date: 2026-12-31
+fixes:
+  - >
+    A scheduled automation no longer goes missing when ARCHOS restarts at the
+    moment it starts. It starts by itself about ten minutes later, and never
+    twice.

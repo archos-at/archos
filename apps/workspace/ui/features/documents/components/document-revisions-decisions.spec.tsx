@@ -104,7 +104,7 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
         expect.objectContaining({ documentId: 'doc_1', state: 'published', versionCount: 1 }),
       ),
     )
-    expect(screen.getByTestId('document-lifecycle-state')).toHaveTextContent('Veröffentlicht')
+    expect(screen.getByTestId('document-lifecycle-state')).toHaveTextContent('Aktuell')
   })
 
   it('says the decision has moved when the compare-and-swap is lost, and re-reads it', async () => {
@@ -121,7 +121,7 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(copy.lifecycle.errors.conflict))
     await waitFor(() => expect(listVersions).toHaveBeenCalledTimes(2))
-    expect(await screen.findByTestId('document-lifecycle-state')).toHaveTextContent('Veröffentlicht')
+    expect(await screen.findByTestId('document-lifecycle-state')).toHaveTextContent('Aktuell')
   })
 
   it('says why the agent may not revise a draft in a restricted folder', async () => {

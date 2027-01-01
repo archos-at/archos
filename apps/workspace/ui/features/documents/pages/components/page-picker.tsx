@@ -63,16 +63,18 @@ export function PagePicker({ label, holding, onPick, ...offered }: PagePickerPro
         aria-label={t('picker.search')}
         data-testid="page-picker-search"
       />
-      <CommandList className="max-h-[min(20rem,50dvh)]">
-        {recent.length > 0 && <CommandGroup heading={t('picker.recent')}>{recent.map(row)}</CommandGroup>}
-        {others.length > 0 && <CommandGroup heading={t(typed.trim() ? 'picker.found' : 'picker.newest')}>{others.map(row)}</CommandGroup>}
-        {isEmpty && isLoading && (
-          <div className="flex flex-col gap-3 px-3 py-3" aria-hidden>
-            <Skeleton className="h-4 w-3/5" />
-            <Skeleton className="h-4 w-2/5" />
-          </div>
-        )}
-      </CommandList>
+      <div>
+        <CommandList className="max-h-[min(20rem,50dvh)]">
+          {recent.length > 0 && <CommandGroup heading={t('picker.recent')}>{recent.map(row)}</CommandGroup>}
+          {others.length > 0 && <CommandGroup heading={t(typed.trim() ? 'picker.found' : 'picker.newest')}>{others.map(row)}</CommandGroup>}
+          {isEmpty && isLoading && (
+            <div className="flex flex-col gap-3 px-3 py-3" aria-hidden>
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-4 w-2/5" />
+            </div>
+          )}
+        </CommandList>
+      </div>
       <p role="status" className={isEmpty && !isLoading ? 'text-muted-foreground px-3 pt-3 pb-4 text-sm text-pretty' : 'sr-only'} data-testid="page-picker-status">
         {isEmpty && !isLoading ? t(failed ? 'picker.failed' : typed.trim() ? 'picker.nothingFound' : offered.shelf ? 'picker.noOtherPages' : 'picker.noPages') : ''}
       </p>

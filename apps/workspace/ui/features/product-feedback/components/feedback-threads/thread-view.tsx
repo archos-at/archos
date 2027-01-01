@@ -7,6 +7,7 @@ import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TimeAgo } from '@/components/ui/time-ago'
 import { useLocale, useTranslations } from '@/i18n'
+import { cn } from '@/lib/utils'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import type { ReplyToFeedbackResult } from '@/lib/product-feedback/client'
 import type { OwnProductFeedbackMessage, OwnProductFeedbackThread } from '@/lib/product-feedback/types'
@@ -90,7 +91,7 @@ export function ThreadView({
       <PaneHeader
         onBack={onBack}
         heading={
-          <h2 className="truncate text-base leading-tight font-medium" data-testid="feedback-thread-title">
+          <h2 className={cn('truncate text-base leading-tight font-medium', thread && 'animate-arrive')} data-testid="feedback-thread-title">
             {thread ? (
               <>
                 {t(`kinds.${thread.report.kind}.label`)}
@@ -107,7 +108,7 @@ export function ThreadView({
           </h2>
         }
         description={
-          <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <div className={cn('text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs', thread && 'animate-arrive')}>
             {thread ? (
               <>
                 <FeedbackCaseStatus

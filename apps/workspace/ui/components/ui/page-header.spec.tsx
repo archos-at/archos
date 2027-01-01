@@ -18,6 +18,19 @@ describe('PageHeader', () => {
     expect(screen.getByText('What is kept about you.').className.split(/\s+/)).not.toContain('phone:hidden')
   })
 
+  it('centres an action on the title line where no description stands under it', () => {
+    const box = () => screen.getByRole('button').parentElement!
+    const { rerender } = render(<PageHeader title="Automations" action={<button type="button">New</button>} />)
+    expect(box()).toHaveClass('sm:-my-2', 'sm:min-h-11', 'sm:content-center')
+    rerender(<PageHeader title="Automations" subtitle="What runs by itself." action={<button type="button">New</button>} />)
+    expect(box()).not.toHaveClass('sm:-my-2')
+  })
+
+  it('has its title there at once', () => {
+    render(<PageHeader title="Files" />)
+    expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('arrives')
+  })
+
   it('gives its room to the page where the bar above already names it, and keeps a title that says more', () => {
     const hidden = 'in-[[data-titled-above]]:max-md:sr-only'
     const { rerender } = render(<PageHeader title="Budgets" subtitle="What the office may spend." />)

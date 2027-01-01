@@ -148,7 +148,7 @@ describe('a citation of an older revision', () => {
 
     await user.click(await screen.findByRole('button', { name: `Open the current revision: ${CURRENT}` }))
 
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('The current revision cannot be opened.'))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('The current revision cannot be opened. Please try again.'))
     expect(open.openFilePeek).not.toHaveBeenCalled()
   })
 

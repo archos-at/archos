@@ -34,7 +34,9 @@ export function Pagination({
 
   return (
     <div className={cn('flex flex-wrap items-center justify-between gap-2 pt-1', className)}>
-      <p className="text-xs tabular-nums text-muted-foreground">{rangeLabel(from, to, total)}</p>
+      <p className="text-xs tabular-nums text-muted-foreground">
+        {rangeLabel(from, to, total)}
+      </p>
       <div className="flex items-center gap-1">
         <Button
           variant="secondary"

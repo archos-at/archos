@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { AlertCircle, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
 import { isPageFile } from '../../document-kind'
 import { dropFileSubject } from '../../lib/open-file-peek'
@@ -19,7 +20,7 @@ const toneOf = (status: string | null | undefined): StatusTone | null =>
 export function ViewStatus({ state }: { state: DocumentViewState }): JSX.Element | null {
   const { file, t } = state
   const tone = toneOf(file.status)
-  if (!tone || isModelRead(file.inFlight) || (tone === 'reading' && isPageFile(file))) return null
+  const quiet = !tone || isModelRead(file.inFlight) || (tone === 'reading' && isPageFile(file))
   const sentence =
     tone === 'held'
       ? t('preview.heldTitle')
@@ -28,7 +29,7 @@ export function ViewStatus({ state }: { state: DocumentViewState }): JSX.Element
         : failedWithPreviousVersion(file)
           ? t('preview.peekFailedPreviousVersionHint')
           : t('preview.peekFailedHint')
-  return (
+  return quiet ? null : (
     <div
       role="status"
       data-testid="document-view-status"
@@ -45,7 +46,9 @@ export function ViewStatus({ state }: { state: DocumentViewState }): JSX.Element
       ) : (
         <Spinner size="xs" aria-hidden className="text-muted-foreground mt-0.5 shrink-0" />
       )}
-      <p className="text-muted-foreground min-w-0 flex-1 text-pretty leading-snug">{sentence}</p>
+      <p className="text-muted-foreground min-w-0 flex-1 text-pretty leading-snug">
+        {sentence}
+      </p>
       {tone !== 'reading' && (
         <button
           type="button"
@@ -60,40 +63,43 @@ export function ViewStatus({ state }: { state: DocumentViewState }): JSX.Element
   )
 }
 
-export function ViewDownloadFailure({ state }: { state: DocumentViewState }): JSX.Element | null {
+export function ViewDownloadFailure({ state }: { state: DocumentViewState }): JSX.Element {
   const { actions, previewGone, previewMissing, t } = state
-  if (!actions.downloadFailed) return null
   return (
-    <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 pb-2.5">
-      <p className="text-destructive text-xs">
-        {previewGone ? t('preview.gone') : previewMissing ? t('preview.fileMissing') : t('preview.downloadFailed')}
-      </p>
-      {previewGone ? (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="gap-1.5"
-          data-attr="document-gone-dismiss"
-          onClick={() => dropFileSubject({ cleared: t('preview.goneCleared'), undo: t('preview.goneUndo') })}
-        >
-          <X className="size-3.5" aria-hidden />
-          {t('preview.goneAction')}
-        </Button>
-      ) : previewMissing ? null : (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="gap-1.5"
-          data-attr="document-download-retry"
-          onClick={() => void actions.download()}
-          disabled={actions.isDownloading}
-        >
-          <RotateCcw className="size-3.5" aria-hidden />
-          {t('preview.tryAgain')}
-        </Button>
+    <Arrival key={state.file.id} className="shrink-0">
+      {actions.downloadFailed && (
+        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 pb-2.5">
+          <p className="text-destructive text-xs">
+            {previewGone ? t('preview.gone') : previewMissing ? t('preview.fileMissing') : t('preview.downloadFailed')}
+          </p>
+          {previewGone ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
+              data-attr="document-gone-dismiss"
+              onClick={() => dropFileSubject({ cleared: t('preview.goneCleared'), undo: t('preview.goneUndo') })}
+            >
+              <X className="size-3.5" aria-hidden />
+              {t('preview.goneAction')}
+            </Button>
+          ) : previewMissing ? null : (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
+              data-attr="document-download-retry"
+              onClick={() => void actions.download()}
+              disabled={actions.isDownloading}
+            >
+              <RotateCcw className="size-3.5" aria-hidden />
+              {t('preview.tryAgain')}
+            </Button>
+          )}
+        </div>
       )}
-    </div>
+    </Arrival>
   )
 }

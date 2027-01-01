@@ -43,6 +43,20 @@ export const docs: typeof en.helpPages.features.docs = {
     ],
     ask: 'Haben wir in der Bürobibliothek eine Vorlage für das Baustellenprotokoll?',
   },
+  office_server: {
+    summary: 'Unterlagen finden und lesen, die auf Ihrem Büroserver liegen, ohne sie hochzuladen.',
+    when: [
+      'Der Schriftverkehr zum Projekt liegt seit Jahren auf dem Server, und Sie suchen eine Zusage darin.',
+      'Sie brauchen den Statikplan im Projekt, aber nicht den ganzen Ordner.',
+      'Jemand fragt, was im Bescheid steht, der nur auf dem Server liegt.',
+    ],
+    steps: [
+      'Die Administration verbindet unter Organisation den Büroserver und ordnet den Ordner dem Projekt zu.',
+      'Öffnen Sie im Projekt [[nav.sections.files]]. Unter [[fileServer.place.heading]] stehen die Ordner des Projekts.',
+      'Öffnen Sie eine Datei, die Sie im Projekt brauchen, oder haken Sie mehrere an. Dann wählen Sie [[fileServer.place.keep]].',
+    ],
+    ask: 'Such auf dem Büroserver, was zur Tragfähigkeit der Decken vereinbart wurde.',
+  },
   personal_shelf: {
     summary: 'Eigene Unterlagen ablegen, die nur Sie sehen.',
     when: [
@@ -282,6 +296,7 @@ export const docs: typeof en.helpPages.features.docs = {
     steps: [
       'Wählen Sie im Menü einer Datei [[files.actions.download]].',
       'Für Word- und ähnliche Dateien gibt es dort auch [[files.actions.downloadPdf]].',
+      'Mit [[files.actions.print]] geht ein Plan direkt zum Drucker, bei geöffneter Datei auch mit Strg+P.',
       'Mehrere Dateien markieren Sie und wählen [[files.zipDownload.action]].',
     ],
   },

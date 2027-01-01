@@ -8,8 +8,8 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   Palette,
-  Sparkles,
   Users,
+  Toolbox,
   type LucideIcon,
 } from 'lucide-react'
 import { SectionNav } from '@/components/shell/section-nav'
@@ -25,7 +25,7 @@ const ICONS: Record<ProjectSettingsSectionKey, LucideIcon> = {
   overview: LayoutDashboard,
   members: Users,
   memory: Brain,
-  skills: Sparkles,
+  skills: Toolbox,
   usage: Gauge,
   documents: FileStack,
   design: Palette,

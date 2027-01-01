@@ -10,10 +10,25 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatTimeOfDay } from '@/lib/format'
-import { useHostPairing, useOneTimeCode } from '../hooks/use-pairing'
+import { useHostPairing, useOneTimeCode, type PairingProblem } from '../hooks/use-pairing'
 import { isFirstAsking } from '../lib/first-asking'
 import { StationPicture } from './station-picture'
 import { Arrival } from '@/components/motion/height-arrival'
+
+const PAIRING_PROBLEMS = {
+  'not-made': 'connect.refused',
+  code_refused: 'connect.codeRefused',
+  sign_in_unreachable: 'connect.unreachable',
+  no_key_store: 'connect.noKeyStore',
+} as const
+
+const isPairingsOwn = (problem: PairingProblem): problem is keyof typeof PAIRING_PROBLEMS =>
+  Object.hasOwn(PAIRING_PROBLEMS, problem)
+
+export function usePairingProblem(): (problem: PairingProblem) => string {
+  const t = useTranslations(cadCopy)
+  return (problem) => t(isPairingsOwn(problem) ? PAIRING_PROBLEMS[problem] : `problems.${problem}`)
+}
 
 /** Inside the add-on: one press, then the CAD program itself asks the person. */
 export function HostPairing({
@@ -24,6 +39,7 @@ export function HostPairing({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { waiting, problem, connect } = useHostPairing()
+  const pairingProblem = usePairingProblem()
   const [code, setCode] = useState('')
   useEffect(() => {
     if (asksByItself && isFirstAsking()) void connect()
@@ -45,41 +61,43 @@ export function HostPairing({
       <Arrival>
         {problem && (
           <p role="alert" className="text-destructive text-sm">
-            {problem === 'not-made' ? t('connect.refused') : t(`problems.${problem}`)}
+            {pairingProblem(problem)}
           </p>
         )}
       </Arrival>
-      {problem && (
-        <form
-          className="flex w-full flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (code.trim() && !waiting) void connect(code.trim())
-          }}
-        >
-          <label htmlFor="cad-code" className="text-name">
-            {t('connect.pasteLabel')}
-          </label>
-          <Input
-            id="cad-code"
-            autoComplete="off"
-            spellCheck={false}
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            className="font-mono"
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            size="sm"
-            className="self-start"
-            disabled={!code.trim() || waiting}
-            data-attr="cad-code-connect"
+      <Arrival className="w-full">
+        {problem && (
+          <form
+            className="flex w-full flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (code.trim() && !waiting) void connect(code.trim())
+            }}
           >
-            {t('connect.pasteAction')}
-          </Button>
-        </form>
-      )}
+            <label htmlFor="cad-code" className="text-name">
+              {t('connect.pasteLabel')}
+            </label>
+            <Input
+              id="cad-code"
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              className="font-mono"
+            />
+            <Button
+              type="submit"
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              disabled={!code.trim() || waiting}
+              data-attr="cad-code-connect"
+            >
+              {t('connect.pasteAction')}
+            </Button>
+          </form>
+        )}
+      </Arrival>
     </div>
   )
 }
@@ -95,11 +113,11 @@ export function OneTimeCode(): JSX.Element {
       <p className="text-muted-foreground text-sm text-pretty">{t('connect.codeWhen')}</p>
       {usable && (
         <div
-          className="bg-desk rounded-surface flex w-full flex-col gap-2 p-4"
+          className="arrives bg-desk rounded-surface flex w-full flex-col gap-2 p-4"
           data-testid="cad-code"
         >
           <SectionLabel>{t('connect.codeLabel')}</SectionLabel>
-          <CopyableValue value={code.code} className="text-left font-mono text-sm" />
+          <CopyableValue value={code.code} className="ph-no-capture text-left font-mono text-sm" />
           <p className="text-meta text-muted-foreground">
             {t('connect.codeValid', { time: formatTimeOfDay(code.expiresAt, locale) })}
           </p>

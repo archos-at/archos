@@ -10,6 +10,7 @@
  * needs a `<label for>`, whose text (without the `*`) becomes its line in the mail.
  */
 import Button from './Button.astro';
+import RaisedSymbol from './RaisedSymbol.astro';
 import type { Locale } from '../i18n/paths';
 
 interface Props {
@@ -54,6 +55,7 @@ const { id, to, subject, sent, delivered, checkbox, locale, class: className } =
     </div>
   </form>
   <div class="mail-form-sent" data-via="server" role="status" tabindex="-1" hidden>
+    <RaisedSymbol class="mail-form-symbol" />
     <h2 class="heading-3">{delivered.title}</h2>
     <p class="body">{delivered.text}</p>
   </div>

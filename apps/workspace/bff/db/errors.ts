@@ -9,6 +9,16 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
   return violates(error, UNIQUE_VIOLATION, constraint)
 }
 
+export function isInvalidUuidQueryError(error: unknown): boolean {
+  let current: unknown = error
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current; depth += 1) {
+    const message = current instanceof Error ? current.message : ''
+    if (/invalid input syntax for type uuid/i.test(message)) return true
+    current = current instanceof Error ? current.cause : undefined
+  }
+  return false
+}
+
 export const FOREIGN_KEY_VIOLATION = '23503'
 
 export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {

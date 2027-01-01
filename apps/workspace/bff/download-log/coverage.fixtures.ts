@@ -81,6 +81,15 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/cad/export-service.ts::consumeExport': {
     exempt: 'the check reads the export its own person asked for and keeps only the findings; the file is deleted afterwards.',
   },
+  'lib/file-server/browse.ts::browseServer': { logged: ['text', 'pdf', 'beginning'] },
+  'lib/file-server/transfer.ts::readServerFile': { logged: ['download', 'pdf'] },
+  'lib/file-server/transfer.ts::stageServerFile': { logged: ['text'] },
+  'lib/file-server/keep-service.ts::keepHeld': { logged: ['copy'] },
+  'lib/file-server/save-service.ts::saveToServer': { logged: ['download'] },
+  'lib/file-server/program-service.ts::handOutFile': {
+    exempt:
+      'the office’s own server fetches the document a member just saved to it; saveToServer asked getAccessibleDocument and recorded it as a download before the server was told of it.',
+  },
   'lib/bim/service.ts::readModelSource': {
     exempt: 'reads the model’s IFC as its extraction read it, to measure the model on the server; nothing is handed to a person.',
   },
@@ -479,6 +488,8 @@ function unitsOf(source: ts.SourceFile, statement: ts.Statement): Unit[] {
   return [{ name: `(top level, line ${line})`, node: statement }]
 }
 
+const RECORDERS = new Set(['recordDocumentAccess', 'recordServerFileAccess'])
+
 const FILE_SERVICE_READS = new Set([
   ...['bytes', 'link', 'thumbnail', 'picture', 'zip'].map((call) => `lib/files/client.ts::files.${call}`),
   'lib/files/blobs.ts::readBlob',
@@ -525,7 +536,7 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
       }
       if (ts.isCallExpression(node)) {
         const callee = node.expression.getText()
-        if (callee === 'recordDocumentAccess') {
+        if (RECORDERS.has(callee)) {
           fn.callsRecord = true
           const kind = node.arguments[2]
           if (kind && ts.isStringLiteralLike(kind)) fn.recordedKinds.push(kind.text)
@@ -543,8 +554,9 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
   return found
 }
 
-const ACCESS_CHECK = 'lib/documents/access.ts::getAccessibleDocument'
-const BYTE_STEPS = new Set(['lib/download-log/service.ts::recordDocumentAccess', ...FILE_SERVICE_READS])
+/** A document is asked for itself, a file on the office’s server through the folders linked to the project. */
+const ACCESS_CHECKS = new Set(['lib/documents/access.ts::getAccessibleDocument', 'lib/file-server/reach.ts::requireMounted'])
+const BYTE_STEPS = new Set([...[...RECORDERS].map((recorder) => `lib/download-log/service.ts::${recorder}`), ...FILE_SERVICE_READS])
 
 export function accessCheckedFirst(functions: readonly TopLevelFunction[]): Set<string> {
   const keys = new Set<string>()
@@ -562,7 +574,7 @@ export function accessCheckedFirst(functions: readonly TopLevelFunction[]): Set<
   }
   const checked = new Set<string>()
   const asks = (call: ResolvedCall): boolean =>
-    !call.conditional && (call.target === ACCESS_CHECK || checked.has(call.target)) && !call.discarded()
+    !call.conditional && (ACCESS_CHECKS.has(call.target) || checked.has(call.target)) && !call.discarded()
   for (let grew = true; grew; ) {
     grew = false
     for (const fn of functions) {

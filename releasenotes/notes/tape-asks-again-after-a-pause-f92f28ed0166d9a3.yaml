@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-28
+fixes:
+  - >
+    When the drawing measurement cannot read a page for a moment, the workspace
+    waits a few seconds before it asks for that page again. Before, every
+    movement of the pointer asked again.

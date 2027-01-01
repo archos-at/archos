@@ -15,6 +15,7 @@ import {
 import { MeasureLine } from '@/components/ui/measure-mark'
 import { MEASURE_PROVISIONAL_SIGN, measureLabelClass } from '@/components/ui/measure-mark-recipe'
 import { isCoarsePointer } from '@/components/ui/overlay-focus'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { countedArea } from '@/lib/document-rooms/room-facts'
@@ -25,6 +26,7 @@ import type { SheetTape } from '../../hooks/use-sheet-tape'
 import { areaInDoubt, areaWhileMoving, roomAt, roomBox, roomTitle, withCorner, type Place } from '../../lib/plan-rooms'
 import { at, onPage, placeCard, pointIn } from '../../lib/review-overlay-geometry'
 import { roomChipAt } from '../../lib/room-chip'
+import { useCardReach } from '../review/review-stage'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../lib/sheet-snap'
 import { RoomCard, useAreaText, useRoomWords, type CheckScale } from './room-card'
 import { ABOVE_LOUPE_PX, RoomLoupe } from './room-loupe'
@@ -355,14 +357,14 @@ function SelectedRoom({
         </span>
       )}
       {cardBeside && !drag && (
-        <RoomCardBeside room={room} page={page} index={index} rooms={rooms} size={size} checkScale={checkScale} />
+        <RoomCardBeside room={room} page={page} index={index} rooms={rooms} size={size} layer={layer} checkScale={checkScale} />
       )}
     </>
   )
 }
 
-function cardStyle(room: RoomView, size: ElementSize): CSSProperties {
-  const anchor = placeCard(roomBox(room), size, ROOM_CARD_SPAN)
+function cardStyle(room: RoomView, size: ElementSize, reach: number | undefined): CSSProperties {
+  const anchor = placeCard(roomBox(room), { ...size, reach }, ROOM_CARD_SPAN)
   const place = at(anchor.x, anchor.y)
   if (anchor.placement === 'right') return { ...place, marginLeft: 12 }
   if (anchor.placement === 'left') return { ...place, marginLeft: -12, transform: 'translateX(-100%)' }
@@ -375,6 +377,7 @@ function RoomCardBeside({
   index,
   rooms,
   size,
+  layer,
   checkScale,
 }: {
   room: RoomView
@@ -382,14 +385,16 @@ function RoomCardBeside({
   index: number
   rooms: PlanRooms
   size: ElementSize
+  layer: RefObject<HTMLDivElement | null>
   checkScale: CheckScale
 }): JSX.Element {
+  const reach = useCardReach(layer, size.width, room.id)
   return (
     <div
       data-testid="plan-room-card"
       data-zoom-tap="off"
       className="bg-popover text-popover-foreground rounded-overlay pointer-events-auto absolute z-40 shadow-md"
-      style={{ ...cardStyle(room, size), width: ROOM_CARD_WIDTH }}
+      style={{ ...cardStyle(room, size, reach), width: ROOM_CARD_WIDTH }}
     >
       <RoomCard room={room} page={page} index={index} rooms={rooms} checkScale={checkScale} />
     </div>
@@ -399,6 +404,7 @@ function RoomCardBeside({
 export function PlanRoomSheet({ rooms, checkScale = null }: { rooms: PlanRooms; checkScale?: CheckScale }): JSX.Element | null {
   const room = rooms.selected
   const page = room ? rooms.pageOf(room.page) : null
+  useBackCloses(Boolean(room && page), () => rooms.select(null))
   if (!room || !page) return null
   return (
     <div

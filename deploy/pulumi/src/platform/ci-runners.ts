@@ -1,6 +1,6 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import type { CiRunnersConfig } from "../config/ci-runners";
+import { CI_IMAGE_MIRROR_NODE_PORT, type CiRunnersConfig } from "../config/ci-runners";
 import { NODE_GROUP_LABEL, HELM_RELEASE_TIMEOUT_SECONDS } from "../constants";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { cpuMillicores } from "../config/resources";
@@ -14,6 +14,7 @@ const CONTROLLER_RELEASE = "arc";
 const GITHUB_APP_SECRET = "arc-github-app";
 export const RUNNER_PRIORITY_CLASS = "ci-runner";
 const RUNNER_UID = 1001;
+const SCRATCH_REQUEST = "5Gi";
 const SCRATCH_DIRS = [
   ["work", "/home/runner/_work"],
   ["cache", "/home/runner/.cache"],
@@ -30,10 +31,22 @@ export const CLUSTER_PRIVATE_RANGES = [
   "127.0.0.0/8",
 ];
 
-export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provider): void {
+export interface ClusterTarget {
+  namespace: string;
+  podLabels: Record<string, string>;
+  port: number;
+}
+
+export interface RunnerService {
+  resources: pulumi.Resource[];
+  target?: ClusterTarget;
+  beforeRun?: string;
+}
+
+export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provider, services: RunnerService[] = []): void {
   const systemNs = namespace(ARC_SYSTEM_NAMESPACE, provider);
   const runnersNs = namespace(ARC_RUNNERS_NAMESPACE, provider);
-  installRunnerIsolation(provider, runnersNs);
+  installRunnerIsolation(provider, runnersNs, services.flatMap((s) => s.target ?? []));
   const priorityClass = installPriorityClass(provider);
 
   const controller = new k8s.helm.v3.Release(
@@ -45,7 +58,8 @@ export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provide
       timeout: HELM_RELEASE_TIMEOUT_SECONDS,
       namespace: ARC_SYSTEM_NAMESPACE,
       values: {
-        resources: scaledCpuRequest({ requests: { cpu: "50m", memory: "128Mi" }, limits: { cpu: "500m", memory: "512Mi" } }),
+        resources: scaledCpuRequest({ requests: { cpu: "50m", memory: "128Mi" }, limits: { cpu: "2", memory: "512Mi" } }),
+        flags: { ephemeralRunnerMaxConcurrentReconciles: 16, k8sClientRateLimiterQPS: 50, k8sClientRateLimiterBurst: 100 },
       },
     },
     { provider, dependsOn: [systemNs] },
@@ -72,13 +86,17 @@ export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provide
       version: ARC_CHART_VERSION,
       timeout: HELM_RELEASE_TIMEOUT_SECONDS,
       namespace: ARC_RUNNERS_NAMESPACE,
-      values: scaleSetValues(runners, githubApp.metadata.name),
+      values: scaleSetValues(runners, githubApp.metadata.name, services),
     },
-    { provider, dependsOn: [controller, githubApp, priorityClass] },
+    { provider, dependsOn: [controller, githubApp, priorityClass, ...services.flatMap((s) => s.resources)] },
   );
 }
 
-export function scaleSetValues(runners: CiRunnersConfig, githubAppSecret: pulumi.Input<string>): Record<string, unknown> {
+export function scaleSetValues(
+  runners: CiRunnersConfig,
+  githubAppSecret: pulumi.Input<string>,
+  services: RunnerService[] = [],
+): Record<string, unknown> {
   return {
     githubConfigUrl: runners.githubConfigUrl,
     githubConfigSecret: githubAppSecret,
@@ -86,11 +104,14 @@ export function scaleSetValues(runners: CiRunnersConfig, githubAppSecret: pulumi
     minRunners: runners.minRunners,
     maxRunners: runners.maxRunners,
     controllerServiceAccount: { namespace: ARC_SYSTEM_NAMESPACE, name: `${CONTROLLER_RELEASE}-gha-rs-controller` },
-    template: { spec: runnerPodSpec(runners) },
+    template: { spec: runnerPodSpec(runners, services) },
   };
 }
 
-function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
+function runnerPodSpec(runners: CiRunnersConfig, services: RunnerService[]): Record<string, unknown> {
+  const { requests, limits } = runners.resources;
+  const cores = String(wholeCores(limits.cpu));
+  const diskRequest: Record<string, string> = runners.scratch.onNodeDisk ? { "ephemeral-storage": SCRATCH_REQUEST } : {};
   return {
     automountServiceAccountToken: false,
     priorityClassName: RUNNER_PRIORITY_CLASS,
@@ -101,40 +122,22 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
       fsGroup: RUNNER_UID,
       seccompProfile: { type: "RuntimeDefault" },
     },
-    ...(runners.nodeGroup ? { nodeSelector: { [NODE_GROUP_LABEL]: runners.nodeGroup } } : {}),
-    topologySpreadConstraints: [
-      {
-        maxSkew: 1,
-        topologyKey: "kubernetes.io/hostname",
-        whenUnsatisfiable: "ScheduleAnyway",
-        labelSelector: { matchLabels: { "actions.github.com/scale-set-name": runners.scaleSetName } },
-      },
-    ],
+    ...runnerPlacement(runners),
     volumes: [
       { name: "shm", emptyDir: { medium: "Memory", sizeLimit: "1Gi" } },
-      {
-        name: "scratch",
-        ephemeral: {
-          volumeClaimTemplate: {
-            spec: {
-              accessModes: ["ReadWriteOnce"],
-              storageClassName: runners.scratch.storageClass,
-              resources: { requests: { storage: runners.scratch.size } },
-            },
-          },
-        },
-      },
+      { name: "scratch", ...scratchVolume(runners.scratch) },
     ],
     containers: [
       {
         name: "runner",
-        image: runners.image,
-        command: ["eatmydata", "/home/runner/run.sh"],
+        image: runnerImage(runners),
+        command: runnerCommand(services.flatMap((s) => s.beforeRun ?? [])),
         env: [
-          { name: "PYTEST_XDIST_AUTO_NUM_WORKERS", value: String(wholeCores(runners.resources.limits.cpu)) },
+          { name: "PYTEST_XDIST_AUTO_NUM_WORKERS", value: cores },
+          { name: "RLS_CHECK_WORKERS", value: cores },
           { name: "HOSTNAME", value: "0.0.0.0" },
         ],
-        resources: scaledCpuRequest(runners.resources),
+        resources: scaledCpuRequest({ requests: { ...requests, ...diskRequest }, limits }),
         securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } },
         volumeMounts: [
           { name: "shm", mountPath: "/dev/shm" },
@@ -142,6 +145,45 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
         ],
       },
     ],
+  };
+}
+
+function runnerImage(runners: CiRunnersConfig): string {
+  if (!runners.cache.imageMirror) return runners.image;
+  return runners.image.replace(/^ghcr\.io\//, `localhost:${CI_IMAGE_MIRROR_NODE_PORT}/`);
+}
+
+function runnerCommand(beforeRun: string[]): string[] {
+  const run = ["eatmydata", "/home/runner/run.sh"];
+  if (beforeRun.length === 0) return run;
+  return ["bash", "-ceu", [...beforeRun, `exec ${run.join(" ")}`].join("\n")];
+}
+
+function runnerPlacement(runners: CiRunnersConfig): Record<string, unknown> {
+  const labelSelector = { matchLabels: { "actions.github.com/scale-set-name": runners.scaleSetName } };
+  const topologyKey = "kubernetes.io/hostname";
+  if (!runners.nodeGroup) {
+    return { topologySpreadConstraints: [{ maxSkew: 1, topologyKey, whenUnsatisfiable: "ScheduleAnyway", labelSelector }] };
+  }
+  const fillFullestNodeFirst = [{ weight: 100, podAffinityTerm: { topologyKey, labelSelector } }];
+  return {
+    nodeSelector: { [NODE_GROUP_LABEL]: runners.nodeGroup },
+    affinity: { podAffinity: { preferredDuringSchedulingIgnoredDuringExecution: fillFullestNodeFirst } },
+  };
+}
+
+function scratchVolume(scratch: CiRunnersConfig["scratch"]): Record<string, unknown> {
+  if (scratch.onNodeDisk) return { emptyDir: { sizeLimit: scratch.size } };
+  return {
+    ephemeral: {
+      volumeClaimTemplate: {
+        spec: {
+          accessModes: ["ReadWriteOnce"],
+          storageClassName: scratch.storageClass,
+          resources: { requests: { storage: scratch.size } },
+        },
+      },
+    },
   };
 }
 
@@ -182,7 +224,7 @@ function namespace(name: string, provider: k8s.Provider): k8s.core.v1.Namespace 
   );
 }
 
-function installRunnerIsolation(provider: k8s.Provider, runnersNs: k8s.core.v1.Namespace): void {
+function installRunnerIsolation(provider: k8s.Provider, runnersNs: k8s.core.v1.Namespace, targets: ClusterTarget[]): void {
   new k8s.networking.v1.NetworkPolicy(
     "arc-runners-isolation",
     {
@@ -200,6 +242,15 @@ function installRunnerIsolation(provider: k8s.Provider, runnersNs: k8s.core.v1.N
             ],
           },
           { to: [{ ipBlock: { cidr: "0.0.0.0/0", except: CLUSTER_PRIVATE_RANGES } }] },
+          ...targets.map((target) => ({
+            to: [
+              {
+                namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": target.namespace } },
+                podSelector: { matchLabels: target.podLabels },
+              },
+            ],
+            ports: [{ protocol: "TCP", port: target.port }],
+          })),
         ],
       },
     },

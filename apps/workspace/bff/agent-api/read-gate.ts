@@ -54,6 +54,7 @@ export interface ReadGate {
       readonly path?: AgentOperation['path']
       readonly spansProjects?: AgentOperation['spansProjects']
       readonly selfJudged?: AgentOperation['selfJudged']
+      readonly ownProjectOnly?: AgentOperation['ownProjectOnly']
     },
     input?: TargetInput,
   ): Promise<string | null>
@@ -77,20 +78,23 @@ function buildGate(principal: AgentPrincipal): ReadGate {
   return {
     async beforeRead(op, input = {}) {
       if (op.selfJudged) return null
+      const elsewhere = op.ownProjectOnly && principal.credential === 'turn' && input.params?.id !== principal.projectId ? READ_REFUSALS.officeServerElsewhere : null
       if (principal.credential === 'turn' && !principal.conversationId) {
-        if (!op.path) return null
+        if (!op.path) return elsewhere
         const judged = await judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input)
         if ('refusal' in judged) return judged.refusal
+        if (elsewhere) return elsewhere
         if (judged.ownShelf) admitPersonalShelfForTurn(principal.session)
         return null
       }
       const now = await audienceOnce()
-      if (!now) return null
+      if (!now) return elsewhere
       const shape = op.path ? { path: op.path, spansProjects: op.spansProjects } : null
       const judged = await judgeWorkspaceRead(principal, now, shape, input, carriesOf(op.name, input), () =>
         (ownFolders ??= ownRestrictingFolders(principal)),
       )
       if ('refusal' in judged) return judged.refusal
+      if (elsewhere) return elsewhere
       if (judged.personalShelf && !(await admitPersonalShelfRead(principal))) return READ_REFUSALS.personalShelf
       return (await recordWorkspaceHandOut(principal, now, judged.handOut)) ? null : READ_REFUSALS.audienceChanged
     },

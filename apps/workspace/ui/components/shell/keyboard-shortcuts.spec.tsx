@@ -52,7 +52,7 @@ describe('KeyboardShortcuts', () => {
 
     pressCmdK()
 
-    expect(await screen.findByPlaceholderText('Find files, chats and projects …')).toBeInTheDocument()
+    expect(await screen.findByPlaceholderText('Files, chats, projects …')).toBeInTheDocument()
     for (const entry of ['Go to', 'Documents', 'General', 'New project', 'All projects']) {
       expect(screen.getByText(entry)).toBeInTheDocument()
     }
@@ -200,7 +200,7 @@ describe('KeyboardShortcuts', () => {
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'p' })
 
-    expect(screen.queryByPlaceholderText('Find files, chats and projects …')).toBeNull()
+    expect(screen.queryByPlaceholderText('Files, chats, projects …')).toBeNull()
     expect(screen.queryByText('Keyboard shortcuts')).toBeNull()
     expect(push).not.toHaveBeenCalled()
 
@@ -234,10 +234,10 @@ describe('KeyboardShortcuts', () => {
     render(<KeyboardShortcuts authRequired />)
 
     pressCmdK()
-    expect(screen.queryByPlaceholderText('Find files, chats and projects …')).toBeNull()
+    expect(screen.queryByPlaceholderText('Files, chats, projects …')).toBeNull()
 
     act(() => useShellOverlays.getState().setPaletteOpen(true))
-    expect(await screen.findByPlaceholderText('Find files, chats and projects …')).toBeInTheDocument()
+    expect(await screen.findByPlaceholderText('Files, chats, projects …')).toBeInTheDocument()
   })
 
   test('the first key of a jump, held for a moment, shows the second keys; a jump or a pause takes them away', async () => {

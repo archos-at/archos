@@ -10,9 +10,10 @@ namespace PanelSetup
     {
         public static Result Run(Options options, Progress progress)
         {
+            string? kept = InstallRecord.KeptId();
             Result result = Attempt(options, progress);
             DateTime at = DateTime.UtcNow;
-            InstallReport.Send(result, options, InstallRecord.Write(result, options, at), at);
+            InstallReport.Send(result, options, InstallRecord.Write(result, options, at, kept), at);
             return result;
         }
 

@@ -83,6 +83,10 @@ def _cutoff_marks(result: Any) -> dict[str, Any]:
     citations_removed = _state_field(result, "citations_removed")
     if isinstance(citations_removed, dict) and citations_removed:
         transparency["citations_removed"] = citations_removed
+
+    files_not_read = _state_field(result, "files_not_read")
+    if isinstance(files_not_read, list) and files_not_read:
+        transparency["files_not_read"] = files_not_read
     return transparency
 
 

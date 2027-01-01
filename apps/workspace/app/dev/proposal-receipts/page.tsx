@@ -26,7 +26,7 @@ const PATCH = [
   { op: 'add' as const, path: '/facts/heat_supply@bldg1', value: 'heat_pump' },
   { op: 'add' as const, path: '/facts/escape_level_m@bldg1', value: 25 },
 ]
-const PROFILE_TITLE = 'Projektkontext aktualisieren: Wärmeversorgung und Fluchtniveau'
+const PROFILE_TITLE = 'Steckbrief aktualisieren: Wärmeversorgung und Fluchtniveau'
 const PROFILE_RATIONALE = 'Sie haben im Gespräch eine Wärmepumpe und ein oberstes Fluchtniveau von 25 m genannt.'
 
 function Panel({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
@@ -110,13 +110,13 @@ export default function ProposalReceiptsPreview() {
               <Memory proposalId={DEMO.memoryDecided} />
             </Panel>
 
-            <Panel title="Projektkontext, offen" note="Vorher → nachher aus dem PATCH gegen den heutigen Projektkontext, nie aus einer Vorschau des Modells.">
+            <Panel title="Steckbrief, offen" note="Vorher → nachher aus dem PATCH gegen den heutigen Steckbrief, nie aus einer Vorschau des Modells.">
               <Profile proposalId={DEMO.profileOpen} />
             </Panel>
-            <Panel title="Projektkontext, von einer Kollegin übernommen" note="Der Projektkontext enthält die Änderung schon: es bleibt das Nachher.">
+            <Panel title="Steckbrief, von einer Kollegin übernommen" note="Der Steckbrief enthält die Änderung schon: es bleibt das Nachher.">
               <Profile proposalId={DEMO.profileDecided} />
             </Panel>
-            <Panel title="Projektkontext, verworfen" note="Verworfen, und wer es wann getan hat.">
+            <Panel title="Steckbrief, verworfen" note="Verworfen, und wer es wann getan hat.">
               <Profile proposalId={DEMO.profileDismissed} />
             </Panel>
 

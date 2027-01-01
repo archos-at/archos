@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-27
+fixes:
+  - >
+    Ask the agent for a plan with its drawings, and you get the PDF with what
+    was drawn over it, where before you got the plan without them.

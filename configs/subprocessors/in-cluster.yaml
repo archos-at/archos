@@ -79,6 +79,7 @@ env:
   CLICKHOUSE_URL: Langfuse's ClickHouse in the cluster
   CLICKHOUSE_MIGRATION_URL: Langfuse's ClickHouse, migrations
   CMS_PG_HOST: the website CMS's Postgres in the cluster
+  ACTIONS_RESULTS_URL: the CI runners' cache server in the cluster (deploy/pulumi/src/platform/ci-cache.ts), which passes artifact calls on to GitHub (build.yaml's github)
   QDRANT_URL: Qdrant in the cluster
   QDRANT_GRPC_URL: Qdrant in the cluster, its gRPC port
   QDRANT_API_KEY: Qdrant's key
@@ -126,6 +127,7 @@ env:
   CAD_INSTALLER_WINDOWS_URL: our own download of the CAD add-on, on an address of ours; the browser fetches the file and sends nothing else
   CAD_INSTALLER_MACOS_URL: our own download of the CAD add-on, on an address of ours; the browser fetches the file and sends nothing else
   CAD_RELEASE_URL: the signed release of our own CAD connection, on an address of ours or our own repository's releases; the server fetches it and sends nothing of an office, and a computer fetches the connector it names the same way
+  FILE_SERVER_RELEASE_URL: the signed release of our own program for an office's file server, on an address of ours or our own repository's releases; the server fetches it and sends nothing of an office, and the program fetches its update the same way
   PUBLIC_SITE_URL: our own website's address
   WEBSITE_PUBLIC_URL: our own website's address
   WEBSITE_REVALIDATE_URL: our own website's revalidation route

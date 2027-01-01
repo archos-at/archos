@@ -4,7 +4,6 @@ import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, GitCompare } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
   Select,
@@ -13,13 +12,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { compareBimModel } from '@/adapters/api/bim-client'
 import type { CadStateView } from '@/lib/cad/states/state-wire'
 import { SHAPE_FIELD, type BimComparison } from '@/lib/bim/compare'
 import { formatMoment } from '@/lib/format'
+import { Arrival } from '@/components/motion/height-arrival'
+import { BusyButton } from '@/components/ui/busy-button'
 import type { BimModelHeaderView } from '../hooks/use-bim-model'
 import { shortIfcType } from '../lib/model-index'
 
@@ -172,23 +172,23 @@ export function IfcModelCompare({
               </SelectContent>
             </Select>
           </Field>
-          <Button
+          <BusyButton
             type="button"
             size="sm"
             variant="secondary"
             onClick={() => void run()}
-            disabled={state === 'loading'}
+            busy={state === 'loading'}
+            busyLabel={t('compare.running')}
           >
-            {state === 'loading' ? <Spinner className="size-3" /> : null}
-            {state === 'loading' ? t('compare.running') : t('compare.run')}
-          </Button>
+            {t('compare.run')}
+          </BusyButton>
         </div>
       )}
 
-      {state === 'error' && <p className="text-sm text-destructive">{t('compare.failed')}</p>}
+      <Arrival>{state === 'error' && <p className="text-sm text-destructive">{t('compare.failed')}</p>}</Arrival>
 
       {comparison && (
-        <div className="space-y-3">
+        <div className="arrives space-y-3">
           {/* Which two files these numbers are the difference between. The
               select above is a control, not a caption: it moves freely after a
               run, and four counts with no stated subject take their meaning

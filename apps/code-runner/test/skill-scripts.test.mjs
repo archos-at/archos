@@ -622,6 +622,19 @@ export default async function () {
   assert.deepEqual(found.left, [{ code: "DE01", reason: "no fixed measure", layers: ["Impact sound insulation"] }]);
 });
 
+test("a shell is measured by the surface Archicad gives for shells, not by that of a wall", NO_BUILD_UPS, async () => {
+  const source = `import { readStructures } from "${MOUNT}build-up-catalogue/scripts/model.js";
+import { sampleElements, sampleModel } from "${MOUNT}build-up-catalogue/scripts/sample.js";
+export default async function () {
+  const [wall, , , , slab] = sampleElements();
+  const { elements } = await readStructures(sampleModel({ elements: [wall, { ...slab, type: "Shell", area: 42.5 }] }));
+  return elements.map(({ type, area }) => [type, area]);
+}`;
+  const body = await run("a shell measured", source, buildUpMount());
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, [["Wall", 24.5], ["Shell", 42.5]]);
+});
+
 test("a catalogue is read however the office lays it out: units, ranges, dates, layers beside each other, build-ups of build-ups", NO_BUILD_UPS, async () => {
   const source = `import { readCatalogue } from "${MOUNT}build-up-catalogue/scripts/catalogue.js";
 const read = async (rows) => { const { entries, unit, unitAssumed } = await readCatalogue({ rows }); return { unit, unitAssumed: Boolean(unitAssumed), entries: entries.map(({ code, name, sum, layers, parts }) => ({ code, name, sum, layers: layers.map(({ name: layer, value }) => [layer, value]), parts: parts?.map(({ code: part }) => part) ?? null })) }; };
@@ -667,6 +680,42 @@ export default async function () {
   assert.deepEqual([...history].sort(), [["2026-01-31", "AW01"], ["2026-01-31", "IW03"]]);
   assert.deepEqual([office.length, out.length], [3, 1]);
   assert.ok(office[0].text.includes("U 0.17") && !out[0].text.includes("U 0.17"));
+});
+
+const NO_TENDER_BRIEF = { skip: folders.has("tender-brief") ? false : "SKILLS_DIR holds no tender-brief skill" };
+
+test("a room programme is added up beside its printed sums, and what does not fit is open", NO_TENDER_BRIEF, async () => {
+  const source = `import ExcelJS from "exceljs";
+import { readFile } from "node:fs/promises";
+import { checked, overview, writeProgramme } from "${MOUNT}tender-brief/scripts/programme.js";
+import { areaOf } from "${MOUNT}tender-brief/scripts/numbers.js";
+import { SAMPLE } from "${MOUNT}tender-brief/scripts/sample.js";
+export default async function () {
+  const found = checked(SAMPLE, { today: "2026-01-31" });
+  const yard = { no: "3.01", group: "Outside", name: "Yard", area: "200,0", kind: "Outdoor", source: SAMPLE.rooms[0].source };
+  await writeProgramme(checked({ ...SAMPLE, rooms: [...SAMPLE.rooms, yard] }, { today: "2026-01-31" }), { file: "/workspace/Raumprogramm.xlsx", project: "Schule", language: "de" });
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await readFile("/workspace/Raumprogramm.xlsx"));
+  const formulas = [];
+  book.worksheets[0].eachRow((row) => row.eachCell(({ value }) => { if (value?.formula) formulas.push([value.formula, value.result]); }));
+  const { totals, open } = overview(found);
+  const alone = checked({ rooms: [{ name: "Hall", area: "1.250" }] }).open.map(({ what }) => what);
+  const printed = checked({
+    rooms: [{ name: "Store", group: "In", area: "10", count: null, total: "0" }, { name: "Hall", group: "In", area: "60" }, { name: "Yard", group: "Out", area: "200" }],
+    stated: [{ area: "60", groups: ["In"] }],
+  }).open.map(({ what }) => what).filter((what) => what !== "noSource");
+  return { printed, totals, open: open.map(({ what, difference }) => [what, difference ?? null]), alone, areas: ["63,0", "1.250,50", "1.250", "ca. 20 m²", "15–20", "–"].map((text) => areaOf(text).value), sheets: book.worksheets.map(({ name }) => name), formulas };
+}`;
+  const body = await run("room programme", source, [...mountOf("tender-brief"), ...designMount]);
+  assert.equal(body.status, "ok", body.stderr);
+  const { printed, totals, open, alone, areas, sheets, formulas } = body.value;
+  assert.deepEqual(printed, ["noCount"], "an empty count is no room, and a total covers the groups it names");
+  assert.deepEqual(totals, [{ kind: "NF", area: 1852 }]);
+  assert.deepEqual(open, [["range", null], ["sumDiffers", -60], ["past", null]]);
+  assert.deepEqual(alone, ["unclearNumber", "noSource"], "one number alone does not say which mark parts the thousands");
+  assert.deepEqual(areas, [63, 1250.5, null, 20, null, null]);
+  assert.deepEqual(sheets, ["Raumprogramm", "Fristen", "Vorgaben", "Offene Punkte"]);
+  assert.deepEqual(formulas.map(([, result]) => result), [602, 504, 98, 1250, 1250, 200, 200, 1852, 200], "a group of one kind keeps its sum beside groups of another");
 });
 
 const detailReview = { skip: folders.has("detail-review") ? false : "SKILLS_DIR holds no detail-review skill" };
@@ -1006,6 +1055,186 @@ export default async function () {
   assert.match(body.value.refused, /does not fit/);
 });
 
+const programme = { skip: folders.has("programme-rooms") ? false : "SKILLS_DIR holds no programme-rooms skill" };
+
+test("the way an office builds a kind of room is read from its model, and what another model lacks is named", programme, async () => {
+  const source = `import { officeRecipes } from "${MOUNT}programme-rooms/scripts/office-recipes.js";
+import { inThisModel } from "${MOUNT}programme-rooms/scripts/components.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-lists/scripts/sample-model.js";
+const favoritesToo = (read) => async (input) => (input.name === "favorites_get_favorites_by_type" ? { answer: { favorites: [] } } : read(input));
+export default async function () {
+  const rooms = sampleElements();
+  const [classroom, corridor] = rooms.filter(({ type }) => type === "Zone");
+  classroom.details.name = "Classroom 1";
+  const { recipes } = await officeRecipes(sampleModel(rooms), { kinds: { Corridor: "Way" } });
+  const other = { Classroom: { ...recipes.Classroom, walls: { ...recipes.Classroom.walls, sides: { composite: "Timber frame" } } } };
+  return { recipes, ready: (await inThisModel(favoritesToo(sampleModel()), recipes)), missing: (await inThisModel(favoritesToo(sampleModel()), other)).missing };
+}`;
+  const body = await run("office recipes", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { recipes, ready, missing } = body.value;
+  assert.deepEqual(Object.keys(recipes), ["Classroom", "Way"], "a number at the end is no kind, and a name the office gives counts");
+  const { width, depth, walls, openings } = recipes.Classroom;
+  assert.deepEqual([width, depth], [11.2, 5.5]);
+  assert.deepEqual([walls.window.thickness, walls.corridor.thickness], [0.4, 0.2], "the windows stand in the outer wall, the doors in the inner one");
+  assert.deepEqual(openings.map(({ type, wall, part, count }) => [type, wall, part, count]), [["window", "window", "Window 2", 3], ["door", "corridor", "Door 1", 1]]);
+  assert.deepEqual(ready.missing, []);
+  assert.equal(ready.recipes.Classroom.walls.window.drawnAs.structureType, "Basic");
+  assert.deepEqual(missing, [{ recipe: "Classroom", kind: "composite", name: "Timber frame" }]);
+});
+
+test("every room of a programme is drawn to its area, apart from the others and with its openings in its own walls", programme, async () => {
+  const source = `import { programmeRooms } from "${MOUNT}programme-rooms/scripts/programme-rooms.js";
+const as = (favorite) => ({ favorite, drawnAs: { favoriteName: favorite } });
+const recipe = {
+  width: 9, depth: 7, height: 3, walls: { window: as("Outside"), corridor: as("Inside"), sides: as("Partition") }, zone: as("Teaching"),
+  openings: [{ type: "window", wall: "window", width: 2.2, height: 1.8, sill: 0.9, count: 3, ...as("Window") }, { type: "door", wall: "corridor", width: 1, height: 2.1, ...as("Door") }],
+};
+const rooms = [
+  { no: "1", group: "A", name: "Class", count: 60, area: 63 }, { no: "2", group: "B", name: "Office", count: 1, area: 10 }, { no: "3", group: "B", name: "Hall", count: 1, area: 250 },
+  { no: "4", group: "B", name: "Lavatory", count: 1, area: null }, { no: "5", group: "B", name: "Store", count: null, area: 8 }, { no: "6", group: "B", name: "Den", count: 1, area: 20, recipe: "Den" }, { no: "7", group: "B", name: "Low", count: 1, area: 20, height: 2 },
+  { no: "8", group: "B", name: "Terrace", count: 1, area: 20 },
+];
+export default async function () {
+  return ["south", "east"].map((windowSide) => programmeRooms({ rooms, recipes: { Class: recipe, Terrace: { ...recipe, walls: {}, openings: [] } }, fallback: "Class", story: 0, origin: [5, 5], windowSide }));
+}`;
+  const body = await run("programme rooms", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  for (const { changes, rooms, left, box } of body.value) {
+    assert.deepEqual(changes.map(({ steps }) => steps[3].params.zonesData.length), [50, 12], "Archicad has too little time to rehearse more at once");
+    assert.deepEqual(left.map(({ no, why }) => [no, /ends 2.7 m/.test(why) ? "tooLow" : why]), [["4", "noArea"], ["5", "noCount"], ["6", "noRecipe"], ["7", "tooLow"], ["8", "noWalls"]]);
+    assert.ok(rooms.every(({ area, wanted }) => area >= wanted - 1e-6 && area < wanted * 1.02), "never smaller than the programme asks");
+    const boxes = changes.flatMap(({ steps }) => steps[3].params.zonesData).map(({ geometry }) => geometry.polygonCoordinates).map(([from, , to]) => [from.x, from.y, to.x, to.y]);
+    boxes.forEach((a, index) => boxes.slice(index + 1).forEach((b) => assert.ok(a[2] + 1.9 < b[0] || b[2] + 1.9 < a[0] || a[3] + 1.9 < b[1] || b[3] + 1.9 < a[1], "two rooms meet")));
+    assert.deepEqual([Math.max(...boxes.map((one) => one[2])), Math.max(...boxes.map((one) => one[3]))], box.slice(2));
+    for (const { steps: [walls, windows, doors] } of changes) {
+      const ownerOf = ({ ownerWallId }) => walls.params.wallsData[Number(/\d+/.exec(ownerWallId.resultOf.path)[0])].favoriteName;
+      assert.ok(windows.params.windowsData.every((one) => ownerOf(one) === "Outside") && doors.params.doorsData.every((one) => ownerOf(one) === "Inside"));
+      const roomOf = ({ ownerWallId }) => Math.floor(Number(/\d+/.exec(ownerWallId.resultOf.path)[0]) / 4);
+      const first = changes[0].steps[0] === walls ? 0 : 50;
+      assert.deepEqual(rooms.slice(first, first + doors.params.doorsData.length).map(({ windows: many }) => many), doors.params.doorsData.map((_, room) => windows.params.windowsData.filter((one) => roomOf(one) === room).length), "each room has its own windows");
+      assert.equal(new Set(doors.params.doorsData.map(({ ownerWallId }) => ownerWallId.resultOf.path)).size, doors.params.doorsData.length, "each room has its own door");
+    }
+  }
+});
+
+test("another zone over a room, a terrace before it or a door beside its windows does not cost the recipe an opening", programme, async () => {
+  const source = `import { officeRecipes } from "${MOUNT}programme-rooms/scripts/office-recipes.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-lists/scripts/sample-model.js";
+const zone = (number, name, [x1, y1, x2, y2]) => ({ guid: "E0000000-0000-4000-8000-00000000009" + number, type: "Zone", details: { name, height: 3, polygonOutline: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([x, y]) => ({ x, y })), holes: [] }, quantities: { netArea: (x2 - x1) * (y2 - y1) } });
+const recipe = async (elements) => {
+  const { width, depth, walls, openings } = (await officeRecipes(sampleModel(elements))).recipes.Classroom;
+  return { size: [width, depth], outer: walls.window.thickness, sides: walls.sides?.thickness ?? null, openings: openings.map(({ type, wall, count }) => [type, wall, count]) };
+};
+export default async function () {
+  const groupRoom = { ...sampleElements()[4], guid: "B0000000-0000-4000-8000-000000000099", details: { ...sampleElements()[4].details, begCoordinate: { x: 8, y: 0.4 }, endCoordinate: { x: 8, y: 5.9 }, begThickness: 0.15, endThickness: 0.15 } };
+  const parted = [...sampleElements().map((one) => (one.details.name === "Classroom" ? { ...zone(3, "Classroom", [0.4, 0.4, 7.9, 5.9]), guid: one.guid } : one)), groupRoom, zone(4, "Group room", [8.1, 0.4, 11.6, 5.9])];
+  const doorOutside = sampleElements().map((one) => (one.type === "Door" ? { ...one, details: { ...one.details, centerOffset: 10.5, ownerElementId: { guid: sampleElements()[0].guid } } } : one));
+  const numbered = sampleElements().map((one) => (one.type === "Zone" ? { ...one, details: { ...one.details, name: one.details.name === "Corridor" ? "Office 2.01" : "Office 1.01" } } : one));
+  return {
+    plain: await recipe(sampleElements()), whole: await recipe([...sampleElements(), zone(1, "Gross floor", [0, 0, 12, 8])]),
+    terrace: await recipe([...sampleElements(), zone(2, "Terrace", [0, -4, 12, 0])]), doorOutside: await recipe(doorOutside), parted: await recipe(parted), partedTerrace: await recipe([...parted, zone(2, "Terrace", [0, -4, 12, 0])]), kinds: Object.keys((await officeRecipes(sampleModel(numbered))).recipes),
+  };
+}`;
+  const body = await run("recipes beside other zones", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { plain, whole, terrace, doorOutside, parted, partedTerrace, kinds } = body.value;
+  assert.deepEqual(plain, { size: [11.2, 5.5], outer: 0.4, sides: null, openings: [["window", "window", 3], ["door", "corridor", 1]] });
+  assert.deepEqual([whole, terrace], [plain, plain]);
+  assert.equal(parted.sides, 0.15);
+  assert.deepEqual(partedTerrace, parted, "the window wall is no side wall, whatever lies before it");
+  assert.deepEqual(doorOutside.openings, [["window", "window", 3], ["door", "window", 1]]);
+  assert.deepEqual(kinds, ["Office"]);
+});
+
+test("a room that loses its window says so, a window without a number is one, and a door leaves the windows their place", programme, async () => {
+  const source = `import { programmeRooms } from "${MOUNT}programme-rooms/scripts/programme-rooms.js";
+const as = (favorite) => ({ favorite, drawnAs: { favoriteName: favorite } });
+const base = { width: 9, depth: 7, height: 3, walls: { sides: as("Wall") }, zone: as("Zone") };
+const window = (width, more = {}) => ({ type: "window", wall: "window", width, height: 1.8, sill: 0.9, ...as("Window"), ...more });
+const drawn = (name, area, recipe) => programmeRooms({ rooms: [{ no: "1", name, count: 1, area }], recipes: { Office: { ...base, ...recipe } }, story: 0 });
+export default async function () {
+  const shop = drawn("Office", 63, { openings: [window(2.2, { count: 3 }), { type: "door", wall: "window", width: 1, height: 2.1, ...as("Door") }] });
+  const [, windows, doors] = shop.changes[0].steps;
+  return {
+    narrow: drawn("Office 1.02", 4.6, { width: 5, depth: 4, openings: [window(2.5, { count: 1 })] }).rooms, one: drawn("Office", 63, { openings: [window(2.2)] }).rooms,
+    left: shop.left, spans: [...windows.params.windowsData, ...doors.params.doorsData].map(({ centerOffset, width }) => [centerOffset - width / 2, centerOffset + width / 2]).sort((a, b) => a[0] - b[0]),
+  };
+}`;
+  const body = await run("programme windows", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { narrow, one, left, spans } = body.value;
+  assert.deepEqual([narrow[0].recipe, narrow[0].windows, narrow[0].usualWindows], ["Office", 0, 1]);
+  assert.deepEqual([one[0].windows, "usualWindows" in one[0]], [1, false]);
+  assert.deepEqual([left, spans.length], [[], 4], "three windows and the door");
+  assert.ok(spans.every(([from], index) => from >= (index ? spans[index - 1][1] : 0) + 0.1 - 1e-6));
+});
+
+test("a long answer that comes in pages is read to its end", programme, async () => {
+  const source = `import { roomElements } from "${MOUNT}programme-rooms/scripts/open-model.js";
+import { sampleModel } from "${MOUNT}model-lists/scripts/sample-model.js";
+const whole = sampleModel();
+const inPages = async ({ pageToken, ...input }) => {
+  const page = await whole(input);
+  const list = page.answer.detailsOfElements;
+  return list ? { answer: { detailsOfElements: pageToken ? list.slice(5) : list.slice(0, 5) }, nextPageToken: pageToken ? null : "next" } : page;
+};
+export default async () => [(await roomElements(whole)).elements.length, (await roomElements(inPages)).elements.length];`;
+  const body = await run("answers in pages", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, [12, 12]);
+});
+
+test("the free place lies east of everything, also of what stands in plan only", programme, async () => {
+  const source = `import { besideModel } from "${MOUNT}programme-rooms/scripts/open-model.js";
+const model = (boxes) => async ({ name, arguments: { elements } }) => ({ nextPageToken: null, answer: {
+  elements_get_element_table: () => ({ rows: boxes.map((_, index) => [String(index), "Mesh"]), totalRowCount: boxes.length }),
+  elements_get3_d_bounding_boxes: () => ({ boundingBoxes3D: elements.map(({ elementId }) => (boxes[elementId.guid].solid ? { boundingBox3D: boxes[elementId.guid].solid } : { error: {} })) }),
+  elements_get2_d_bounding_boxes: () => ({ boundingBoxes2D: elements.map(({ elementId }) => ({ boundingBox2D: boxes[elementId.guid].flat })) }),
+}[name]() });
+export default async () => [await besideModel(model([])), await besideModel(model([{ solid: { xMax: 30, yMin: -5 } }, { flat: { xMax: 42, yMin: 1 } }]))];`;
+  const body = await run("free place", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, [[0, 0], [52, -5]]);
+});
+
+test("the example of the skill proposes every card, names them and waits for a room that is left", programme, async () => {
+  const blocks = [...folders.get("programme-rooms").get("SKILL.md").toString("utf8").matchAll(/```js\n([\s\S]*?)```/g)].map(([, code]) => code);
+  const [setUp, example] = [blocks[0], blocks.at(-1)].map((code) => code.replace('import tools from "agent-tools"', ""));
+  const sourceFor = (area, agreed) => `import { sampleModel } from "${MOUNT}model-lists/scripts/sample-model.js";
+import { officeRecipes } from "${MOUNT}programme-rooms/scripts/office-recipes.js";
+const model = sampleModel();
+const answers = { favorites_get_favorites_by_type: () => ({ favorites: [] }), elements_get_element_table: ({ filter }) => (filter.types ? null : { rows: [["one", "Morph"]], totalRowCount: 1 }), elements_get3_d_bounding_boxes: ({ elements }) => ({ boundingBoxes3D: elements.map(() => ({ boundingBox3D: { xMax: 12, yMin: 0 } })) }) };
+const asked = [];
+const tools = { call_operation: async ({ name, input }) => {
+  if (name === "cad-read") return { text: "", data: { result: { answer: answers[input.name]?.(input.arguments) ?? (await model(input)).answer } } };
+  asked.push({ title: input.title, replaces: input.replaces });
+  return { text: 'Change 00000000-0000-4000-8000-00000000000' + asked.length + ', "Rooms", in Project: previewed.', data: null };
+} };
+const confirmed = (await officeRecipes(model)).recipes;
+const rooms = [{ no: "1", group: "A", name: "Classroom", count: 60, area: 63 }, { no: "2", group: "A", name: "Store", count: 1, area: ${area} }];
+${setUp}
+${example.replace("export default async", "const example = async").replace("const agreed = []", `const agreed = ${agreed}`).replace("const replaces = []", 'const replaces = ["earlier"]')}
+export default async () => { const { cards, proposed, left } = await example(); return { cards, proposed, left, asked }; };`;
+  const [open, whole] = [await run("example with a room left", sourceFor("null", "[]"), mountOf("programme-rooms")), await run("example", sourceFor("null", '["2"]'), mountOf("programme-rooms"))];
+  for (const body of [open, whole]) assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual([open.value.proposed, open.value.asked, open.value.left[0].why], [false, [], "noArea"]);
+  assert.deepEqual(whole.value.cards.map((id) => id.at(-1)), ["1", "2"]);
+  assert.deepEqual(whole.value.asked.map(({ replaces }) => replaces), [["earlier"], []]);
+});
+
+test("two walls of one build-up on two layers each keep their layer", programme, async () => {
+  const source = `import { programmeRooms } from "${MOUNT}programme-rooms/scripts/programme-rooms.js";
+const wall = (layer, layerIndex) => ({ composite: "Brick", layer, drawnAs: { layerIndex } });
+const recipe = { width: 5, depth: 4, height: 3, walls: { window: wall("Shell", 1), corridor: wall("Fit-out", 2), sides: wall("Fit-out", 2) }, openings: [], zone: { drawnAs: {} } };
+export default async function () {
+  return programmeRooms({ rooms: [{ no: "1", name: "Office", count: 1, area: 20 }], recipes: { Office: recipe }, story: 0 }).changes[0].steps[0].params.wallsData.map(({ layerIndex }) => layerIndex).sort();
+}`;
+  const body = await run("programme layers", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, [1, 2, 2, 2]);
+});
+
 const noPlans = folders.has("plan-revision") ? false : "SKILLS_DIR holds no plan-revision skill";
 const PLANS = `import { readFile, writeFile } from "node:fs/promises";
 import { planRevision } from "${MOUNT}plan-revision/scripts/plan-revision.js";
@@ -1053,6 +1282,33 @@ export default async function () {
   assert.equal(body.status, "ok", body.stderr);
   assert.deepEqual(body.value, { unit: 0.001, new: 0.99, gone: true, stamps: ["20,70 m²"], unsure: [5], count: 5, grey: true });
   assert.ok(body.files.some(({ path }) => path === "/workspace/Changes.pdf"));
+});
+
+test("a story of the open model whose answer comes in pages keeps all its walls", { skip: noPlans }, async () => {
+  const source = `import { readOpenModel } from "${MOUNT}plan-revision/scripts/read-model.js";
+import { sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";
+const wallAt = (index) => {
+  const corners = [[0, 0], [6, 0], [6, 0.3], [0, 0.3]].map(([x, y]) => [x, y + index * 2]);
+  const vertices = [0, 2.8].flatMap((z) => corners.map(([x, y]) => ({ x, y, z })));
+  const polygons = [[3, 2, 1, 0], [4, 5, 6, 7], ...[0, 1, 2, 3].map((from) => [from, (from + 1) % 4, 4 + ((from + 1) % 4), 4 + from])].map((vertexIds) => ({ vertexIds }));
+  return { guid: "wall" + index, type: "Wall", id: "", bodies: [{ vertices, polygons }], details: { height: 2.8, bottomOffset: 0 } };
+};
+const inPages = (read, size) => async (input) => {
+  const { answer } = await read(input);
+  const [list] = Object.keys(answer).filter((key) => /OfElements|geometries/.test(key));
+  if (!list) return { answer, nextPageToken: null };
+  const from = Number(input.pageToken ?? 0);
+  return { answer: { [list]: answer[list].slice(from, from + size) }, nextPageToken: from + size < answer[list].length ? String(from + size) : null };
+};
+export default async function () {
+  const model = sampleModel(Array.from({ length: 7 }, (_, index) => wallAt(index)));
+  const cutOff = async (input) => ({ ...(await inPages(model, 3)(input)), nextPageToken: null });
+  return { fills: (await readOpenModel(inPages(model, 3), { story: 0 })).fills.length, refused: await readOpenModel(cutOff, { story: 0 }).catch(({ message }) => message) };
+}`;
+  const body = await run("a large story", source, mountOf("plan-revision"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value.fills, 7);
+  assert.match(body.value.refused, /answered for 3 of 7 elements/);
 });
 
 test("a plan that cannot be compared is refused with what to do, not drawn", { skip: noPlans }, async () => {

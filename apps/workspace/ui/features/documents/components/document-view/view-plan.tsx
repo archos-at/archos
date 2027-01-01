@@ -23,7 +23,7 @@ import { PlaceOffView } from './place-off-view'
 import { DrawingsLayer } from '../../plan-drawings/drawings-layer'
 import { DrawingStage } from '../../plan-drawings/drawing-stage'
 import { DrawingsSwitch } from '../../plan-drawings/drawings-switch'
-import { PlanRail } from './plan-rail'
+import { PlanRail, PlanToolRow, toolsAtFoot } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
@@ -186,7 +186,7 @@ function PlanText({ state, fileMenu }: { state: DocumentViewState; fileMenu: rea
 }
 
 function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewState; meeting: ViewMeeting; well: HTMLElement | null; fileMenu: readonly ActionMenuEntry[] }): JSX.Element {
-  const { actions, calibration, changes, drawings, file, fileView, linkedLocus, plan, review, rooms, reportedPage, sentTo, shownFinding, shownPage, viewPage, viewerTarget } = state
+  const { actions, calibration, changes, drawings, file, fileView, linkedLocus, opensAt, plan, review, rooms, reportedPage, sentTo, shownFinding, shownPage, viewPage, viewerTarget } = state
   const { see } = rooms
   useEffect(() => {
     if (reportedPage !== null) see(reportedPage)
@@ -258,7 +258,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         src={documentFileUrl(file.id)}
         picture={state.pagePicture}
         title={actions.name}
-        page={sentTo}
+        page={opensAt}
         highlight={
           viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
         }
@@ -305,7 +305,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         stageCorner={
           interactive && drawings.page === null && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
             <div className="flex flex-wrap items-center gap-1">
-              <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+              <IndexChip file={file} review={review} changes={changes} serverOrigin={state.serverOrigin} inProject={state.projectId !== undefined} onOpenDocument={state.onOpenDocument} />
               {review.revisions.isCurrent && (
                 <FileNameIndexNote
                   inName={file.revisionFacts?.fileNameSaysIndex}
@@ -330,7 +330,14 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         onStageMenu={interactive ? (at, fit) => setDesk({ ...at, fit }) : undefined}
         toolbarLead={meeting.bar}
-        toolbarNote={wordsShown && state.layout.device !== 'pointer' ? <TouchHint waiting={fileView.state.wait} /> : null}
+        toolbarNote={
+          wordsShown && state.layout.device !== 'pointer' ? (
+            <>
+              {toolsAtFoot(state) && !stepsThroughChanges && drawings.page === null && <PlanToolRow state={state} />}
+              <TouchHint waiting={fileView.state.wait} />
+            </>
+          ) : null
+        }
         controls="plan"
         searchRequest={state.searchRequest}
         stageHead={

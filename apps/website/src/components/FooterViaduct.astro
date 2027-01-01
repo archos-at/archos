@@ -1,6 +1,7 @@
 ---
-import { Image } from 'astro:assets';
+import BrandSymbol from './BrandSymbol.astro';
 import drawing from '../data/footer-viaduct.json';
+import { VIADUCT_WIDTHS, viaductPath } from '../lib/footer-viaduct';
 import { footerViaduct } from '../lib/media';
 
 interface Props {
@@ -8,7 +9,7 @@ interface Props {
 }
 
 const { label } = Astro.props;
-const { width, height, person, next, lines } = drawing;
+const { width, height, person, lines } = drawing;
 const layers = [
   { look: 'viaduct-behind', paths: lines.behind },
   { look: 'viaduct-front', paths: lines.front },
@@ -18,13 +19,15 @@ const COAT =
 ---
 
 <div class="viaduct" role="img" aria-label={label}>
-  <Image
-    src={footerViaduct}
-    alt=""
-    widths={[960, 1440, 1920, 2880, 3840]}
+  <img
+    src={viaductPath(footerViaduct.width)}
+    srcset={VIADUCT_WIDTHS.map((width) => `${viaductPath(width)} ${width}w`).join(', ')}
     sizes="(max-width: 767px) 800px, 100vw"
-    quality={70}
+    width={footerViaduct.width}
+    height={footerViaduct.height}
+    alt=""
     loading="lazy"
+    decoding="async"
   />
   <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true">
     <g class="viaduct-drawn">
@@ -36,43 +39,40 @@ const COAT =
         </g>
       ))}
     </g>
-    <g class="viaduct-next">
-      <path class="viaduct-margin" d={next.night} />
-      <path data-theme="light" class="viaduct-red" pathLength="1" d={next.line} />
-    </g>
     <path class="viaduct-person" d={COAT} transform={`translate(${person.x} ${person.y}) scale(${person.height / 100})`} />
   </svg>
+  <BrandSymbol class="viaduct-signature" />
 </div>
 
 <style>
   .viaduct { position: relative; height: clamp(440px, 55.56vw, 1200px); overflow: clip; mask-image: linear-gradient(transparent, black 96px); }
-  .viaduct > :global(img), .viaduct svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
-  .viaduct path { fill: none; }
+  .viaduct > img, .viaduct > svg:not(.viaduct-signature) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+  .viaduct::after { content: ''; position: absolute; right: 0; bottom: 0; width: 300px; height: 210px; background: radial-gradient(100% 100% at 100% 100%, var(--surface) 42%, transparent); }
+  .viaduct > :global(.viaduct-signature) { position: absolute; z-index: 1; right: var(--gutter-wide); bottom: var(--space-12); width: 30px; height: auto; color: var(--ink); }
+  .viaduct svg:where(:not(.viaduct-signature)) path { fill: none; }
   .viaduct svg { --clear: 4px; }
   .viaduct-behind { --weight: 0.75px; }
   .viaduct-front { --weight: 1.5px; }
-  .viaduct-next { --weight: 3px; }
   .viaduct .viaduct-margin { stroke: var(--surface); stroke-width: calc(var(--weight) + var(--clear)); }
   .viaduct .viaduct-night { stroke: var(--ink); stroke-width: var(--weight); }
   .viaduct .viaduct-sun { stroke: var(--surface); stroke-width: var(--weight); }
-  .viaduct .viaduct-red { stroke: var(--markup); stroke-width: var(--weight); }
-  .viaduct .viaduct-person { fill: var(--surface); }
+  .viaduct svg .viaduct-person { fill: var(--surface); }
+
+  @media (max-width: 767px) {
+    .viaduct::after { width: 190px; height: 150px; }
+    .viaduct > :global(.viaduct-signature) { right: var(--space-6); bottom: var(--space-6); width: 28px; }
+  }
 
   @media screen and (prefers-reduced-motion: no-preference) {
-    .viaduct { --reach: 1200ms; --onward: 2600ms; }
-    .viaduct-drawn { clip-path: inset(-10% 0 -10% 0); transition: clip-path var(--onward) var(--ease-draft) calc(var(--reach) * 0.8); }
-    .viaduct-red { stroke-dasharray: 1; transition: stroke-dashoffset var(--reach) var(--ease-draft); }
-    .viaduct-next .viaduct-margin { transition: opacity var(--duration-base) var(--ease-settle) calc(var(--reach) * 0.7); }
+    .viaduct { --onward: 2600ms; }
+    .viaduct-drawn { clip-path: inset(-10% 0 -10% 0); transition: clip-path var(--onward) var(--ease-draft); }
     .viaduct.is-waiting .viaduct-drawn { clip-path: inset(-10% 100% -10% 0); transition: none; }
-    .viaduct.is-waiting .viaduct-red { stroke-dashoffset: 1; transition: none; }
-    .viaduct.is-waiting .viaduct-next .viaduct-margin { opacity: 0; transition: none; }
   }
 
   @media (max-width: 1023px) {
     .viaduct svg { --clear: 4.5px; }
     .viaduct-behind { --weight: 1.2px; }
     .viaduct-front { --weight: 2px; }
-    .viaduct-next { --weight: 4px; }
   }
 
   @media (max-width: 767px) {

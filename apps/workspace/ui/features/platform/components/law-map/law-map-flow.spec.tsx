@@ -192,4 +192,21 @@ describe('the owner’s path through the law map', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(await screen.findByText(/This work already has that edition/)).toBeInTheDocument()
   })
+
+  test('adds an edition on Enter', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
+      url === '/api/platform/knowledge/countries/XA/documents' ? Response.json({ code: 'EDITION_EXISTS', detail: 'server words' }, { status: 409 }) : stub.fetch(url, init),
+    ))
+    const user = userEvent.setup()
+    render(
+      <PlatformAccessProvider permissions={PERMISSIONS}>
+        <LawMapPage countryId="XA" today="2026-11-11" />
+      </PlatformAccessProvider>,
+    )
+    await user.click(await screen.findByTestId('works'))
+    await user.click(await screen.findByTestId('add-edition-work:mc-2'))
+    await user.type(screen.getByLabelText('Edition, as printed'), '2023')
+    await user.type(screen.getByLabelText('The PDF at its publisher (address)'), 'https://gazette.xa.example/mc-2.pdf{Enter}')
+    expect(await screen.findByText(/This work already has that edition/)).toBeInTheDocument()
+  })
 })

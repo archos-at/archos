@@ -38,7 +38,7 @@ FROM (
             AND metric_name IN ('SeaweedFS_volumeServer_resource', 'SeaweedFS_volumeServer_read_only_volumes')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-    WHERE m.timestamp > now() - INTERVAL 15 MINUTE
+    WHERE m.timestamp > now() - INTERVAL 15 MINUTE AND m.timestamp <= now()
         AND m.metric_name IN ('SeaweedFS_volumeServer_resource', 'SeaweedFS_volumeServer_read_only_volumes')
     GROUP BY env
 )
@@ -48,23 +48,32 @@ SELECT
     toFloat(if(slots > 0 AND slots - used < 30, 1, 0)) AS breach
 FROM (
     SELECT
-        coalesce(sr.env, '?') AS env,
+        coalesce(last.env, '?') AS env,
         maxIf(last.v, last.name = 'SeaweedFS_volumeServer_max_volumes') AS slots,
         sumIf(last.v, last.name = 'SeaweedFS_volumeServer_volumes') AS used
     FROM (
-        SELECT m.metric_name AS name, m.series_fingerprint AS fp, argMax(m.value, m.timestamp) AS v
+        -- Per server and collection, not per series: a restarted server reports
+        -- under new series, and for 15 min the sum counted every volume twice
+        -- (268 instead of 134 on prod, 2026-12-14).
+        SELECT m.metric_name AS name, sr.env AS env, sr.server AS server, sr.collection AS collection,
+            sr.kind AS kind, argMaxIf(m.value, m.timestamp, m.value > 0) AS v
         FROM posthog.metrics AS m
-        WHERE m.timestamp > now() - INTERVAL 15 MINUTE
+        INNER JOIN (
+            SELECT
+                series_fingerprint,
+                any(resource_attributes['deployment.environment.name']) AS env,
+                any(attributes['k8s_pod_name']) AS server,
+                any(attributes['collection']) AS collection,
+                any(attributes['type']) AS kind
+            FROM posthog.metric_series
+            WHERE time_bucket >= toStartOfHour(now() - INTERVAL 1 HOUR)
+                AND metric_name IN ('SeaweedFS_volumeServer_max_volumes', 'SeaweedFS_volumeServer_volumes')
+            GROUP BY series_fingerprint
+        ) AS sr ON sr.series_fingerprint = m.series_fingerprint
+        WHERE m.timestamp > now() - INTERVAL 15 MINUTE AND m.timestamp <= now()
             AND m.metric_name IN ('SeaweedFS_volumeServer_max_volumes', 'SeaweedFS_volumeServer_volumes')
-        GROUP BY name, fp
+        GROUP BY name, env, server, collection, kind
     ) AS last
-    INNER JOIN (
-        SELECT series_fingerprint, any(resource_attributes['deployment.environment.name']) AS env
-        FROM posthog.metric_series
-        WHERE time_bucket >= toStartOfHour(now() - INTERVAL 1 HOUR)
-            AND metric_name IN ('SeaweedFS_volumeServer_max_volumes', 'SeaweedFS_volumeServer_volumes')
-        GROUP BY series_fingerprint
-    ) AS sr ON sr.series_fingerprint = last.fp
     GROUP BY env
 )
 UNION ALL
@@ -99,7 +108,7 @@ FROM (
             GROUP BY series_fingerprint
         ) AS sr ON sr.series_fingerprint = m.series_fingerprint
         WHERE m.metric_name = 'SeaweedFS_volumeServer_resource'
-            AND (m.timestamp > now() - INTERVAL 15 MINUTE
+            AND ((m.timestamp > now() - INTERVAL 15 MINUTE AND m.timestamp <= now())
                 OR (m.timestamp > now() - INTERVAL 7 DAY - INTERVAL 15 MINUTE AND m.timestamp <= now() - INTERVAL 7 DAY))
         GROUP BY env
     )
@@ -138,7 +147,7 @@ FROM (
             AND metric_name IN ('k8s.job.failed_pods', 'k8s.job.successful_pods')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-    WHERE m.timestamp > now() - INTERVAL 26 HOUR
+    WHERE m.timestamp > now() - INTERVAL 26 HOUR AND m.timestamp <= now()
         AND m.metric_name IN ('k8s.job.failed_pods', 'k8s.job.successful_pods')
     GROUP BY env, name, job
     HAVING failed > 0 OR ok > 0

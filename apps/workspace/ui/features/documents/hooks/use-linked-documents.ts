@@ -15,11 +15,14 @@ export interface LinkedDocuments {
   files: FileItem[]
   setFiles: Dispatch<SetStateAction<FileItem[]>>
   settled: boolean
+  missing: ReadonlySet<string>
+  missingName: string | null
 }
 
 export function useLinkedDocuments({ known, ids, byName }: LinkedDocumentsOptions): LinkedDocuments {
   const [files, setFiles] = useState<FileItem[]>([])
-  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set())
+  const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set())
+  const [missingName, setMissingName] = useState<string | null>(null)
 
   const knownIds = useMemo(() => new Set(known.map((file) => file.id)), [known])
   const missingKey = useMemo(
@@ -32,7 +35,7 @@ export function useLinkedDocuments({ known, ids, byName }: LinkedDocumentsOption
   )
 
   useEffect(() => {
-    const wanted = missingKey === '' ? [] : missingKey.split(',').filter((id) => !answered.has(id))
+    const wanted = missingKey === '' ? [] : missingKey.split(',').filter((id) => !missing.has(id) && !files.some((file) => file.id === id))
     if (wanted.length === 0) return
     const controller = new AbortController()
     void Promise.all(
@@ -47,11 +50,16 @@ export function useLinkedDocuments({ known, ids, byName }: LinkedDocumentsOption
       if (found.length > 0) {
         setFiles((previous) => [...previous.filter((file) => !found.some((row) => row.id === file.id)), ...found])
       }
-      const settledIds = results.filter((result) => result.answered).map(({ id }) => id)
-      if (settledIds.length > 0) setAnswered((previous) => new Set([...previous, ...settledIds]))
+      const gone = results.filter((result) => result.answered && !result.row).map(({ id }) => id)
+      if (gone.length > 0) setMissing((previous) => new Set([...previous, ...gone]))
     })
     return () => controller.abort()
-  }, [missingKey, answered])
+  }, [missingKey, missing, files])
+
+  useEffect(() => {
+    if (![...missing].some((id) => knownIds.has(id))) return
+    setMissing((previous) => new Set([...previous].filter((id) => !knownIds.has(id))))
+  }, [knownIds, missing])
 
   const modelName = byName?.name ?? null
   const resolveByName = byName?.resolve
@@ -63,6 +71,7 @@ export function useLinkedDocuments({ known, ids, byName }: LinkedDocumentsOption
       .then((rows) => {
         if (cancelled) return
         const found = rows.filter((row) => row.filename === modelName).map(toFileItem)
+        setMissingName(found.length === 0 ? modelName : null)
         if (found.length > 0) setFiles((previous) => [...previous, ...found.filter((row) => !previous.some((file) => file.id === row.id))])
       })
       .catch(() => undefined)
@@ -71,8 +80,8 @@ export function useLinkedDocuments({ known, ids, byName }: LinkedDocumentsOption
     }
   }, [modelName, nameKnown, resolveByName])
 
-  const settled = missingKey === '' || missingKey.split(',').every((id) => answered.has(id) || files.some((file) => file.id === id))
+  const settled = missingKey === '' || missingKey.split(',').every((id) => missing.has(id) || files.some((file) => file.id === id))
   const pinned = useMemo(() => files.filter((file) => !knownIds.has(file.id)), [files, knownIds])
 
-  return { files: pinned, setFiles, settled }
+  return { files: pinned, setFiles, settled, missing, missingName: missingName === modelName ? missingName : null }
 }

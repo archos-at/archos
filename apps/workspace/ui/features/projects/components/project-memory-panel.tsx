@@ -6,7 +6,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Brain, Plus, Users } from 'lucide-react'
-import { MemoryListSkeleton } from '@/components/memory/memory-note-parts'
+import { MemoryListSkeleton, useNoteEscape } from '@/components/memory/memory-note-parts'
 import { TopicPicker } from '@/components/memory/topic-picker'
 import type { MemoryTopicCount } from '@/lib/memory-topics/topic'
 import {
@@ -77,11 +77,10 @@ export function ProjectMemoryPanel({
 
   const failureText = useCallback(
     (err: unknown, fallback: string): string => {
-      if (!(err instanceof ApiRequestError)) return err instanceof Error ? err.message : fallback
-      const kind = err.status === 400 ? noteRefusalKind(err.details) : null
-      return kind ? tNote(`refused.${kind}`) : t('memory.errors.requestFailed', { status: err.status })
+      const kind = err instanceof ApiRequestError && err.status === 400 ? noteRefusalKind(err.details) : null
+      return kind ? tNote(`refused.${kind}`) : fallback
     },
-    [t, tNote]
+    [tNote]
   )
 
   const load = useCallback(
@@ -174,6 +173,8 @@ export function ProjectMemoryPanel({
     setAddContent('')
     setAddTopic(null)
   }
+
+  const addEscape = useNoteEscape(addContent.trim() !== '', closeAdd)
 
   const submitAdd = async () => {
     const content = addContent.trim()
@@ -303,12 +304,8 @@ export function ProjectMemoryPanel({
                   id="memory-add-content"
                   value={addContent}
                   onChange={(event) => setAddContent(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault()
-                      closeAdd()
-                    }
-                  }}
+                  onKeyDown={addEscape.onKeyDown}
+                  onCommit={addBusy ? undefined : () => void submitAdd()}
                   placeholder={t('memory.addPlaceholder')}
                   rows={2}
                   autoFocus
@@ -342,6 +339,7 @@ export function ProjectMemoryPanel({
                   {t('memory.add')}
                 </Button>
               </div>
+              {addEscape.question}
             </RaisedCardBody>
           </RaisedCard>
         )}

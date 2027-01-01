@@ -23,7 +23,7 @@ export const jobs: typeof en.jobs = {
     disabled: 'Pausiert',
     enableAria: 'Automatisierung „{name}“ fortsetzen',
     disableAria: 'Automatisierung „{name}“ pausieren',
-    toggleError: 'Die Automatisierung konnte nicht geändert werden.',
+    toggleError: 'Die Automatisierung konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
     withSkill: 'Skill: {name}',
     noSkill: 'Kein Skill',
     output: {
@@ -34,7 +34,7 @@ export const jobs: typeof en.jobs = {
 
   actions: {
     edit: 'Bearbeiten',
-    runNow: 'Jetzt ausführen',
+    runNow: 'Jetzt starten',
     delete: 'Löschen',
   },
 
@@ -46,11 +46,27 @@ export const jobs: typeof en.jobs = {
       weekly: 'Wöchentlich',
       monthly: 'Monatlich',
     },
-    summaryHourly: 'Stündlich zur Minute {minute}',
-    summaryDaily: 'Täglich um {time} Uhr',
-    summaryWeekly: 'Jeden {weekday} um {time} Uhr',
-    summaryWeekdays: 'Montag bis Freitag um {time} Uhr',
-    summaryMonthly: 'Monatlich am {day}. um {time} Uhr',
+    days: {
+      daily: 'täglich {times}',
+      weekdays: 'Montag bis Freitag {times}',
+      weekly: 'jeden {weekday} {times}',
+      monthly: 'monatlich am {day} {times}',
+      monthlyMany: 'monatlich am {day} {times}',
+      ofMonths: 'am {day} {months} {times}',
+      ordinal: '{day}.',
+    },
+    times: {
+      clock: 'um {time} Uhr',
+      hourly: 'stündlich zur Minute {minute}',
+      hourlyBetween: 'stündlich von {from} bis {to} Uhr',
+      hours: 'alle {count} Stunden',
+      hoursBetween: 'alle {count} Stunden von {from} bis {to} Uhr',
+      minutes: '{count, plural, one {jede Minute} other {alle # Minuten}}',
+      minutesBetween: '{count, plural, one {jede Minute} other {alle # Minuten}} von {from} bis {to} Uhr',
+    },
+    only: '{sentence}, nur {only}',
+    onlyMonths: 'im {months}',
+    onlyLongMonths: 'in Monaten mit diesem Tag',
     summaryCustom: 'Nach eigenem Zeitplan ({cron})',
     inTimezone: '{summary} · {timezone}',
   },
@@ -59,8 +75,7 @@ export const jobs: typeof en.jobs = {
     submitted: 'Gestartet.',
     submittedDetail: 'Er läuft jetzt – verfolgen Sie ihn unter Automatisierungen.',
     skipped: 'Übersprungen',
-    error: 'Das konnte nicht gestartet werden.',
-    disabled: 'Setzen Sie die Automatisierung fort, bevor Sie sie ausführen.',
+    error: 'Das konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
   },
 
   deleteDialog: {
@@ -68,7 +83,7 @@ export const jobs: typeof en.jobs = {
     description: 'Es startet kein neuer Lauf mehr. Die bisherigen Chats bleiben im Projekt.',
     confirm: 'Löschen',
     cancel: 'Abbrechen',
-    error: 'Die Automatisierung konnte nicht gelöscht werden.',
+    error: 'Die Automatisierung konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
   },
 
   builder: {
@@ -85,13 +100,14 @@ export const jobs: typeof en.jobs = {
       scheduleHint: 'Einmal, regelmäßig oder nur, wenn Sie sie selbst starten.',
       reviewTitle: 'Passt das so?',
       reviewHint: 'Noch ist nichts gespeichert.',
+      reviewHintEditing: 'Ihre Änderungen sind noch nicht gespeichert.',
     },
     next: 'Weiter',
     back: 'Zurück',
     cancel: 'Abbrechen',
     create: 'Automatisierung anlegen',
-    save: 'Automatisierung speichern',
-    saving: 'Wird gespeichert…',
+    save: 'Speichern',
+    saving: 'Wird gespeichert …',
 
     nameLabel: 'Name',
     namePlaceholder: 'z. B. Wöchentlicher OIB-Brandschutz-Scan',
@@ -116,7 +132,7 @@ export const jobs: typeof en.jobs = {
     sourcesHint:
       'Quellen über die Wissensbasis hinaus. Nichts angehakt heißt: alle verfügbaren Quellen sind erlaubt.',
     sourcesAll: 'Alle verfügbaren Quellen',
-    sourcesLoading: 'Quellen werden geladen…',
+    sourcesLoading: 'Quellen werden geladen …',
     sourcesError: 'Quellen konnten nicht geladen werden — die Automatisierung nutzt alle verfügbaren.',
 
     scheduleSection: 'Wann',
@@ -127,7 +143,7 @@ export const jobs: typeof en.jobs = {
       recurring: 'Wiederkehrend',
       recurringHint: 'Zum Beispiel jeden Montag, bis Sie sie pausieren.',
       manual: 'Nur manuell',
-      manualHint: 'Läuft nur, wenn Sie „Jetzt ausführen“ drücken.',
+      manualHint: 'Läuft nur, wenn Sie „Jetzt starten“ drücken.',
     },
     dueAtLabel: 'Datum und Uhrzeit',
     dueAtHint: 'Nach Ihrer Ortszeit. Die Automatisierung läuft genau einmal.',
@@ -153,21 +169,21 @@ export const jobs: typeof en.jobs = {
     timezoneHint: 'Die Automatisierung startet nach der Uhr dieser Zeitzone, auch nach der Zeitumstellung.',
 
     enabledLabel: 'Aktiv',
-    enabledHint: 'Eine pausierte Automatisierung startet nicht, auch nicht von Hand.',
+    enabledHint: 'Eine pausierte Automatisierung startet nicht von selbst. Von Hand geht es weiterhin.',
 
     reviewSentence: '{cadence} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceOnce: 'Einmal am {dueAt} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceManual:
-      'Jedes Mal, wenn Sie „Jetzt ausführen“ drücken, schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
+      'Jedes Mal, wenn Sie „Jetzt starten“ drücken, schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceSkill: 'Dabei arbeitet {productName} mit {skill}.',
 
-    createAndRun: 'Anlegen und jetzt ausführen',
-    saveAndRun: 'Speichern und jetzt ausführen',
+    createAndRun: 'Anlegen und jetzt starten',
+    saveAndRun: 'Speichern und jetzt starten',
     runNowFailed: 'Die Automatisierung ist gespeichert, der erste Lauf konnte nicht gestartet werden.',
 
     createSuccess: 'Automatisierung angelegt.',
     updateSuccess: 'Automatisierung gespeichert.',
-    saveError: 'Die Automatisierung konnte nicht gespeichert werden.',
+    saveError: 'Die Automatisierung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
 
     preview: {
       title: 'Auftrag ansehen',

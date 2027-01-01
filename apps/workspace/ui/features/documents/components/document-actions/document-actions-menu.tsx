@@ -1,5 +1,6 @@
 'use client'
 
+import { openBeside } from '@/components/shell/inside-program'
 import { DocumentTagsDialog } from './document-tags-dialog'
 import { useRef, useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
@@ -198,6 +199,7 @@ export function useDocumentActionMenu({
       select: t('actions.select'),
       download: t('actions.download'),
       downloadPdf: t('actions.downloadPdf'),
+      print: filesT('actions.print'),
       rename: t('actions.rename'),
       move: t('actions.move'),
       moveIntoPage: pagesT('own.moveInto'),
@@ -253,6 +255,7 @@ export function useDocumentActionMenu({
       : undefined,
     onDownload: () => void fetching.download(),
     onDownloadPdf: () => void fetching.downloadPdf(),
+    onPrint: () => void documentActions.print(),
     onRename: () => {
       remember()
       setRenameOpen(true)
@@ -272,7 +275,7 @@ export function useDocumentActionMenu({
           setTagsOpen(true)
         }
       : undefined,
-    onOpenNewTab: linkable ? () => window.open(documentLink(), '_blank', 'noopener') : undefined,
+    onOpenNewTab: linkable ? () => openBeside(documentLink()) : undefined,
   })
   const lastDownload = fileEntries.findLastIndex((entry) => entry.type === 'item' && (entry.id === 'download' || entry.id === 'downloadPdf'))
   const ownEntries = lastDownload < 0 ? fileEntries : fileEntries.toSpliced(lastDownload + 1, 0, ...downloadEntries)

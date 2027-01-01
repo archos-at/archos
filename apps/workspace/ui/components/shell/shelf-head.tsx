@@ -2,6 +2,7 @@
 
 import { Fragment, type JSX, type ReactNode } from 'react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { CountPill } from '@/components/ui/count-pill'
 import { PageHeader } from '@/components/ui/page-header'
 import { CLAUSE_JOIN } from '@/lib/format'
@@ -51,11 +52,13 @@ export function ShelfHead({
   const holdingRow = tools == null ? toolsPending : !phone && !toolsAtEnd
   const pathPlace = phone ? null : reached
   const titledAbove = place !== null || (!titleStart && !titleEnd && !action)
-  const toolRowGap = placesShown ? 'mt-3' : titledAbove ? 'mt-4 max-md:mt-0' : 'mt-4'
+  const toolRowGap = placesShown && !phone ? 'mt-3' : titledAbove || (phone && placesShown) ? 'mt-4 max-md:mt-0' : 'mt-4'
+  // Keyed, so tools handed up by the page mount into their held room and `arrives` there.
+  const toolsKey = tools == null ? 'awaited' : 'shown'
   const row = toolsAtEnd ? (
-    <div className="ml-auto flex shrink-0 items-center">{tools}</div>
+    <div key={toolsKey} className="arrives ml-auto flex shrink-0 items-center">{tools}</div>
   ) : (
-    <div className="flex min-w-0 flex-1" data-testid="shelf-head-tools">
+    <div key={toolsKey} className="arrives flex min-w-0 flex-1" data-testid="shelf-head-tools">
       {tools}
     </div>
   )
@@ -69,7 +72,7 @@ export function ShelfHead({
             ) : (
               <span className="inline-flex min-w-0 items-center gap-2">
                 {title}
-                {count !== null && count > 0 && <CountPill data-testid="shelf-head-count" count={count} />}
+                {count !== null && count > 0 && <CountPill className="arrives" data-testid="shelf-head-count" count={count} />}
               </span>
             )
           }
@@ -87,13 +90,22 @@ export function ShelfHead({
         {place && action && <PhoneBarActions>{action}</PhoneBarActions>}
         {phone && toolsAtEnd && tools && <PhoneBarActions>{tools}</PhoneBarActions>}
         {!phone && <SectionToolRow className="mt-6 h-9 phone:hidden">{row}</SectionToolRow>}
-        {places && (
+        {places && !phone && (
           <div
-            className={cn('-mb-4 mt-4 min-w-0 phone:-mb-2', titledAbove && 'max-md:mt-0', (!placesOnPhone || place) && 'phone:hidden', (toolRowUnderPlaces || holdingRow) && 'phone:mb-0')}
+            className={cn('-mb-4 mt-4 min-w-0 phone:-mb-2', titledAbove && 'max-md:mt-0', !placesOnPhone && 'phone:hidden', holdingRow && 'phone:mb-3')}
             data-testid="shelf-head-places"
           >
             {places}
           </div>
+        )}
+        {places && phone && (
+          <Arrival>
+            {placesShown && (
+              <div className={cn('min-w-0', !titledAbove && 'mt-4', toolRowUnderPlaces || holdingRow ? 'pb-3' : '-mb-2')} data-testid="shelf-head-places">
+                {places}
+              </div>
+            )}
+          </Arrival>
         )}
         {toolRowUnderPlaces && <SectionToolRow className={toolRowGap}>{row}</SectionToolRow>}
         {holdingRow && <div aria-hidden data-testid="shelf-head-tools-held" className={cn('hidden h-11 phone:block', toolRowGap)} />}

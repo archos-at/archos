@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { RecommendedPanel } from '@/features/automation/components/recommended-panel'
 import { TasksPanel } from '@/features/tasks/components/tasks-panel'
-import { NO_TOURS } from '@/lib/onboarding/product-tour'
 import type { OverviewProject } from '@/lib/projects/overview-project'
 import { AUTOMATION_PROJECT_ID, installAutomationShim } from '../../_fixtures/automation'
 import { installConnectionHealthFake } from '../../_fixtures/connection-health'
@@ -119,7 +118,6 @@ export default function WorkspacePreviewPage(): JSX.Element {
           canAccessOfficeShelf
           canAccessInbox
           showAutomation
-          tours={NO_TOURS}
           overlay={null}
         >
           <main

@@ -4,7 +4,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { toast } from 'sonner'
-import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, Sparkles } from 'lucide-react'
+import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, ScanText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ClampedText } from '@/components/ui/clamped-text'
 import { InspectorGroup, InspectorRow, InspectorSection } from '@/components/ui/inspector-group'
@@ -36,6 +36,8 @@ import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
 import { isFindable } from '../../lib/in-flight-wording'
 import { RoomsDetails } from './rooms-table'
+import { ServerOriginSection } from './server-origin-section'
+import { namedAsDrawing } from '../../document-kind'
 import type { DocumentViewState } from './use-document-view-state'
 import { ChangesRow } from './change-panel'
 
@@ -43,6 +45,46 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
   const { previewUrl, surface } = state
   const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMark, showPage, shownFinding, t, wellSeen } = state
+  const { serverOrigin } = state
+  const outdated = serverOrigin?.standing?.state === 'newer'
+  const originSection = serverOrigin && projectId && (
+    <ServerOriginSection
+      {...serverOrigin}
+      projectId={projectId}
+      documentId={file.id}
+      documentName={file.filename}
+      mayTake={canManage === true}
+      planDate={file.revisionFacts?.revisionDate ?? null}
+      mayHaveSuccessor={state.holdsDrawing || namedAsDrawing(file)}
+      className={outdated ? 'mb-5' : 'mt-5'}
+    />
+  )
+  const originPathSection = serverOrigin !== undefined && file.originPath ? (
+    <InspectorSection
+      label={t('preview.properties')}
+      icon={Info}
+      className="mt-5"
+    >
+      <InspectorGroup>
+        <InspectorRow label={t('preview.originPath')} icon={FolderTree}>
+          <button data-attr="file-origin-path"
+            type="button"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(file.originPath!)
+                .then(() => toast.success(t('preview.originPathCopied')))
+                .catch(() => toast.error(t('preview.originPathCopyFailed')))
+            }}
+            title={file.originPath}
+            className="hover:text-foreground/80 block max-w-full truncate text-left font-mono font-normal underline-offset-2 hover:underline"
+            data-testid="file-origin-path"
+          >
+            {file.originPath}
+          </button>
+        </InspectorRow>
+      </InspectorGroup>
+    </InspectorSection>
+  ) : null
   return (
     <div data-testid="file-preview-rail" className="flex flex-col">
               <ThreadRailViews
@@ -85,6 +127,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               {projectId && !mailThread && <MailProvenanceRow key={`provenance-${file.id}`} projectId={projectId} documentId={file.id} />}
               {reviewEnabled && <ChangesRow changes={state.changes} file={file} review={review} className="mb-4 rounded-control border px-3" />}
               {detailsLead && <div className="mb-5" data-testid="file-preview-details-lead">{detailsLead}</div>}
+              {outdated && originSection}
               {hasOwnershipBlock && (
               <div className="mb-5 flex flex-col gap-3">
                 <AuthorshipLine authoredBy={file.authoredBy} />
@@ -94,7 +137,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                       <AssignmentFaces assignees={file.assignees} />
                       <ItemContent>
                         <ItemTitle className="text-name">
-                          {responsibleNames || t('assignment.unassigned')}
+                          <span className="block truncate">{responsibleNames || t('assignment.unassigned')}</span>
                         </ItemTitle>
                         <ItemDescription className="text-meta">{t('assignment.responsible')}</ItemDescription>
                       </ItemContent>
@@ -121,7 +164,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 </>
               )}
               {showIndexedHeading && (
-                <InspectorSection label={t('preview.indexed.title')} icon={Sparkles}>
+                <InspectorSection label={t('preview.indexed.title')} icon={ScanText}>
                   <InspectorGroup>
                     {indexedReady ? (
                       <>
@@ -158,6 +201,8 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 askedOnPlan={state.linkQuestion.question !== null}
                 className={cn(showIndexedHeading && 'mt-5')}
               />
+
+              {!outdated && originSection}
 
               {reviewEnabled && state.holdsDrawing && (
                 <RoomsDetails rooms={state.rooms} measure={state.takesRooms ? state.takeRoom : null} className="mt-5" />
@@ -199,32 +244,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 />
               )}
 
-              {file.originPath && (
-                <InspectorSection
-                  label={t('preview.properties')}
-                  icon={Info}
-                  className="mt-5"
-                >
-                  <InspectorGroup>
-                    <InspectorRow label={t('preview.originPath')} icon={FolderTree}>
-                      <button data-attr="file-origin-path"
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard
-                            ?.writeText(file.originPath!)
-                            .then(() => toast.success(t('preview.originPathCopied')))
-                            .catch(() => toast.error(t('preview.originPathCopyFailed')))
-                        }}
-                        title={file.originPath}
-                        className="hover:text-foreground/80 block max-w-full truncate text-left font-mono font-normal underline-offset-2 hover:underline"
-                        data-testid="file-origin-path"
-                      >
-                        {file.originPath}
-                      </button>
-                    </InspectorRow>
-                  </InspectorGroup>
-                </InspectorSection>
-              )}
+              {!serverOrigin?.origin && originPathSection}
 
               {isFailed && (
                 <div className="mt-6 space-y-2.5">
@@ -261,9 +281,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                         disabled={actions.isReingesting}
                       >
                         <RotateCcw className="size-4" aria-hidden />
-                        {actions.isReingesting
-                          ? t('preview.retryingIngestion')
-                          : t('preview.retryIngestion')}
+                        {actions.isReingesting ? t('preview.retryingIngestion') : t('preview.retryIngestion')}
                       </Button>
                     )
                   )}

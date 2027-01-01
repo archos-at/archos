@@ -16,13 +16,27 @@ export const DOCS = {
     operations: [
       'document-rename', 'document-copy-run-start', 'document-copy-run-get', 'document-copy-run-resolve', 'document-copy-run-undo',
       'document-move', 'document-tags-update', 'document-archive', 'document-unarchive', 'document-status', 'document-reingest',
-      'document-ingest-cancel', 'document-by-name-resolve', 'document-upload', 'document-upload-link', 'project-folder-list',
+      'document-ingest-cancel', 'document-by-name-resolve', 'document-upload', 'document-upload-link', 'document-link-import', 'project-folder-list',
       'project-folder-create', 'project-folder-ensure', 'project-folder-update', 'project-folder-delete', 'document-list',
       'document-role-list', 'project-document-findings', 'document-role-declare', 'document-role-clear', 'project-upload-list',
       'upload-arriving-get', 'upload-batch-open', 'upload-batch-seal', 'upload-batch-get', 'project-folder-access-get',
       'project-folder-access-set', 'project-reindex', 'project-consistency-check',
     ],
     proof: 'ui/features/documents/components/project-file-workspace-new-page.spec.tsx',
+  },
+  'docs.office_server': {
+    flags: ['file-server'],
+    visits: ['/app/organization/file-server', '/app/projects/[id]/files/server/[[...place]]'],
+    opens: '/app/projects/[id]/files',
+    clicks: [
+      'file-server-connect-start', 'file-server-download', 'file-server-invitation-copy', 'file-server-invitation-withdraw', 'file-server-link-all', 'file-server-first-question', 'server-folder-link-take', 'server-folder-link-here', 'server-folder-open', 'server-folder-ask',
+      'server-entry-folder-open', 'server-entry-file-open', 'server-file-download', 'server-file-keep', 'server-file-keep-newer', 'server-viewer-keep', 'server-origin-take', 'server-origin-ask', 'server-selection-keep', 'server-select-rest', 'copy-run-stop', 'copy-run-rest', 'copy-run-names', 'copy-run-undo',
+    ],
+    operations: [
+      'server-files-keep', 'server-files-keep-plan', 'server-files-keep-run-start', 'server-files-keep-run-get', 'server-files-keep-runs-get', 'server-files-keep-run-continue', 'server-files-keep-run-stop', 'server-file-save', 'server-file-get', 'server-files-search', 'server-folders-get', 'server-folder-choices', 'server-copies-get', 'server-folder-link', 'server-folder-unlink', 'server-folder-request',
+      'file-servers-get', 'file-server-disconnect', 'file-server-invitation-withdraw',
+    ],
+    proof: 'bff/agent-api/server-files.spec.ts',
   },
   'docs.pages': {
     clicks: [
@@ -93,7 +107,7 @@ export const DOCS = {
     clicks: [
       'project-start-points-open', 'files-open-points', 'inline-annotate', 'agent-mark-show', 'plan-frame-annotate', 'answer-as-annotation',
       'answer-excerpt-hand-over', 'hand-over-submit', 'hand-over-cancel', 'hand-over-again', 'handed-point-open', 'issue-assignee',
-      'open-points-issue-open', 'issue-open-chat', 'issue-resolve', 'issue-dismiss', 'issue-reopen', 'review-tool-annotate',
+      'open-points-issue-open', 'issue-open-chat', 'issue-resolve', 'issue-dismiss', 'issue-reopen', 'issue-body-edit', 'issue-body-save', 'issue-body-cancel', 'review-tool-annotate',
       'review-tool-chat', 'review-card-close', 'review-with-agent', 'review-row-remind', 'review-note-all', 'review-note-group',
       'review-note-all-confirm', 'review-send-done',
       'review-start-meeting', 'review-create-minutes', 'review-open-minutes', 'document-view-meeting',

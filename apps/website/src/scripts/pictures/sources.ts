@@ -30,7 +30,7 @@ export function directSources(player: Player, takePart: () => void): Scene {
   const done = (on: boolean): void => toggle(one('[data-done]'), on)
   const lights = (index: number | null): void => {
     for (const mark of [...chips, ...numbers]) mark.classList.toggle('is-lit', (mark.dataset.source ?? mark.dataset.cites) === String(index))
-    more.classList.toggle('is-lit', index !== null && chips[index].offsetWidth === 0)
+    more.classList.toggle('is-lit', index !== null && chips[index]?.offsetWidth === 0)
   }
   const passage = (index: number, from: HTMLElement): void => {
     const card = one(`[data-peek="${index}"]`)

@@ -105,8 +105,9 @@ async function ask(organizationId: string, route: Route, asked: Asked = {}): Pro
     body = JSON.stringify(asked.json)
   } else if (asked.bytes) {
     headers['content-type'] = asked.bytes.contentType
-    if (asked.bytes.length !== undefined) headers['content-length'] = String(asked.bytes.length)
     body = asked.bytes.body
+    const fetchCannotMeasure = body instanceof ReadableStream
+    if (fetchCannotMeasure && asked.bytes.length !== undefined) headers['content-length'] = String(asked.bytes.length)
   }
   const patience = new AbortController()
   const timer = setTimeout(() => patience.abort(), FILES_PATIENCE_MS[route])

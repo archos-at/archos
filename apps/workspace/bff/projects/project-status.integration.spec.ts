@@ -364,4 +364,20 @@ describe.skipIf(!url)('a closed project against Postgres', () => {
     await reopen()
     await insertDocument('Nachtrag.pdf', null)
   })
+
+  it('is no place a file could be meant for, as little as a deleted one or one of another office', async () => {
+    const office = `${ORG}_open`
+    const add = (organizationId: string, name: string, over = sql`'active', NULL::timestamptz, NULL::timestamptz, NULL, NULL, NULL::date, NULL::timestamptz`) =>
+      withTenant({ organizationId, userId: USER }, () =>
+        db.execute(sql`
+          INSERT INTO projects (organization_id, name, created_by, collection_name, status, paused_at, closed_at, closed_by, closed_outcome, ended_on, deleted_at)
+          SELECT ${organizationId}, ${name}, ${USER}, ${`${organizationId}_${name}`}, state.* FROM (SELECT ${over}) AS state`)
+      )
+    await add(office, 'open')
+    await add(office, 'paused', sql`'paused', now(), NULL::timestamptz, NULL, NULL, NULL::date, NULL::timestamptz`)
+    await add(office, 'closed', sql`'closed', NULL::timestamptz, now(), 'user_member', 'completed', '2026-01-01'::date, NULL::timestamptz`)
+    await add(office, 'deleted', sql`'active', NULL::timestamptz, NULL::timestamptz, NULL, NULL, NULL::date, now()`)
+    await add(`${office}_other`, 'theirs')
+    expect((await repo.listOpenProjectNames(office)).map(({ name }) => name).sort()).toEqual(['open', 'paused'])
+  })
 })

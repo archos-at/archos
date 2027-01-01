@@ -12,6 +12,7 @@ import { useLocale, useTranslations, type Locale } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
+import { useArrivesOnChange } from '../../hooks/use-arrives-on-change'
 import { displayValue } from '../../lib/display'
 import { questionRound, type RoundEntry } from '../../lib/question-round'
 import { InterviewSection } from '../question-section'
@@ -52,6 +53,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
   const [putOff, setPutOff] = useState<ReadonlySet<string>>(() => new Set())
   const [moreOpen, setMoreOpen] = useState(false)
   const current = currentRow(rows, chosenId, putOff)
+  const arrives = useArrivesOnChange(current?.id ?? 'done')
   const reading = view.status === 'reading' || (view.status === 'waiting' && view.counts.unreadDocuments > 0)
   const place = placeOf(view, locale)
 
@@ -112,6 +114,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
     const shared = {
       position,
       footer,
+      arrives,
       canDecide,
       busy,
       onDecide,
@@ -142,7 +145,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
   if (listed) {
     const openQuestion = questions.find((row) => !row.done)
     return (
-      <div data-testid="setup-step-questions">
+      <div className={arrives} data-testid="setup-step-questions">
         <HelpfulDocuments
           requests={listed}
           place={place}
@@ -176,23 +179,25 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
           className="md:bg-card md:border-border w-full min-w-0 md:max-w-[640px] md:self-start md:rounded-[12px] md:border md:px-9 md:py-8"
           data-testid="questions-done"
         >
-          {note && (
-            <MobileLayoutOnly>
-              <div className="text-muted-foreground text-[13px] leading-snug">{note}</div>
-            </MobileLayoutOnly>
-          )}
-          <h2 className="text-[22px] leading-[1.3] font-medium">
-            {total > 0 ? t('doneTitle') : reading ? t('waitingTitle') : t('nothingTitle')}
-          </h2>
-          <p className="text-muted-foreground mt-2.5 text-[15px] leading-normal md:text-sm">
-            {total > 0 ? t('done') : reading ? t('waiting') : t('nothing')}
-          </p>
-          {more && (
-            <MobileLayoutOnly>
-              <div className="mt-6">{more}</div>
-            </MobileLayoutOnly>
-          )}
-          <StepFooter primary={desk} progress={total > 0 ? progress : undefined} />
+          <div className={arrives}>
+            {note && (
+              <MobileLayoutOnly>
+                <div className="text-muted-foreground text-[13px] leading-snug">{note}</div>
+              </MobileLayoutOnly>
+            )}
+            <h2 className="text-[22px] leading-[1.3] font-medium">
+              {total > 0 ? t('doneTitle') : reading ? t('waitingTitle') : t('nothingTitle')}
+            </h2>
+            <p className="text-muted-foreground mt-2.5 text-[15px] leading-normal md:text-sm">
+              {total > 0 ? t('done') : reading ? t('waiting') : t('nothing')}
+            </p>
+            {more && (
+              <MobileLayoutOnly>
+                <div className="mt-6">{more}</div>
+              </MobileLayoutOnly>
+            )}
+            <StepFooter primary={desk} progress={total > 0 ? progress : undefined} />
+          </div>
         </section>
       )}
 

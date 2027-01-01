@@ -19,6 +19,7 @@ import {
   type CadOfficeUpdatesStanding,
 } from '@/lib/cad/update-wire'
 import { formatMomentNamingToday } from '@/lib/format'
+import { Arrival } from '@/components/motion/height-arrival'
 import { OFFICE_UPDATES_ANCHOR } from '../lib/office'
 import { InboxSentence, ItTextSentence } from './link-in-sentence'
 import { FirstComputers, type FirstComputersClient } from './office-first-computers'
@@ -91,26 +92,30 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates, 
                 <Label htmlFor={`office-updates-${value}`} className="leading-5">
                   {t(`card.${value}`, { days: delayDays })}
                 </Label>
-                {value === 'delayed' && mode === 'delayed' && (
-                  <label className="text-muted-foreground flex items-center gap-2 text-sm">
-                    {t('card.delayDays')}
-                    <Input
-                      type="number"
-                      min={CAD_UPDATE_DELAY_DAYS.min}
-                      max={CAD_UPDATE_DELAY_DAYS.max}
-                      value={delayDays}
-                      onChange={(event) => setDelayDays(boundedDays(event.target.value))}
-                      disabled={!canEdit || saving}
-                      className="h-8 w-20"
-                      data-testid="office-updates-days"
-                    />
-                  </label>
-                )}
+                <Arrival className="self-stretch">
+                  {value === 'delayed' && mode === 'delayed' && (
+                    <label className="text-muted-foreground flex items-center gap-2 text-sm">
+                      {t('card.delayDays')}
+                      <Input
+                        type="number"
+                        min={CAD_UPDATE_DELAY_DAYS.min}
+                        max={CAD_UPDATE_DELAY_DAYS.max}
+                        value={delayDays}
+                        onChange={(event) => setDelayDays(boundedDays(event.target.value))}
+                        disabled={!canEdit || saving}
+                        className="h-8 w-20"
+                        data-testid="office-updates-days"
+                      />
+                    </label>
+                  )}
+                </Arrival>
               </div>
             </div>
           ))}
         </RadioGroup>
-        {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty"><InboxSentence say={(inbox) => t('card.manualHint', { inbox })} /></p>}
+        <Arrival>
+          {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty"><InboxSentence say={(inbox) => t('card.manualHint', { inbox })} /></p>}
+        </Arrival>
         {seesComputers && (
           <MoreInPlace label={mode !== 'automatic' && first.length > 0 ? t('card.firstCount', { count: first.length }) : t('card.first')} data-attr="office-updates-first">
             {mode === 'automatic' ? (
@@ -140,9 +145,11 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates, 
             ? t('card.none')
             : t(newest.withdrawn ? 'card.newestWithdrawn' : 'card.newest', { version: newest.version, time: formatMomentNamingToday(newest.publishedAt, locale) })}
         </p>
-        {standing.choice.mode === 'manual' && newest && !newest.withdrawn && officeSaidYesTo(standing.choice, newest.version) && (
-          <p className="text-muted-foreground text-sm">{t('card.approved', { version: newest.version })}</p>
-        )}
+        <Arrival>
+          {standing.choice.mode === 'manual' && newest && !newest.withdrawn && officeSaidYesTo(standing.choice, newest.version) && (
+            <p className="text-muted-foreground text-sm">{t('card.approved', { version: newest.version })}</p>
+          )}
+        </Arrival>
         {canEdit ? (
           <div className="flex flex-wrap gap-2">
             <BusyButton type="button" size="sm" busy={saving} busyLabel={t('card.saving')} disabled={sameChoice(chosen, standing.choice)} onClick={() => void store(chosen)} data-attr="office-updates-save">

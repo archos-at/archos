@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/floating-toolbar'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
-import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { cn } from '@/lib/utils'
@@ -78,7 +77,6 @@ export const PdfControls: FC<PdfControlsProps> = ({
   trail,
 }) => {
   const t = useTranslations(knowledgeCopy)
-  const coarse = useMediaQuery('(pointer: coarse)')
   const compact = mode === 'compact'
   const ready = pageCount !== null
   const zoomStep = (direction: 1 | -1, className?: string) => (
@@ -108,6 +106,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
   const pages = (
     <>
       <ToolbarIconButton
+        className={mode === 'plan' ? 'phone:hidden' : undefined}
         aria-label={t('viewer.previousPage')}
         title={t('viewer.previousPage')}
         disabled={!ready || currentPage <= 1}
@@ -117,6 +116,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
       </ToolbarIconButton>
       {ready ? <PageField current={currentPage} count={pageCount} onPage={onPage} /> : <ToolbarText>{t('viewer.loading')}</ToolbarText>}
       <ToolbarIconButton
+        className={mode === 'plan' ? 'phone:hidden' : undefined}
         aria-label={t('viewer.nextPage')}
         title={t('viewer.nextPage')}
         disabled={!ready || currentPage >= (pageCount ?? 1)}
@@ -129,15 +129,14 @@ export const PdfControls: FC<PdfControlsProps> = ({
   if (mode === 'plan') {
     const turning = (pageCount ?? 1) > 1
     const zoomed = ready && !isFitted(zoom)
-    const steps = ready && !coarse
-    const placed = turning || zoomed || steps || Boolean(onRevealPassage)
+    const placed = turning || ready || Boolean(onRevealPassage)
     if (!lead && !placed && !note) return null
     return (
       <div
         role="group"
         aria-label={t('viewer.controls')}
         data-testid="pdf-floating-toolbar"
-        className="flex max-w-full flex-col-reverse items-center gap-2"
+        className={cn('flex max-w-full flex-col-reverse items-center gap-2', !lead && 'phone:flex-row-reverse phone:flex-wrap-reverse phone:justify-center')}
       >
         {lead && (
           <FloatingToolbar data-testid="pdf-plan-words" className="pointer-events-auto max-w-full">
@@ -174,8 +173,8 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 {t('viewer.toPassage')}
               </ToolbarTextButton>
             )}
-            {(turning || onRevealPassage) && (steps || zoomed) && <ToolbarDivider />}
-            {steps && zoomStep(-1)}
+            {(turning || onRevealPassage) && ready && <ToolbarDivider />}
+            {ready && zoomStep(-1)}
             {zoomed && (
               <ToolbarTextButton
                 onClick={onResetZoom}
@@ -186,13 +185,13 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 className={cn('text-foreground', TOOLBAR_WORD)}
               >
                 <Shrink aria-hidden />
-                {t('viewer.fitWord')}
-                <span className="text-muted-foreground tabular-nums" data-testid="pdf-fit-percent">
+                <span className="phone:hidden">{t('viewer.fitWord')}</span>
+                <span className="text-muted-foreground tabular-nums phone:hidden" data-testid="pdf-fit-percent">
                   {percent}
                 </span>
               </ToolbarTextButton>
             )}
-            {steps && zoomStep(1)}
+            {ready && zoomStep(1)}
           </FloatingToolbar>
         )}
       </div>

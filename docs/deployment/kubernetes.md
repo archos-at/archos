@@ -12,6 +12,88 @@
 
 ## 2b. Managed provider (k0s) specifics — how this config accounts for them
 
+### Worker groups
+
+IPAX creates, sizes and deletes the groups in its console. The program only pins
+pods to one by its label (`grid-oib:nodeGroupApp`, `nodeGroupData`,
+`nodeGroupBatch`), and a pod pinned to a group without nodes stays Pending.
+
+| Group | Prod | Holds |
+|---|---|---|
+| `Node` (4 vCPU / 16 GB) | 4 to 6 | the app, its workers, Gotenberg, the bulk file readers, ClamAV, Hatchet, RabbitMQ |
+| `data` (8 vCPU / 32 GB) | 4, and 3 are enough | Postgres, the pooler, Qdrant, SeaweedFS, ClickHouse, Dragonfly |
+
+`deploy/pulumi/index-node-fit.spec.ts` packs prod's requests onto 4 `Node` and 3 `data` nodes:
+with a node lost, during a deploy, and with every autoscaler at its ceiling.
+Change a count there together with the console.
+
+- **`Node` does not go below 4.** With 3, the autoscalers' ceilings no longer fit,
+  and losing one node leaves too little memory for what is running. The console's
+  minimum is what keeps it: the provider's autoscaler removes nodes whose
+  requests are low.
+- **`data` does not go below 3.** Qdrant and Postgres keep three instances on
+  three different nodes. With a node lost, one of each waits for its return and
+  the other two serve.
+- **A group of its own for bulk work** is `grid-oib:nodeGroupBatch`: create the
+  group in the console, then name it there. Do it when bulk imports slow the app.
+- **A group of its own for the CI runners** (dev) is `grid-oib:ciRunnersNodeGroup`.
+  A full CI run wants about 25 runners at once, and one run's jobs waited 3 minutes
+  each (median, 2026-11-30) when 6 to 12 runners shared staging's nodes. Only with
+  the group may `ciRunnersScratchOnNodeDisk` put a job's files on the node's own
+  disk. IPAX cannot taint a group, so name staging's group in `nodeGroupApp`,
+  `nodeGroupData` and `nodeGroupBatch` first, or its pods move onto the runners' nodes.
+  A runner requests 8Gi and may use 16Gi, so 15 fit on a 125 GiB node: a job's
+  memory peaked at 3.5 GiB in the median and 8.8 GiB at most (2026-12-31).
+
+### Which runners CI uses
+
+The repository variable `CI_RUNNER` moves the jobs that may run here. Unset, every job runs on
+GitHub's. A hand run overrules it for that run alone, takes any branch, and reports
+`CI OK (by hand)`, so it never counts for a pull request:
+
+```bash
+gh workflow run ci.yml --ref <branch> -f runner=dev-cluster
+```
+
+Before setting the variable, fill the cache: a branch reads `develop`'s entries, so run `ci.yml`
+and `testmon.yml` that way with `--ref develop`.
+
+While the cluster is down nothing merges, because jobs wait for a runner that never comes, `Plan`
+first. Unset the variable, cancel the waiting runs (`gh run cancel <id> --force` if `CI OK` stays
+queued), then **Re-run all jobs** or push. Not **Re-run failed jobs**: it keeps what `Plan` decided.
+Deploys, image builds and the runner image's own build never leave GitHub, so the cluster can be
+repaired from there.
+
+### The CI runners' cache
+
+`grid-oib:ciCacheEnabled` runs a server in namespace `ci-cache` that speaks
+GitHub's cache protocol, so `actions/cache` on these runners stays in the cluster:
+a 330 MB cache took 3 s to save and 4 s to restore, against 42 s and 13 s to
+GitHub (2026-12-31). Artifacts pass through it to GitHub.
+
+- It reads the branch from the token GitHub signs for each job and keeps GitHub's
+  scoping: a branch or pull request writes its own entries only, and may read
+  develop's. Images are built on GitHub's runners, which use GitHub's cache.
+- Its entries do not show in GitHub's cache API.
+- A runner asks for the server once, as it starts, and uses GitHub's cache if
+  there is no answer. A server that stops later fails the `upload-artifact` steps
+  of runners that are already up.
+- The runner overwrites the address a job gets, so its start command renames that
+  variable in `Runner.Worker.dll`. A runner version where the name is not found
+  exactly once stays on GitHub's cache.
+
+`grid-oib:ciCacheImageMirror` pulls the runner image through a read-only mirror of
+ghcr.io on node port 30500, so a new node pulls it in about 40 s, not 7 to 8 min.
+The first pull of a new image digest is as slow as before. While the mirror is
+down, a new node cannot pull the image.
+
+Before a group or node goes, check that no pod of ours is left on it
+(`kubectl get pods -A -o wide --field-selector spec.nodeName=<node>`). From `data`
+take a node without SeaweedFS and ClickHouse: each runs once and stops while it
+moves. The console only takes a count and does not say which node goes, so ask
+IPAX support to remove the node you name. It is done when `kubectl -n grid get pods -l app.kubernetes.io/name=qdrant`
+and `kubectl get clusters.postgresql.cnpg.io -A` show every instance ready.
+
 ### Cluster backups (IPAX Velero)
 
 Check the last run, and that every volume made it:

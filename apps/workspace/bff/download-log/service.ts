@@ -34,8 +34,10 @@ import {
   isValidRetentionDays,
   retentionDaysFromSettings,
   type DownloadLogKind,
+  type DownloadLogSource,
 } from './kinds'
 import {
+  insertAccessLogEntries,
   insertAccessLogEntry,
   listAccessLog,
   type AccessLogCursor,
@@ -125,12 +127,39 @@ async function logDocumentAccess(
   }
 }
 
+export interface LoggedServerFile {
+  projectId: string
+  serverName: string
+  /** The shared folder's name, then the way below it. */
+  path: string
+}
+
+/** Files of the office’s own server, whose text or bytes are about to leave. Without the record they do not. */
+export async function recordServerFileAccess(session: AuthorizedSession, serverFiles: readonly LoggedServerFile[], kind: DownloadLogKind): Promise<void> {
+  if (serverFiles.length === 0) return
+  const entries = serverFiles.map(({ projectId, serverName, path }) => ({
+    kind,
+    scope: 'project' as const,
+    projectId,
+    documentName: path.slice(path.lastIndexOf('/') + 1).slice(0, NAME_LIMIT),
+    serverName,
+    serverPath: path,
+  }))
+  try {
+    await insertAccessLogEntries({ organizationId: session.organizationId, userId: session.userId }, entries)
+  } catch (error) {
+    console.error(`[download-log] could not record a ${kind} of ${entries.length} files of the office’s server:`, error)
+    throw new ServiceUnavailableError('What is read on the office’s server is recorded, and the record could not be written, so nothing was released. Try again.', { reason: 'download-log-unavailable' })
+  }
+}
+
 export interface DownloadLogQuery {
   userId?: string
   document?: string
   from?: string
   to?: string
   kind?: DownloadLogKind
+  source?: DownloadLogSource
   cursor?: string
   limit?: number
 }
@@ -146,12 +175,14 @@ export interface DownloadLogEntry {
   projectId: string | null
   projectName: string | null
   projectStatus: ProjectStatus | null
-  documentId: string
+  documentId: string | null
   documentName: string | null
   versionId: string | null
   folderId: string | null
   folderPath: string | null
   ownList: boolean
+  serverName: string | null
+  serverPath: string | null
   nameWithheld: boolean
 }
 
@@ -194,6 +225,7 @@ async function toFilter(organizationId: string, query: DownloadLogQuery): Promis
     if (query.to) filter.to = { day: query.to, timeZone }
   }
   if (query.kind) filter.kind = query.kind
+  if (query.source === 'server') filter.onServer = true
   return filter
 }
 
@@ -203,6 +235,7 @@ function auditMetadata(filter: AccessLogFilter, continued: boolean) {
     documentId: filter.documentId,
     nameFiltered: filter.documentName ? true : undefined,
     kind: filter.kind,
+    source: filter.onServer ? 'server' : undefined,
     from: filter.from?.day,
     to: filter.to?.day,
     continued,
@@ -296,6 +329,8 @@ export async function listDownloadLog(
         folderId: row.folderId,
         folderPath: nameWithheld ? null : row.folderPath,
         ownList: row.ownList,
+        serverName: row.serverName,
+        serverPath: row.serverPath,
         nameWithheld,
       }
     }),

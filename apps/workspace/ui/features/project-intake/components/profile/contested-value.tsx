@@ -1,5 +1,6 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { useState, type JSX } from 'react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -30,21 +31,23 @@ function ContestedValue({ item, canDecide, busy, onDecide }: Decide & { item: Su
     <div className="space-y-2.5" data-testid={`profile-contested-${item.key}`}>
       <p className="text-sm font-medium">{label}</p>
       <ContradictionChoice item={item} picked={picked} onPick={setPicked} disabled={!canDecide} label={t('contested.choose', { label })} />
-      {chosen && canDecide && (
-        <BusyButton
-          type="button"
-          size="sm"
-          className="touch-target"
-          busy={taking}
-          blocked={busy}
-          busyLabel={tIntake('busy.confirm')}
-          aria-label={t('contested.takeAria', { label })}
-          data-attr="profile-contested-take"
-          onClick={() => take(() => onDecide([choiceDecision(item, chosen)]))}
-        >
-          {t('contested.take')}
-        </BusyButton>
-      )}
+      <Arrival className="items-start">
+        {chosen && canDecide && (
+          <BusyButton
+            type="button"
+            size="sm"
+            className="touch-target"
+            busy={taking}
+            blocked={busy}
+            busyLabel={tIntake('busy.confirm')}
+            aria-label={t('contested.takeAria', { label })}
+            data-attr="profile-contested-take"
+            onClick={() => take(() => onDecide([choiceDecision(item, chosen)]))}
+          >
+            {t('contested.take')}
+          </BusyButton>
+        )}
+      </Arrival>
     </div>
   )
 }

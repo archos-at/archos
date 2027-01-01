@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RoomView } from '@/lib/document-rooms/wire'
+import { TOOLS } from '../../hooks/use-sheet-view'
 import { STAGE_HEAD, type StageBounds } from '../review/review-stage'
 import type { PlanFocus } from './use-plan-marks'
 
@@ -17,12 +18,15 @@ const laidOutTop = (node: HTMLElement): number | null => {
   return parent.getBoundingClientRect().top + parent.clientTop + node.offsetTop
 }
 
+export const standingCovers = (view: Element): HTMLElement[] =>
+  [...view.querySelectorAll<HTMLElement>(COVER)].filter((node) => !node.closest('[data-leaving]'))
+
 /** Pixels of the well's foot the view's open sheets cover; `covers` names which sheets are open, so it is measured again when one opens or closes. */
 export function useStageFoot(well: HTMLElement | null, covers: string): number {
   const [foot, setFoot] = useState(0)
   useLayoutEffect(() => {
     if (!well) return
-    const nodes = [...(well.closest(VIEW) ?? well).querySelectorAll<HTMLElement>(COVER)]
+    const nodes = standingCovers(well.closest(VIEW) ?? well)
     const measure = (): void => {
       const bottom = well.getBoundingClientRect().bottom
       const top = Math.min(bottom, ...nodes.map((node) => laidOutTop(node) ?? bottom))
@@ -37,14 +41,16 @@ export function useStageFoot(well: HTMLElement | null, covers: string): number {
   return foot
 }
 
-/** The band of the well a card beside a mark may fill: under its head, above the plan's floating bar. */
+/** The band of the well a card beside a mark may fill: under its head, above the plan's floating bar, left of its tool rail. */
 export function usePlanStage(well: HTMLElement | null): StageBounds {
   return useCallback(() => {
     const box = well?.getBoundingClientRect()
     if (!well || !box || box.height <= 0) return null
     const bar = well.querySelector<HTMLElement>(BAR)?.getBoundingClientRect()
     const floor = bar && bar.height > 0 ? Math.min(box.bottom, bar.top) : box.bottom
-    return { top: box.top + STAGE_HEAD, bottom: floor - STAGE_HEAD }
+    const rail = well.querySelector<HTMLElement>(TOOLS)?.getBoundingClientRect()
+    const beside = rail && rail.width > 0 ? { left: box.left + STAGE_HEAD, right: rail.left - STAGE_HEAD } : null
+    return { top: box.top + STAGE_HEAD, bottom: floor - STAGE_HEAD, ...beside }
   }, [well])
 }
 

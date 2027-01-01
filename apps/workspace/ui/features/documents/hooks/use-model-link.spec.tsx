@@ -11,6 +11,8 @@ import { useModelLink } from './use-model-link'
 const routerReplace = vi.fn()
 let search = new URLSearchParams()
 let projectModels: BimModelHeaderView[] | null = []
+const toastError = vi.fn()
+vi.mock('sonner', () => ({ toast: { error: (...a: unknown[]) => toastError(...a) } }))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: routerReplace, push: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
@@ -56,6 +58,7 @@ function useLink(files: readonly FileItem[], openId: string | null, open: (file:
 
 beforeEach(() => {
   routerReplace.mockReset()
+  toastError.mockReset()
   projectModels = []
   for (const id of ['doc-1', 'doc-2', 'doc-9']) dropModelView(id)
 })
@@ -87,6 +90,15 @@ describe('useModelLink', () => {
     renderHook(() => useLink([], null, open))
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'doc-2' }))
     expect(readModelView('doc-2').model).toBe('Gone.ifc')
+  })
+
+  it('says so when the link names a model and the project has none', () => {
+    linkTo({ model: 'Gone.ifc', storey: 'OG' })
+    const open = vi.fn()
+    renderHook(() => useLink([], null, open))
+    expect(open).not.toHaveBeenCalled()
+    expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/Modell|model/), { id: 'link-gone' })
+    expect(routerReplace).toHaveBeenCalledWith('/app/projects/p1/files', { scroll: false })
   })
 
   it('hands the tab, storey, highlights, annotation and camera over to the view', () => {

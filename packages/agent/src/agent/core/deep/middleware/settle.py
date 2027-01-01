@@ -61,6 +61,7 @@ from agent.core.envelope_cards import register_answer_cards
 from agent.core.ledger import answer_fields
 from agent.core.ledger import record_answer
 from agent.core.models import ResearchAgentState
+from agent.core.not_read import files_not_read
 from agent.core.quote_patch import QuotePatchFn
 from agent.core.quote_patch import quote_patcher
 from agent.core.retrieval_attempts import _source_lookup_attempted
@@ -142,6 +143,11 @@ class AnswerSettleMiddleware(AgentMiddleware):
             turn_measurements=list(get_measurement_captures()),
             measurement_grounded=any(is_measured(message) for message in this_turn(messages)),
         )
+        fields["files_not_read"] = files_not_read(
+            with_full_results(this_turn(messages)),
+            turn_sources,
+            getattr(asked, "attachments_still_reading", None) or (),
+        )
         record_answer(settled.final, ResearchAgentState(messages=[], **fields), turn_sources=turn_sources)
         kept = messages[index].model_copy(update={"content": settled.kept, **_with_looks(messages[index], settled)})
         result = {
@@ -173,7 +179,7 @@ async def settle_answer(
     read = await read_settled_input(content_to_text(messages[index].content), turn, card_repair)
     sources = registry.all_sources()
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
-    dialect = _held_to_dialect(grounding.content, read.meta)
+    dialect = _held_to_dialect(grounding.content)
     sanitized = sanitize_report(dialect.text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
@@ -187,7 +193,10 @@ async def settle_answer(
     )
     measured = [measurement.value_text for measurement in get_measurement_captures()]
     captures = get_turn_captures()
-    found_nothing = _lookup_found_nothing([*captures, *(source.entry for source in cited)], turn, tools)
+    opens_a_file = registry.handed_links.opens_a_file(content)
+    found_nothing = not opens_a_file and _lookup_found_nothing(
+        [*captures, *(source.entry for source in cited)], turn, tools
+    )
     seen = [*captures, *sources]
     answered = Answered(messages, content, cited, seen, stamps, grounding.unverified_quotes, turn, measured, readings)
     final = FinalAnswer(
@@ -204,7 +213,7 @@ async def settle_answer(
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
         lookup_found_nothing=found_nothing,
-        rests_on_records=_rests_on_records(sources, turn),
+        rests_on_records=opens_a_file or _rests_on_records(sources, turn),
     )
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))

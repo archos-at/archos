@@ -1,8 +1,5 @@
 
 
-import { Sparkles } from 'lucide-react'
-
-
 import { Badge } from '@/components/ui/badge'
 
 import { DocumentRoleField } from './document-role-field'
@@ -68,15 +65,12 @@ export function InfoPlaceholder({ question }: { question: ProjectIntakeQuestion 
   const t = useTranslations(projectsCopy)
   return (
     <div className="bg-muted/30 rounded-surface border border-dashed px-4 py-3.5">
-      <div className="flex items-start gap-2.5">
-        <Sparkles className="text-primary size-4 shrink-0 translate-y-0.5" aria-hidden />
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-medium">{question.label}</p>
-            <Badge variant="info">{t('intake.derived.badge')}</Badge>
-          </div>
-          {question.hint && <p className="text-muted-foreground mt-1 text-xs">{question.hint}</p>}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-medium">{question.label}</p>
+          <Badge variant="info">{t('intake.derived.badge')}</Badge>
         </div>
+        {question.hint && <p className="text-muted-foreground mt-1 text-xs">{question.hint}</p>}
       </div>
     </div>
   )

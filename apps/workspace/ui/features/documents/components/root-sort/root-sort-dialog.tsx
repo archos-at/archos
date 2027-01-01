@@ -222,7 +222,7 @@ export function RootSortDialog({
           </Arrival>
 
           {phase === 'loading' && (
-            <p className="text-muted-foreground text-sm">{t('rootSort.intro.reading')}</p>
+            <p className="arrives text-muted-foreground text-sm">{t('rootSort.intro.reading')}</p>
           )}
 
           <Arrival>
@@ -236,7 +236,7 @@ export function RootSortDialog({
           )}
 
           {phase === 'intro' && summary && (
-            <div className="mt-4 flex flex-col gap-3 text-sm">
+            <div className="arrives mt-4 flex flex-col gap-3 text-sm">
               <p className="font-medium">
                 {t('rootSort.intro.files', { count: summary.files })} ·{' '}
                 {t('rootSort.intro.folders', { count: summary.folders })}
@@ -262,7 +262,7 @@ export function RootSortDialog({
           )}
 
           {current !== null && isWorking(current.status) && (
-            <div className="mt-4">
+            <div className="arrives mt-4">
               <RootSortProgress
                 status={current.status}
                 done={current.progress.done}
@@ -276,7 +276,7 @@ export function RootSortDialog({
           )}
 
           {phase === 'review' && input && (
-            <div className="mt-4 flex flex-col gap-3">
+            <div className="arrives mt-4 flex flex-col gap-3">
               <Arrival>
                 {current?.groupingError && (
                   <Alert>{t('rootSort.review.groupingFailed')}</Alert>
@@ -299,7 +299,7 @@ export function RootSortDialog({
           )}
 
           {phase === 'done' && current && (
-            <div className="mt-4">
+            <div className="arrives mt-4">
               <RootSortOutcome
                 moved={current.moved}
                 failedCount={current.moveFailures.length}
@@ -309,7 +309,7 @@ export function RootSortDialog({
           )}
 
           {phase === 'undone' && (
-            <div className="flex flex-col gap-2 text-sm">
+            <div className="arrives flex flex-col gap-2 text-sm">
               <p className="font-medium">{t('rootSort.done.undone')}</p>
               {current && current.undoFailures.length > 0 && (
                 <p className="text-destructive">{t('rootSort.done.undoFailed', { count: current.undoFailures.length })}</p>
@@ -317,10 +317,10 @@ export function RootSortDialog({
             </div>
           )}
 
-          {phase === 'cancelled' && <p className="text-sm">{t('rootSort.cancelled')}</p>}
+          {phase === 'cancelled' && <p className="arrives text-sm">{t('rootSort.cancelled')}</p>}
 
           {phase === 'failed' && current && (
-            <div className="flex flex-col gap-2 text-sm">
+            <div className="arrives flex flex-col gap-2 text-sm">
               <p className="font-medium">{t('rootSort.failed')}</p>
               {current.error && (
                 <p className="text-muted-foreground break-words">

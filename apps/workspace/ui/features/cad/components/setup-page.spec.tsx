@@ -101,9 +101,10 @@ describe('the page that leads into the CAD program', () => {
     vi.useFakeTimers()
     draw(SCENES['browser-new'], <CadDoorway onProject={onProject} fromProgram />)
     await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(screen.getByTestId('cad-station').dataset.state).toBe('loading')
+    await act(() => vi.advanceTimersByTimeAsync(BRIDGE_PATIENCE_MS * 20))
+    expect(screen.getByTestId('cad-station').dataset.state).toBe('slow')
     expect(screen.queryByTestId('cad-setup-page')).toBeNull()
-    await act(() => vi.advanceTimersByTimeAsync(BRIDGE_PATIENCE_MS))
-    expect(screen.getByTestId('cad-setup-page')).toBeTruthy()
   })
 })
 
@@ -156,6 +157,28 @@ describe('the connection in the profile', () => {
     const about = await screen.findByTestId('cad-about')
     expect(about).toHaveTextContent('ein Verbindungsprogramm, das im Hintergrund läuft, solange Archicad offen ist')
     expect(about).toHaveTextContent('ein Programm für neue Versionen, das beim Start des Rechners und stündlich nachsieht')
+  })
+
+  it('waits in the shape of what most people get: one button, and no list of computers', async () => {
+    draw({ connection: 'loading' }, <CadConnectionCard />)
+    const waiting = await screen.findByTestId('cad-connection')
+    expect(within(waiting).queryByRole('heading', { name: 'Ihre verbundenen Rechner' })).toBeNull()
+    expect(waiting.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(1)
+    expect(waiting.querySelector('[data-slot="skeleton"]')?.className).toContain('h-9')
+  })
+
+  it('opens what was read in its own height, so the page below is not pushed down in one step', async () => {
+    const opened: Element[] = []
+    HTMLElement.prototype.animate = function () {
+      opened.push(this)
+      return { cancel: () => {}, playState: 'finished' } as unknown as Animation
+    }
+    card([device()])
+    const about = await screen.findByTestId('cad-about')
+    const computers = screen.getByRole('heading', { name: 'Ihre verbundenen Rechner' })
+    delete (HTMLElement.prototype as { animate?: unknown }).animate
+    expect(opened.some((frame) => frame.contains(about))).toBe(true)
+    expect(opened.some((frame) => frame.contains(computers))).toBe(true)
   })
 
   it('ends the connection of a computer on the second press, and shows it gone', async () => {

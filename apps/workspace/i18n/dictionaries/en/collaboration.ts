@@ -28,7 +28,7 @@ export const collaboration = {
       share: 'Share link',
       copy: 'Copy link',
       copied: 'Link copied',
-      failed: 'The link could not be copied.',
+      failed: 'The link could not be copied. Please try again.',
       hint: 'The link opens the chat only for people who have access. Everyone else has to be invited first.',
       shareTitle: 'Chat in {productName}',
     },
@@ -139,7 +139,7 @@ export const collaboration = {
       crossProjectContentProject:
         'This conversation draws on content from other projects, so it cannot be made visible to the whole project. Share it with individual people who may open those projects instead.',
       loadFailed: 'Sharing settings could not be loaded.',
-      saveFailed: 'That change could not be saved.',
+      saveFailed: 'That change could not be saved. Please try again.',
       tryAgain: 'Try again',
       dismiss: 'Dismiss this message',
     },
@@ -206,7 +206,7 @@ export const collaboration = {
       switchToAsk: 'Let {productName} answer everything',
       offerHint: 'Several of you are talking here. Should {productName} wait to be mentioned?',
       switchToMention: 'Answer only when mentioned',
-      failed: 'That could not be changed.',
+      failed: 'That could not be changed. Please try again.',
     },
     awaiting: {
       one: 'Waiting for {name}',
@@ -283,7 +283,6 @@ export const collaboration = {
     waitingOn: {
       title: 'You are waiting on',
       empty: 'When you ask someone for an answer, a task or an approval, what is still open shows here.',
-      failed: 'This could not be loaded.',
       for: {
         answer: 'Answer',
         task: 'Task',
@@ -296,7 +295,7 @@ export const collaboration = {
       remindLabel: 'Remind {who}',
       reminded: '{who} reminded.',
       remindedToday: 'Reminded today',
-      remindFailed: 'The reminder did not get through.',
+      remindFailed: 'The reminder did not get through. Please try again.',
       guest: 'Guest',
     },
     proposal: {
@@ -370,6 +369,7 @@ export const collaboration = {
     moved: {
       done: 'Done.',
       closed: 'Annotation resolved.',
+      pointClosed: 'Point resolved.',
       staysOpen: 'The request itself stays open until it is answered.',
       later: 'Comes back: {when}.',
       backToDo: 'Back under “To do”.',
@@ -438,7 +438,7 @@ export const collaboration = {
       cancel: 'Cancel',
       sent: 'Reply sent.',
       sentAgentNotAsked: 'Reply sent. {productName} reads it only once you ask it with @{productName} in the document.',
-      failed: 'That did not work. Nothing has changed.',
+      failed: 'That did not work. Nothing has changed. Please try again.',
     },
     inert: 'No longer available',
     bodyUnavailable: 'This is no longer available to you.',
@@ -455,7 +455,7 @@ export const collaboration = {
     },
     errors: {
       loadFailed: 'Your inbox could not be loaded.',
-      actionFailed: 'That action could not be completed. Your inbox is unchanged.',
+      actionFailed: 'That action could not be completed. Your inbox is unchanged. Please try again.',
     },
     types: {
       drawingReviewRequested: {
@@ -529,6 +529,34 @@ export const collaboration = {
       cadComputerOutdated: {
         title: 'A computer still has the old version of {productName} in Archicad: {subject}',
         body: 'It runs an older version. The new one is version {related}. What to do is in the list beside the computer. If the version waits for the office’s approval, whoever manages the office’s settings approves it. If your IT installs it, send them the ready text again: it always has the link to the newest file. This message comes once per computer and version.',
+      },
+      fileServerConnectedByLink: {
+        title: '{subject} was connected with your link',
+        body: 'You can now assign its folders to projects. If you do not know this server, disconnect it.',
+      },
+      fileServerAway: {
+        title: '{subject} does not answer any more',
+        body: 'Until it is back, nobody finds or opens its files here. Copies in projects still work. Please check whether the server is switched on and online. Then open the program there: it says what it is missing. This message goes away by itself once the server answers.',
+      },
+      fileServerReadThrough: {
+        title: '{subject} is read through',
+        body: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
+      },
+      fileServerNewerState: {
+        title: '“{subject}” has newer files on the office server',
+        titleRedacted: 'A project has newer files on the office server',
+        body: 'Files you copied are newer there. Take them over with one click among the project’s files.',
+      },
+      fileServerFolderRequested: {
+        title: '{actor} would like the server folder for “{subject}”',
+        titleRedacted: '{actor} would like a server folder for a project',
+        body: 'Look at what is in it, then assign it.',
+        bodyResolved: '{actor} got a message.',
+      },
+      fileServerProjectFolderLinked: {
+        title: '{actor} assigned a server folder to “{subject}”',
+        titleRedacted: '{actor} assigned a server folder to a project',
+        body: 'You asked for it. It is now with the project’s files.',
       },
       storageQuotaWarning: {
         title: 'Your organization is running out of storage',
@@ -612,7 +640,7 @@ export const collaboration = {
         title: '{productName} finished “{subject}”',
         body: 'Open it to see the result.',
         variants: {
-          not_filed: { body: 'The result could not be filed as a document. Open the task’s thread to read it.' },
+          not_filed: { body: 'The result could not be filed as a document. Open the automation’s thread to read it.' },
         },
       },
       mailImportCompleted: {
@@ -626,6 +654,10 @@ export const collaboration = {
       taskRunFailed: {
         title: '{productName} could not finish “{subject}”',
         body: 'Open it to see what went wrong.',
+        variants: {
+          not_started: { title: '“{subject}” did not start on schedule', body: 'Open it to see why. Until it works again, you get no further notice.' },
+          creator_left: { title: '“{subject}” no longer runs', body: 'Its creator can no longer open this project. Create it again under your name if the project still needs it, or delete it.' },
+        },
       },
       taskRunWaiting: {
         title: '{productName} has a question about “{subject}”',
@@ -726,7 +758,7 @@ export const collaboration = {
           create_folder: { title: '{productName} suggests a new folder' },
           assign: { title: '{productName} suggests an assignment' },
           memory: { title: '{productName} would like to remember a note' },
-          project_profile: { title: '{productName} suggests a change to the project context' },
+          project_profile: { title: '{productName} suggests a change to the project profile' },
           operation: {
             title: '{productName} suggests an action',
             body: 'You decide whether it runs. Nothing changes until then.',

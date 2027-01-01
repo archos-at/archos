@@ -9,6 +9,7 @@ import pytest_asyncio
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.official_server import OfficialServer, start_official_server
 from cad_connector.step_schema import resolved, withholding
+from cad_connector.step_touches import OVERWRITE
 from cad_connector.wire import CallFailed
 from cad_simulator.schema_check import DEFINITIONS
 
@@ -163,10 +164,15 @@ def test_what_reaches_a_file_waits_for_the_person_and_names_fields_there_are(off
     assert [one.name for one in reaching if one.touches.keys() - offered[one.name].keys()] == []
 
 
-def test_no_command_that_reaches_a_file_offers_to_replace_what_is_there(offered):
+def test_only_an_export_whose_card_names_the_file_offers_to_replace_what_is_there(offered):
     reaching = [one for one in command_policy().commands.values() if one.touches]
     said = {one.name: [path for path in offered[one.name] if REPLACES.match(path)] for one in reaching}
-    assert {name: paths for name, paths in said.items() if paths} == {}
+    commands = command_policy().commands
+    assert (offering := {name: paths for name, paths in said.items() if paths})
+    assert {tuple(paths) for paths in offering.values()} == {(OVERWRITE,)}
+    assert [name for name in offering if commands[name].presets.get(OVERWRITE) is not False] == []
+    assert [name for name in offering if set(commands[name].touches.values()) != {"writes"}] == []
+    assert [name for name in offering if not any(OVERWRITE in one for one in commands[name].described.values())] == []
 
 
 def test_a_script_is_run_only_after_the_person_agreed_and_only_where_it_is_searched_for_files(offered):

@@ -4,6 +4,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { DISCIPLINE_TAGS, DOCUMENT_TYPE_TAGS, MAX_TAGS, tagLabel } from '@/lib/documents/tag-vocabulary'
 import { DocumentChipsEditor, type ChipsField } from './document-chips-editor'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 const ALL_VOCABULARY_TAGS: readonly string[] = [...DOCUMENT_TYPE_TAGS, ...DISCIPLINE_TAGS]
 
@@ -20,10 +21,7 @@ export function DocumentTagsEditor({
   const labelOf = (tag: string): string => tagLabel(tag, t)
 
   const matching = (text: string, tags: readonly string[]): string[] => {
-    const q = text.trim().toLowerCase()
-    return ALL_VOCABULARY_TAGS.filter(
-      (tag) => !tags.includes(tag) && (labelOf(tag).toLowerCase().includes(q) || tag.toLowerCase().includes(q))
-    )
+    return ALL_VOCABULARY_TAGS.filter((tag) => !tags.includes(tag) && matchesEveryWord([labelOf(tag), tag], text))
   }
 
   const resolve = (text: string, tags: readonly string[]): string | null => {

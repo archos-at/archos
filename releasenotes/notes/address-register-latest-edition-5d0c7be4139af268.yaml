@@ -1,0 +1,13 @@
+---
+# area: search
+# date: 2026-12-28
+fixes:
+  - >
+    ARCHOS now takes the newest edition of the official address register as
+    soon as it is published. Until now it used the edition before, so an
+    address assigned in the last half year could be missing.
+operators:
+  - >
+    An address register record can name latestDownloadUrl, the unchanging
+    address of the publisher's newest file. The nightly job asks it first.
+    Austria uses it once its reviewed record carries the field.

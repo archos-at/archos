@@ -47,9 +47,9 @@ describe('DownloadLogView', () => {
     render(<DownloadLogView people={PEOPLE} />)
 
     expect(await screen.findByText(/security and accountability/)).toBeInTheDocument()
-    expect(screen.getByText(/not an activity report/)).toBeInTheDocument()
+    expect(screen.getByText(/not to evaluate anyone/)).toBeInTheDocument()
     expect(await screen.findByText(/kept for 180 days/)).toBeInTheDocument()
-    expect(screen.getByText(/audit log records who looked/)).toBeInTheDocument()
+    expect(screen.getByText(/That you looked is recorded too/)).toBeInTheDocument()
   })
 
   it('says how long it is kept before the list has arrived', () => {
@@ -62,8 +62,18 @@ describe('DownloadLogView', () => {
     stubApi(() => page([entry(1, { projectStatus: 'closed' }), entry(2, { projectStatus: 'active', projectName: 'Lände 3' })]))
     render(<DownloadLogView people={PEOPLE} />)
 
-    expect(await screen.findByText('Wohnbau Nord · closed')).toBeInTheDocument()
+    const table = within(await screen.findByRole('table'))
+    expect(table.getByText('Wohnbau Nord · closed')).toBeInTheDocument()
     expect(screen.queryByText('Lände 3 · closed')).not.toBeInTheDocument()
+  })
+
+  it('says of a file on the office’s server only the folder it lies in', async () => {
+    stubApi(() => page([entry(1, { documentId: null, folderId: null, folderPath: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/2024_017/Plan 1.pdf' })]))
+    render(<DownloadLogView people={PEOPLE} />)
+
+    const where = 'Wohnbau Nord · 2024_017'
+    expect(within(await screen.findByRole('table')).getByText(where)).toBeInTheDocument()
+    expect(screen.getByTestId('download-log-cards')).toHaveTextContent(where)
   })
 
   it('lists who, what, which document and where, and flags a folder with its own list', async () => {
@@ -80,7 +90,7 @@ describe('DownloadLogView', () => {
     const rows = await screen.findAllByRole('row')
     expect(rows).toHaveLength(5)
     const second = rows[2]
-    expect(within(second).getByText('Anna Weber (anna@buero.at)')).toBeInTheDocument()
+    expect(within(second).getByText('Anna Weber')).toHaveAttribute('title', 'anna@buero.at')
     expect(within(second).getByText('Opened in the viewer')).toBeInTheDocument()
     expect(within(second).getByText('Vertrag.pdf')).toBeInTheDocument()
     expect(within(second).getByText(/Wohnbau Nord · Personal/)).toBeInTheDocument()
@@ -107,11 +117,29 @@ describe('DownloadLogView', () => {
     expect(within(rows[2]).queryByText(/Folder no longer exists/)).toBeNull()
   })
 
+  it('gives a phone one card per entry, and keeps the table for wider screens', async () => {
+    stubApi(() => page([entry(1, { ownList: true }), entry(2, { documentName: null, nameWithheld: true })]))
+    render(<DownloadLogView people={PEOPLE} />)
+
+    const cards = within(await screen.findByTestId('download-log-cards'))
+    const [first, second] = cards.getAllByRole('listitem')
+    expect(within(first).getByText('Plan 1.pdf')).toBeInTheDocument()
+    expect(within(first).getByText('Anna Weber')).toHaveAttribute('title', 'anna@buero.at')
+    expect(within(first).getByText('Download')).toBeInTheDocument()
+    expect(within(first).getByText(/Wohnbau Nord · Pläne/)).toBeInTheDocument()
+    expect(within(first).getByText('Own access list')).toBeInTheDocument()
+    expect(first.querySelector('time')).toHaveAttribute('dateTime', '2026-10-01T10:00:00.000Z')
+    expect(within(second).getByTestId('download-log-name-withheld')).toBeInTheDocument()
+    expect(screen.getByTestId('download-log-cards')).toHaveClass('sm:hidden')
+    expect(screen.getByRole('table').closest('.max-sm\\:hidden')).not.toBeNull()
+  })
+
   it('sends the typed filters, with the first page again', async () => {
     stubApi(() => page([entry(1)]))
     render(<DownloadLogView people={PEOPLE} />)
     await screen.findAllByRole('row')
 
+    fireEvent.click(screen.getByTestId('download-log-filter'))
     fireEvent.change(screen.getByLabelText('Document'), { target: { value: 'Werkvertrag' } })
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-09-01' } })
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-09-30' } })
@@ -121,6 +149,26 @@ describe('DownloadLogView', () => {
     expect(lastUrl()).toContain('from=2026-09-01')
     expect(lastUrl()).toContain('to=2026-09-30')
     expect(lastUrl()).not.toContain('cursor')
+  })
+
+  it('opens on what the address asks for, and names what happened to a file on the server', async () => {
+    stubApi(() => page([entry(1, { kind: 'text', documentId: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/Plan.pdf' }), entry(2, { kind: 'copy', documentId: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/Lage.pdf' })]))
+    render(<DownloadLogView people={PEOPLE} hasServer initial={{ source: 'server' }} />)
+    const table = within(await screen.findByRole('table'))
+    expect(lastUrl()).toContain('source=server')
+    expect(screen.queryByTestId('download-log-source')).toBeNull()
+    expect(screen.getByTestId('download-log-filter')).toHaveTextContent('Filter: office server')
+    expect(table.getByText('Read for an answer')).toBeInTheDocument()
+    expect(table.getByText('Copied into the project')).toBeInTheDocument()
+  })
+
+  it('offers no server to an office without one', async () => {
+    stubApi(() => page([]))
+    render(<DownloadLogView people={PEOPLE} />)
+    await screen.findByTestId('download-log-empty')
+    fireEvent.click(screen.getByTestId('download-log-filter'))
+    expect(screen.getByLabelText('Document')).toBeVisible()
+    expect(screen.queryByTestId('download-log-source')).toBeNull()
   })
 
   it('pages: older entries are appended, with the cursor the server gave', async () => {

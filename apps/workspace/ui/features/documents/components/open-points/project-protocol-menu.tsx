@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { FileDown, FolderInput, MoreHorizontal } from 'lucide-react'
+import { FileDown, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,7 +18,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { downloadFetched } from '@/lib/browser-download'
 import { ANNOTATION_EXPORT_FORMATS, type AnnotationExportFormat } from '@/lib/annotations/export-request'
-import { projectProtocolHref, type ProjectMarksFilters } from '@/lib/annotations/project-types'
+import { projectProtocolHref, type ProjectProtocolFilters } from '@/lib/annotations/project-types'
 import { useProtocolFiling } from '../../hooks/use-protocol-filing'
 import { protocolFilingStem } from '../../lib/protocol-filing'
 
@@ -30,7 +30,7 @@ export function ProjectProtocolMenu({
   compact = false,
 }: {
   projectId: string
-  filters: ProjectMarksFilters
+  filters: ProjectProtocolFilters
   filing?: { projectName: string } | null
   restricted?: boolean | null
   compact?: boolean
@@ -97,7 +97,6 @@ export function ProjectProtocolMenu({
               disabled={busy || restricted !== false}
               data-testid="open-points-export-file"
             >
-              <FolderInput aria-hidden />
               {restricted ? (
                 <DropdownMenuItemText title={t('review.export.fileInto')} hint={t('openPoints.export.fileRestricted')} />
               ) : busy ? (

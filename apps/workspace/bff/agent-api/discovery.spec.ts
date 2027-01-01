@@ -614,7 +614,7 @@ describe('call-operation with a file in the answer', () => {
       { type: 'text', text: expect.stringContaining('"Grundriss EG.pdf", application/pdf, 19 bytes') },
       {
         type: 'resource',
-        resource: { uri: 'workspace://operation/project-list/Grundriss_EG.pdf', mimeType: 'application/pdf', blob: base64 },
+        resource: { uri: 'workspace://operation/project-list/Grundriss%20EG.pdf', mimeType: 'application/pdf', blob: base64 },
       },
     ])
     expect(text(result)).not.toContain(base64)
@@ -785,14 +785,14 @@ describe('the Python agent’s read tools', () => {
     it('files its hits as records for every client, and how the search ran only for a signed turn', async () => {
       const source = { citation: 'OIB 2 3.5', title: 'OIB-Richtlinie 2', text: 'Fluchtwege …' }
       const spans = [{ name: 'retrieve.knowledge_search', input: { query: 'x' }, output: { picks: 1 } }]
-      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'hit', sources: [source], spans, collections: ['s_office'] } })
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'hit', sources: [source], spans, collections: ['s_office'], file_access: [['Plan.pdf', 'held']] } })
 
       const asPerson = await callOperationTool(ctx(person), input)
       const asTurn = await callOperationTool(ctx({ ...inProduct, projectId: PROJECT, signedTurn }), input)
 
       expect(asTurn.content).toEqual(asPerson.content)
       expect(recordsIn(asPerson)).toEqual({ sources: [source] })
-      expect(recordsIn(asTurn)).toEqual({ sources: [source], spans, collections: ['s_office'] })
+      expect(recordsIn(asTurn)).toEqual({ sources: [source], spans, collections: ['s_office'], file_access: [['Plan.pdf', 'held']] })
     })
 
     it('resolves a script’s call to the text and its passages, without how the search ran', async () => {

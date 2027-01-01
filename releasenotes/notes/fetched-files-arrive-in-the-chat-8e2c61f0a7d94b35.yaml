@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-27
+fixes:
+  - >
+    A file the agent fetches for you, such as a plan as a PDF with its drawings
+    or a room list as Excel, now arrives in the chat, where before the agent
+    could say it was attached when it was not.

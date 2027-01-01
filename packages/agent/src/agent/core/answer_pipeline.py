@@ -23,7 +23,6 @@ from agent.citations.sanitize import sanitize_report
 from agent.citations.verification import verify_citations
 from agent.common.answer_dialect import DialectResult
 from agent.common.answer_dialect import validate_dialect
-from agent.common.answer_envelope import AnswerMeta
 from agent.common.message_utils import is_question
 from agent.common.retrieval_status import emit_answer_repair
 from agent.common.retrieval_status import emit_citation_check
@@ -221,8 +220,6 @@ def settle_streamed_citations(
     prose: str,
     sources_text: str,
     registry: SourceRegistry,
-    *,
-    kind: str | None = None,
 ) -> SettledStream | None:
     from .ledger import wire_sources  # ledger imports this module
 
@@ -230,7 +227,7 @@ def settle_streamed_citations(
         return None
     verified = _verify(prose.rstrip() + "\n\n" + sources_text.strip(), registry)
     grounding = _ground(verified, registry)
-    sanitized = sanitize_report(validate_dialect(grounding.content, kind).text, registry.handed_links)
+    sanitized = sanitize_report(validate_dialect(grounding.content).text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     return SettledStream(
@@ -263,8 +260,8 @@ def _renumbered(cited: tuple[CitedSource, ...], renumber_map: dict[int, int] | N
     )
 
 
-def _held_to_dialect(content: str, meta: AnswerMeta | None) -> DialectResult:
-    dialect = validate_dialect(content, meta.kind if meta is not None else None)
+def _held_to_dialect(content: str) -> DialectResult:
+    dialect = validate_dialect(content)
     if dialect.census or dialect.repairs:
         record_trace_metadata(answer_dialect=dialect.as_trace())
     emit_scores(dialect_scores(dialect.repairs, dialect.sketches), writer="piloti")

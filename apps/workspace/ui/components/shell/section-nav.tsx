@@ -1,12 +1,13 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useEffect, useRef } from 'react'
+import type { JSX, MouseEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { LucideIcon } from 'lucide-react'
+import type { Transition } from 'motion/react'
 import { cn } from '@/lib/utils'
-import { motion, springGlide } from '@/components/motion'
+import { motion, motionInstant, motionQuick, useMotionToken } from '@/components/motion'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { CountPill } from '@/components/ui/count-pill'
 import { SectionPicker } from './section-picker'
@@ -16,6 +17,23 @@ const STRIP_FITS_A_PHONE = 4
 
 /** A phone draws every row of places the same way: words, and a rule under the open one. */
 const UNDERLINE_ON_PHONE = 'phone:top-auto phone:h-0.5 phone:rounded-none phone:bg-foreground phone:shadow-none'
+
+const SCROLL_FADE_PX = 28
+
+function inView(tab: Element, scroller: Element): boolean {
+  const box = scroller.getBoundingClientRect()
+  const at = tab.getBoundingClientRect()
+  const start = scroller.scrollLeft > 1 ? SCROLL_FADE_PX : 0
+  const end = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1 ? SCROLL_FADE_PX : 0
+  return at.left >= box.left + start && at.right <= box.right - end
+}
+
+function stripParts(strip: HTMLElement | null) {
+  return {
+    scroller: strip?.querySelector('ul')?.parentElement?.parentElement,
+    current: strip?.querySelector<HTMLElement>('[aria-current="page"]'),
+  }
+}
 
 export interface SectionNavItem {
   key: string
@@ -65,7 +83,7 @@ export function SectionNav({
   const picked = items.length > STRIP_FITS_A_PHONE
 
   return (
-    <nav aria-label={label} data-testid={testId} className={cn('arrives', orientation === 'rail' && 'lg:sticky lg:top-9')}>
+    <nav aria-label={label} data-testid={testId} className={cn(orientation === 'rail' && 'lg:sticky lg:top-9')}>
       {picked && (
         <SectionPicker label={label} items={items} isActive={(href) => isSectionActive(pathname, href, rootHref)} />
       )}
@@ -123,18 +141,31 @@ export function SectionStrip({
   const stripRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const strip = stripRef.current
-    const scroller = strip?.querySelector('ul')?.parentElement?.parentElement
-    const current = strip?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (!(scroller instanceof HTMLElement) || !current) return
+    const { scroller, current } = stripParts(stripRef.current)
+    if (!scroller || !current || inView(current, scroller)) return
     scroller.scrollLeft = current.offsetLeft + current.offsetWidth / 2 - scroller.clientWidth / 2
   }, [pathname])
+
+  const open = items.find((item) => isActive(item.href))?.href
+  const [shown, setShown] = useState(open)
+  const [travelTo, setTravelTo] = useState<string | null>(null)
+  if (shown !== open) {
+    setShown(open)
+    if (travelTo !== open) setTravelTo(null)
+  }
+  const press = (event: MouseEvent): void => {
+    const pressed = (event.target as Element).closest('a')
+    const { scroller, current } = stripParts(stripRef.current)
+    const byPointer = event.detail > 0
+    const bothSeen = Boolean(pressed && scroller && current && inView(current, scroller) && inView(pressed, scroller))
+    setTravelTo(byPointer && bothSeen ? pressed!.getAttribute('href') : null)
+  }
 
   return (
     <div ref={stripRef} className={cn('phone:[&_svg.rounded-full]:hidden', className)}>
       {/* No chevron on a phone: it sat on the third tab's glyph; the cut tab says the row scrolls (iOS). */}
       <HorizontalScroll aria-label={label} cue={track} className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <ul className={cn('flex', words ? 'gap-6' : cn('phone:gap-6 phone:p-0', track ? 'mb-2 w-fit rounded-[6px] bg-desk p-0.5 phone:mb-0 phone:rounded-none phone:bg-transparent' : 'gap-1 pb-2'))}>
+        <ul onClickCapture={press} className={cn('flex', words ? 'gap-6' : cn('phone:gap-6 phone:p-0', track ? 'mb-2 w-max rounded-[6px] bg-desk p-0.5 phone:mb-0 phone:rounded-none phone:bg-transparent' : 'gap-1 pb-2'))}>
           {items.map((item) => (
             <li key={item.key} className="shrink-0">
               <SectionNavLink
@@ -143,6 +174,7 @@ export function SectionStrip({
                 pillId={pillId}
                 variant={words ? 'words' : track ? 'track' : 'strip'}
                 wordsOnPhone={wordsOnPhone}
+                travels={travelTo === item.href}
               />
             </li>
           ))}
@@ -158,16 +190,20 @@ function SectionNavLink({
   pillId,
   variant,
   wordsOnPhone = false,
+  travels = false,
 }: {
   item: SectionNavItem
   active: boolean
   pillId: string
   wordsOnPhone?: boolean
+  travels?: boolean
   variant: 'strip' | 'track' | 'rail' | 'words'
 }): JSX.Element {
   const Icon = item.icon
-  if (variant === 'words') return <SectionNavWord item={item} active={active} pillId={pillId} wordsOnPhone={wordsOnPhone} />
+  const glide = useMotionToken(travels ? motionQuick : motionInstant)
+  if (variant === 'words') return <SectionNavWord item={item} active={active} pillId={pillId} wordsOnPhone={wordsOnPhone} glide={glide} />
   const onTrack = variant === 'track'
+  const pill = cn('absolute inset-0 -z-10 rounded-[inherit]', onTrack ? 'bg-sheet shadow-thumb' : 'bg-selected', variant !== 'rail' && UNDERLINE_ON_PHONE)
   return (
     <Link
       href={item.href}
@@ -189,14 +225,9 @@ function SectionNavLink({
             )
       )}
     >
-      {active && (
-        <motion.span
-          layoutId={pillId}
-          aria-hidden
-          data-slot="section-nav-pill"
-          className={cn('absolute inset-0 -z-10 rounded-[inherit]', onTrack ? 'bg-sheet shadow-thumb' : 'bg-selected', variant !== 'rail' && UNDERLINE_ON_PHONE)}
-          transition={springGlide}
-        />
+      {active && variant === 'rail' && <span aria-hidden data-slot="section-nav-pill" className={pill} />}
+      {active && variant !== 'rail' && (
+        <motion.span layoutId={pillId} layoutDependency={item.href} aria-hidden data-slot="section-nav-pill" className={pill} transition={glide} />
       )}
       {/* In a narrow section the places keep their names and give up their glyphs. */}
       <Icon className={cn('size-4 shrink-0', variant !== 'rail' && 'phone:hidden', onTrack && 'md:@max-[52rem]/section:hidden')} aria-hidden />
@@ -210,11 +241,13 @@ function SectionNavWord({
   active,
   pillId,
   wordsOnPhone,
+  glide,
 }: {
   item: SectionNavItem
   active: boolean
   pillId: string
   wordsOnPhone: boolean
+  glide: Transition
 }): JSX.Element {
   const Icon = item.icon
   return (
@@ -231,10 +264,11 @@ function SectionNavWord({
       {active && (
         <motion.span
           layoutId={pillId}
+          layoutDependency={item.href}
           aria-hidden
           data-slot="section-nav-word-rule"
           className="bg-foreground absolute inset-x-0 -bottom-0.5 h-0.5"
-          transition={springGlide}
+          transition={glide}
         />
       )}
       <Icon className={cn('size-4 shrink-0', wordsOnPhone && 'phone:hidden')} aria-hidden />

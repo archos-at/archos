@@ -85,7 +85,7 @@ const FindingRow: FC<{
   const reference = referenceText(finding, t)
   const expandable = Boolean(finding.comment)
   return (
-    <>
+    <tbody data-opens-in-view="whole" className="@max-[30rem]/matrix:block @max-[30rem]/matrix:not-first-of-type:pt-2">
       <tr
         className={cn(
           'border-border/60 border-t align-top',
@@ -154,13 +154,13 @@ const FindingRow: FC<{
         </td>
       </tr>
       {open && finding.comment && (
-        <tr className={cn('bg-muted/30', '@max-[30rem]/matrix:block @max-[30rem]/matrix:-mt-1 @max-[30rem]/matrix:rounded-surface')} data-testid="finding-detail">
+        <tr className={cn('animate-arrive bg-muted/30', '@max-[30rem]/matrix:block @max-[30rem]/matrix:mt-1 @max-[30rem]/matrix:rounded-surface')} data-testid="finding-detail">
           <td colSpan={4} className={cn('text-muted-foreground px-3 py-2 text-sm', '@max-[30rem]/matrix:block')}>
             {finding.comment}
           </td>
         </tr>
       )}
-    </>
+    </tbody>
   )
 }
 
@@ -200,15 +200,13 @@ export const FindingsMatrix: FC<{
               </th>
             </tr>
           </thead>
-          <tbody className={'@max-[30rem]/matrix:flex @max-[30rem]/matrix:flex-col @max-[30rem]/matrix:gap-2'}>
-            {findings.items.map((finding, index) => (
-              <FindingRow
-                key={`${index}-${finding.requirement}`}
-                finding={finding}
-                change={changeOf(finding, previous)}
-              />
-            ))}
-          </tbody>
+          {findings.items.map((finding, index) => (
+            <FindingRow
+              key={`${index}-${finding.requirement}`}
+              finding={finding}
+              change={changeOf(finding, previous)}
+            />
+          ))}
         </table>
       </div>
       {dropped.length > 0 && (

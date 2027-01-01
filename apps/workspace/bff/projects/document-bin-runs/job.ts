@@ -12,8 +12,7 @@ import { findActiveBinEntry, findLivingFolder, type FolderQueueRow } from '@/lib
 import { DOCUMENT_NOT_IN_BIN_REASON } from '@/lib/projects/folder-bin-wire'
 import { sliceOf } from '@/lib/projects/run-slice'
 import { findDocumentBinRun, updateDocumentBinRun } from './repository'
-import { OFFICE_SHELF, personalShelf, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
-import { asBinRequester } from '@/lib/projects/bin-requester'
+import { asRunRequester, shelfOfRun } from '@/lib/projects/run-requester'
 import type { DocumentBinRefusal, DocumentBinRefusalReason, FolderBinRefusal } from './types'
 
 type Outcome = { purgeAfter: Date | null } | { reason: DocumentBinRefusalReason }
@@ -86,11 +85,6 @@ function itemsOf(folderIds: readonly string[], documentIds: readonly string[]): 
   ]
 }
 
-export function shelfOfRun(run: Pick<DocumentBinRun, 'scope' | 'projectId' | 'requestedBy'>): DocumentShelf | null {
-  if (run.scope === 'project') return run.projectId ? projectShelf(run.projectId) : null
-  return run.scope === 'office_shelf' ? OFFICE_SHELF : personalShelf(run.requestedBy)
-}
-
 async function binFolder(session: AuthorizedSession, run: DocumentBinRun, folderId: string): Promise<Outcome> {
   const { organizationId } = session
   try {
@@ -134,16 +128,16 @@ async function restoreFolder(session: AuthorizedSession, run: DocumentBinRun, fo
   }
 }
 
-async function asRunRequester(
+async function workRun(
   session: AuthorizedSession,
   payload: DocumentBinRunPayload,
   status: 'binning' | 'restoring',
   slice: (run: DocumentBinRun) => Promise<JobSliceResult<DocumentBinRunPayload>>
 ): Promise<JobSliceResult<DocumentBinRunPayload>> {
-  return asBinRequester(session, null, async () => {
+  return asRunRequester(session, [], async () => {
     const run = await ownWorkingRun(session, payload.runId, status)
     if (!run) return { done: true, payload }
-    return asBinRequester(session, shelfOfRun(run), () => slice(run))
+    return asRunRequester(session, [shelfOfRun(run)], () => slice(run))
   })
 }
 
@@ -151,14 +145,14 @@ export function runBinDocumentsSlice(
   session: AuthorizedSession,
   payload: DocumentBinRunPayload
 ): Promise<JobSliceResult<DocumentBinRunPayload>> {
-  return asRunRequester(session, payload, 'binning', (run) => binSlice(session, run, payload))
+  return workRun(session, payload, 'binning', (run) => binSlice(session, run, payload))
 }
 
 export function runRestoreBinnedDocumentsSlice(
   session: AuthorizedSession,
   payload: DocumentBinRunPayload
 ): Promise<JobSliceResult<DocumentBinRunPayload>> {
-  return asRunRequester(session, payload, 'restoring', (run) => restoreSlice(session, run, payload))
+  return workRun(session, payload, 'restoring', (run) => restoreSlice(session, run, payload))
 }
 
 async function binSlice(

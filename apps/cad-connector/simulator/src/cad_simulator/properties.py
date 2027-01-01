@@ -1,4 +1,5 @@
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -22,6 +23,9 @@ CALCULATION_UNITS = {
     "volume": {"unit": "CubicMeter", "accuracy": "Off", "decimals": SHOWN_DECIMALS},
     "angle": {"unit": "DecimalDegree", "decimals": ANGLE_DECIMALS, "accuracy": 0},
 }
+NUMBER_AT_THE_START = re.compile(r"\s*[+-]?\d+(?:\.\d+)?")
+WHOLE_NUMBER = re.compile(r"[+-]?\d+")
+LISTED_BOOLEANS = {"1": True, "0": False, "wahr": True, "falsch": False}
 PLAIN_TYPES = {"integer": "Integer", "string": "String", "boolean": "Boolean"}
 NUMERIC = {"number", "integer", *MEASURES}
 
@@ -221,6 +225,9 @@ PROPERTIES = (
     Property("Türen", "Türnummer", "string", applies_to=("Door",), formula=lambda one: f"{one.story}.{one.element_id}"),
     Property("Türen", "Ausstattung", "multiEnum", applies_to=("Door",), options=FEATURES, default=()),
     Property("Kosten", "Stückzahl", "integer", default=1),
+    Property("Kosten", "Abschnitte", "integerList", applies_to=("Door",), default=()),
+    Property("Kosten", "Anteile", "numberList", applies_to=("Door",), default=()),
+    Property("Kosten", "Freigaben", "booleanList", applies_to=("Door",), default=()),
     Property("Material", "Schichten", "stringList", applies_to=("Wall", "Slab"), default=()),
 )
 
@@ -231,7 +238,7 @@ def display_text(prop: Property, value: Any) -> str:
     if value is UNDEFINED:
         return "<Undefined>"
     if isinstance(value, tuple):
-        return "; ".join(value)
+        return "; ".join(map(str, value))
     if prop.kind == "angle":
         return f"{math.degrees(value):.{ANGLE_DECIMALS}f}°"
     if prop.kind in MEASURES:
@@ -263,14 +270,31 @@ def parse_text(prop: Property, text: str) -> Any:
     if prop.kind == "multiEnum":
         return tuple(_choice(one.strip(), {name: name for name in prop.options}) for one in text.split(";") if one)
     if prop.is_list:
-        return tuple(one.strip() for one in text.split(";") if one)
+        return tuple(_listed_item(prop, one.strip()) for one in text.split(";")) if text else ()
     if prop.kind == "integer":
         return int(text)
     if prop.kind == "angle":
-        return math.radians(float(text))
+        return math.radians(_number_at_the_start(text))
     if prop.kind in NUMERIC:
-        return float(text)
+        return _number_at_the_start(text)
     return text
+
+
+def _number_at_the_start(text: str) -> float:
+    """Tapir 3.1.0, PropertyCommands.cpp: Archicad stops without an error at the first character it does not expect."""
+    found = NUMBER_AT_THE_START.match(text)
+    if found is None:
+        raise ValueError(f"'{text}' does not start with a number")
+    return float(found[0])
+
+
+def _listed_item(prop: Property, text: str) -> Any:
+    """Tapir 3.1.0, PropertyCommands.cpp: SetNumericListPropertyValueFromString, and Archicad's words for a boolean."""
+    if prop.kind == "booleanList":
+        return _choice(text.lower(), LISTED_BOOLEANS)
+    if prop.kind == "integerList" and not WHOLE_NUMBER.fullmatch(text):
+        raise ValueError(f"'{text}' is not a whole number")
+    return {"integerList": int, "numberList": float}.get(prop.kind, str)(text)
 
 
 def _choice(text: str, choices: dict) -> Any:

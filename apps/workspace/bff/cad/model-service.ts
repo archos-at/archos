@@ -2,6 +2,7 @@ import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ask, modelOf, personOf } from './ask'
 import { requireCadProject } from './connection-service'
+import { elementSearch } from './older-connector'
 import { endEarlierHighlight, keepElementsRead } from './show-service'
 import type { CadModelRead } from './wire'
 import { isRecord } from '@/lib/agent-api/json-record'
@@ -24,8 +25,14 @@ export async function readModel(
   const question = 'arguments' in asked ? { name: asked.name, params: asked.arguments, pageToken: asked.pageToken } : asked
   const owner = personOf(session)
   const model = await modelOf(owner, projectId, projectKey)
-  const { screen, ...found } = await ask(owner, model, { kind: view, input: question, timeoutMs: READ_MS }, signal)
-  if (view === 'elements' && !('selected' in asked && asked.selected)) await keepElementsRead(owner, projectId, model, guidsOf(found.rows))
+  const answerTo = (input: Record<string, unknown>) => ask(owner, model, { kind: view, input, timeoutMs: READ_MS }, signal)
+  if (view === 'elements') {
+    const { readRows, missed } = elementSearch(answerTo)
+    const found = await readRows(question)
+    if (!('selected' in asked && asked.selected)) await keepElementsRead(owner, projectId, model, guidsOf(found.rows))
+    return { ...found, ...missed() }
+  }
+  const { screen, ...found } = await answerTo(question)
   if (screen !== true) return found
   await endEarlierHighlight(owner, model, signal)
   return { ...found, next: LOOK }

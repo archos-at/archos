@@ -1,4 +1,5 @@
-import { Eye, FolderOpen, History, Link2, MessageSquareWarning, Sparkles } from 'lucide-react'
+import { Eye, FolderOpen, History, Link2, MessageSquareWarning } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import type { DocumentHit } from '@/lib/search/search-wire'
@@ -29,7 +30,7 @@ export function documentHitActions(hit: Pick<DocumentHit, 'shelf' | 'projectId' 
 
 const ICONS = {
   open: Eye,
-  ask: Sparkles,
+  ask: BrandMarkIcon,
   openCurrent: History,
   openPoints: MessageSquareWarning,
   showInFolder: FolderOpen,

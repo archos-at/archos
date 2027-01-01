@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-31
+fixes:
+  - >
+    An answer is no longer marked as doubtful when the reason given for the
+    doubt says that the statement is right, or when a quotation stands in the
+    document word for word.

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, ChevronDown, LayoutGrid, Plus, Settings } from 'lucide-react'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
@@ -17,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { projectInitials, switcherSections, type ProjectSwitcherProject } from './project-list'
 import { readRecentProjectIds } from './recent-projects'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
+import { useInsideProgram } from './inside-program'
 import { openOverviewFor } from './project-overview-entry'
 import { switchProjectHref } from './project-switch-target'
 import { moveTo, useRailSide } from './rail-side'
@@ -40,6 +42,7 @@ const projectSettingsHref = (projectId: string): string => `/app/projects/${proj
 
 export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOfficePage = false, navigate }: ProjectSwitcherProps) {
   const router = useRouter()
+  const inside = useInsideProgram()
   const t = useTranslations(navCopy)
   const tProjects = useTranslations(projectsCopy)
   const begin = useRailSide((state) => state.begin)
@@ -52,6 +55,9 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
   const [recentIds, setRecentIds] = React.useState<string[]>([])
   const inputRef = React.useRef<HTMLInputElement>(null)
   const commandRef = React.useRef<HTMLDivElement>(null)
+  const [listElement, setListElement] = React.useState<HTMLDivElement | null>(null)
+  const listRef = React.useMemo(() => ({ current: listElement }), [listElement])
+  useHeightGlide(listRef, expanded)
   const sections = switcherSections(projects, activeProjectId, recentIds, query)
   const listed =
     sections.kind === 'search' ? sections.matches : expanded ? sections.all : sections.shortlist
@@ -129,6 +135,11 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
         <div role="row">
           <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate">{project.name}</span>
+            {sections.kind === 'search' && !quiet && project.place && (
+              <span className="text-muted-foreground max-w-[40%] shrink-0 truncate text-xs">
+                {project.place}
+              </span>
+            )}
             {quiet && project.status && (
               <span className="text-muted-foreground shrink-0 text-xs group-hover:hidden group-data-[selected=true]:hidden pointer-coarse:inline">
                 {tProjects(`card.status.${project.status}`)}
@@ -136,38 +147,40 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
             )}
             {isCurrent && <Check className="size-4 shrink-0" aria-hidden />}
           </div>
-          <div role="gridcell" className="contents">
-            <Button
-              asChild
-              variant="secondary"
-              size="icon"
-              className={cn(
-                'text-muted-foreground hover:text-foreground size-7 shrink-0 pointer-coarse:size-11 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:shadow-none',
-                !isCurrent &&
-                  'hidden group-hover:inline-flex group-data-[selected=true]:inline-flex pointer-coarse:inline-flex'
-              )}
-            >
-              <Link
-                href={projectSettingsHref(project.id)}
-                aria-label={t('projectSwitcher.projectSettings', { name: project.name })}
-                title={t('projectSwitcher.projectSettingsTitle')}
-                data-testid="project-switcher-settings"
-                tabIndex={project.id === cursor ? undefined : -1}
-                onPointerDown={(event) => event.stopPropagation()}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.stopPropagation()
-                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-                    inputRef.current?.focus()
-                }}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setOpen(false)
-                }}
+          {!inside && (
+            <div role="gridcell" className="contents">
+              <Button
+                asChild
+                variant="secondary"
+                size="icon"
+                className={cn(
+                  'text-muted-foreground hover:text-foreground size-7 shrink-0 pointer-coarse:size-11 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:shadow-none',
+                  !isCurrent &&
+                    'hidden group-hover:inline-flex group-data-[selected=true]:inline-flex pointer-coarse:inline-flex'
+                )}
               >
-                <Settings className="size-3.5" aria-hidden />
-              </Link>
-            </Button>
-          </div>
+                <Link
+                  href={projectSettingsHref(project.id)}
+                  aria-label={t('projectSwitcher.projectSettings', { name: project.name })}
+                  title={t('projectSwitcher.projectSettingsTitle')}
+                  data-testid="project-switcher-settings"
+                  tabIndex={project.id === cursor ? undefined : -1}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.stopPropagation()
+                    if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+                      inputRef.current?.focus()
+                  }}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setOpen(false)
+                  }}
+                >
+                  <Settings className="size-3.5" aria-hidden />
+                </Link>
+              </Button>
+            </div>
+          )}
         </div>
       </CommandItem>
     )
@@ -196,7 +209,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
         ) : (
           <>
             <span data-rail-wide="" className="flex min-w-0">
-              <MiddleTruncate text={name} tail={10} />
+              <SwitcherName name={name} />
             </span>
             <ChevronDown data-rail-wide="" className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
           </>
@@ -257,7 +270,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
             {listHeading}
           </p>
           <CommandList asChild className="max-h-[min(24rem,60dvh)] p-0">
-            <ProjectGrid aria-label={listHeading}>
+            <ProjectGrid ref={setListElement} aria-label={listHeading}>
               <div className="flex flex-col px-1.5 pb-1.5" role="presentation">
                 {listed.map(item)}
                 {listed.length === 0 && sections.kind === 'search' && (
@@ -282,31 +295,45 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
             </ProjectGrid>
           </CommandList>
         </Command>
-        <div className="bg-desk mx-1 my-1.5 h-px" aria-hidden />
-        <div className="grid grid-cols-2 gap-1.5 p-1">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => go(PROJECT_OVERVIEW_PATH)}
-            data-testid="project-switcher-overview"
-          >
-            <LayoutGrid className="size-3.5" aria-hidden />
-            {t('projectSwitcher.overview')}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => go(NEW_PROJECT_PATH)}
-            data-testid="project-switcher-new"
-          >
-            <Plus className="size-3.5" aria-hidden />
-            {t('projectSwitcher.newProject')}
-          </Button>
-        </div>
+        {!inside && (
+          <>
+            <div className="bg-desk mx-1 my-1.5 h-px" aria-hidden />
+            <div className="grid grid-cols-2 gap-1.5 p-1">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => go(PROJECT_OVERVIEW_PATH)}
+                data-testid="project-switcher-overview"
+              >
+                <LayoutGrid className="size-3.5" aria-hidden />
+                {t('projectSwitcher.overview')}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => go(NEW_PROJECT_PATH)}
+                data-testid="project-switcher-new"
+              >
+                <Plus className="size-3.5" aria-hidden />
+                {t('projectSwitcher.newProject')}
+              </Button>
+            </div>
+          </>
+        )}
       </PopoverContent>
     </Popover>
+  )
+}
+
+function SwitcherName({ name }: { name: string }): React.JSX.Element {
+  const [shown, setShown] = React.useState({ name, swapped: false })
+  if (shown.name !== name) setShown({ name, swapped: true })
+  return (
+    <span key={name} className={cn('flex min-w-0', shown.swapped && 'animate-text-lands')}>
+      <MiddleTruncate text={name} tail={10} />
+    </span>
   )
 }
 

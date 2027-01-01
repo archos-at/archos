@@ -380,7 +380,7 @@ export const platform = {
     invalid: 'Enter a number from 0 to 99,999,999.9999, or leave blank for unlimited.',
     readOnly: 'You can view this allowance, but do not have permission to change it.',
     loadError: 'Could not load the organization allowance.',
-    saveError: 'Could not save the organization allowance.',
+    saveError: 'Could not save the organization allowance. Please try again.',
     unitChanged: 'The organization changed its budget unit. Close and reopen this allowance before saving.',
     saved: 'Organization allowance saved.',
     ingestTitle: 'Reading documents in',
@@ -393,7 +393,7 @@ export const platform = {
     ingestHint: 'Reading uploaded documents in is paid from this allowance, not from the limits above. Leave blank for the default; 0 stops reading new documents in. Set for this budget unit only.',
     ingestUseDefault: 'Use default',
     ingestInvalid: 'Enter a number of 0 or more, or leave blank for the default.',
-    ingestSaveError: 'Could not save the ingest allowance.',
+    ingestSaveError: 'Could not save the ingest allowance. Please try again.',
     ingestSaveErrorAfterLimits: 'The limits were saved, but the ingest allowance could not be saved.',
   },
   knowledgeAdmin: {
@@ -444,13 +444,13 @@ export const platform = {
     bulkReclassifyDone:
       'Document type of {count, plural, one {# document} other {# documents}} set to “{label}”',
     bulkReclassifyFailed:
-      'Document type of {count, plural, one {# document} other {# documents}} could not be changed',
+      'Document type of {count, plural, one {# document} other {# documents}} could not be changed. Please try again.',
     bulkReingest: 'Re-index',
     bulkReingestBusy: 'Re-indexing…',
     bulkReingestDone:
       'Re-indexing {count, plural, one {# document} other {# documents}}. The status updates as each one finishes.',
     bulkReingestNothing: 'None of the selected documents are in the corpus any more',
-    bulkReingestFailed: 'Re-indexing could not be started',
+    bulkReingestFailed: 'Re-indexing could not be started. Please try again.',
     reingestSlow: 'Re-indexing is taking longer. This list no longer updates on its own.',
     reingestCheckAgain: 'Keep checking',
     reingestConfirmTitle: 'Re-index {count, plural, one {# document} other {# documents}}?',
@@ -680,7 +680,7 @@ export const platform = {
       missingInput: 'A title and a RIS application are needed to search',
       noHits: 'No RIS matches found',
       noCandidates: 'No candidates',
-      failed: 'RIS verification failed',
+      failed: 'RIS verification failed. Please try again.',
       applied: 'Candidate applied',
       appliedTitle: 'Applied:',
       confirmedTitle: 'Taken over from RIS',
@@ -812,7 +812,7 @@ export const platform = {
     catalogTitle: 'Catalogue',
     catalogCount: '{total} skills · {published} published',
     published: '“{name}” is now offered to every organization.',
-    deleteError: 'Could not delete the curated skill.',
+    deleteError: 'Could not delete the curated skill. Please try again.',
     readOnly: 'You can view the catalogue, but you do not have permission to change it.',
     deleteAria: 'Delete “{name}”',
     publishConfirmTitle: 'Offer this skill to every organization?',
@@ -821,7 +821,7 @@ export const platform = {
     publishConfirm: 'Publish',
     publishAria: 'Publish the curated skill “{name}” to every organization',
     createTitle: 'New curated skill',
-    saveError: 'The curated skill could not be saved.',
+    saveError: 'The curated skill could not be saved. Please try again.',
     loadError: 'The curated catalogue could not be loaded.',
     empty: {
       title: 'Nothing curated yet',
@@ -875,7 +875,7 @@ export const platform = {
       categoryLabel: 'Category',
       noCategory: 'No category',
       categoriesError: 'The categories could not be loaded.',
-      metaError: 'The setting could not be saved.',
+      metaError: 'The setting could not be saved. Please try again.',
       staleTitle: 'Someone else saved this skill',
       staleDescription:
         'It changed since you opened it, so your save was not applied. Reload to see their version; your unsaved changes here are lost.',
@@ -1260,7 +1260,7 @@ export const platform = {
     skills: {
       title: 'Skills',
       subtitle:
-        'Skills {productName} writes once. Each organization switches an offer on for itself; every office\'s agent reads an "Always" skill when it needs it. Drafts stay invisible. Anything that should apply to every answer belongs in the platform prompt.',
+        'Skills {productName} writes once. Each organization switches an offer on for itself; every office\'s agent reads an “Always” skill when it needs it. Drafts stay invisible. Anything that should apply to every answer belongs in the platform prompt.',
     },
     models: {
       title: 'Models',
@@ -1323,12 +1323,12 @@ export const platform = {
     sweepDone: 'Processed {processed} reports: {created} new lessons, {linked} matched to existing ones.',
     sweepError: 'The sweep failed. Reports stay queued and will be retried.',
     loadError: 'Could not load the lessons.',
-    provenanceError: 'Could not load the history of this lesson.',
+    provenanceError: 'Could not load the history of this lesson. Please try again.',
     readOnly: 'You can view the lessons, but you do not have permission to change them.',
     emptyTitle: 'No lessons yet',
     emptyBody:
       'When users mark answers as not helpful, the reports are distilled into lessons here — automatically, and each one traceable back to the feedback behind it.',
-    updateError: 'Could not update the lesson.',
+    updateError: 'Could not update the lesson. Please try again.',
     groups: {
       candidate: 'Held for review',
       active: 'Active — injected into every answer',
@@ -1422,7 +1422,7 @@ export const platform = {
     effortPerJob: 'Set per job in the workflow config',
     effortClear: 'Thinking level back to the workflow configuration',
     effortSelectLabel: 'Thinking level for {group}',
-    effortSaveError: 'The thinking levels could not be saved.',
+    effortSaveError: 'The thinking levels could not be saved. Please try again.',
     levels: {
       none: {
         label: 'Off',
@@ -1447,7 +1447,7 @@ export const platform = {
     saving: 'Saving…',
     discard: 'Discard',
     saved: 'Default models saved.',
-    saveError: 'Could not save the default models.',
+    saveError: 'Could not save the default models. Please try again.',
     loadError: 'Could not load the default models.',
     confirmTitle: 'Change the default for every organization?',
     confirmDescription:
@@ -1479,7 +1479,7 @@ export const platform = {
     saving: 'Saving…',
     discard: 'Discard',
     saved: 'Retrieval settings saved.',
-    saveError: 'Could not save the retrieval settings.',
+    saveError: 'Could not save the retrieval settings. Please try again.',
     loadError: 'Could not load the retrieval settings.',
     invalidValue: 'Invalid value',
     confirmTitle: 'Change retrieval depth for every organization?',
@@ -1545,7 +1545,7 @@ export const platform = {
     note: 'Change note',
     notePlaceholder: 'Why this price list (optional)',
     save: 'Save price list',
-    saveError: 'The price list could not be saved.',
+    saveError: 'The price list could not be saved. Please try again.',
     loadError: 'The price list could not be loaded.',
     confirmTitle: 'Change the price list for every organization?',
     confirmDescription:
@@ -1563,7 +1563,7 @@ export const platform = {
     title: 'Platform team',
     description: 'Members of the {productName} platform organization. Roles here grant platform-wide access, so invite with care.',
     auditLogs: 'Audit logs',
-    auditError: 'Could not open the audit log viewer.',
+    auditError: 'Could not open the audit log viewer. Please try again.',
   },
   notOwner: {
     title: 'Platform access required',
@@ -1578,7 +1578,7 @@ export const platform = {
     sync: 'Sync corpus',
     syncing: 'Syncing…',
     syncDone: 'Sync finished: {added} added/changed of {total} files',
-    syncFailed: 'Corpus sync failed',
+    syncFailed: 'Corpus sync failed. Please try again.',
     search: 'Filter documents…',
     empty: 'No documents match.',
     delete: 'Remove',
@@ -1588,7 +1588,7 @@ export const platform = {
     deleteConfirm: 'Remove document',
     deleteCancel: 'Cancel',
     deleteSuccess: '{name} removed from the base corpus',
-    deleteFailed: 'Could not remove {name}',
+    deleteFailed: 'Could not remove {name}. Please try again.',
     loadError: 'The knowledge base could not be loaded.',
     retry: 'Try again',
     dropTitle: 'Drop PDFs or ZIPs here',
@@ -1615,13 +1615,13 @@ export const platform = {
     docClassFor: 'Document type for {name}',
     docClassFilterAll: 'All document types',
     docClassUpdated: 'Document type of {name} set to “{label}”',
-    docClassUpdateFailed: 'Could not change the document type of {name}',
+    docClassUpdateFailed: 'Could not change the document type of {name}. Please try again.',
     displayTitleFor: 'Display name for {name}',
     displayTitlePlaceholder: 'Display name (leave empty to reset)',
     displayTitleSave: 'Save name',
     displayTitleCancel: 'Cancel rename',
     displayTitleUpdated: 'Renamed {name}',
-    displayTitleUpdateFailed: 'Could not rename {name}',
+    displayTitleUpdateFailed: 'Could not rename {name}. Please try again.',
     viewPdf: 'View PDF',
     noMatch: 'No documents match your filter.',
     clearFilters: 'Clear filters',
@@ -1683,7 +1683,7 @@ export const platform = {
     jobId: 'Job {id}',
     copyId: 'Copy {id}',
     copied: 'Copied',
-    copyFailed: 'Could not copy to the clipboard',
+    copyFailed: 'Could not copy to the clipboard. Please try again.',
     titleWithheld: 'Title withheld: restricted folder',
   },
   citations: {
@@ -1923,7 +1923,7 @@ export const platform = {
     save: 'Save',
     cancel: 'Cancel',
     saved: 'Limits updated.',
-    saveError: 'Could not update the quota.',
+    saveError: 'Could not update the quota. Please try again.',
     belowUsage: 'That quota is below what the organization already stores. Free space first.',
     invalidQuota: 'Enter a quota in GB above zero, or leave the field empty for no limit.',
     quotaTooLarge:
@@ -1941,7 +1941,7 @@ export const platform = {
     uploadLimitPlaceholder: 'Default',
     invalidUploadLimit:
       'Enter a file size in MB from 1 to {max}, or leave the field empty for the default.',
-    uploadLimitSaveError: 'Could not update the max. file size.',
+    uploadLimitSaveError: 'Could not update the max. file size. Please try again.',
     uploadLimitHint:
       'Max. file size applies to each file except IFC models, which have their own limit. Empty means the default of {default}. At most {max}: larger requests are cut off before they reach {productName}, whatever the organization is allowed.',
   },

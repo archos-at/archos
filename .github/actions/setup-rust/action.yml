@@ -11,11 +11,11 @@ inputs:
 
 outputs:
   key:
-    description: The key a push saves them under.
+    description: The key they are saved under.
     value: ${{ steps.crates.outputs.cache-primary-key }}
   save:
-    description: '"true" where the job is to save them: a push that found none.'
-    value: ${{ github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true' }}
+    description: '"true" where the job is to save them: a push that found none, or a nightly or hand run on develop, for a push skips what its pull request passed.'
+    value: ${{ (contains(fromJSON('["push", "schedule"]'), github.event_name) || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') && steps.crates.outputs.cache-hit != 'true' }}
 
 runs:
   using: composite
@@ -31,8 +31,8 @@ runs:
           ~/.cargo/git/db
           apps/files/target
         key: files-crates-${{ inputs.kept }}-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml', 'apps/files/Cargo.toml') }}-${{ hashFiles('apps/files/Cargo.lock') }}
-        # A push that saves starts empty: restored crates of older lockfiles would be saved along, again and again.
-        restore-keys: ${{ github.event_name != 'push' && format('files-crates-{0}-{1}-{2}-', inputs.kept, runner.os, hashFiles('apps/files/rust-toolchain.toml', 'apps/files/Cargo.toml')) || '' }}
+        # A run that saves starts empty: restored crates of older lockfiles would be saved along, again and again.
+        restore-keys: ${{ !(contains(fromJSON('["push", "schedule"]'), github.event_name) || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') && format('files-crates-{0}-{1}-{2}-', inputs.kept, runner.os, hashFiles('apps/files/rust-toolchain.toml', 'apps/files/Cargo.toml')) || '' }}
     - name: Install the pinned toolchain and fetch the locked crates
       shell: bash
       run: task files:install

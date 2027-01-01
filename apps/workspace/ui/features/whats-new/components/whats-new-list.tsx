@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Megaphone } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Chip, ChipCount } from '@/components/ui/chip'
@@ -70,20 +70,22 @@ export function WhatsNewList({ list, basePath = '/app/whats-new', query = {} }: 
     <div className="flex flex-col gap-8">
       <AreaFilter list={list} address={address} t={t} />
       {list.weeks.length === 0 ? (
-        <EmptyState icon={Sparkles} title={t('empty')} />
+        <EmptyState icon={Megaphone} title={t('empty')} />
       ) : (
-        <WeekTimeline>
-          {list.weeks.map((week, index) => (
-            <Week
-              key={week.id}
-              week={week}
-              filtered={filtered}
-              open={filtered || (index === 0 && list.cursor === null)}
-              locale={locale}
-              t={t}
-            />
-          ))}
-        </WeekTimeline>
+        <div key={`${list.area}:${list.cursor}`} className="arrives">
+          <WeekTimeline>
+            {list.weeks.map((week, index) => (
+              <Week
+                key={week.id}
+                week={week}
+                filtered={filtered}
+                open={filtered || (index === 0 && list.cursor === null)}
+                locale={locale}
+                t={t}
+              />
+            ))}
+          </WeekTimeline>
+        </div>
       )}
       <Pager list={list} address={address} t={t} />
     </div>

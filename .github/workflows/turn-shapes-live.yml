@@ -6,14 +6,12 @@ on:
       eval:
         description: "What to measure"
         type: choice
-        options: [turn-shapes, source-reading]
-        default: turn-shapes
+        options: [source-reading]
+        default: source-reading
       each:
         description: "source-reading: at most this many wrong entries of every mistake"
         type: string
         default: "40"
-  schedule:
-    - cron: "0 5 * * 2" # Tuesdays 05:00 UTC — off Security's Monday and WorkOS drift's Thursday slots
 
 permissions:
   contents: read
@@ -23,34 +21,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  turn-shapes:
-    name: ADR-0052 turn shapes against Piloti's live model
-    if: inputs.eval != 'source-reading'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-python-env
-      - uses: ./.github/actions/setup-task
-      - name: Require the model key
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: |
-          if [ -z "$OPENROUTER_API_KEY" ]; then
-            echo "::error::OPENROUTER_API_KEY is not set; the turn-shape eval would skip, not run. See the header of this workflow."
-            exit 1
-          fi
-      - name: Turn-shape eval
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          DEFAULT_MODEL: ${{ vars.DEFAULT_MODEL }}
-        run: task be:eval:turn-shapes
-
   source-reading:
     name: ADR-0239 wrong law entries the second reader catches
-    if: inputs.eval == 'source-reading'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

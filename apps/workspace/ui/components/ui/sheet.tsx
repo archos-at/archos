@@ -10,11 +10,15 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { ClosingContent, WindowOpenProvider, useOpenWithin, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { OVERLAY_ENTER, OVERLAY_REDUCED, PANEL_EXIT } from '@/components/ui/overlay-motion'
-import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
+import { OVERLAY_REDUCED, PANEL_ENTER, PANEL_EXIT } from '@/components/ui/overlay-motion'
+import { focusPanelUnderFinger, useReturnedFocus } from '@/components/ui/overlay-focus'
+import { useOverlayLayer } from '@/components/ui/overlay-layer'
+import { useBackCloses } from '@/hooks/use-back-closes'
 
 const Sheet = (props: React.ComponentProps<typeof SheetPrimitive.Root>): JSX.Element => {
   const open = useOpenWithin(props.open)
+  const { onOpenChange } = props
+  useBackCloses(Boolean(open && onOpenChange), () => onOpenChange?.(false))
   return (
     <WindowOpenProvider open={open}>
       <SheetPrimitive.Root {...props} open={open} />
@@ -27,17 +31,20 @@ const SheetPortal = SheetPrimitive.Portal
 const SheetOverlay = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, forwarded) => {
+  const { ref } = useOverlayLayer(forwarded)
+  return (
   <SheetPrimitive.Overlay
     ref={ref}
     className={cn(
       'fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 '
-        + `${OVERLAY_ENTER} ${PANEL_EXIT} ${OVERLAY_REDUCED}`,
+        + `${PANEL_ENTER} ${PANEL_EXIT} ${OVERLAY_REDUCED}`,
       className,
     )}
     {...props}
   />
-))
+  )
+})
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName
 
 const SIDE_CLASSES = {
@@ -62,24 +69,30 @@ interface SheetContentProps extends React.ComponentPropsWithoutRef<typeof SheetP
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ className, children, side = 'right', closeLabel, style, onOpenAutoFocus, ...props }, ref) => {
+  ({ className, children, side = 'right', closeLabel, style, onOpenAutoFocus, onCloseAutoFocus, onInteractOutside, ...props }, forwarded) => {
     const t = useTranslations(commonCopy)
     const open = useWindowOpen()
+    const returned = useReturnedFocus()
+    const layer = useOverlayLayer(forwarded, onInteractOutside)
     return (
     <SheetPortal>
-      <SheetOverlay className={side === 'bottom' ? 'backdrop-blur-none' : undefined} />
+      <SheetOverlay ref={returned.noteOpener} className={side === 'bottom' ? 'backdrop-blur-none' : undefined} />
       <SheetPrimitive.Content
-        ref={ref}
+        {...layer}
         style={style}
         inert={!open}
         onOpenAutoFocus={(event) => {
+          returned.onOpenAutoFocus()
           onOpenAutoFocus?.(event)
           focusPanelUnderFinger(event)
         }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          returned.onCloseAutoFocus(event)
+        }}
         className={cn(
           'fixed z-50 flex flex-col gap-4 overflow-y-auto bg-background p-6 shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out '
-            + 'data-[state=open]:ease-entrance data-[state=open]:duration-deliberate '
-            + `${PANEL_EXIT} ${OVERLAY_REDUCED}`,
+            + `${PANEL_ENTER} ${PANEL_EXIT} ${OVERLAY_REDUCED}`,
           SIDE_CLASSES[side],
           className,
         )}

@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useSt
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { ArrowRight, Check, ChevronDown, ChevronLeft } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -155,7 +156,7 @@ export function SetupBar({ projectId, projectName, step, summaries, progress, on
         </LeaveControl>
       </div>
 
-      <div className="px-4 pb-3 pt-3 md:hidden">
+      <div className="relative px-4 pb-3 pt-3 md:hidden">
         <div className="flex items-center justify-between">
           <LeaveControl projectId={projectId} onLeave={onLeave} className="-ml-2 flex size-11 items-center justify-center">
             <ChevronLeft className="size-5" aria-hidden />
@@ -169,7 +170,9 @@ export function SetupBar({ projectId, projectName, step, summaries, progress, on
                 step: tShell(`steps.${step}`),
               })}
             >
-              <SectionLabel>{tShell('steps.progress', { current: index + 1, total })}</SectionLabel>
+              <SectionLabel className="tabular-nums">
+                {tShell('steps.progress', { current: index + 1, total })}
+              </SectionLabel>
               <span className="flex items-center gap-1 text-[15px] font-medium">
                 {tShell(`steps.${step}`)}
                 <ChevronDown className="text-muted-foreground size-3.5" aria-hidden />
@@ -193,10 +196,10 @@ export function SetupBar({ projectId, projectName, step, summaries, progress, on
             </DropdownMenuContent>
           </DropdownMenu>
           <span className="text-muted-foreground w-11 text-right text-[13px] tabular-nums">
-            {progress ? `${progress.done}/${progress.total}` : ''}
+            {progress && `${progress.done}/${progress.total}`}
           </span>
         </div>
-        {progress && <ProgressLine progress={progress} className="mt-2.5" />}
+        {progress && <ProgressLine progress={progress} className="absolute inset-x-4 bottom-1 w-auto" />}
       </div>
     </header>
   )
@@ -237,18 +240,18 @@ function StepRail({
                 <span
                   aria-hidden
                   className={cn(
-                    'flex size-[22px] items-center justify-center rounded-full border text-[11px] font-semibold tabular-nums',
+                    'duration-base flex size-[22px] items-center justify-center rounded-full border text-[11px] font-semibold tabular-nums transition-colors ease-out',
                     active && 'border-primary bg-primary text-primary-foreground',
                     done && 'border-primary text-foreground bg-card',
                     !active && !done && 'border-border bg-card text-muted-foreground',
                   )}
                 >
-                  {done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
+                  <GlyphSwap name={done ? 'done' : 'open'}>{done ? <Check className="size-3" strokeWidth={3} /> : i + 1}</GlyphSwap>
                 </span>
                 <span className="whitespace-nowrap">{label}</span>
               </button>
               {i < summaries.length - 1 && (
-                <span aria-hidden className={cn('h-px min-w-4 flex-1', i < current ? 'bg-primary' : 'bg-border')} />
+                <span aria-hidden className={cn('duration-base h-px min-w-4 flex-1 transition-colors ease-out', i < current ? 'bg-primary' : 'bg-border')} />
               )}
             </li>
           )
@@ -285,7 +288,7 @@ export function SetupFooter({
       data-testid="intake-setup-footer"
     >
       <div className="hidden min-w-0 items-center gap-4 md:flex">
-        <span className="text-muted-foreground min-w-0 text-[13px]">
+        <span className="text-muted-foreground min-w-0 text-[13px] tabular-nums">
           {tShell('steps.progress', { current: index + 1, total: SETUP_STEP_IDS.length })}
           <span ref={slotRef('note')} />
         </span>

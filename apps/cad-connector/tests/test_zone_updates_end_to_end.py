@@ -104,9 +104,60 @@ def test_zones_are_never_updated_without_naming_them(office):
     assert "UpdateZones" not in office.archicad.commands_run
 
 
-def test_the_agent_cannot_update_zones_itself(office):
-    step = {"command": "elements_update_zones", "params": {"zones": []}}
-    assert office.workspace.error("rehearse", change(steps=(step,)))["code"] == "refused"
+def updating(*guids: str, **more) -> dict:
+    named = [{"elementId": {"guid": one}} for one in guids]
+    params = {"zones": named, **more}
+    return change(steps=[{"command": "elements_update_zones", "params": params, "note": "Räume im EG aktualisieren."}])
+
+
+def out_of_date(office) -> set[str]:
+    """The person moved a wall face themselves and left the rooms beside it as they were."""
+    before = outlines(office)
+    applied(office, rebuilt(office, THIN))
+    now = outlines(office)
+    rooms = {guid for guid in now if now[guid] != before[guid]}
+    for guid in rooms:
+        office.archicad.put(office.archicad.element(guid).with_details(polygonOutline=before[guid]))
+    office.archicad.zone_updates, office.archicad.undo_steps = [], []
+    return rooms
+
+
+@pytest.mark.parametrize("params", [{}, {"zones": []}, {"zones": None}])
+def test_rooms_to_update_have_to_be_named(office, params):
+    step = {"command": "elements_update_zones", "params": params, "note": "Räume aktualisieren."}
+    assert office.workspace.error("rehearse", change(steps=(step,)))["code"] == "invalid"
+    assert office.archicad.zone_updates == []
+
+
+@pytest.mark.parametrize("here", [0, STORY])
+def test_rooms_the_person_left_out_of_date_are_updated_as_a_change_and_taken_back(office, here):
+    rooms = out_of_date(office)
+    before = outlines(office)
+    office.archicad.active_story = here
+    office.archicad.person_selects(next(iter(of_kind(office, "Door", here))).guid)
+    chosen = office.archicad.selection
+    wanted = updating(*sorted(rooms))
+    preview = office.workspace.result("rehearse", wanted)
+    assert (preview["rehearsed"], preview["takeBack"], office.archicad.zone_updates) == (False, "whole", [])
+    found = office.workspace.result("apply", {**wanted, "basis": preview["basis"]})
+    now = outlines(office)
+    assert {guid for guid in now if now[guid] != before[guid]} == rooms
+    assert [set(one) for one in office.archicad.zone_updates] == [rooms]
+    assert (found["unverified"], found.get("missed")) == (0, None)
+    assert {one["guid"] for one in found["changes"]} == rooms
+    assert (office.archicad.active_story, office.archicad.selection) == (here, chosen)
+    assert office.workspace.result("undo", {"trail": found["trail"]})["takenBack"]
+    assert outlines(office) == before
+
+
+def test_a_room_archicad_will_not_update_is_told_and_the_others_are_updated(office):
+    rooms = sorted(out_of_date(office))
+    hidden = next(one.guid for one in of_kind(office, "Zone") if one.guid not in rooms)
+    office.archicad.person_hides(hidden)
+    wall = of_kind(office, "Wall")[0].guid
+    found = office.workspace.result("apply", rehearsed(office, updating(*rooms, hidden, wall)))
+    assert {one["guid"] for one in found["missed"]} == {hidden, wall}
+    assert [set(one) for one in office.archicad.zone_updates] == [set(rooms)]
 
 
 def test_a_room_drawn_by_hand_takes_a_new_outline_and_loses_what_is_cut_out(office):

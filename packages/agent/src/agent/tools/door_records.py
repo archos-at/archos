@@ -14,9 +14,11 @@ from agent.common.action_rows import capturing_settled_rows
 from agent.common.action_rows import emit_literal_search
 from agent.common.action_rows import recording_literal_searches
 from agent.common.image_view_budget import note_region_viewed
+from agent.common.tool_facts import FILE_ACCESS_KEY
 from agent.common.tool_facts import ToolFacts
 from agent.common.tool_facts import collecting_facts
 from agent.common.tool_facts import note_evidence
+from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
@@ -65,6 +67,7 @@ _READ_FIELDS = {
     "target": "target",
     "document_id": "documentId",
     "pages": "pages",
+    "incomplete": "incomplete",
     "measure": "measure",
     "counts": "counts",
 }
@@ -93,6 +96,7 @@ class _Recorded:
             LITERAL_KEY: list(self.literal),
             EVIDENCE_KEY: self.facts.evidence,
             PLAN_KEY: self.facts.plan,
+            FILE_ACCESS_KEY: self.facts.file_access,
         }
         return to_jsonable_python({key: value for key, value in records.items() if value}, fallback=str)
 
@@ -190,6 +194,13 @@ def _replay_collections(records: dict[str, Any]) -> None:
         note_collections_read(name for name in collections if isinstance(name, str))
 
 
+def _replay_file_access(records: dict[str, Any]) -> None:
+    for tried in records.get(FILE_ACCESS_KEY) or []:
+        match tried:
+            case [str(name), str(reason)]:
+                noted_facts().file_access.append((name, reason))
+
+
 def replay_evidence(records: dict[str, Any]) -> None:
     evidence = records.get(EVIDENCE_KEY)
     if isinstance(evidence, str):
@@ -221,6 +232,7 @@ async def replay(text: str, records: dict[str, Any]) -> Replayed:
     _replay_spans(records)
     _replay_looks(records)
     _replay_collections(records)
+    _replay_file_access(records)
     replay_evidence(records)
     _replay_reads(records)
     _replay_measurements(records)

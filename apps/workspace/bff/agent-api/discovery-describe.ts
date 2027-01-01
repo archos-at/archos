@@ -36,7 +36,6 @@ import {
   visibleVariants,
   withheldValueFeature,
 } from './policy'
-import { renamedTo } from './catalog'
 import { takesOneCallTool } from './discovery-meta-tools'
 import { CLASS_TOOLS, classOf, classesOfVariant, toolsOf } from './operation-class'
 import type { AgentPrincipal } from './principal'
@@ -245,9 +244,7 @@ export function describeOperation(ctx: McpCallContext, args: unknown): CallToolR
   }
   const domain = typeof found.described.domain === 'string' ? found.described.domain : null
   recordOperationCalled(ctx, { operation: 'describe-operation', domain, decision: 'run', status: 200, startedAt })
-  const to = renamedTo(parsed.data.name)
-  const notice = to && to !== parsed.data.name ? `"${parsed.data.name}" is now ${to}; call ${to} instead.` : undefined
   const { answerType } = found.described
   const text = typeof answerType === 'string' ? `${parsed.data.name} answers with this type:\n${answerType}` : describedText(found.described)
-  return said(notice ? `${notice}\n\n${text}` : text, found.described)
+  return said(text, found.described)
 }

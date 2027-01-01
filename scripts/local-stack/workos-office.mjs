@@ -22,6 +22,13 @@ export const RESOURCE_PERMISSIONS = [
   'project:chat', 'project:documents:generate', 'project:documents:write', 'project:edit', 'project:manage',
   'project:members:manage', 'project:memory:write', 'project:skills:manage', 'project:view', 'folder:read', 'folder:write',
 ]
+/** What a colleague without office rights may do in every project: the project role `role` names, and its permissions. */
+export const MEMBER_IN_PROJECTS = {
+  role: 'project-editor',
+  permissions: RESOURCE_PERMISSIONS.filter((slug) => !['project:manage', 'project:members:manage', 'project:skills:manage'].includes(slug)),
+}
+
+export const PROJECT_ROLES = [[USERS.anna, 'project-admin'], [USERS.clara, MEMBER_IN_PROJECTS.role]]
 
 /** The office's feature flags, one state for every person and process, kept in `<stack>/flags.json`. */
 export function officeFlags({ uiDir, stackDir }) {

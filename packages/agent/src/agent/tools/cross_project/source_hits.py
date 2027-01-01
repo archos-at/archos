@@ -193,7 +193,7 @@ def _usable_hits(body: dict[str, Any]) -> list[dict[str, Any]]:
     return [raw for raw in raw_hits if isinstance(raw, dict) and _hit(raw) is not None]
 
 
-BRIEF_SOURCE_NAME = "Projektdaten"
+BRIEF_SOURCE_NAME = "Steckbrief"
 
 
 def _brief_hit(project: dict[str, Any], body: str) -> GroundingHit:
@@ -203,6 +203,6 @@ def _brief_hit(project: dict[str, Any], body: str) -> GroundingHit:
         name,
         BRIEF_SOURCE_NAME,
         collection=str(project["collection"]),
-        title="Eckdaten und Zusammenfassung (aus den Projektdaten, kein Dokument)",
+        title="Eckdaten und Zusammenfassung (aus dem Steckbrief, kein Dokument)",
         body=body,
     )

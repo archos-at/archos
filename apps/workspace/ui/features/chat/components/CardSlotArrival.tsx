@@ -51,6 +51,7 @@ export const CardSlot = ({
 
   return (
     <motion.div
+      data-opens-in-view
       className={cn('relative mb-3', (!standing || neverComing) && 'overflow-clip')}
       data-testid={hasCard ? undefined : 'pending-card-slot'}
       aria-busy={shown || neverComing ? undefined : true}

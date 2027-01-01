@@ -27,7 +27,7 @@ export function SearchWithinSwitch({
         if (next === 'folder' || next === 'shelf') onChange(next)
       }}
       aria-label={t('browser.within.label')}
-      className={cn('shrink-0', className)}
+      className={cn('arrives shrink-0', className)}
       data-testid="search-within"
     >
       <ToggleGroupItem value="folder" className="h-7 whitespace-nowrap" data-testid="search-within-folder" data-attr="files-search-within-folder">

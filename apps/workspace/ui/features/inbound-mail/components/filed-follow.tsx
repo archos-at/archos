@@ -1,5 +1,6 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { undoable } from '@/components/ui/undo-toast'
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -26,11 +27,10 @@ export function FiledFollow({ projectId, client, documentId }: { projectId: stri
     return () => void (alive.current = false)
   }, [client, projectId, documentId])
 
-  if (!target) return null
   const followed = (value: boolean): void => {
     if (alive.current) setTarget((current) => (current ? { ...current, followed: value } : current))
   }
-  return (
+  const offer = (target: { threadId: string; name: string; followed: boolean }): JSX.Element => (
     <FollowOffer
       key={target.threadId}
       threadName={target.name}
@@ -66,4 +66,5 @@ export function FiledFollow({ projectId, client, documentId }: { projectId: stri
       }}
     />
   )
+  return <Arrival>{target && offer(target)}</Arrival>
 }

@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, doorCallOf, findDoorOperation, variantOfRoute } from './catalog'
 import { flatInputSchemaOf, flatVariantSchemaOf } from './discovery-input-schema'
 import { fieldDescription } from './field-description'
@@ -21,6 +22,20 @@ const routes = AGENT_OPERATIONS.map((op): [string, AgentOperation] => [op.name, 
 
 const keysOf = (op: AgentOperation) =>
   SLOTS.flatMap((slot) => [...(slotFieldsOf(op, slot)?.known.keys() ?? [])].map((key) => ({ slot, key, flat: flatNameOf(op, slot, key) })))
+
+const typesOf = (query: z.ZodType, io: 'input' | 'output') =>
+  Object.entries(z.toJSONSchema(query, { io, unrepresentable: 'any' }).properties ?? {}).map(([key, field]) => [key, typeof field === 'object' ? field.type : undefined] as const)
+
+describe('a query field is described as what it takes', () => {
+  it('no text is shown as a list: keep it a string in the schema and split it where it is used', () => {
+    const misread = AGENT_OPERATIONS.flatMap(({ name, query }) => {
+      if (!query) return []
+      const taken = new Map(typesOf(query, 'input'))
+      return typesOf(query, 'output').flatMap(([key, shown]) => (shown === 'array' && taken.get(key) === 'string' ? [`${name}: ${key}`] : []))
+    })
+    expect(misread).toEqual([])
+  })
+})
 
 describe('every field has one flat name', () => {
   it('no two fields of one operation share a flat name; give the second one a name in the operation’s `flatNames`', () => {

@@ -24,7 +24,7 @@ const SUMMARY_LINES = 2
 function HeldFileDecision({ documentId, name, href }: { documentId: string; name: string; href: string | null }): JSX.Element {
   const router = useRouter()
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1.5 empty:hidden">
       <HeldUploadDecision
         documentId={documentId}
         name={name}

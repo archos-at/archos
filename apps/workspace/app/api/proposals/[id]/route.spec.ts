@@ -14,6 +14,7 @@ const SESSION = vi.hoisted(() => ({
   permissions: [] as string[],
 }))
 
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/London') }))
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => SESSION) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
@@ -508,7 +509,7 @@ describe('an automation proposed for a project', () => {
     store.set(ID, automation())
     vi.mocked(findTargetPlace).mockResolvedValue({ projectId: PROJECT, conversationId: null })
     holding(...EDITS)
-    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: false })
+    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: false, timeZone: 'Europe/London' })
     holding(...EDITS, 'project:skills:manage')
     expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: true })
     vi.mocked(findTargetPlace).mockResolvedValue(null)

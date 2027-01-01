@@ -39,6 +39,14 @@ describe('projectMatchesQuery', () => {
     expect(projectMatchesQuery(seestadt, 'siedlungsgenossenschaft')).toBe(true)
   })
 
+  test('knows the address given when the project was made, which nobody has confirmed yet', () => {
+    const assumed: SearchableProject = {
+      name: 'Wohnhaus',
+      profile: { ...profile({}), assumptions: { site_address: { value: 'Lindengasse 12, 1070 Wien', status: 'unconfirmed', reason: 'typed', source: 'onboarding_default', updatedAt: '2026-01-01T00:00:00Z' } } },
+    }
+    expect(projectMatchesQuery(assumed, '1070 lindengasse')).toBe(true)
+  })
+
   test('needs every word, in any order', () => {
     expect(projectMatchesQuery(seestadt, 'wien wohnbau')).toBe(true)
     expect(projectMatchesQuery(seestadt, 'wien graz')).toBe(false)

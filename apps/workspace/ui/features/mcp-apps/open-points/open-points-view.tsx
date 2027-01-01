@@ -83,7 +83,7 @@ function Points({ app, input, first }: Pick<ViewProps, 'app' | 'input'> & { firs
   const waiting = [...points, ...loose].filter((point) => !isClosed(point)).length
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-page-title font-medium text-balance" aria-live="polite">
+      <h1 className="text-page-title font-medium text-balance tabular-nums" aria-live="polite">
         {nextCursor || looseNotListed > 0 ? t('openPoints.title') : waiting === 0 ? t('openPoints.settled') : t('openPoints.waiting', { count: waiting })}
       </h1>
       {current && (
@@ -197,22 +197,26 @@ function PointRow({ app, point, current, saysPlace, onPick, onChanged }: PointRo
           </div>
         )}
       </div>
-      {current && !deciding && !closed && (
-        <div className="pl-9">
-          <AskAbout app={app} question={t('openPoints.askAbout', { number: point.number, place: t('openPoints.place', { document: point.documentName, page: point.page }), body: point.body })} />
-        </div>
-      )}
-      {deciding && (
-        <DecisionNote
-          app={app}
-          point={point}
-          decision={deciding}
-          onDone={(changed) => {
-            setDeciding(null)
-            if (changed) onChanged(changed)
-          }}
-        />
-      )}
+      <Arrival evenly>
+        {current && !deciding && !closed && (
+          <div className="pl-9">
+            <AskAbout app={app} question={t('openPoints.askAbout', { number: point.number, place: t('openPoints.place', { document: point.documentName, page: point.page }), body: point.body })} />
+          </div>
+        )}
+      </Arrival>
+      <Arrival>
+        {deciding && (
+          <DecisionNote
+            app={app}
+            point={point}
+            decision={deciding}
+            onDone={(changed) => {
+              setDeciding(null)
+              if (changed) onChanged(changed)
+            }}
+          />
+        )}
+      </Arrival>
     </li>
   )
 }
@@ -221,10 +225,11 @@ function Facts({ point, place }: { point: Pick<Point, 'status' | 'assigneeName' 
   const t = useTranslations(mcpAppsCopy)
   const { locale } = useLocale()
   const late = isLate(point, localCalendarDay())
-  const facts = [t(`openPoints.status.${point.status}`), place, point.assigneeName]
+  const facts = [place, point.assigneeName].filter(Boolean)
   return (
     <span className="text-muted-foreground text-xs break-words">
-      {facts.filter(Boolean).join(' · ')}
+      {t(`openPoints.status.${point.status}`)}
+      {facts.map((fact) => ` · ${fact}`).join('')}
       {point.dueOn && (
         <span className={cn(late && 'text-warning font-medium')}>
           {' · '}
@@ -286,10 +291,10 @@ function DecisionNote({ app, point, decision, onDone }: DecisionNoteProps) {
           autoFocus
           className="min-w-0 flex-1 basis-56"
         />
-        <Button type="button" data-testid="open-point-save" loading={saving} disabled={note.trim() === ''} onClick={() => void save()}>
+        <Button type="button" size="field" data-testid="open-point-save" loading={saving} disabled={note.trim() === ''} onClick={() => void save()}>
           {t(`openPoints.decision.${decision}`)}
         </Button>
-        <Button type="button" data-testid="open-point-cancel" variant="ghost" disabled={saving} onClick={() => onDone(null)}>
+        <Button type="button" size="field" data-testid="open-point-cancel" variant="ghost" disabled={saving} onClick={() => onDone(null)}>
           {t('openPoints.cancel')}
         </Button>
       </div>

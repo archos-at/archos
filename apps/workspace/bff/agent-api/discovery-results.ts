@@ -64,10 +64,8 @@ function sizeText(bytes: number | null): string {
   return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
 }
 
-const SAFE_URI_SEGMENT = /[^\w.-]+/g
-
 function operationUri(opName: string, name: string): string {
-  return `workspace://operation/${opName}/${name.replace(SAFE_URI_SEGMENT, '_')}`
+  return `workspace://operation/${opName}/${encodeURIComponent(name)}`
 }
 
 function binaryResult(opName: string, file: BinaryBody): CallToolResult {
@@ -166,7 +164,7 @@ export function recordsIn(answer: CallToolResult): Records {
 
 export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', 'plan', EVIDENCE_KEY] as const
 
-const SIGNED_TURN_KEYS = ['collections', 'spans'] as const
+const SIGNED_TURN_KEYS = ['collections', 'spans', 'file_access'] as const
 
 type Records = Readonly<Record<string, unknown>>
 

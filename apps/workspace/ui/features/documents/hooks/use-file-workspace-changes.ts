@@ -61,7 +61,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     askConflicts: conflictPrompt.ask,
     onSettled: runSettled,
   })
-  const { copyItems } = useCopyRun({ files, folders, askConflicts: conflictPrompt.ask, onSettled: runSettled })
+  const { copyItems, moveToPlace } = useCopyRun({ files, folders, askConflicts: conflictPrompt.ask, onSettled: runSettled })
 
   const { source, projectId, currentUserId } = shelf
   const liveShelf = useMemo(() => liveShelfOf({ source, projectId, currentUserId }), [source, projectId, currentUserId])
@@ -107,6 +107,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     error,
     moveItems,
     copyItems,
+    moveToPlace,
     binMany,
     moved,
     dropInFolder,

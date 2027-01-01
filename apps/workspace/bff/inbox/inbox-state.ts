@@ -56,6 +56,7 @@ export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = 
   'decision.confirm_requested': 'decision',
   'document.quarantined': 'decision',
   'document.release_requested': 'decision',
+  'file_server.folder_requested': 'remedy',
   'agent.proposal_waiting': 'decision',
   'agent.intake_ready': 'decision',
   'office_shelf.norm_suggested': 'decision',

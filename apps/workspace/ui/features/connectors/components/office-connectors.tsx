@@ -167,9 +167,11 @@ function OfficeConnector({ ref, connector, onRemoved, focusAfterwards }: OfficeC
 
 function LoadingRows({ label }: { label: string }): JSX.Element {
   return (
-    <div role="status" aria-label={label} className="flex flex-col gap-3">
+    <div role="status" aria-label={label} className="divide-border -my-3 flex flex-col divide-y">
       {[0, 1].map((row) => (
-        <Skeleton key={row} className="h-12 w-full" />
+        <div key={row} className="py-3">
+          <Skeleton className="h-10 w-full" />
+        </div>
       ))}
     </div>
   )

@@ -28,7 +28,7 @@ export const settings = {
       about: 'Project',
       sections: 'Sections',
       name: 'Name',
-      briefing: 'Briefing',
+      briefing: 'Project profile',
       briefingEmpty: 'None yet',
       openSetup: 'Continue setup',
       unreadable: 'Not loaded',
@@ -97,7 +97,7 @@ export const settings = {
       reindexBusy: 'Re-indexing…',
       reindexStarted:
         'Re-indexing started. It runs in the background and carries on after a restart; the status of each document updates as it finishes.',
-      reindexFailed: 'Re-indexing could not be started',
+      reindexFailed: 'Re-indexing could not be started. Please try again.',
       knowledgeTitle: 'Knowledge base',
       knowledgeDescription: 'What {productName} has read from this project’s documents.',
       knowledgeLink: 'Open knowledge base',

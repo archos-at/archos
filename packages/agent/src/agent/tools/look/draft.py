@@ -69,6 +69,11 @@ TOO_LARGE = "`{path}` is too large to be made into a PDF for a look. " + UNSEEN
 
 NO_ENVELOPE = "This run carries no signed request context, so `{path}` cannot be made into a PDF to look at. " + UNSEEN
 
+SERVER_FILE_TOO_LARGE = (
+    "`{path}` is too large to be looked at where it lies. Say so and offer to copy it into the project "
+    "(document-upload `as: server`), where it can be looked at."
+)
+
 REFUSED = "`{path}` could not be made into a PDF to look at (HTTP {status}). " + UNSEEN
 
 
@@ -124,14 +129,21 @@ async def _rendition(conversation_id: str, path: str) -> bytes | str:
 
 
 async def run_file_view(
-    run_file: str, page: int, region: Any, *, limits: Any, tool: str, contact_sheet: bool = False
+    run_file: str,
+    page: int,
+    region: Any,
+    *,
+    limits: Any,
+    tool: str,
+    contact_sheet: bool = False,
+    name: str = "",
 ) -> Any:
     from knowledge_layer.view_image import render_loaded_view
 
     staged = run_file.strip()
     if not _is_uuid(staged):
         return NOT_A_RUN_FILE.format(run_file=staged)
-    loaded = await _run_file_pages(staged)
+    loaded = await _run_file_pages(staged, name)
     if isinstance(loaded, str):
         return loaded
     data, mime = loaded
@@ -140,7 +152,7 @@ async def run_file_view(
         return data
 
     return await render_loaded_view(
-        "the file a script-run returned",
+        name or "the file a script-run returned",
         page,
         region,
         load=load,
@@ -161,22 +173,26 @@ def _is_uuid(value: str) -> bool:
     return True
 
 
-async def _run_file_pages(run_file: str) -> tuple[bytes, str] | str:
+async def _run_file_pages(run_file: str, name: str) -> tuple[bytes, str] | str:
+    shown_as = name or run_file
+    too_large = SERVER_FILE_TOO_LARGE if name else TOO_LARGE
     try:
         result = await read_operation_result(*merged_call(RUN_FILE_RENDITION, {"id": run_file}))
     except WorkspaceError:
-        return NOT_NOW.format(path=run_file)
+        return NOT_NOW.format(path=shown_as)
     if result is None:
-        return NO_ENVELOPE.format(path=run_file)
+        return NO_ENVELOPE.format(path=shown_as)
     if result.is_error:
         status = (result.problem or {}).get("status")
         if status == 404:
             return RUN_FILE_GONE.format(run_file=run_file)
         if status == 422:
-            return RUN_FILE_NOT_DRAWN.format(run_file=run_file)
-        return _refusal(result.problem or {}, run_file)
+            return RUN_FILE_NOT_DRAWN.format(run_file=shown_as)
+        if status == 413:
+            return too_large.format(path=shown_as)
+        return _refusal(result.problem or {}, shown_as)
     shown = next((file for file in result.attached if file.mime_type in (PDF_MIME, *PICTURE_MIMES)), None)
-    return (shown.data, shown.mime_type) if shown is not None else TOO_LARGE.format(path=run_file)
+    return (shown.data, shown.mime_type) if shown is not None else too_large.format(path=shown_as)
 
 
 def _refusal(problem: dict[str, Any], path: str) -> str:

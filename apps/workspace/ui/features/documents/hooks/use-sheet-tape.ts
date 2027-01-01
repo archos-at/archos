@@ -49,6 +49,7 @@ const placesFree = (mode: TapeMode): boolean => mode === 'room' || mode === 'cou
 const inDoubt = (reading: TapeMeasurement): boolean =>
   reading.provenance !== 'printed_figure' && reading.scaleState !== 'verified'
 const SNAP_RADIUS_PX = 12
+export const TARGETS_RETRY_MS = 15_000
 type SheetPages = ReadonlyMap<number, { targets: SnapTargets; index: SnapIndex }>
 const NO_PAGES: SheetPages = new Map()
 const CLOSE_RADIUS_PX = 10
@@ -239,7 +240,7 @@ export function useSheetTape({
             }),
           }))
         })
-        .catch(() => asks.pages.delete(page))
+        .catch(() => setTimeout(() => asks.pages.delete(page), TARGETS_RETRY_MS))
     },
     [documentId, targets]
   )

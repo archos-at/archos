@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Item, ItemActions, ItemContent, ItemList, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
@@ -18,6 +19,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
 import { ShortcutKeys, useModifierLabel } from './shortcut-keys'
 import {
+  AGENT_ICON,
   shortcutSections,
   type ShortcutFlags,
   type ShortcutRow,
@@ -51,7 +53,7 @@ function useLabelResolver(): (label: ShortcutRow['label']) => string {
 }
 
 function Row({ row, mod, label }: { row: ShortcutRow; mod: string; label: string }) {
-  const Icon = row.icon
+  const Icon = row.icon === AGENT_ICON ? BrandMarkIcon : row.icon
 
   return (
     <Item data-shortcut={row.id} className="px-3.5 py-2.5">
@@ -89,7 +91,14 @@ export function ShortcutsCheatsheet({ open, onOpenChange, ...flags }: ShortcutsC
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* `instant`: summoned by `?` from the keyboard, so it appears in the
           frame the key lands, like the palette. */}
-      <DialogContent instant className="gap-0 overflow-visible p-0 sm:max-w-4xl">
+      <DialogContent
+        instant
+        className="gap-0 overflow-visible p-0 sm:max-w-4xl"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+        }}
+      >
         {/* Clip the body to the dialog radius; keep overflow off the dialog
             itself so the close control's focus ring is a full ring, not a
             clipped top-right border. */}

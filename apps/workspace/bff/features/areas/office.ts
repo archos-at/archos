@@ -16,10 +16,11 @@ export const OFFICE = {
       'office-role-delete', 'office-quarantine-open', 'office-quarantine-release', 'office-quarantine-delete',
       'office-convention-confirm', 'office-convention-decline', 'office-convention-undo', 'office-download-log-retention-save',
       'custom-role-create', 'custom-role-save', 'upload-screening-save', 'office-connector-remove', 'office-connectors-own',
-      'invitation-send',
+      'invitation-send', 'invitation-resend', 'invitation-withdraw',
     ],
     operations: [
       'quarantine-list', 'hold-list', 'hold-create', 'hold-release', 'organization-invitation-list', 'organization-colleague-invite',
+      'organization-invitation-resend', 'organization-invitation-withdraw',
       'organization-member-list', 'organization-role-list', 'organization-role-create', 'organization-role-update',
       'organization-role-delete', 'organization-settings-get', 'organization-settings-update', 'organization-instructions-get',
       'organization-instructions-set', 'office-conventions-list', 'office-conventions-decide', 'organization-memory-list',

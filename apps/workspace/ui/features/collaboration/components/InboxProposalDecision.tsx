@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -22,7 +23,7 @@ const DECIDED_HERE: ReadonlySet<string> = new Set(['file_operation', 'memory'])
 
 type Standing = 'open' | 'busy' | 'applied' | 'dismissed' | 'stale' | 'failed'
 
-export function InboxProposalDecision({ proposalId, onDecided, client = PROPOSAL_CLIENT }: { proposalId: string; onDecided?: () => void; client?: InboxProposalClient }): JSX.Element | null {
+export function InboxProposalDecision({ proposalId, onDecided, client = PROPOSAL_CLIENT }: { proposalId: string; onDecided?: () => void; client?: InboxProposalClient }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const [decidable, setDecidable] = useState(false)
   const [standing, setStanding] = useState<Standing>('open')
@@ -50,27 +51,28 @@ export function InboxProposalDecision({ proposalId, onDecided, client = PROPOSAL
     }
   }
 
-  if (!decidable) return null
-  if (standing === 'applied' || standing === 'dismissed' || standing === 'stale') {
-    return (
-      <p role="status" className="text-muted-foreground text-sm" data-testid="inbox-proposal-decided">
-        {t(`inbox.proposal.${standing}`)}
-      </p>
-    )
-  }
+  const settled = standing === 'applied' || standing === 'dismissed' || standing === 'stale' ? standing : null
   return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="inbox-proposal-decision">
-      <Button size="sm" disabled={standing === 'busy'} onClick={() => void decide('apply')} data-testid="inbox-proposal-apply" data-attr="inbox-proposal-apply">
-        {t('inbox.proposal.apply')}
-      </Button>
-      <Button size="sm" variant="secondary" disabled={standing === 'busy'} onClick={() => void decide('dismiss')} data-testid="inbox-proposal-dismiss" data-attr="inbox-proposal-dismiss">
-        {t('inbox.proposal.dismiss')}
-      </Button>
-      {standing === 'failed' && (
-        <p role="alert" className="arrives text-error text-xs">
-          {t('inbox.proposal.failed')}
+    <Arrival>
+      {!decidable ? null : settled ? (
+        <p role="status" className="arrives text-muted-foreground flex min-h-8 items-center text-sm" data-testid="inbox-proposal-decided">
+          {t(`inbox.proposal.${settled}`)}
         </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2" data-testid="inbox-proposal-decision">
+          <Button size="sm" disabled={standing === 'busy'} onClick={() => void decide('apply')} data-testid="inbox-proposal-apply" data-attr="inbox-proposal-apply">
+            {t('inbox.proposal.apply')}
+          </Button>
+          <Button size="sm" variant="secondary" disabled={standing === 'busy'} onClick={() => void decide('dismiss')} data-testid="inbox-proposal-dismiss" data-attr="inbox-proposal-dismiss">
+            {t('inbox.proposal.dismiss')}
+          </Button>
+          {standing === 'failed' && (
+            <p role="alert" className="arrives text-error text-xs">
+              {t('inbox.proposal.failed')}
+            </p>
+          )}
+        </div>
       )}
-    </div>
+    </Arrival>
   )
 }

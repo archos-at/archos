@@ -1,13 +1,19 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { ScrollText } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canViewAuditLogs } from '@/lib/authz/organizations'
 import { AuditLogButton } from '@/components/audit/audit-log-button'
-import { NoAccessCard } from '@/components/settings/no-access-card'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { noOfficeAccess } from '../no-office-access'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.compliance.title') }
+}
 
 export default async function OrganizationCompliancePage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
@@ -40,7 +46,7 @@ export default async function OrganizationCompliancePage(): Promise<JSX.Element>
             </CardContent>
           </Card>
         ) : (
-          <NoAccessCard title={t('notAdmin.title')} description={t('notAdmin.description')} />
+          await noOfficeAccess(session)
         )}
       </div>
     )

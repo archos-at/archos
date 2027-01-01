@@ -37,17 +37,8 @@ export const intakeShell = {
     ariaResume: 'Continue the setup',
   },
   resume: {
-    paused: 'Setup: {step}',
-    position: 'Step {current} of {total}',
-    open: 'Setup not finished yet',
-    openNote: 'Pick up where you left off',
-    questions: '{count, plural, one {# question open} other {# questions open}}',
-    documents: '{read} of {total} documents evaluated for the profile',
-    continue: 'Continue',
     reading: 'Documents are being read',
     read: 'Documents have been read',
-    startNote: 'First questions and project details',
-    start: 'Open',
   },
   overview: {
     profile: 'Project details',

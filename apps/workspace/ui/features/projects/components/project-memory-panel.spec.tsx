@@ -180,4 +180,13 @@ describe('ProjectMemoryPanel', () => {
     expect(String(post?.[0])).toContain('/api/organization/memory')
     expect(JSON.parse(String((post?.[1] as RequestInit | undefined)?.body)).topic ?? null).toBeNull()
   })
+
+  test('a failed load says what to do, and never the status code', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'Internal Server Error' }, { status: 500 })))
+    render(<ProjectMemoryPanel projectId="p1" />)
+
+    expect(await screen.findByText('The notes could not be loaded. Try again.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).not.toHaveTextContent('500')
+    expect(screen.getByTestId('load-error-retry')).toBeInTheDocument()
+  })
 })

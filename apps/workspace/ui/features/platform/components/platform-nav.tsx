@@ -15,8 +15,8 @@ import {
   MessageSquarePlus,
   Plug,
   ShieldCheck,
+  Toolbox,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react'
 import { SectionStrip, type SectionNavItem } from '@/components/shell/section-nav'
 import { cn } from '@/lib/utils'
@@ -31,7 +31,7 @@ export const PLATFORM_SECTION_GROUPS = [
       { key: 'overview', href: '/app/platform', icon: Building2 },
       { key: 'models', href: '/app/platform/models', icon: Cpu },
       { key: 'retrieval', href: '/app/platform/retrieval', icon: SlidersHorizontal },
-      { key: 'skills', href: '/app/platform/skills', icon: Sparkles },
+      { key: 'skills', href: '/app/platform/skills', icon: Toolbox },
     ],
   },
   {

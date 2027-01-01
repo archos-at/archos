@@ -1,0 +1,21 @@
+---
+# area: tasks
+# date: 2026-12-31
+improvements:
+  - >
+    When the person who created an automation can no longer open the project,
+    its line says that it no longer runs instead of naming a next run, and
+    everybody who manages the project gets a notice.
+  - >
+    A result waits for its creator when the person named to approve it can no
+    longer file in the project. Before, it waited for somebody who could not
+    answer.
+  - >
+    While you edit an automation, the form no longer shows through under the
+    save bar, and the list of runs no longer repeats "no basis recorded" on
+    every line.
+fixes:
+  - >
+    A scheduled run is no longer lost, or shown as failed while it runs, when
+    ARCHOS restarts at the moment it starts. It is asked for again a minute
+    later and starts exactly once.

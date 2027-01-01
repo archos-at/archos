@@ -1,12 +1,12 @@
 import type { ProjectMemberRoleSlug } from './participants-client'
 import 'server-only'
 import { getWorkOS } from '@/lib/workos/client'
-import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
+import { projectPermissions, requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { findRoleSpec, PROJECT_PERMISSION_SPECS } from '@/lib/authz/catalog'
 import { rolePermissions } from '@/lib/authz/org-role-permissions'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { rolesOfMembership } from '@/lib/authz/project-membership'
-import { effectiveResourcePermissions, forgetResourceGrants } from '@/lib/authz/resource-check'
+import { forgetResourceGrants } from '@/lib/authz/resource-check'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { pageOfList, type OffsetPage } from '@/lib/api/offset-page'
@@ -77,12 +77,7 @@ async function assertWithinCeiling(
   roleSlugs: readonly string[]
 ): Promise<void> {
   if (roleSlugs.length === 0 || hasPermission(session, ORG_PERMISSIONS.projectsAdminister)) return
-  const held = await effectiveResourcePermissions({
-    organizationMembershipId: session.organizationMembershipId,
-    organizationId: session.organizationId,
-    resourceExternalId: projectId,
-    resourceTypeSlug: 'project',
-  })
+  const held = await projectPermissions(session, projectId, true)
   const beyond = roleSlugs.filter((roleSlug) => permissionsOfRole(roleSlug).some((permission) => !held.has(permission)))
   if (beyond.length > 0) {
     throw new ForbiddenError(
@@ -90,6 +85,21 @@ async function assertWithinCeiling(
       ROLE_EXCEEDS_OWN_DETAILS
     )
   }
+}
+
+export const MEMBER_MANAGERS: readonly ProjectPermission[] = ['project:members:manage', 'project:manage']
+
+async function requireMemberManager(session: AuthorizedSession, projectId: string): Promise<void> {
+  await requireProjectAccess(session, projectId, MEMBER_MANAGERS, { unavailableWhenUnread: true })
+}
+
+export async function requireMayGiveProjectRole(
+  session: AuthorizedSession,
+  projectId: string,
+  roleSlug: ProjectMemberRoleSlug
+): Promise<void> {
+  await requireMemberManager(session, projectId)
+  await assertWithinCeiling(session, projectId, [roleSlug])
 }
 
 async function listAssignments(workosResourceId: string): Promise<ProjectRoleAssignment[]> {
@@ -129,7 +139,7 @@ export async function listProjectMembers(
   projectId: string,
   options: { scope?: ProjectMemberScope; page?: OffsetPage } = {}
 ): Promise<{ members: ProjectMember[]; nextCursor: string | null }> {
-  await requireProjectAccess(session, projectId, ['project:members:manage', 'project:manage'])
+  await requireProjectAccess(session, projectId, MEMBER_MANAGERS)
   const scope = options.scope ?? 'members'
   const workosResourceId = await findProjectWorkosResourceId(projectId, session.organizationId)
 
@@ -234,9 +244,9 @@ export async function setProjectMemberRole(
   session: AuthorizedSession,
   projectId: string,
   input: { organizationMembershipId: string; roleSlug: ProjectMemberRoleSlug | '' },
-  request: Request
+  request?: Request
 ): Promise<void> {
-  await requireProjectAccess(session, projectId, ['project:members:manage', 'project:manage'])
+  await requireMemberManager(session, projectId)
   const { organizationMembershipId, roleSlug } = input
   const workosResourceId = await resourceIdOf(projectId, session.organizationId)
 
@@ -304,7 +314,7 @@ export async function removeProjectRoleAssignment(
   assignmentId: string,
   request: Request
 ): Promise<void> {
-  await requireProjectAccess(session, projectId, ['project:members:manage', 'project:manage'])
+  await requireMemberManager(session, projectId)
   const workosResourceId = await resourceIdOf(projectId, session.organizationId)
 
   const { assignment, sameMember } = await withProjectMembersLock(session.organizationId, projectId, async () => {

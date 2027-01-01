@@ -27,10 +27,8 @@ export const members = {
     emailInvalid: 'Enter a valid email address',
   },
   errors: {
-    loadFailed: 'Failed to load members',
-    updateFailed: 'Failed to update role',
+    updateFailed: 'The role was not changed. Please try again.',
     loadTitle: "Couldn't load members",
-    actionTitle: 'Access update failed',
     lastAdmin:
       'This project must keep at least one admin. Make someone else an admin before removing or changing this one.',
   },
@@ -43,11 +41,11 @@ export const members = {
     noSuggestions: 'No organization members match. New teammates must join the organization first.',
     noSuggestionsInvite: 'Not in the office yet? Type the full email address and you can invite them.',
     office: {
-      offer: '{email} is not in your office yet.',
+      offer: '{email} is not in your office yet. Once they join, this project opens to them as {role}.',
       send: 'Invite to the office',
       sending: 'Sending',
       sent: 'Invitation sent to {email}. Once they have joined, give them a role in this project here.',
-      alreadyInvited: '{email} is already invited but has not joined yet.',
+      opens: '{email} is invited. Once they join, this project opens to them as {role}.',
     },
     roleLabel: 'Role',
     submit: 'Add member',
@@ -90,7 +88,7 @@ export const members = {
     selfRemoveConfirm: 'Remove my access',
     roleChangeTitle: 'Change their role instead?',
     roleChangeDescription:
-      '{name} already has {from} access to this project. "Add member" would change their role to {to} rather than adding someone new.',
+      '{name} already has {from} access to this project. “Add member” would change their role to {to} rather than adding someone new.',
     roleChangeConfirm: 'Change role to {role}',
   },
 }

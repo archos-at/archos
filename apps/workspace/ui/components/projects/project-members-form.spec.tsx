@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
+import { toast } from 'sonner'
 import { ProjectMembersForm } from './project-members-form'
 
 vi.mock('sonner', () => ({
@@ -47,6 +48,7 @@ describe('ProjectMembersForm', () => {
     expect(screen.getByRole('button', { name: 'Add a member' })).toBeDefined()
     expect(screen.queryByLabelText('Member')).toBeNull()
     expect(screen.getAllByLabelText(/Project role for/i).length).toBe(2)
+    expect(screen.getByRole('textbox')).toHaveClass('h-8')
   })
 
   test('non-managers see a dignified read-only roster, no controls', async () => {
@@ -69,9 +71,11 @@ describe('ProjectMembersForm', () => {
   })
 
   test('an address outside the office is offered an invitation by who may send one', async () => {
+    let answer = (): void => undefined
+    const answered = new Promise<void>((resolve) => { answer = resolve })
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === 'POST'
-        ? { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z' } }) }
+        ? (await answered, { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z', expired: false, projects: [] } }) })
         : { ok: true, json: async () => ({ members }) }
     )
     vi.stubGlobal('fetch', fetchMock)
@@ -81,9 +85,16 @@ describe('ProjectMembersForm', () => {
     await user.type(await screen.findByLabelText('Member'), 'maria@studio.at')
     await user.click(screen.getByRole('button', { name: 'Add member' }))
     await user.click(await screen.findByRole('button', { name: 'Invite to the office' }))
+    expect(screen.getByLabelText('Member')).toBeDisabled()
+    expect(screen.getByLabelText('Role')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add member' })).toBeDisabled()
+    answer()
     expect(await screen.findByTestId('office-invitation-sent')).toHaveTextContent('Invitation sent to maria@studio.at')
+    expect(screen.getByLabelText('Role')).toBeEnabled()
     const sent = fetchMock.mock.calls.find(([url]) => url === '/api/organization/invitations')
-    expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ email: 'maria@studio.at' })
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
+      email: 'maria@studio.at', project: { id: 'p1', roleSlug: 'project-contributor' },
+    })
   })
 
   test('suggests the org roster on focus, members without access first', async () => {
@@ -120,6 +131,18 @@ describe('ProjectMembersForm', () => {
     await waitFor(() => expect(screen.queryByTestId('project-member-add-dialog')).not.toBeInTheDocument())
   })
 
+  test('opens empty again after an abandoned entry', async () => {
+    const user = userEvent.setup()
+    render(<ProjectMembersForm projectId="p1" canManage />)
+    await openAdd()
+    await user.type(await screen.findByLabelText('Member'), 'grace')
+    await user.keyboard('{Escape}{Escape}')
+    await waitFor(() => expect(screen.queryByTestId('project-member-add-dialog')).not.toBeInTheDocument())
+
+    await openAdd()
+    expect(await screen.findByLabelText('Member')).toHaveValue('')
+  })
+
   test('filters suggestions as you type and fills the email on pick', async () => {
     const user = userEvent.setup()
     render(<ProjectMembersForm projectId="p1" canManage />)
@@ -147,6 +170,15 @@ describe('ProjectMembersForm', () => {
 
     expect(input).toHaveValue('ada@studio.at')
     expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  test('keeps the roster card, its heading and its rows while the members load', () => {
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => undefined)))
+    render(<ProjectMembersForm projectId="p1" canManage />)
+
+    const loading = screen.getByTestId('project-members-loading')
+    expect(loading.textContent).toContain('Members')
+    expect(loading.querySelectorAll('[data-slot="item"]')).toHaveLength(3)
   })
 
   test('surfaces a load failure with a retry button', async () => {
@@ -226,15 +258,46 @@ describe('ProjectMembersForm', () => {
     expect(await screen.findByText(/Change their role instead/i)).toBeDefined()
     expect(screen.getByText(/already has Admin access/i)).toBeDefined()
 
-    await user.click(screen.getByRole('button', { name: /Change role to Viewer/i }))
+    await user.click(screen.getByRole('button', { name: /Change role to Contributor/i }))
 
     await waitFor(() => {
       const postCalls = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
       expect(postCalls.length).toBe(1)
       expect(JSON.parse(postCalls[0][1]?.body as string)).toEqual({
         organizationMembershipId: 'om_1',
-        roleSlug: 'project-viewer',
+        roleSlug: 'project-contributor',
       })
     })
+  })
+
+  test('a roster that did not load says so once, in the page, with a way to try again', async () => {
+    vi.mocked(toast.error).mockClear()
+    vi.stubGlobal('fetch', mockFetch(false, {}))
+    render(<ProjectMembersForm projectId="p1" canManage />)
+
+    await screen.findByTestId('load-error-retry')
+    expect(screen.getAllByText("Couldn't load members")).toHaveLength(1)
+    expect(toast.error).not.toHaveBeenCalled()
+
+    vi.stubGlobal('fetch', mockFetch(true, { members }))
+    await userEvent.click(screen.getByTestId('load-error-retry'))
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument()
+  })
+
+  test('a role that was not changed is told once, in words that are not the server’s', async () => {
+    vi.mocked(toast.error).mockClear()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? { ok: false, status: 500, json: async () => ({ error: 'Internal Server Error' }) }
+        : { ok: true, json: async () => ({ members }) }
+    ))
+    const user = userEvent.setup()
+    render(<ProjectMembersForm projectId="p1" canManage />)
+    await user.click(await screen.findByLabelText('Project role for Grace Hopper'))
+    await user.click(await screen.findByRole('option', { name: /Admin/ }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The role was not changed. Please try again.', expect.anything()))
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

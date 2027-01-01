@@ -1,7 +1,8 @@
 'use client'
 
 import { memo, type JSX } from 'react'
-import { Crosshair, Sparkles, SquareDashed } from 'lucide-react'
+import { Crosshair, SquareDashed } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { motion, springGlide, useMotionToken } from '@/components/motion'
 import { paperInk } from '@/components/ui/avatar-identity'
 import { LiveCursor } from '@/components/ui/live-cursor'
@@ -22,7 +23,7 @@ function AgentCursor({ state, idle }: { state: RoomPeerState; idle?: boolean }):
       color="var(--paper-ink)"
       idle={idle}
       label={agentCursorLabel(state, tPresence('piloti.reading', { page: state.activity?.box?.page ?? 1 }))}
-      icon={<Sparkles className="size-3" aria-hidden />}
+      icon={<BrandMarkIcon className="size-3" aria-hidden />}
       busy={
         forShort ? (
           <>

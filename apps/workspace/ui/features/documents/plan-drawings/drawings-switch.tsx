@@ -31,7 +31,7 @@ export function DrawingsSwitch({ drawings, compact = false }: { drawings: PlanDr
   return (
     <div
       className={cn(
-        'bg-popover rounded-surface absolute top-3 right-5 z-[9] flex h-10 items-center gap-2 px-3 shadow-md pointer-coarse:h-12 phone:right-[max(0.5rem,env(safe-area-inset-right))]',
+        'arrives bg-popover rounded-surface absolute top-3 right-5 z-[9] flex h-10 items-center gap-2 px-3 shadow-md pointer-coarse:h-12 phone:right-[max(0.5rem,env(safe-area-inset-right))]',
         compact && 'top-16'
       )}
       data-testid="plan-drawings-switch"

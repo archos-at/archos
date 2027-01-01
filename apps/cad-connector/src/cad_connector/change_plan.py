@@ -9,7 +9,7 @@ from cad_connector import created_elements
 from cad_connector.archicad_port import canonical
 from cad_connector.asked_elements import FLOOR_PLAN
 from cad_connector.attribute_names import COMPOSITE, KIND_WORDS, LAYER, AttributeProperty
-from cad_connector.automatic_rooms import finds_rooms, refuse_overlapping_rooms
+from cad_connector.automatic_rooms import finds_rooms, refuse_overlapping_rooms, refuse_unnamed_rooms
 from cad_connector.build_up import Fields, from_tool_settings, item_fields, refuse_unnamed_build_up
 from cad_connector.command_policy import command_policy
 from cad_connector.command_reads import reviewed_schema
@@ -30,6 +30,8 @@ from cad_connector.typed_thickness import refuse_typed_thickness
 from cad_connector.wire import CallFailed, ChangeInput, ElementRow, PropertyValue, Step, Touched, ValueStatus
 
 SET_PROPERTIES = "SetPropertyValuesOfElements"
+SAVE_PROJECT = "SaveProject"
+NEVER_SAVED = "the project was never saved and has no file yet. Ask the person to save it in Archicad once."
 DRY_RUN, DATABASE = "dryRun", "databaseId"
 COPIES = ("Copy", "RotateCopy", "Duplicate", "Clone")
 CREATES = ("Create", "Insert", "Place", *COPIES)
@@ -275,6 +277,9 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
     if problem := params_problem(schema, step.params):
         raise CallFailed("invalid", f"{said}: {problem}.")
     refuse_overlapping_rooms(said, command.title, step.params)
+    refuse_unnamed_rooms(said, command.title, step.params)
+    if command.title == SAVE_PROJECT and instance.project.kind == "untitled":
+        raise CallFailed("invalid", f"{said}: {NEVER_SAVED}")
     alone = DATABASE in step.params or finds_rooms(command.title, step.params)
     allowed = params_of(schema)
     lists = item_fields(schema)

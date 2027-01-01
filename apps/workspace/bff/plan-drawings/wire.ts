@@ -42,10 +42,9 @@ export const drawingsPdfQuerySchema = z
     older: z
       .string()
       .max(37 * MAX_OLDER_PRINTED)
-      .transform((ids) => ids.split(',').filter(Boolean))
-      .pipe(z.array(z.uuid()))
+      .regex(/^[0-9a-f-]{36}(,[0-9a-f-]{36})*$/i, 'Version ids, separated by commas')
       .optional()
-      .describe('`versionId`s of `versions`, by commas: their drawings are added faded and named.'),
+      .describe('`versionId`s of `versions`, separated by commas: their drawings are added faded and named.'),
   })
   .strict()
 export type DrawingsPdfQuery = z.infer<typeof drawingsPdfQuerySchema>

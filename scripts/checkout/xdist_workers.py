@@ -6,6 +6,8 @@ import psutil
 
 FASTEST_WORKERS = 8
 WORKER_BYTES = 3 * 2**30 // 2
+FASTEST_BESIDE_THE_UI = 4
+WORKER_BYTES_BESIDE_THE_UI = 2**30
 
 
 def workers_for(cpus: int, free_bytes: int, worker_bytes: int = WORKER_BYTES) -> int:
@@ -13,7 +15,7 @@ def workers_for(cpus: int, free_bytes: int, worker_bytes: int = WORKER_BYTES) ->
 
 
 def workers_beside_the_ui(cpus: int, free_bytes: int) -> int:
-    return workers_for(cpus // 2, free_bytes // 2)
+    return min(FASTEST_BESIDE_THE_UI, workers_for(cpus // 2, free_bytes // 2, WORKER_BYTES_BESIDE_THE_UI))
 
 
 def free_memory() -> int:

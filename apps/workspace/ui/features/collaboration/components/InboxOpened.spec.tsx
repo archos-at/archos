@@ -10,6 +10,7 @@ import { server } from '@/mocks/server'
 import { annotationReplyViewSchema, type AnnotationReplyView, type AnnotationView } from '@/lib/annotations/types'
 import type { InboxItemView } from '@/lib/inbox/types'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
+import type { InboxIssueClient } from '../hooks/use-inbox-issue'
 import type { InboxMarkClient } from '../hooks/use-mark-answer'
 import { InboxOpened, type InboxOpenedProps } from './InboxOpened'
 
@@ -195,7 +196,7 @@ describe('InboxOpened — an entry about a mark', () => {
 
     test('nothing when it did not go, and the words stay in the box', async () => {
       const box = await answerWith({ reply: vi.fn(async () => Promise.reject(new Error('500'))), update: vi.fn() }, 'Ist bestellt.{Enter}')
-      expect(await screen.findByText('Das hat nicht geklappt. Es hat sich nichts geändert.')).toBeInTheDocument()
+      expect(await screen.findByText('Das hat nicht geklappt. Es hat sich nichts geändert. Bitte versuchen Sie es erneut.')).toBeInTheDocument()
       expect(box).toHaveValue('Ist bestellt.')
       expect(toast).not.toHaveBeenCalled()
     })
@@ -258,6 +259,69 @@ describe('InboxOpened — an entry about a mark', () => {
     expect(screen.getByTestId('inbox-opened-go')).toHaveTextContent('Im Dokument öffnen')
     await userEvent.click(screen.getByTestId('inbox-opened-done'))
     expect(moves.finish).toHaveBeenCalledWith(item)
+  })
+})
+
+describe('InboxOpened — an entry about an open point from a chat', () => {
+  const LONG = `Der Fluchtweg im 2. OG ist 3 m zu lang. ${'Das Stiegenhaus rückt nach Norden. '.repeat(8)}Bitte mit der Brandschutzplanung klären.`
+  const point = (overrides: Partial<InboxItemView> = {}) =>
+    entry({ resourceType: 'project', resourceId: 'p1', anchorId: 'issue-1', subject: 'Wohnbau', related: null, variant: 'issue', excerpt: `${LONG.slice(0, 160)}…`, href: '/app/projects/p1/open-points?issue=issue-1', askedBy: 'u-anna', askedByName: 'Anna Weber', ...overrides })
+  const client = (detail: { canChange?: boolean; status?: string } = {}): InboxIssueClient =>
+    ({
+      read: vi.fn(async () => ({
+        issue: { id: 'issue-1', projectId: 'p1', body: LONG, status: detail.status ?? 'open' },
+        canChange: detail.canChange ?? true,
+        replies: [{ id: 'r1', body: 'Welche Tür?', createdBy: 'u-bert', createdByName: 'Bert', byAgent: false, createdAt: '2026-10-29T09:00:00Z' }],
+      })),
+      reply: vi.fn(async (_project: string, _issue: string, body: string) => ({ id: 'r2', body, createdBy: 'u-me', createdByName: 'Miriam Hofer', byAgent: false, createdAt: '2026-10-29T10:00:00Z' })),
+      update: vi.fn(async () => ({})),
+    }) as unknown as InboxIssueClient
+
+  test('reads to its end and is answered here', async () => {
+    const issueClient = client()
+    const item = point()
+    const { onAnswered } = open(item, { issueClient })
+    await waitFor(() => expect(screen.getByTestId('inbox-opened-title')).toHaveTextContent('Bitte mit der Brandschutzplanung klären.'))
+    expect(screen.getByTestId('inbox-mark-thread')).toHaveTextContent('Welche Tür?')
+    await userEvent.type(screen.getByLabelText('Anna Weber antworten'), 'Die zum Hof.')
+    await userEvent.click(screen.getByTestId('inbox-opened-reply-send'))
+    await waitFor(() => expect(onAnswered).toHaveBeenCalledWith(item))
+    expect(issueClient.reply).toHaveBeenCalledWith('p1', 'issue-1', 'Die zum Hof.')
+    expect(screen.getByTestId('inbox-mark-thread')).toHaveTextContent('Die zum Hof.')
+  })
+
+  test('goes to a colleague who may settle it', async () => {
+    server.use(
+      http.get('/api/projects/p1/issues/assignees', () =>
+        HttpResponse.json({ people: [{ userId: 'u-me', name: 'Miriam Hofer', email: null, you: true }, { userId: 'u-jakob', name: 'Jakob Huber', email: null, you: false }], nextCursor: null })
+      )
+    )
+    const issueClient = client()
+    const onPassedOn = vi.fn()
+    open(point(), { issueClient, onPassedOn, viewerId: 'u-me' })
+    await userEvent.click(await screen.findByTestId('inbox-pass-on'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Jakob Huber' }))
+    await waitFor(() => expect(onPassedOn).toHaveBeenCalled())
+    expect(issueClient.update).toHaveBeenCalledWith('p1', 'issue-1', { assigneeUserId: 'u-jakob' })
+    expect(screen.queryByRole('menuitem', { name: 'Miriam Hofer' })).not.toBeInTheDocument()
+  })
+
+  test.each([
+    ['who may only read the project', { canChange: false }],
+    ['once it is closed', { status: 'resolved' }],
+  ])('offers neither to one %s', async (_case, detail) => {
+    open(point(), { issueClient: client(detail) })
+    await screen.findByTestId('inbox-mark-thread')
+    expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('inbox-pass-on')).not.toBeInTheDocument()
+  })
+
+  test('keeps the excerpt and the way to it when it cannot be loaded', async () => {
+    const issueClient = { ...client(), read: vi.fn(async () => Promise.reject(new Error('503'))) } as unknown as InboxIssueClient
+    open(point(), { issueClient })
+    expect(await screen.findByText('Der Punkt konnte nicht geladen werden.')).toBeInTheDocument()
+    expect(screen.getByTestId('inbox-opened-title')).toHaveTextContent('Der Fluchtweg im 2. OG')
+    expect(screen.getByTestId('inbox-opened-go')).toBeInTheDocument()
   })
 })
 

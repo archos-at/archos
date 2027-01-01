@@ -131,21 +131,23 @@ export function LinkStep({
         )}
       </Arrival>
       {chosen.question ? (
-        <>
+        <div key="question" className="arrives flex flex-col gap-5">
           <SameModelChoice link={chosen} />
           <Button type="button" variant="ghost" size="sm" className="self-start" onClick={chosen.goBack} data-attr="cad-same-model-back">
             {t('sharing.back')}
           </Button>
-        </>
+        </div>
       ) : failed && projects === null ? (
         <LoadError onRetry={() => setRound(round + 1)} />
       ) : projects === null ? (
-        <div className="flex flex-col gap-1.5" aria-hidden>
+        <div key="reading" className="flex flex-col gap-1.5" aria-hidden>
           <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
           <Skeleton className="h-11 w-full" />
         </div>
       ) : projects.length === 0 ? (
-        <div className="flex flex-col items-start gap-3">
+        <div key="no-projects" className="arrives flex flex-col items-start gap-3">
           {canCreate ? (
             newProject
           ) : (
@@ -164,7 +166,7 @@ export function LinkStep({
           )}
         </div>
       ) : (
-        <>
+        <div key="projects" className="arrives flex flex-col gap-5">
           {ranked.likely && (
             <section className="flex flex-col gap-1.5">
               <SectionLabel as="h3">{t(model.linkedProjectId ? 'link.current' : 'link.likely')}</SectionLabel>
@@ -203,7 +205,7 @@ export function LinkStep({
             )}
           </section>
           {canCreate && (ranked.likely !== null || query !== '') && newProject}
-        </>
+        </div>
       )}
       {!chosen.question && <OtherOffices office={office} />}
     </div>

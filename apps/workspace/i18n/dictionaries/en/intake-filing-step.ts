@@ -13,19 +13,19 @@ export const intakeFilingStep = {
     inProject:
       '{count, plural, one {# document is} other {# documents are}} in the project. You can add more folders at any time.',
     closed: 'This project takes no more documents.',
-    chosen: '{name} · {count, plural, one {# file} other {# files}}. What is switched off stays on the office server.',
+    chosen: '{name} · {count, plural, one {# file} other {# files}}. What is switched off is not uploaded.',
     sheetTitle: 'Which folders should {productName} read?',
     sheetChoose:
-      'Choose the project folder on the office server. Before anything is uploaded you see it as a tree and decide, folder by folder, what {productName} reads.',
+      'Choose the project folder on your computer or a network drive. Before anything is uploaded you see it as a tree and decide, folder by folder, what {productName} reads.',
     sheetUploading: 'Check in the dialog where each file goes. {productName} starts reading as soon as they have arrived.',
   },
   choose: {
-    title: 'Drag the project folder here',
-    description: 'or choose it on the office server. Whole folders and ZIP files work.',
+    title: 'Drag the project folder or files here',
+    description: 'or choose it on your computer or a network drive. Whole folders, single files and ZIP files work.',
     pickFolder: 'Choose project folder',
     pickFiles: 'Choose single files instead',
     addMore: 'Choose more folders',
-    dropOverlay: 'Drop the folder here',
+    dropOverlay: 'Drop here',
     unsupportedOverlay: 'This file type is not supported',
   },
   tree: {

@@ -92,7 +92,7 @@ export function ShareInviteSection({ list, loading, error, onRetry, grant }: Sha
               : t('sharing.invite.empty')}
           </p>
         ) : (
-          <ul className="-mx-2">
+          <ul className="arrives -mx-2">
             {rows.map((row) => (
               <ShareCandidateRow key={row.candidate.person.userId} {...row} grant={grant} />
             ))}

@@ -151,4 +151,17 @@ describe('AddDocumentDialog', () => {
     expect(await screen.findByTestId('add-document-error')).toHaveTextContent(words)
     expect(screen.queryByTestId('add-document-done')).not.toBeInTheDocument()
   })
+
+  test('adds on Enter', async () => {
+    serve()
+    const user = userEvent.setup()
+    renderDialog()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/platform/knowledge/countries/XX/works'))
+    await user.type(screen.getByLabelText('URL of the PDF'), 'https://publisher.example/files/rl-1-2019.pdf')
+    await user.tab()
+
+    await user.type(screen.getByLabelText('Edition, as printed'), '{Enter}')
+
+    expect(await screen.findByTestId('add-document-done')).toBeInTheDocument()
+  })
 })

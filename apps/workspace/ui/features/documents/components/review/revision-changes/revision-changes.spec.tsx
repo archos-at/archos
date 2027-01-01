@@ -167,7 +167,9 @@ describe('AlignmentFailed (v20)', () => {
     )
     expect(block).toHaveTextContent('Until then no change is listed and no pin is placed.')
     fireEvent.click(screen.getByRole('button', { name: 'Align by two grid points' }))
-    expect(screen.getByTestId('align-by-points-dialog')).toBeInTheDocument()
+    const dialog = screen.getByTestId('align-by-points-dialog')
+    expect(dialog).toHaveClass('sm:max-w-3xl')
+    expect(dialog).not.toHaveClass('sm:max-w-lg')
   })
 
   it('offers no points where points cannot help', () => {

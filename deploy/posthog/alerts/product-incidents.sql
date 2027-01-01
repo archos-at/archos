@@ -10,9 +10,10 @@ SELECT
     concat('[Credits] Provider lehnt Aufrufe wegen fehlender Credits ab (HTTP 402), ', toString(count()), 'x in 1 h: ', arrayStringConcat(groupUniqArray(toString(properties.service)), ', ')) AS rule,
     toFloat(count()) AS breach
 FROM events
+-- 402 only as a status: a bare '402' also matched a project id in a failed database query (2026-12-14).
 WHERE event = '$exception' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
     AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
-    AND (toString(properties.$exception_values) ILIKE '%402%' OR toString(properties.$exception_values) ILIKE '%insufficient credits%' OR toString(properties.$exception_values) ILIKE '%available credits%')
+    AND (match(toString(properties.$exception_values), '(?i)(code|status|http)[^0-9a-z]{1,5}402[^0-9a-z]') OR toString(properties.$exception_values) ILIKE '%insufficient credits%' OR toString(properties.$exception_values) ILIKE '%available credits%')
 UNION ALL
 SELECT
     concat('[Mandant] MissingTenantContextError ', toString(count()), 'x in 1 h') AS rule,
@@ -199,14 +200,17 @@ FROM (
 )
 UNION ALL
 SELECT
-    concat('[Projekt-E-Mail] ', host, ': seit ', toString(dateDiff('hour', last, now())), ' h keine Mail angenommen, an ', toString(days), ' der letzten 7 Tage schon') AS rule,
+    concat('[Projekt-E-Mail] ', host, ': seit ', toString(dateDiff('hour', last, now())), ' h keine Mail angenommen, längste Pause in 30 Tagen: ', toString(round(longest / 3600)), ' h') AS rule,
     toFloat(1) AS breach
 FROM (
-    -- A host that takes mail on most days took none for a day: no refusal rule sees a Worker or route that never calls.
-    SELECT coalesce(toString(properties.app_host), '?') AS host, uniqExact(toDate(timestamp)) AS days, max(timestamp) AS last
+    -- No refusal rule sees a Worker or route that never calls, only silence does. Silence is measured against the
+    -- host's own longest pause: production takes mail on one or two days a week, and a fixed 24 h fired on
+    -- 2026-12-15 and 2026-12-24 after one ordinary quiet day.
+    SELECT coalesce(toString(properties.app_host), '?') AS host, uniqExact(toDate(timestamp)) AS days, max(timestamp) AS last,
+        arrayMax(arrayDifference(arraySort(groupArray(toUnixTimestamp(timestamp))))) AS longest
     FROM events
-    WHERE event IN ('inbound_mail_received', 'inbound_mail_dropped') AND timestamp > now() - INTERVAL 7 DAY AND timestamp <= now()
+    WHERE event IN ('inbound_mail_received', 'inbound_mail_dropped') AND timestamp > now() - INTERVAL 30 DAY AND timestamp <= now()
     GROUP BY host
-    HAVING days >= 3 AND last <= now() - INTERVAL 24 HOUR
+    HAVING days >= 3 AND dateDiff('second', last, now()) > greatest(86400, 2 * longest)
 )
 ))

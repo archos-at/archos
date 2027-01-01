@@ -1,12 +1,12 @@
 import { renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useEffect } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import type { FileItem } from '../file-types'
 import { useCompareParam } from './use-compare-param'
 
-const replace = vi.fn()
+let replace: MockInstance<History['replaceState']>
 let search = new URLSearchParams()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace }),
   usePathname: () => '/app/projects/p1/files',
   useSearchParams: () => search,
 }))
@@ -31,9 +31,10 @@ const OLDER = row('doc-a', 'Grundriss EG Index B.pdf')
 
 describe('useCompareParam', () => {
   beforeEach(() => {
-    replace.mockReset()
+    replace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
     openRevisionCompare.mockReset()
   })
+  afterEach(() => replace.mockRestore())
 
   it('opens the comparison the link asks for, older against newer, and drops the parameter', () => {
     search = new URLSearchParams('doc=doc-b&compare=doc-a&folder=f1')
@@ -42,8 +43,14 @@ describe('useCompareParam', () => {
       { id: 'doc-a', filename: 'Grundriss EG Index B.pdf' },
       { id: 'doc-b', filename: 'Grundriss EG Index C.pdf' }
     )
-    expect(replace).toHaveBeenCalledWith('/app/projects/p1/files?doc=doc-b&folder=f1', {
-      scroll: false,
+    expect(replace).toHaveBeenCalledWith(null, '', '/app/projects/p1/files?doc=doc-b&folder=f1')
+  })
+
+  it('cleans the address within the same effect, so the history step the comparison takes lies above a clean entry', () => {
+    search = new URLSearchParams('doc=doc-b&compare=doc-a')
+    renderHook(() => {
+      useCompareParam([NEWER, OLDER])
+      useEffect(() => expect(replace).toHaveBeenCalledOnce())
     })
   })
 
@@ -63,7 +70,7 @@ describe('useCompareParam', () => {
     search = new URLSearchParams('doc=doc-b&compare=doc-gone')
     renderHook(() => useCompareParam([NEWER]))
     expect(openRevisionCompare).not.toHaveBeenCalled()
-    expect(replace).toHaveBeenCalledWith('/app/projects/p1/files?doc=doc-b', { scroll: false })
+    expect(replace).toHaveBeenCalledWith(null, '', '/app/projects/p1/files?doc=doc-b')
   })
 
   it('waits for the rest of the listing before concluding the older document is missing', () => {
@@ -74,6 +81,6 @@ describe('useCompareParam', () => {
     expect(replace).not.toHaveBeenCalled()
     rerender({ files: [NEWER, OLDER], complete: true })
     expect(openRevisionCompare).toHaveBeenCalledTimes(1)
-    expect(replace).toHaveBeenCalledWith('/app/projects/p1/files?doc=doc-b', { scroll: false })
+    expect(replace).toHaveBeenCalledWith(null, '', '/app/projects/p1/files?doc=doc-b')
   })
 })

@@ -104,6 +104,17 @@ describe('documentActionEntries', () => {
     expect(ids({ id: 'd', filename: 'Katasterauszug.dxf', displayName: null })).not.toContain('downloadPdf')
   })
 
+  it('prints what the browser can put on paper: a PDF, a picture, or a file read through its PDF form', () => {
+    const printing = { labels: { ...LABELS, print: 'Print' }, onPrint: vi.fn() }
+    const file = (filename: string, contentType: string | null = null) => ({ id: 'd', filename, displayName: null, contentType })
+    for (const printable of [file('Schnitt.pdf'), file('Foto.jpg', 'image/jpeg'), file('Lageplan.dxf'), file('Beschreibung.docx')]) {
+      expect(ids(printable, { ...printing, canManage: false })).toContain('print')
+    }
+    for (const other of [file('Modell.ifc'), file('Plan.dwg'), file('Notiz.txt', 'text/plain'), { ...file('Schnitt.pdf'), status: 'quarantined' }]) {
+      expect(ids(other, printing)).not.toContain('print')
+    }
+  })
+
   it('keeps download for a read-only viewer and drops the mutations', () => {
     expect(ids(DOCUMENT, { canManage: false })).toEqual(['download'])
   })

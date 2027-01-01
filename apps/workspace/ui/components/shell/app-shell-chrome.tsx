@@ -13,7 +13,6 @@ import { AppSidebar } from './app-sidebar'
 import { PhonePlaceProvider, PhoneProjectProvider } from './phone-floating-bar'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
-import { useInsideProgram } from './inside-program'
 import { useRecordLastPlace } from './last-place'
 import { PageSwipe } from './page-swipe'
 import { useRailSide, type RailSide } from './rail-side'
@@ -25,7 +24,6 @@ import { ProjectOverviewWindow } from './project-overview-window'
 import { shellAccount } from './shell-account'
 import type { OverviewProject } from '@/lib/projects/overview-project'
 import type { SidebarUser } from './sidebar-user-menu'
-import { NO_TOURS, type TourEligibility } from '@/lib/onboarding/product-tour'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 
 const EMPTY_ACTIVITY: Record<string, string> = {}
@@ -50,7 +48,6 @@ export interface AppShellChromeProps {
   canAccessInbox: boolean
   showAutomation: boolean
   inboundMail?: boolean
-  tours: TourEligibility
   lastSide?: RailSide
   children: React.ReactNode
   overlay: React.ReactNode
@@ -77,7 +74,6 @@ export function AppShellChrome({
     return () => stand(null)
   }, [stand, mode, projectId])
 
-  const inside = useInsideProgram()
   useVisualViewport()
   const account = shellAccount(chrome)
 
@@ -92,7 +88,6 @@ export function AppShellChrome({
       canAccessOfficeShelf={chrome.canAccessOfficeShelf}
       canAccessInbox={chrome.canAccessInbox}
       canManageOrganization={chrome.canManageOrganization}
-      eligible={inside ? NO_TOURS : chrome.tours}
     >
     <FeedbackProvider userEmail={chrome.user?.email ?? null}>
     <OpenSetupsProvider value={chrome.openSetups ?? NO_SETUPS}>
@@ -103,7 +98,8 @@ export function AppShellChrome({
         'bg-background text-foreground relative flex h-[var(--visual-viewport-bottom,100dvh)] overflow-hidden',
         'flex-col md:flex-row',
         '[--shell-inset-bottom:env(safe-area-inset-bottom)] data-[keyboard=up]:[--shell-inset-bottom:0px]',
-        '[--phone-top-room:calc(max(0.5rem,env(safe-area-inset-top))+3.5rem)] max-md:data-[phone-page=page]:[--phone-main-top:var(--phone-top-room)]',
+        '[--phone-connection-room:0rem] has-[[data-slot=phone-connection]_[data-slot=connection-band]:not([data-presence=connected])]:[--phone-connection-room:2.25rem]',
+        '[--phone-top-room:calc(max(0.5rem,env(safe-area-inset-top))+3.5rem+var(--phone-connection-room))] max-md:data-[phone-page=page]:[--phone-main-top:var(--phone-top-room)]',
       )}
     >
       <PhonePlaceProvider value={placeName}>

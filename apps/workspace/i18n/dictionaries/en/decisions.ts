@@ -31,6 +31,7 @@ export const decisions = {
     none: 'Nothing recorded for this',
   },
   folders: {
+    unknown: 'There is no folder of this name among the decisions.',
     heading: 'Folders',
     count: '{count, plural, one {# decision} other {# decisions}}',
     holds: '{count, plural, one {# holds} other {# hold}}',

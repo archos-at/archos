@@ -3,9 +3,11 @@
 import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Lingers } from '@/components/motion/lingers'
 import { FloatingNote, FloatingToolbar } from '@/components/ui/floating-toolbar'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useReviewCalibration, type ReviewCalibration } from '../../hooks/use-review-calibration'
 import type { DocumentReview } from '../../hooks/use-document-review'
@@ -156,6 +158,9 @@ function useSheetFocus(sheet: RefObject<HTMLElement | null>, open: boolean, mark
   }, [sheet, open, mark, drafting])
 }
 
+/** Down, the way it came. */
+const SHEET_LEAVES: Keyframe = { translate: '0 1rem' }
+
 export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { review, documentName, cardsBeside, covered } = props
@@ -165,6 +170,8 @@ export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
   const open = shown && !covered
   const sheet = useRef<HTMLElement | null>(null)
   useSheetFocus(sheet, open, selectedId, Boolean(draft))
+  const close = (): void => (draft ? setDraft(null) : select(null))
+  useBackCloses(open, close)
   useEffect(() => {
     if (!open) return
     let restore = () => {}
@@ -179,7 +186,9 @@ export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
   }, [open, selectedId])
   if (!shown) return null
   return (
-    <section
+    <Lingers
+      as="section"
+      leaving={SHEET_LEAVES}
       ref={sheet}
       hidden={covered}
       aria-label={documentName}
@@ -191,14 +200,14 @@ export function PlanCardSheet(props: PlanLayerProps): JSX.Element | null {
         variant="ghost"
         size="icon"
         className={CARD_CLOSE}
-        onClick={() => (draft ? setDraft(null) : select(null))}
+        onClick={close}
         aria-label={t(draft ? 'review.discardDraft' : 'review.closeThread')}
         data-testid="review-card-sheet-close"
       >
         <X className="size-4" aria-hidden />
       </Button>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{card('docked')}</div>
-    </section>
+    </Lingers>
   )
 }
 

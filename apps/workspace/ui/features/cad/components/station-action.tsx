@@ -2,14 +2,16 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
+import { insideTheProgram } from '@/components/shell/inside-program'
 import { FIRST_PLACE } from '@/components/shell/landing'
 import { useOrganizationSwitch } from '@/components/shell/organization-switcher'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { Arrival } from '@/components/motion/height-arrival'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { PROGRAM_LANGUAGE_PARAMETER } from '@/lib/cad/program-page'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { useHostPairing } from '../hooks/use-pairing'
@@ -17,6 +19,7 @@ import { openOutside } from '../lib/host'
 import { DOORWAY_PATH, INSTALLATION_PATH, type CadOffice } from '../lib/office'
 import type { Waiting, WaitingKind } from '../lib/station'
 import { MoreInPlace } from './more-in-place'
+import { usePairingProblem } from './pairing'
 
 type Solution = 'sign-in' | 'office' | 'install' | 'without' | null
 
@@ -92,10 +95,10 @@ export function StationAction({
 
 function SignIn({ size }: { size: 'default' | 'sm' }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { href, target, rel } = useSignInLink()
+  const { inside: _inside, ...signInLink } = useSignInLink()
   return (
     <Button asChild size={size} data-attr="cad-sign-in">
-      <a href={href} target={target} rel={rel}>
+      <a {...signInLink}>
         {t('station.signIn')}
       </a>
     </Button>
@@ -130,7 +133,8 @@ function SwitchOffice({
   variant?: 'default' | 'secondary'
 }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { pending, failed, switchTo } = useOrganizationSwitch(DOORWAY_PATH)
+  const { locale } = useLocale()
+  const { pending, failed, switchTo } = useOrganizationSwitch(insideTheProgram() ? `${DOORWAY_PATH}?${PROGRAM_LANGUAGE_PARAMETER}=${locale}` : DOORWAY_PATH)
   return (
     <>
       <BusyButton
@@ -158,19 +162,29 @@ function SwitchOffice({
 
 function ConnectHere({ office, size }: { office?: string; size: 'default' | 'sm' }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { waiting, connect } = useHostPairing()
+  const { waiting, problem, connect } = useHostPairing()
+  const pairingProblem = usePairingProblem()
   return (
-    <BusyButton
-      type="button"
-      size={size}
-      variant={office ? 'secondary' : 'default'}
-      className={WRAPPING_LABEL[size]}
-      busy={waiting}
-      busyLabel={t('connect.insideWaiting')}
-      onClick={() => void connect()}
-      data-attr="cad-machine-connect"
-    >
-      {office ? t('connect.withOffice', { office }) : t('connect.here')}
-    </BusyButton>
+    <>
+      <BusyButton
+        type="button"
+        size={size}
+        variant={office ? 'secondary' : 'default'}
+        className={WRAPPING_LABEL[size]}
+        busy={waiting}
+        busyLabel={t('connect.insideWaiting')}
+        onClick={() => void connect()}
+        data-attr="cad-machine-connect"
+      >
+        {office ? t('connect.withOffice', { office }) : t('connect.here')}
+      </BusyButton>
+      <Arrival>
+        {problem && (
+          <p role="alert" className="text-destructive pt-1 text-sm">
+            {pairingProblem(problem)}
+          </p>
+        )}
+      </Arrival>
+    </>
   )
 }

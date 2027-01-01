@@ -43,10 +43,11 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { InviteToOffice } from './project-members-form/invite-to-office'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
+import { DEFAULT_PROJECT_MEMBER_ROLE, PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
 import type { Member, ProjectRole } from './project-members-form/member-types'
 import { MemberSuggestField } from './project-members-form/member-suggest-field'
 import { RoleSelectField } from './project-members-form/role-select-field'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 interface ProjectMembersFormProps {
   projectId: string
@@ -64,6 +65,7 @@ interface PendingRoleConfirm {
 }
 
 const NO_ACCESS = 'none'
+const REFUSAL_MS = 8000
 
 export function ProjectMembersForm({
   projectId,
@@ -91,12 +93,13 @@ export function ProjectMembersForm({
   const [members, setMembers] = useState<Member[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [inviteError, setInviteError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const [stranger, setStranger] = useState<string | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<PendingRoleConfirm | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
 
   const membersRef = useRef<Member[]>([])
@@ -106,27 +109,23 @@ export function ProjectMembersForm({
 
   const load = useCallback(async () => {
     setIsLoading(true)
-    setLoadError(null)
+    setLoadFailed(false)
     try {
       const all = await collectPages<Member>(async (cursor) => {
         const params = new URLSearchParams({ scope: 'organization', limit: '200' })
         if (cursor) params.set('cursor', cursor)
         const response = await fetch(`/api/projects/${projectId}/members?${params}`)
-        if (!response.ok) {
-          throw new Error(t('errors.loadFailed'))
-        }
+        if (!response.ok) throw new Error(String(response.status))
         const data = (await response.json()) as { members?: Member[]; nextCursor?: string | null }
         return { items: data.members ?? [], nextCursor: data.nextCursor }
       })
       setMembers(all)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : t('errors.loadFailed')
-      setLoadError(message)
-      toast.error(message)
+    } catch {
+      setLoadFailed(true)
     } finally {
       setIsLoading(false)
     }
-  }, [projectId, t])
+  }, [projectId])
 
   useEffect(() => {
     void load()
@@ -135,7 +134,7 @@ export function ProjectMembersForm({
   const assignRole = useCallback(
     async (organizationMembershipId: string, roleSlug: ProjectRole | ''): Promise<boolean> => {
       setUpdatingId(organizationMembershipId)
-      setActionError(null)
+      let refusal = t('errors.updateFailed')
       try {
         const response = await fetch(`/api/projects/${projectId}/members`, {
           method: 'POST',
@@ -145,11 +144,8 @@ export function ProjectMembersForm({
 
         if (!response.ok) {
           const data = await response.json().catch(() => ({}))
-          const message =
-            data?.details?.reason === 'last-admin'
-              ? t('errors.lastAdmin')
-              : data.error || t('errors.updateFailed')
-          throw new Error(message)
+          if (data?.details?.reason === 'last-admin') refusal = t('errors.lastAdmin')
+          throw new Error(String(response.status))
         }
 
         setMembers((prev) =>
@@ -164,10 +160,8 @@ export function ProjectMembersForm({
           role: roleSlug || undefined,
         })
         return true
-      } catch (err) {
-        const message = err instanceof Error ? err.message : t('errors.updateFailed')
-        setActionError(message)
-        toast.error(message)
+      } catch {
+        toast.error(refusal, { duration: REFUSAL_MS })
         return false
       } finally {
         setUpdatingId(null)
@@ -175,6 +169,11 @@ export function ProjectMembersForm({
     },
     [projectId, t]
   )
+
+  const askToConfirm = useCallback((confirm: PendingRoleConfirm): void => {
+    setPendingConfirm(confirm)
+    setConfirmOpen(true)
+  }, [])
 
   const handleRosterRoleChange = (member: Member, nextRole: ProjectRole | ''): void => {
     const isSelf =
@@ -185,7 +184,7 @@ export function ProjectMembersForm({
     }
 
     if (nextRole) {
-      setPendingConfirm({
+      askToConfirm({
         title: t('confirm.selfChangeTitle'),
         description: t('confirm.selfChangeDescription', { role: roleLabel(nextRole) }),
         confirmLabel: t('confirm.selfChangeConfirm'),
@@ -195,7 +194,7 @@ export function ProjectMembersForm({
         },
       })
     } else {
-      setPendingConfirm({
+      askToConfirm({
         title: t('confirm.selfRemoveTitle'),
         description: t('confirm.selfRemoveDescription'),
         confirmLabel: t('confirm.selfRemoveConfirm'),
@@ -208,9 +207,9 @@ export function ProjectMembersForm({
   }
 
   const inviteForm = useAppForm({
-    defaultValues: { email: '', roleSlug: 'project-viewer' as ProjectRole },
+    defaultValues: { email: '', roleSlug: DEFAULT_PROJECT_MEMBER_ROLE as ProjectRole },
     validators: { onChange: inviteSchema },
-    onSubmit: async ({ value, formApi }) => {
+    onSubmit: async ({ value }) => {
       setInviteError(null)
       setStranger(null)
       const email = value.email.trim().toLowerCase()
@@ -228,7 +227,6 @@ export function ProjectMembersForm({
         const ok = await assignRole(match.organizationMembershipId, value.roleSlug)
         if (ok) {
           toast.success(t('invite.success', { name: match.name, role: roleLabel(value.roleSlug) }))
-          formApi.reset()
           setAdding(false)
         }
       }
@@ -245,7 +243,7 @@ export function ProjectMembersForm({
         return
       }
 
-      setPendingConfirm({
+      askToConfirm({
         title: t('confirm.roleChangeTitle'),
         description: t('confirm.roleChangeDescription', {
           name: match.name,
@@ -262,36 +260,19 @@ export function ProjectMembersForm({
   const openAdding = (open: boolean): void => {
     if (!open && inviteForm.state.isSubmitting) return
     setAdding(open)
-    if (open) return
+    if (!open) return
     inviteForm.reset()
     setInviteError(null)
     setStranger(null)
   }
 
-  const filteredMembers = members.filter((member) => {
-    const haystack = `${member.name} ${member.email ?? ''}`.toLowerCase()
-    return haystack.includes(query.toLowerCase())
-  })
+  const filteredMembers = members.filter((member) => matchesEveryWord([member.name, member.email], query))
 
   const activeCount = members.filter((member) => member.role || member.officeAccess).length
 
-  if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="flex flex-col gap-3">
-          {[0, 1, 2].map((item) => (
-            <Skeleton key={item} className="h-[68px] rounded-control" />
-          ))}
-        </CardContent>
-      </Card>
-    )
-  }
+  if (isLoading) return <RosterSkeleton canManage={canManage} />
 
-  if (loadError) {
-    return (
-      <LoadError title={t('errors.loadTitle')} description={loadError} onRetry={load} />
-    )
-  }
+  if (loadFailed) return <LoadError title={t('errors.loadTitle')} onRetry={load} />
 
   return (
     <>
@@ -306,15 +287,6 @@ export function ProjectMembersForm({
           )}
         </Arrival>
 
-        <Arrival>
-          {actionError && (
-            <Alert variant="destructive">
-              <AlertTitle>{t('errors.actionTitle')}</AlertTitle>
-              <AlertDescription>{actionError}</AlertDescription>
-            </Alert>
-          )}
-        </Arrival>
-
         <Card className="gap-0 overflow-hidden py-0">
           <CardHeader className="[.border-b]:pb-4 gap-3 border-b py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -323,7 +295,7 @@ export function ProjectMembersForm({
                   <Users className="text-muted-foreground size-4" aria-hidden />
                   {t('roster.title')}
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="tabular-nums">
                   {t('roster.counts', { active: activeCount, total: members.length })}
                 </CardDescription>
               </div>
@@ -340,6 +312,7 @@ export function ProjectMembersForm({
                 </Button>
               )}
               <SearchField
+                size="sm"
                 type="text"
                 className="w-full sm:ml-auto sm:max-w-xs"
                 value={query}
@@ -377,7 +350,7 @@ export function ProjectMembersForm({
                 }
               />
             ) : (
-              <ItemList>
+              <ItemList className="rounded-none border-0">
                 {filteredMembers.map((member) => {
                   const isUpdating = updatingId === member.organizationMembershipId
                   const isSelf =
@@ -487,7 +460,7 @@ export function ProjectMembersForm({
             }}
             className="flex flex-col gap-4"
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <fieldset disabled={inviting} className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
               <inviteForm.AppField name="email">
                 {() => (
                   <MemberSuggestField
@@ -509,16 +482,24 @@ export function ProjectMembersForm({
                   />
                 )}
               </inviteForm.AppField>
-            </div>
+            </fieldset>
 
             <Arrival>
               {inviteError && <FieldError>{inviteError}</FieldError>}
             </Arrival>
-            {stranger && <InviteToOffice key={stranger} email={stranger} />}
+            <Arrival>
+              {stranger && (
+                <inviteForm.Subscribe selector={(state) => state.values.roleSlug}>
+                  {(roleSlug) => (
+                    <InviteToOffice key={`${stranger} ${roleSlug}`} email={stranger} projectId={projectId} roleSlug={roleSlug} onSending={setInviting} />
+                  )}
+                </inviteForm.Subscribe>
+              )}
+            </Arrival>
 
             <div className="flex justify-end">
               <inviteForm.AppForm>
-                <inviteForm.SubmitButton>{t('invite.submit')}</inviteForm.SubmitButton>
+                <inviteForm.SubmitButton disabled={inviting}>{t('invite.submit')}</inviteForm.SubmitButton>
               </inviteForm.AppForm>
             </div>
           </form>
@@ -526,10 +507,8 @@ export function ProjectMembersForm({
       </Dialog>
 
       <ConfirmDialog
-        open={pendingConfirm != null}
-        onOpenChange={(open) => {
-          if (!open) setPendingConfirm(null)
-        }}
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
         title={pendingConfirm?.title ?? ''}
         description={pendingConfirm?.description}
         confirmLabel={pendingConfirm?.confirmLabel ?? ''}
@@ -544,10 +523,49 @@ export function ProjectMembersForm({
             await confirm.run()
           } finally {
             setIsConfirming(false)
-            setPendingConfirm(null)
+            setConfirmOpen(false)
           }
         }}
       />
     </>
+  )
+}
+
+function RosterSkeleton({ canManage }: { canManage: boolean }) {
+  const t = useTranslations(membersCopy)
+  return (
+    <Card className="gap-0 overflow-hidden py-0" data-testid="project-members-loading" aria-busy>
+      <CardHeader className="[.border-b]:pb-4 gap-3 border-b py-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <CardTitle className="flex items-center gap-2">
+              <Users className="text-muted-foreground size-4" aria-hidden />
+              {t('roster.title')}
+            </CardTitle>
+            <Skeleton className="h-5 w-48" />
+          </div>
+          {canManage && <Skeleton className="h-8 w-36 shrink-0 self-start sm:order-last sm:self-auto pointer-coarse:h-11" />}
+          <Skeleton className="h-10 w-full sm:ml-auto sm:max-w-xs pointer-coarse:h-11" />
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        <ItemList className="rounded-none border-0">
+          {[0, 1, 2].map((row) => (
+            <Item key={row} className="flex-wrap sm:flex-nowrap">
+              <ItemMedia>
+                <Skeleton className="size-9 rounded-full" />
+              </ItemMedia>
+              <ItemContent className="flex flex-col gap-1 max-sm:basis-[calc(100%-3rem)]">
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <Skeleton className="h-4 w-52 max-w-full" />
+              </ItemContent>
+              <ItemActions className="ml-0 w-full pl-11 sm:ml-auto sm:w-auto sm:min-w-[220px] sm:justify-end sm:pl-0">
+                <Skeleton className="h-10 w-full sm:w-[180px] pointer-coarse:h-11" />
+              </ItemActions>
+            </Item>
+          ))}
+        </ItemList>
+      </CardContent>
+    </Card>
   )
 }

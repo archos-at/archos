@@ -145,14 +145,14 @@ export function InboxNormSuggestionDecision({
 
   if (outcome && (outcome.kind === 'accepted' || outcome.kind === 'declined' || outcome.kind === 'stale')) {
     return (
-      <p role="status" className="relative z-10 mt-2 text-xs text-muted-foreground" data-testid="inbox-norm-decided">
+      <p role="status" className="arrives relative z-10 mt-2 text-xs text-muted-foreground" data-testid="inbox-norm-decided">
         {t(`inbox.normSuggestion.${outcome.kind}`)}
       </p>
     )
   }
   if (outcome?.kind === 'unconfirmed') {
     return (
-      <p role="status" className="relative z-10 mt-2 text-xs text-warning" data-testid="inbox-norm-decided">
+      <p role="status" className="arrives relative z-10 mt-2 text-xs text-warning" data-testid="inbox-norm-decided">
         {t('inbox.normSuggestion.unconfirmed', { reason: outcome.reason })}
       </p>
     )

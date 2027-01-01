@@ -6,7 +6,7 @@ import type { Locale } from '../../i18n/paths';
 import identity, { withName } from '../../lib/identity';
 import Cursor from './Cursor.astro';
 import Face from './Face.astro';
-import Icon from './Icon.astro';
+import BrandSymbol from '../BrandSymbol.astro';
 import Peek from './Peek.astro';
 import PhoneComposer from './PhoneComposer.astro';
 import PhonePlace from './PhonePlace.astro';
@@ -39,7 +39,7 @@ const initials = writer.split(' ').map((part) => part[0]).join('');
     <div><small>{writer}</small><p><b class="phone-mention">{c.askHere}</b> {c.agent.question}</p></div>
   </div>
   <div class="phone-said fades" data-agent>
-    <span class="app-glyph"><Icon name="sparkles" /></span>
+    <span class="app-glyph"><BrandSymbol /></span>
     <div>
       <small>{identity.name}</small>
       <div class="takes-turns">

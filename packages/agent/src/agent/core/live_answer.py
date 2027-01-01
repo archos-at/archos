@@ -45,12 +45,7 @@ class LiveAnswer:
         return {"v": grounded.get("v"), **head} if head else None
 
     def settle(self, prose: str, sources_text: str, fields: dict[str, Any] | None) -> SettledStream | None:
-        settled = settle_streamed_citations(
-            prose,
-            sources_text,
-            self._registry,
-            kind=(fields or {}).get("kind"),
-        )
+        settled = settle_streamed_citations(prose, sources_text, self._registry)
         if settled is None:
             return None
         meta = self.masthead(fields) if fields else None

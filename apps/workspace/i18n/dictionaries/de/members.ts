@@ -22,7 +22,7 @@ export const members: typeof en.members = {
     'project-contributor':
       'Kann lesen und {productName} in diesem Projekt fragen, aber Dokumente und Gedächtnis nicht ändern.',
     'project-editor':
-      'Kann lesen, {productName} fragen, Dokumente bearbeiten sowie Projektprofil und Gedächtnis aktualisieren. Kann keine Mitglieder verwalten.',
+      'Kann lesen, {productName} fragen, Dokumente bearbeiten sowie Steckbrief und Gedächtnis aktualisieren. Kann keine Mitglieder verwalten.',
     'project-admin': 'Kann alles im Projekt, auch Einstellungen, Mitglieder und Rollen verwalten.',
   },
   validation: {
@@ -30,10 +30,8 @@ export const members: typeof en.members = {
     emailInvalid: 'Geben Sie eine gültige E-Mail-Adresse ein',
   },
   errors: {
-    loadFailed: 'Mitglieder konnten nicht geladen werden',
-    updateFailed: 'Rolle konnte nicht aktualisiert werden',
+    updateFailed: 'Die Rolle wurde nicht geändert. Bitte versuchen Sie es erneut.',
     loadTitle: 'Mitglieder konnten nicht geladen werden',
-    actionTitle: 'Zugriffsaktualisierung fehlgeschlagen',
     lastAdmin:
       'Dieses Projekt muss mindestens einen Administrator behalten. Machen Sie jemand anderen zum Administrator, bevor Sie diesen entfernen oder ändern.',
   },
@@ -47,11 +45,11 @@ export const members: typeof en.members = {
       'Keine Organisationsmitglieder gefunden. Neue Teammitglieder müssen zuerst der Organisation beitreten.',
     noSuggestionsInvite: 'Noch nicht im Büro? Geben Sie die ganze E-Mail-Adresse ein, dann können Sie die Person einladen.',
     office: {
-      offer: '{email} ist noch nicht in Ihrem Büro.',
+      offer: '{email} ist noch nicht in Ihrem Büro. Nach dem Beitritt öffnet sich dieses Projekt mit der Rolle „{role}“.',
       send: 'Ins Büro einladen',
       sending: 'Wird gesendet',
       sent: 'Einladung an {email} gesendet. Sobald die Person beigetreten ist, geben Sie ihr hier eine Rolle im Projekt.',
-      alreadyInvited: '{email} ist schon eingeladen, aber noch nicht beigetreten.',
+      opens: '{email} ist eingeladen. Nach dem Beitritt öffnet sich dieses Projekt mit der Rolle „{role}“.',
     },
     roleLabel: 'Rolle',
     submit: 'Mitglied hinzufügen',
@@ -96,7 +94,7 @@ export const members: typeof en.members = {
     selfRemoveConfirm: 'Meinen Zugriff entfernen',
     roleChangeTitle: 'Stattdessen Rolle ändern?',
     roleChangeDescription:
-      '{name} hat bereits {from}-Zugriff auf dieses Projekt. „Mitglied hinzufügen" würde die Rolle auf {to} ändern, anstatt jemand Neuen hinzuzufügen.',
+      '{name} hat bereits {from}-Zugriff auf dieses Projekt. „Mitglied hinzufügen“ würde die Rolle auf {to} ändern, anstatt jemand Neuen hinzuzufügen.',
     roleChangeConfirm: 'Rolle zu {role} ändern',
   },
 }

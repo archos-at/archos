@@ -174,13 +174,13 @@ describe("clamav", () => {
     expect(clamd.resources.requests.memory).toBe("2Gi");
   });
 
-  it("is ready only while clamd answers and its signatures are under 48 hours old", async () => {
+  it("is ready only while clamd answers and its signatures are under 72 hours old", async () => {
     const { readinessScript, livenessScript } = await import("./clamav");
     const spec = await resolve(find("kubernetes:apps/v1:Deployment", "clamav").inputs.spec);
     const clamd = spec.template.spec.containers[0];
     expect(clamd.readinessProbe.exec.command).toEqual(["sh", "-c", readinessScript()]);
     expect(readinessScript()).toContain("zVERSION");
-    expect(readinessScript()).toContain(`-lt ${48 * 3600}`);
+    expect(readinessScript()).toContain(`-lt ${72 * 3600}`);
     expect(clamd.livenessProbe.exec.command).toEqual(["sh", "-c", livenessScript()]);
     expect(livenessScript()).toContain("zPING");
     expect(livenessScript()).not.toContain("VERSION");
@@ -198,7 +198,7 @@ describe("clamav", () => {
     expect(freshclamLivenessScript()).toContain(`stat -c %Y ${fresh.get("UpdateLogFile")}`);
     const checkEverySeconds = (24 * 3600) / Number(fresh.get("Checks"));
     expect(freshclamMaxSilenceSeconds()).toBeGreaterThan(2 * checkEverySeconds);
-    expect(freshclamMaxSilenceSeconds()).toBeLessThan(48 * 3600);
+    expect(freshclamMaxSilenceSeconds()).toBeLessThan(72 * 3600);
   });
 
   it("lets pulumi up go on without waiting for fresh signatures", async () => {

@@ -6,6 +6,7 @@ import { AGENT_OPERATIONS } from './catalog'
 import { annotationsOf } from './operation'
 
 const READ_ONLY_WRITE_METHODS: Readonly<Record<string, string>> = {
+  'server-files-search': 'searchOfficeServer asks the office’s servers for file names; the queue rows that carry the questions are deleted with the answers.',
   'cad-read': 'readCad asks the person’s own CAD program; the queue row that carries the question is deleted with the answer.',
   'cad-show': 'showInModel paints or selects elements on the person’s own screen; the model is not changed, and its queue row goes with the answer.',
   'cad-check':

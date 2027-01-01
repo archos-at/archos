@@ -37,9 +37,11 @@ export function DesignSystemPreview({ id, dirty }: { id: string; dirty: boolean 
   }
 
   return (
-    <div className="flex flex-col gap-2" data-testid="design-system-preview">
-      <p className="text-sm">{dirty ? t('preview.saveFirst') : t('preview.title')}</p>
-      <div className="grid grid-cols-2 gap-2">
+    <div className="@container flex flex-col gap-2" data-testid="design-system-preview">
+      <p className="text-sm">
+        {dirty ? t('preview.saveFirst') : t('preview.title')}
+      </p>
+      <div className="grid grid-cols-1 gap-2 @xs:grid-cols-2">
         {FORMATS.map(([format, Icon]) => (
           <BusyButton
             key={format}

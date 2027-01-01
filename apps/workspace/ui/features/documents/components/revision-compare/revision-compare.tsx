@@ -19,6 +19,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useRevisionVisualChanges } from '../../hooks/use-revision-visual-changes'
 import { useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { ChangesButton } from './changes-button'
@@ -52,6 +53,7 @@ import {
 } from './lib/pages'
 import {
   centeredScroll,
+  changeBeside,
   groupByPage,
   mergeAnswers,
   numberRegions,
@@ -98,6 +100,7 @@ export function RevisionCompare({
   const sideways = useMediaQuery(PHONE_ON_ITS_SIDE_QUERY)
   const reducedMotion = useReducedMotion()
   const descriptionId = useId()
+  useBackCloses(true, onClose)
   const keysId = useId()
 
   const [opener] = useState<HTMLElement | null>(() =>
@@ -303,6 +306,10 @@ export function RevisionCompare({
     reveal.current = regionSelector(number)
     setRevealRequest((request) => request + 1)
   }
+  const stepChange = (delta: 1 | -1): void => {
+    const next = changeBeside(numbered, { pinned: activeRegion.pinned, page: current }, delta)
+    if (next !== null) showRegion(next)
+  }
   const showFinding = (key: string, page: number): void => {
     setChangesOpen(false)
     activeRegion.pin(null)
@@ -362,11 +369,14 @@ export function RevisionCompare({
     const action = compareKeyAction(event)
     if (!action || (changesOpen && action.type !== 'changes')) return
     event.preventDefault()
-    if (action.type === 'mode') {
-      if (byPointer.current) contentRef.current?.focus({ preventScroll: true })
-      changeView(action.mode)
+    if (byPointer.current && (action.type === 'mode' || action.type === 'change' || action.type === 'zoom' || action.type === 'fit')) {
+      contentRef.current?.focus({ preventScroll: true })
     }
+    if (action.type === 'mode') changeView(action.mode)
     else if (action.type === 'changes') toggleChanges()
+    else if (action.type === 'change') stepChange(action.delta)
+    else if (action.type === 'zoom') zoomBy(nextZoom(zoom, action.direction))
+    else if (action.type === 'fit') zoomBy(FIT_ZOOM)
     else if (action.type === 'edge') goToPage(action.edge === 'first' ? 1 : span.count)
     else goToPage(current + action.delta)
   }
@@ -385,7 +395,9 @@ export function RevisionCompare({
         : canMark
           ? { kind: 'ready', page: current }
           : { kind: 'missing', page: current }
-  const markButton = <MarkButton state={markState} onMark={() => markPage(current)} quiet={numbered.length > 0} className={wide ? undefined : 'w-full'} />
+  /* The reading of changes compares two documents, never two versions of one. */
+  const readsChanges = older.id !== newer.id
+  const markButton = !readsChanges ? null : <MarkButton state={markState} onMark={() => markPage(current)} quiet={numbered.length > 0} className={wide ? undefined : 'w-full'} />
   const changeCount = numbered.length
   const markError =
     visual.state === 'error' && askedPage === current
@@ -504,7 +516,7 @@ export function RevisionCompare({
                 <ModeSwitch mode={mode} onMode={changeView} />
               </div>
               {phone && <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">{sheetControls}</div>}
-              {!wide && !phone && !blocked && <div className="ml-auto">{changesButton}</div>}
+              {!wide && !phone && !blocked && readsChanges && <div className="ml-auto">{changesButton}</div>}
             </div>}
             <FileNameIndexNotes found={visual.indexDisagreements} />
             {!blocked && span.differs && (
@@ -566,7 +578,7 @@ export function RevisionCompare({
                 {!phone && <div className="ml-auto flex items-center gap-x-3">{sheetControls}</div>}
               </StageBar>
             )}
-            {!wide && phone && !blocked && (
+            {!wide && phone && !blocked && readsChanges && (
               <div className="border-t px-4 py-2 phone:pr-[max(1rem,env(safe-area-inset-right))] phone:pl-[max(1rem,env(safe-area-inset-left))]">
                 {changesButton}
               </div>
@@ -585,6 +597,7 @@ export function RevisionCompare({
               current={current}
               activeRegion={activeRegion}
               onShow={showRegion}
+              onStep={stepChange}
               loadingPage={loadingPage}
               error={markError}
               onRetry={() => askedPage !== null && markPage(askedPage)}

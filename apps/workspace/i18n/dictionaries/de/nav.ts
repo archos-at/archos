@@ -44,6 +44,7 @@ export const nav: typeof en.nav = {
     chat: 'Chat',
     files: 'Ablage',
     'open-points': 'Offene Punkte',
+    topics: 'Themen',
     knowledge: 'Wissen',
     research: 'Recherche',
     model: 'Modell',
@@ -51,13 +52,13 @@ export const nav: typeof en.nav = {
     referenzen: 'Ähnliche Projekte',
     skills: 'Skills',
     jobs: 'Jobs',
-    tasks: 'Aufgaben',
+    tasks: 'Automatisierungen',
     officeShelf: 'Bürobibliothek',
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
     connectors: 'Meine Konnektoren',
     settings: 'Projekteinstellungen',
-    intake: 'Projekt-Briefing',
+    intake: 'Steckbrief',
     setup: 'Einrichtung',
   },
   sectionGroups: {
@@ -70,7 +71,7 @@ export const nav: typeof en.nav = {
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
     intake:
-      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
+      'Etwa 2 Minuten. Mit diesem Steckbrief arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
     setup: 'Unterlagen ablegen, {productName} liest sie, Sie fragen. Angaben zum Projekt prüfen Sie, wann Sie wollen.',
   },
   subpages: {
@@ -87,6 +88,9 @@ export const nav: typeof en.nav = {
     'files/decisions': {
       title: 'Entscheidungen',
     },
+    'files/server': {
+      title: 'Büroserver',
+    },
   },
   filesPlaces: 'Orte der Ablage',
   projectTeam: 'Projektteam',
@@ -102,7 +106,7 @@ export const nav: typeof en.nav = {
     help: 'Zurück zur Hilfe',
   },
   tabTitle: {
-    intake: 'Projekt-Briefing',
+    intake: 'Steckbrief',
     setup: 'Einrichtung',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',
@@ -139,7 +143,7 @@ export const nav: typeof en.nav = {
     recent: 'Zuletzt geöffnet',
     others: 'Weitere Projekte',
     matches: 'Passende Projekte',
-    noMatch: 'Kein laufendes Projekt heißt so.',
+    noMatch: 'Kein laufendes Projekt passt dazu.',
   },
   userMenu: {
     label: 'Benutzermenü für {name}',
@@ -151,7 +155,7 @@ export const nav: typeof en.nav = {
     platform: 'Plattform',
     switchOrganization: 'Organisation wechseln',
     currentOrganization: 'Aktuelle Organisation',
-    switchingOrganization: 'Wechselt…',
+    switchingOrganization: 'Wechselt …',
     switchOrganizationFailed: 'Wechsel fehlgeschlagen. Bitte erneut versuchen.',
     settings: 'Einstellungen',
     help: 'Hilfe',

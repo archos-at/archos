@@ -73,33 +73,63 @@ export function ShelfPickerDialog({
           label={t('shelfPicker.search')}
           clearLabel={t('filter.clear')}
         />
-        {failed ? (
-          <LoadError title={t('shelfPicker.loadError')} onRetry={() => setAttempt((n) => n + 1)} />
-        ) : candidates === null ? (
-          <Skeleton className="h-24 w-full" />
-        ) : candidates.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t('shelfPicker.none')}</p>
-        ) : (
-          <ul
-            className="max-h-80 divide-y overflow-y-auto"
-            data-testid="base-knowledge-shelf-candidates"
-          >
-            {candidates.slice(0, 50).map((candidate) => (
-              <li key={candidate.id} className="flex items-center justify-between gap-3 py-2">
-                <span className="min-w-0 truncate text-sm">{candidate.name}</span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy !== null}
-                  onClick={() => void take(candidate)}
-                >
-                  {t('shelfPicker.take')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ShelfCandidates
+          candidates={candidates}
+          failed={failed}
+          busy={busy}
+          onRetry={() => setAttempt((n) => n + 1)}
+          onTake={(candidate) => void take(candidate)}
+        />
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Mounted with the dialog's body, so the height it glides from is measured while the list still loads. */
+function ShelfCandidates({
+  candidates,
+  failed,
+  busy,
+  onRetry,
+  onTake,
+}: {
+  candidates: ShelfCandidate[] | null
+  failed: boolean
+  busy: string | null
+  onRetry: () => void
+  onTake: (candidate: ShelfCandidate) => void
+}): JSX.Element {
+  const t = useTranslations(baseKnowledgeCopy)
+  return (
+    <div>
+      {failed ? (
+        <LoadError title={t('shelfPicker.loadError')} onRetry={onRetry} />
+      ) : candidates === null ? (
+        <div className="flex flex-col gap-2 py-2" aria-hidden>
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      ) : candidates.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{t('shelfPicker.none')}</p>
+      ) : (
+        <ul className="max-h-80 divide-y overflow-y-auto" data-testid="base-knowledge-shelf-candidates">
+          {candidates.slice(0, 50).map((candidate) => (
+            <li key={candidate.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0 truncate text-sm">{candidate.name}</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy !== null}
+                loading={busy === candidate.id}
+                onClick={() => onTake(candidate)}
+              >
+                {t('shelfPicker.take')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

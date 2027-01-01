@@ -52,7 +52,7 @@ export interface UseInboxListResult {
   counts: InboxListResponse['counts']
   loading: boolean
   error: boolean
-  refresh: () => void
+  refresh: () => void | Promise<void>
   hasMore: boolean
   loadingMore: boolean
   loadMoreFailed: boolean
@@ -77,8 +77,8 @@ export function useInboxList(
   client: InboxClient = inboxClient
 ): UseInboxListResult {
   const [items, setItems] = useState<InboxItemView[]>([])
-  const [loadedFilter, setLoadedFilter] = useState(filter)
-  const loadedFilterRef = useRef(filter)
+  const [loadedFilter, setLoadedFilter] = useState<InboxListFilter | null>(null)
+  const loadedFilterRef = useRef<InboxListFilter | null>(null)
   const itemsRef = useRef(items)
   useEffect(() => {
     itemsRef.current = items
@@ -143,12 +143,14 @@ export function useInboxList(
   })
 
   useEffect(() => {
-    setLoading(true)
-    setCursor(null)
-    setLoadMoreFailed(false)
-    pagesRef.current = 1
+    if (loadedFilterRef.current !== filter) {
+      setLoading(true)
+      setCursor(null)
+      setLoadMoreFailed(false)
+      pagesRef.current = 1
+    }
     void refresh()
-  }, [refresh])
+  }, [refresh, filter])
 
   const loadMore = useCallback(async () => {
     if (!enabled || !cursor || loadingMore) return
@@ -276,13 +278,13 @@ export function useInboxList(
     [optimistic, client],
   )
 
-  const stale = loadedFilter !== filter
+  const stale = enabled && loadedFilter !== filter
   return {
     items: stale ? NO_ITEMS : items,
     counts,
     loading: loading || stale,
     error,
-    refresh: () => void refreshOpenShelf.current(),
+    refresh: () => refreshOpenShelf.current(),
     hasMore: cursor !== null,
     loadingMore,
     loadMoreFailed,

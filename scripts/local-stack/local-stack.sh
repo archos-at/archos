@@ -9,6 +9,7 @@
 #   local-stack.sh flags [change]   show the office's feature flags, or change them: all, default, none, +flag, -flag
 #   local-stack.sh sample           fill the office: a project with plans, a model, a page, a chat, an open point and a task
 #   local-stack.sh session <user>   print a `wos-session` cookie value for anna, bert (admins) or clara (a plain member)
+#   local-stack.sh token <user>     print a bearer token for /api/mcp, as that person's own client gets one (flag agent-mcp)
 #   local-stack.sh zdr on|off       switch the office's zero data retention (through the API)
 #   local-stack.sh model <id>       pick one model for every agent group of the office (through the API)
 #   local-stack.sh files            build the real file service, which `up` then runs in place of the fake one
@@ -49,16 +50,17 @@ REDIS_URL_LOCAL="redis://127.0.0.1:$LOCAL_STACK_REDIS_PORT/0"
 # shellcheck source-path=SCRIPTDIR source=ui.sh
 . "$STACK_SCRIPTS/ui.sh"
 files_env
+runner_env
 ui_env
 
 # Every process a port belongs to, in the order `down` stops them.
-COMPONENTS="previews gateway next jobs chat api files objects qdrant llm workos redis"
+COMPONENTS="previews gateway next jobs chat api runner files objects qdrant llm workos redis"
 
 port_of() {
   case $1 in
     previews) echo "$LOCAL_STACK_PREVIEW_PORT" ;; gateway) echo "$LOCAL_STACK_UI_PORT" ;; next) echo "$LOCAL_STACK_NEXT_PORT" ;;
     chat) echo "$LOCAL_STACK_CHAT_PORT" ;; api) echo "$LOCAL_STACK_API_PORT" ;; files) echo "$LOCAL_STACK_FILES_PORT" ;;
-    objects) echo "$LOCAL_STACK_S3_PORT" ;; qdrant) echo "$LOCAL_STACK_QDRANT_PORT" ;; llm) echo "$LOCAL_STACK_LLM_PORT" ;;
+    runner) echo "$LOCAL_STACK_RUNNER_PORT" ;; objects) echo "$LOCAL_STACK_S3_PORT" ;; qdrant) echo "$LOCAL_STACK_QDRANT_PORT" ;; llm) echo "$LOCAL_STACK_LLM_PORT" ;;
     workos) echo "$LOCAL_STACK_WORKOS_PORT" ;; redis) echo "$LOCAL_STACK_REDIS_PORT" ;;
   esac
 }
@@ -68,6 +70,7 @@ components_needed() {
   echo redis workos api chat gateway
   [ "$LOCAL_STACK_UI_MODE" = production ] || echo next
   [ "$LOCAL_STACK_LLM" != fake ] || echo llm
+  [ "$RUNNER_KIND" != ours ] || echo runner
   case "$FILES_KIND" in real) echo files qdrant objects ;; fake) echo files qdrant ;; esac
 }
 
@@ -105,6 +108,7 @@ preflight() {
   ui_preflight
   pg_running || ! port_taken "$LOCAL_STACK_PG_PORT" || die "port $LOCAL_STACK_PG_PORT (postgres) is taken by another process"
   for name in $(components_needed); do claim_port "$name" "$(port_of "$name")"; done
+  [ "$FILES_KIND" = elsewhere ] || claim_port qdrant "$LOCAL_STACK_QDRANT_GRPC_PORT"
   [ "$LOCAL_STACK_UI_MODE" = production ] || running next || next_lock_free
 }
 
@@ -119,6 +123,7 @@ cmd_up() {
   redis_up
   workos_up
   llm_up
+  runner_up
   [ "$FILES_KIND" = elsewhere ] || vector_store_up
   if [ "$FILES_KIND" = real ]; then
     files_build
@@ -141,6 +146,7 @@ cmd_up() {
   say "up in $((SECONDS - started)) s. Open $UI_URL and pick a person; for a script: $0 session anna"
   [ "$(app_db -c "SELECT count(*) FROM projects")" != 0 ] || say "office: empty. A project somebody has worked in: task local:sample"
   [ "$FILES_KIND" != fake ] || say "files: fake-files.mjs, which reads no PDF. The real service: task local:files (seven to nine minutes, once per machine)"
+  [ "$RUNNER_KIND" != none ] || say "scripts: script-run and the agent's execute are not offered. Fix: task runner:install, then task local:up"
   [ "$LOCAL_STACK_LLM" != fake ] || say "model: fake-llm.mjs, which answers every turn with one fixed text. A real one: LOCAL_STACK_LLM=provider with OPENROUTER_API_KEY"
 }
 
@@ -160,7 +166,7 @@ cmd_reset() {
   [ -n "$LOCAL_STACK_PLACE" ] || take=wait_for_place
   "$take" "$LOCAL_STACK_DIR" || die "$LOCAL_STACK_DIR is the stack of $(place_owner "$LOCAL_STACK_DIR") by now; nothing dropped"
   cmd_down
-  for name in postgres redis files files-service qdrant-fake qdrant-provider objects logs run workos-signing-key.json flags.json files-kind checkout; do
+  for name in postgres redis files files-service qdrant-fake qdrant-provider objects runner logs run workos-signing-key.json flags.json files-kind checkout; do
     rm -rf "${LOCAL_STACK_DIR:?}/${name:?}"
   done
   say "dropped this stack's data in $LOCAL_STACK_DIR"
@@ -171,7 +177,7 @@ cmd_status() {
   printf '%-9s %-6s %-8s %s\n' component port state pid
   if pg_running; then state=up; else state=down; fi
   printf '%-9s %-6s %-8s %s\n' postgres "$LOCAL_STACK_PG_PORT" "$state" "$(head -1 "$PG_DATA/postmaster.pid" 2>/dev/null || true)"
-  for name in redis workos llm qdrant objects files api chat jobs next gateway previews; do
+  for name in redis workos llm qdrant objects files runner api chat jobs next gateway previews; do
     port="$(port_of "$name")"
     if running "$name"; then state=up; elif [ -n "$port" ] && port_taken "$port"; then state=foreign; else state=down; fi
     printf '%-9s %-6s %-8s %s\n' "$name" "${port:--}" "$state" "$(pid_of "$name")"
@@ -180,6 +186,8 @@ cmd_status() {
 }
 
 cmd_session() { "${WORKOS_ENV[@]}" node "$STACK_SCRIPTS/fake-workos.mjs" mint "${1:-anna}"; }
+
+cmd_token() { "${WORKOS_ENV[@]}" node "$STACK_SCRIPTS/fake-workos.mjs" token "${1:-anna}"; }
 
 cmd_flags() { mkdir -p "$LOCAL_STACK_DIR" && "${WORKOS_ENV[@]}" node "$STACK_SCRIPTS/fake-workos.mjs" flags "$@"; }
 
@@ -295,6 +303,7 @@ case "$command" in
   flags) cmd_flags "$@" ;;
   sample) with_flags "+agent-requests,+skills,+task-automation" cmd_sample ;;
   session) cmd_session "$@" ;;
+  token) cmd_token "$@" ;;
   zdr) cmd_zdr "$@" ;;
   model) cmd_model "$@" ;;
   files) cmd_files ;;
@@ -308,5 +317,5 @@ case "$command" in
   explore) cmd_explore "$@" ;;
   measure) with_flags "+${LOCAL_STACK_MEASURE_FLAGS//,/,+}" cmd_measure "$@" ;;
   previews) take_place; cmd_previews 9>&- ;;
-  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

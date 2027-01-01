@@ -37,6 +37,8 @@ vi.mock('@/features/documents/stores/file-preview-store', () => ({
 }))
 
 const showDocumentBeside = vi.fn(async () => true)
+const toastError = vi.fn()
+vi.mock('sonner', () => ({ toast: { error: (...a: unknown[]) => toastError(...a) } }))
 vi.mock('@/features/documents/lib/open-review', () => ({
   REVIEW_PARAM: 'review',
   showDocumentBeside: (...args: unknown[]) => showDocumentBeside(...(args as [])),
@@ -239,6 +241,15 @@ describe('ProjectChatClient review links', () => {
     expect(window.location.search).toBe('?session=s1')
     expect(mockReplace).not.toHaveBeenCalled()
     expect(chatState.setComposerPrefill).not.toHaveBeenCalled()
+  })
+
+  test('says so when the linked document is not there', async () => {
+    showDocumentBeside.mockResolvedValueOnce(false)
+    mockSearchParams = new URLSearchParams(`session=s1&doc=${DOC}&review=1`)
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.any(String), { id: 'link-gone' }))
   })
 
   test('still treats a plain ?doc= as the subject of an ask', () => {

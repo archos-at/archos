@@ -9,6 +9,15 @@ const nav = vi.hoisted(() => ({
   params: new URLSearchParams(),
   replace: vi.fn<(href: string, options?: { scroll?: boolean }) => void>(),
 }))
+const steps = vi.hoisted(() => ({ held: null as (() => void)[] | null }))
+vi.mock('@/shared/navigation/layer-steps', () => ({
+  openLayer: () => () => {},
+  afterLayerSteps: (run: () => void) => {
+    if (steps.held) steps.held.push(run)
+    else run()
+    return () => {}
+  },
+}))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: nav.replace, back: vi.fn(), refresh: vi.fn() }),
   usePathname: () => nav.pathname,
@@ -23,6 +32,7 @@ beforeEach(() => {
   nav.pathname = '/app/projects/proj-1/chat'
   nav.params = new URLSearchParams('session=s-1&review=1&mark=ann-1')
   nav.replace.mockReset()
+  steps.held = null
 })
 
 describe('the link to a mark beside the chat', () => {
@@ -38,6 +48,16 @@ describe('the link to a mark beside the chat', () => {
     render(<MarkLinkRelease />)
     show()
     act(() => useFilePreviewStore.setState({ hidden: true }))
+    expect(nav.replace).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=s-1', { scroll: false })
+  })
+
+  it('waits for a sheet’s Back step, which would otherwise bring the link back', () => {
+    steps.held = []
+    render(<MarkLinkRelease />)
+    show()
+    shut()
+    expect(nav.replace).not.toHaveBeenCalled()
+    for (const run of steps.held) run()
     expect(nav.replace).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=s-1', { scroll: false })
   })
 

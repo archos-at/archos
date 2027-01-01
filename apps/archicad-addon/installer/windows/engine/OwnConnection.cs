@@ -23,6 +23,12 @@ namespace PanelSetup
                 Log.Write("Run as SYSTEM, which holds no person's sign-in: each connection ends when the office ends it");
                 return;
             }
+            Disconnect(archicads);
+            ForgetFolder();
+        }
+
+        private static void Disconnect(IEnumerable<Archicad> archicads)
+        {
             string? panel = archicads.SelectMany(one => new[] { one.Panel, one.Previous }).FirstOrDefault(folder => File.Exists(ConnectorIn(folder)));
             if (panel == null) return;
             string? address = AddressIn(panel);
@@ -39,6 +45,22 @@ namespace PanelSetup
             catch (Exception error) when (error is Win32Exception || error is InvalidOperationException)
             {
                 Log.Write(error.Message);
+            }
+        }
+
+        /// <summary>What the connector kept for this person: newer versions of itself, its log and what it last said (contracts/cad-addon-pipe.json `dataFolder`).</summary>
+        private static void ForgetFolder()
+        {
+            string product = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Facts.ProductName);
+            string kept = Path.Combine(product, "Connector");
+            try
+            {
+                if (Directory.Exists(kept)) Directory.Delete(kept, true);
+                if (Directory.Exists(product) && !Directory.EnumerateFileSystemEntries(product).Any()) Directory.Delete(product);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Log.Write("What the connector kept for this person is not all gone: " + error.GetType().Name);
             }
         }
 

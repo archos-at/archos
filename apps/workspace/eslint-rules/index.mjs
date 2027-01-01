@@ -15,6 +15,7 @@ import fieldFocusInside from './field-focus-inside.mjs'
 import layoutBeforePaint from './layout-before-paint.mjs'
 import motionVocabulary from './motion-vocabulary.mjs'
 import noRestrictedSyntax from './no-restricted-syntax.mjs'
+import noSparkleIcon from './no-sparkle-icon.mjs'
 import requireTenantCacheKey from './require-tenant-cache-key.mjs'
 import requireTenantScope from './require-tenant-scope.mjs'
 import sqlParameters from './sql-parameters.mjs'
@@ -36,5 +37,6 @@ export default {
     'no-restricted-browser-syntax': noRestrictedSyntax,
     'touch-target': touchTarget,
     'click-label': clickLabel,
+    'no-sparkle-icon': noSparkleIcon,
   },
 }

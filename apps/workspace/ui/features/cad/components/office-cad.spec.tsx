@@ -57,7 +57,8 @@ describe('what is copied from the models', () => {
     expect(screen.getByText(/Wer keinen Zugang zum Projekt hat.*sieht das Modell nicht/)).toBeInTheDocument()
     expect(screen.getByText(/2 weitere Modelle liegen dort, wo Sie nicht hineinsehen dürfen/)).toBeInTheDocument()
     expect(screen.getByText(/^Die Fassungen bleiben im Projekt, auch die von den Rechnern dieser Person\./)).toBeInTheDocument()
-    expect(screen.getByText('Die Archicad-Datei selbst (.pln) verlässt den Rechner nie. Auch Pläne, Layouts, Texte und Bemaßungen kommen nicht mit.')).toBeInTheDocument()
+    expect(screen.getByText(/^Die Archicad-Datei selbst \(\.pln\) verlässt den Rechner nie\. Auch Pläne, Layouts, Texte und Bemaßungen kommen nicht mit\. In der Kopie fehlen außerdem Nennmaße/)).toBeInTheDocument()
+    expect(screen.getByText(/ausgeblendeten Ebenen werden mitgeschickt und gespeichert, stehen aber nicht in der Datei/)).toBeInTheDocument()
   })
 
   it('keeps the name of every model inside what is marked as model content, its copy switch too', async () => {

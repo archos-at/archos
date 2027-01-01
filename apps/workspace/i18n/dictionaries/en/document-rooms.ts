@@ -36,7 +36,7 @@ export const documentRooms = {
     corner: 'Corner {number} of {name}',
     cornerHint: 'Drag the corner, or move it with the arrow keys and press Enter.',
     changed: 'Someone changed this room a moment ago. It now shows as it is.',
-    failed: 'The correction could not be saved.',
+    failed: 'The correction could not be saved. Please try again.',
     undoFailed: 'The correction could not be undone.',
   },
   table: {
@@ -54,7 +54,7 @@ export const documentRooms = {
     outdoorNote: 'not in the total',
     withoutArea: '+ {count, plural, one {# room} other {# rooms}} without area',
     export: 'As Excel',
-    exportFailed: 'The room list could not be exported.',
+    exportFailed: 'The room list could not be exported. Please try again.',
     more: 'Load more pages',
     covers: 'Rows from {shown} of {count} pages read',
     reading: 'Reading the rooms …',

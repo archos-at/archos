@@ -11,7 +11,7 @@ import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatShortDay, localCalendarDay } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
-import { runJob, JobApiError, type RunJobOptions } from '@/adapters/api/jobs-client'
+import { runJob, type RunJobOptions } from '@/adapters/api/jobs-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { latestGrounded, newerSinceRun, versionsAsOf } from '../lib/grounding-diff'
 import { runProblem } from '../lib/run-problem'
@@ -55,7 +55,7 @@ export function TaskPage({
   const [running, setRunning] = useState(false)
   const [refreshToken, setRefreshToken] = useState(0)
   const [ledgerRuns, setLedgerRuns] = useState<TaskRunView[] | null>(null)
-  const lastRun = ledgerRuns ? (ledgerRuns[0] ?? null) : lastProjectRun
+  const lastRun = ledgerRuns?.[0] ?? lastProjectRun
   const basedOn = latestGrounded(ledgerRuns ?? []) ?? lastGroundedRun
   const newer = newerSinceRun(task.grounding, basedOn?.grounding ?? null)
 
@@ -77,13 +77,8 @@ export function TaskPage({
         setRefreshToken((token) => token + 1)
         onRan()
       }
-    } catch (error) {
-      if (error instanceof JobApiError && error.status === 409) {
-        onChanged({ ...task, enabled: false })
-        toast.error(tj('run.disabled'))
-      } else {
-        toast.error(t('rerun.failed'))
-      }
+    } catch {
+      toast.error(t('rerun.failed'))
     } finally {
       setRunning(false)
     }
@@ -126,10 +121,11 @@ export function TaskPage({
           taskId={task.id}
           refreshToken={refreshToken}
           current={task.grounding}
-          canRepeat={canManage && task.enabled}
+          canManage={canManage}
           onRepeat={repeat}
           onLoaded={onLedgerLoaded}
           latestKnown={lastProjectRun}
+          neverRan={task.lastRunAt === null && lastProjectRun === null}
         />
       </section>
 

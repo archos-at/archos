@@ -42,11 +42,16 @@ export function ModelStand({ model }: { model: ModelViewController }): JSX.Eleme
         ? tCad('sharing.origin')
         : null
   return (
-    <ViewerSurface className="flex min-w-0 flex-wrap items-center gap-x-2 px-2.5 py-1.5 text-xs" data-testid="model-stand" data-state={behind ? 'older' : 'current'}>
+    <ViewerSurface className="arrives flex min-w-0 flex-wrap items-center gap-x-2 px-2.5 py-1.5 text-xs" data-testid="model-stand" data-state={behind ? 'older' : 'current'}>
       <span className="min-w-0 text-pretty" role="status">
         {version}
         {stopped && ` · ${stopped}`}
-        {beside && <span className="text-muted-foreground"> · {beside}</span>}
+        {beside && (
+          <span className="text-muted-foreground">
+            {' · '}
+            {beside}
+          </span>
+        )}
       </span>
       {(newer === 'offered' || newer === 'refused') && (
         <Button type="button" variant="link" size="sm" className="touch-target h-auto p-0 text-xs pointer-coarse:h-auto pointer-coarse:min-w-0" onClick={showNewer} data-attr="model-newer-version-show">

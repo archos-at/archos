@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type JSX } from 'react'
+import { useMemo, useState, type JSX } from 'react'
 import {
   ChevronRight,
   CircleCheck,
@@ -20,6 +20,8 @@ import { valuesByProperty, type CadIdentities } from '@/lib/cad/picture'
 import type { CadChangeState } from '@/lib/cad/wire'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { GlyphSwap } from '@/components/motion/swap'
+import { Arrival } from '@/components/motion/height-arrival'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { toldBy, ToldFieldsProvider } from '../hooks/told-fields'
 import { useElementWords } from '../hooks/use-element-words'
@@ -182,15 +184,19 @@ function ChangeHeadline({
       : t(`change.states.${status}`)
   return (
     <div className={cn(STATE_LINE, 'flex min-w-0 items-center gap-2')} role="status" data-card-state="">
-      {revertedBy ? (
-        <Undo2 className="text-muted-foreground size-5 shrink-0" aria-hidden />
-      ) : (
-        <ChangeStateGlyph
-          state={status === 'applied' && (outcome?.unverified ?? 0) > 0 ? 'unknown' : status}
-          className="size-5"
-        />
-      )}
-      <p className="text-section min-w-0 text-balance tabular-nums [overflow-wrap:anywhere]">{said}</p>
+      <GlyphSwap name={revertedBy ? 'reverted' : status}>
+        {revertedBy ? (
+          <Undo2 className="text-muted-foreground size-5 shrink-0" aria-hidden />
+        ) : (
+          <ChangeStateGlyph
+            state={status === 'applied' && (outcome?.unverified ?? 0) > 0 ? 'unknown' : status}
+            className="size-5"
+          />
+        )}
+      </GlyphSwap>
+      <p className="text-section min-w-0 text-balance tabular-nums [overflow-wrap:anywhere]">
+        {said}
+      </p>
     </div>
   )
 }
@@ -280,7 +286,7 @@ export function ChangeDetails({
                 selection={selection}
               />
             )}
-            {selection && selection.takenOut > 0 && <TakenOut selection={selection} />}
+            <Arrival>{selection && selection.takenOut > 0 && <TakenOut selection={selection} />}</Arrival>
             {computed.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="cad-computed-along">
                 <p className="text-name">{t('change.computedHead')}</p>
@@ -358,13 +364,19 @@ function Outcome({
 }: Pick<ChangeBodyProps, 'change' | 'onChanged'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { status, outcome } = change
-  if (status === 'applied') return <AppliedReport change={change} onChanged={onChanged} />
+  const turned = useTurnedSinceShown(status)
+  if (status === 'applied')
+    return (
+      <div className={cn(turned && 'arrives', 'empty:hidden')}>
+        <AppliedReport change={change} onChanged={onChanged} />
+      </div>
+    )
   if (status === 'refused') {
     const { conflicts } = decisionOf(change)
     const untouched = outcome?.error?.changed === 'none'
     const drift = outcome?.error?.code === 'drift'
     return (
-      <div className="flex flex-col gap-1 text-sm">
+      <div className={cn(turned && 'arrives', 'flex flex-col gap-1 text-sm')}>
         {drift && conflicts.length > 0 ? (
           <ConflictNames conflicts={conflicts} />
         ) : (
@@ -377,8 +389,13 @@ function Outcome({
     )
   }
   if (status === 'unknown')
-    return <p className="text-sm">{t('change.unknownBody')}</p>
+    return <p className={cn(turned && 'arrives', 'text-sm')}>{t('change.unknownBody')}</p>
   return null
+}
+
+function useTurnedSinceShown(status: ChangeOnCard['status']): boolean {
+  const [shownAs] = useState(status)
+  return status !== shownAs
 }
 
 const NEXT_STEPS = {
@@ -396,6 +413,7 @@ function NextStep({
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { status, title, outcome, revertedBy } = change
+  const turned = useTurnedSinceShown(status)
   const next = status === 'applied' && outcome?.missed?.length && !revertedBy ? 'partly' : status
   if (!onAsk || !(next === 'partly' || next === 'refused' || next === 'unknown')) return null
   const { attr, label, ask } = NEXT_STEPS[next]
@@ -404,7 +422,7 @@ function NextStep({
       type="button"
       variant="secondary"
       size="sm"
-      className="self-start"
+      className={cn(turned && 'arrives', 'self-start')}
       data-attr={attr}
       onClick={() => onAsk(t(ask, { title }))}
     >

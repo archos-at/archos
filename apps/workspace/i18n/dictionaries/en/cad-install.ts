@@ -50,7 +50,7 @@ export const cadInstall = {
       computer: {
         name: 'On the computers in the office',
         stays: 'The Archicad file stays here.',
-        changes: 'It only changes when the person at the computer agrees. In Archicad, that can be undone like any other change.',
+        changes: 'It only changes when the person at the computer agrees. Most changes can be undone in Archicad; if something cannot, {productName} says so before the person decides.',
       },
       workspace: {
         name: 'At {productName}, in {place}',
@@ -123,8 +123,8 @@ export const cadInstall = {
       after: 'Did it work?',
       result: {
         windows:
-          'Windows: the command ends with 0, and the installed apps list “{productName} in Archicad”. 5 means no administrator rights. 7: nothing was installed, because Archicad is still running or there is no version from 25 to 30; check both and repeat. 20: installed, but “Tapir” was already there and is too old; run it again with /RENEWTAPIR added.',
-        macos: 'Mac: the command ends with 0. Otherwise the reason is in /var/log/install.log.',
+          'Windows: the command ends with 0, and the installed apps list “{productName} in Archicad”. Otherwise nothing was installed. 1618: Archicad or another installation is still running; Intune and Configuration Manager try again by themselves. 5: no administrator rights. 6: another program holds a file open. 7: there is no Archicad from 25 to 30, or the address after /WORKSPACE is not valid. 9: the drive is full. 4: anything else; the reason is in {log}. The one exception is 20: installed, but a “Tapir” that does not fit was already there; if it is too old, run the command again with /RENEWTAPIR added.',
+        macos: 'Mac: the command ends with 0. Otherwise nothing was installed, for example because Archicad is still running; the reason is in /var/log/install.log. It also ends with 0 if a “Tapir” that does not fit was already there. {productName} then cannot connect yet, and {record} says “unsuitable_tapir”. If that Tapir is too old, create the renewal file and run the command again: {renew}',
       },
       opens: '{productName} opens the next time Archicad starts. Each person signs in there once with their own account. If Archicad asks for a code instead, the person gets it at {address}, under “Archicad asks for a code”.',
       tapirChecks: {

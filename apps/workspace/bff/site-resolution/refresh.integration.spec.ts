@@ -19,7 +19,7 @@ import type { AddressRegister } from './registers'
 const url = process.env.TEST_DATABASE_URL
 const RUN = Date.now().toString(36)
 const FIXTURE = join(process.cwd(), 'tests/fixtures/address-register/bev')
-const register: AddressRegister = { ...BEV_ADDRESS_REGISTER, id: `at-refresh-${RUN}`, downloadUrl: (date) => `https://register.test/${date}.zip` }
+const register: AddressRegister = { ...BEV_ADDRESS_REGISTER, id: `at-refresh-${RUN}`, downloadUrl: (date) => `https://register.test/${date}.zip`, latestDownloadUrl: null }
 const fixture = (name: string): string => readFileSync(join(FIXTURE, name), 'utf8')
 
 function archive(statedDate: string, addresses = Number.POSITIVE_INFINITY): Uint8Array<ArrayBuffer> {
@@ -82,6 +82,21 @@ describe.skipIf(!url)('the address register refresh against Postgres', () => {
     })
     expect(asked).toEqual(['2026-12-01', '2026-11-01'])
     expect(await releases()).toEqual([{ reference_date: '2026-10-01', status: 'active', entry_count: 20 }])
+  })
+
+  it('takes the newest release from its unchanging address, and reads it again only once it was replaced', async () => {
+    const withLatest = { ...register, latestDownloadUrl: 'https://register.test/latest.zip' }
+    const latest = (date: string, modified: string) => () => new Response(archive(date), { headers: { 'last-modified': new Date(modified).toUTCString() } })
+    const earlier = { '2026-04-01': () => new Response(archive('2026-04-01')) }
+    const refresh = (published: Record<string, () => Response>) =>
+      refreshRegister(withPlatform, withLatest, { today: '2026-12-28', fetchArchive: publisher(published).fetchArchive })
+    await refreshRegister(withPlatform, register, { today: '2026-12-28', fetchArchive: publisher(earlier).fetchArchive })
+    const october = { ...earlier, latest: latest('2026-10-01', '2026-10-16') }
+    expect(await refresh(october)).toMatchObject({ outcome: 'imported', referenceDate: '2026-10-01' })
+    const reread = { ...earlier, latest: () => new Response('not an archive', { headers: { 'last-modified': new Date('2026-10-16').toUTCString() } }) }
+    expect(await refresh(reread)).toMatchObject({ outcome: 'current' })
+    expect(await refresh({ latest: () => new Response(null, { status: 304 }) })).toMatchObject({ outcome: 'current' })
+    expect(await refresh({ latest: latest('2027-04-01', '2099-04-16') })).toMatchObject({ outcome: 'imported', referenceDate: '2027-04-01' })
   })
 
   it('keeps the active release when the next one is truncated, wrongly dated or unreadable', async () => {

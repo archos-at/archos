@@ -65,14 +65,21 @@ export function Fold({
 }: Omit<ComponentProps<'details'>, 'children'> & { label: ReactNode; children: ReactNode }): JSX.Element {
   return (
     <details className={className} {...props}>
-      <summary className="touch-target hover:text-foreground text-muted-foreground -ml-1 inline-flex cursor-pointer list-none items-center gap-1.5 rounded-control px-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
+      <summary
+        data-testid="whats-new-fold-toggle"
+        onClick={(event) => {
+          const fold = event.currentTarget.parentElement
+          fold?.toggleAttribute('data-opened', event.detail > 0)
+        }}
+        className="touch-target hover:text-foreground text-muted-foreground -ml-1 inline-flex cursor-pointer list-none items-center gap-1.5 rounded-control px-1 text-sm font-medium [&::-webkit-details-marker]:hidden"
+      >
         <ChevronRight
           className="size-4 shrink-0 transition-transform duration-quick [[open]>summary>&]:rotate-90 motion-reduce:transition-none"
           aria-hidden
         />
         {label}
       </summary>
-      {children}
+      <div className="[details[data-opened][open]>&]:animate-arrive">{children}</div>
     </details>
   )
 }

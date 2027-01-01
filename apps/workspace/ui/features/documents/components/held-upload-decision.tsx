@@ -4,6 +4,7 @@ import { useState, type JSX } from 'react'
 import { Eye, ShieldCheck, ShieldOff } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { CONTROL_HEIGHT } from '@/components/ui/control-height'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -46,7 +47,7 @@ export function HeldUploadDecision({
   if (released) {
     return (
       <p
-        className={cn('text-muted-foreground text-xs leading-snug', className)}
+        className={cn('text-muted-foreground animate-text-lands text-xs leading-snug', className)}
         data-testid={`${allowTestId}-done`}
       >
         {t('summary.files.allowedAnyway')}
@@ -54,13 +55,16 @@ export function HeldUploadDecision({
     )
   }
   if (decidedElsewhere) return null
+  if (access === null) {
+    return <span aria-hidden className={cn('block', CONTROL_HEIGHT.sm, className)} data-testid={`${allowTestId}-loading`} />
+  }
   if (access === 'failed') {
     return (
       <Button
         type="button"
         variant="secondary"
         size="sm"
-        className={className}
+        className={cn('arrives', className)}
         onClick={retry}
         data-testid={`${allowTestId}-retry`}
       >
@@ -68,17 +72,17 @@ export function HeldUploadDecision({
       </Button>
     )
   }
-  if (access?.canAskForReview) {
+  if (access.canAskForReview) {
     return (
       <RequestReviewButton
         documentId={documentId}
         name={name}
-        className={className}
+        className={cn('arrives', className)}
         testId={askTestId}
       />
     )
   }
-  if (!access?.canReview) return null
+  if (!access.canReview) return null
 
   return (
     <>
@@ -87,7 +91,7 @@ export function HeldUploadDecision({
           type="button"
           variant="secondary"
           size="sm"
-          className={className}
+          className={cn('arrives', className)}
           onClick={onView}
           data-testid={`${allowTestId}-view`}
         >
@@ -99,7 +103,7 @@ export function HeldUploadDecision({
         type="button"
         variant="secondary"
         size="sm"
-        className={className}
+        className={cn('arrives', className)}
         onClick={() => setConfirmOpen(true)}
         data-testid={allowTestId}
       >

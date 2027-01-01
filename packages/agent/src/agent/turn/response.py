@@ -9,6 +9,7 @@ from langchain_core.messages import ToolMessage
 
 from agent.common.canned_replies import NO_RESPONSE_TEXT
 from agent.common.turn_decision import current_turn_decision
+from agent.common.wire_answer_gaps import FileNotRead
 from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import QuoteStamp
@@ -72,6 +73,7 @@ def build_result(state: ConversationState, cards: list[dict[str, Any]], message_
         cards=[KeyedCard(key=card_key(card), card=card) for card in cards],
         sources=list(state.verified_sources or []),
         read_sources=list(state.read_sources or []),
+        files_not_read=[FileNotRead.model_validate(file) for file in state.files_not_read or []],
         answer_meta=state.answer_meta or None,
         routing_decision=state.routing_decision,
         citations_removed=state.citations_removed or None,

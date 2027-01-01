@@ -15,8 +15,9 @@ import {
   Trash2,
   Undo2,
   X,
+  UserRoundPlus,
 } from 'lucide-react'
-import { AgentGlyph } from '@/components/ui/agent-glyph'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -104,14 +105,14 @@ function useActs({ spot, review, host, size, annotation, room, countAlike, measu
       },
     },
     measureFrom: { icon: <Ruler />, label: t('review.menu.measureFrom'), onSelect: () => onMeasureFrom([...point], size) },
-    ask: { icon: <AgentGlyph className="size-4" />, label: t('review.menu.ask'), onSelect: () => host.agent.ask?.(here) },
+    ask: { icon: <BrandMarkIcon />, label: t('review.menu.ask'), onSelect: () => host.agent.ask?.(here) },
     keepRoom: { icon: <SquareDashed />, label: t('review.menu.addToMeasurements'), onSelect: () => room?.keep?.() },
     countAlike: { icon: <Hash />, label: t('review.menu.countAlike'), onSelect: () => countAlike?.() },
     copySpot: { icon: <Link2 />, label: t('review.menu.copySpot'), onSelect: () => host.copyLink({ page: spot.page, x: spot.x, y: spot.y }) },
     open: { icon: <CornerDownLeft />, label: t('review.menu.open'), onSelect: () => annotation && onOpen(annotation.id) },
     nextStep: { icon: <Check />, label: step ? t('review.menu.nextStep', { step: t(`review.menu.step.${step}`) }) : '', onSelect: () => annotation && host.items.takeStep(annotation) },
     delegate: {
-      icon: annotation?.delegatedBy ? <Undo2 /> : <AgentGlyph className="size-4" />,
+      icon: annotation?.delegatedBy ? <Undo2 /> : <UserRoundPlus />,
       label: annotation?.delegatedBy ? t('review.takeBackFromAgent') : t('review.menu.delegate'),
       onSelect: () => annotation && void host.agent.delegate?.(annotation).catch(failed),
     },

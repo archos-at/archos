@@ -1,3 +1,5 @@
+import { useMemo, useRef } from 'react'
+
 export function isCoarsePointer(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
 }
@@ -25,8 +27,30 @@ export function openerOfOverlay(focused: Element | null = document.activeElement
   return focused instanceof HTMLElement ? focused : null
 }
 
+export function useReturnedFocus(): { noteOpener: (overlay: HTMLElement | null) => void; onOpenAutoFocus: () => void; onCloseAutoFocus: (event: Event) => void } {
+  const opener = useRef<HTMLElement | null>(null)
+  return useMemo(
+    () => ({
+      noteOpener: (overlay) => {
+        if (overlay) opener.current = openerOfOverlay()
+      },
+      onOpenAutoFocus: () => {
+        opener.current ??= openerOfOverlay()
+      },
+      onCloseAutoFocus: (event) => {
+        if (!event.defaultPrevented) returnLostFocus(opener.current)
+        opener.current = null
+      },
+    }),
+    []
+  )
+}
+
+const LISTED = '[data-roving-item]'
+
 export function returnLostFocus(opener: HTMLElement | null): void {
   const lost = document.activeElement === null || document.activeElement === document.body
-  if (!lost || !opener?.isConnected || (isCoarsePointer() && opener.matches(TYPING))) return
-  opener.focus({ preventScroll: true })
+  if (!lost || !opener || (isCoarsePointer() && opener.matches(TYPING))) return
+  const back = opener.isConnected ? opener : opener.matches(LISTED) ? document.querySelector<HTMLElement>(`${LISTED}[tabindex="0"]`) : null
+  back?.focus({ preventScroll: true })
 }

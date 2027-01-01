@@ -1,8 +1,9 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import { BookOpen, Check, Info, Network, ShieldCheck, TerminalSquare } from 'lucide-react'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -34,27 +35,32 @@ export interface PlatformConnectProps {
 
 function ServerSetup({ name, url, testId }: { name: string; url: string; testId: string }): JSX.Element {
   const t = useTranslations(platformCopy, 'agents')
+  const [client, setClient] = useState<string>(CLIENTS[0])
+  const steps = useRef<HTMLDivElement>(null)
+  useHeightGlide(steps, client)
   return (
     <div className="flex flex-col gap-2" data-testid={testId}>
       <CodeBlock value={url} language={t('urlCode')} className="!my-1" />
-      <Tabs defaultValue={CLIENTS[0]}>
-        <TabsList className="flex-wrap">
-          {CLIENTS.map((id) => (
-            <TabsTrigger key={id} value={id}>
-              {t(`clients.${id}.name`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {CLIENTS.map((id) => {
-          const snippet = SNIPPETS[id]
-          return (
-            <TabsContent key={id} value={id} className="flex flex-col gap-2 pt-2 text-sm">
-              <p>{t(`clients.${id}.step`)}</p>
-              {snippet && <CodeBlock value={snippet.value(name, url)} language={snippet.language} />}
-            </TabsContent>
-          )
-        })}
-      </Tabs>
+      <div ref={steps}>
+        <Tabs value={client} onValueChange={setClient}>
+          <TabsList className="flex-wrap">
+            {CLIENTS.map((id) => (
+              <TabsTrigger key={id} value={id}>
+                {t(`clients.${id}.name`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {CLIENTS.map((id) => {
+            const snippet = SNIPPETS[id]
+            return (
+              <TabsContent key={id} value={id} className="flex flex-col gap-2 pt-2 text-sm">
+                <p>{t(`clients.${id}.step`)}</p>
+                {snippet && <CodeBlock value={snippet.value(name, url)} language={snippet.language} />}
+              </TabsContent>
+            )
+          })}
+        </Tabs>
+      </div>
     </div>
   )
 }

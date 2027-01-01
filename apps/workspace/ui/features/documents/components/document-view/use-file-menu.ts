@@ -44,7 +44,7 @@ export function useFileMenu(state: DocumentViewState, roundEntries: readonly Act
   return useDocumentActionMenu({
     document: file,
     scope: state.scope,
-    actions: ['download', 'downloadPdf', 'openNewTab', 'copyLink', 'rename', ...arrange, 'delete'],
+    actions: ['download', 'downloadPdf', 'print', 'openNewTab', 'copyLink', 'rename', ...arrange, 'delete'],
     pages,
     shelf: folderShelf ?? undefined,
     onCopy: state.onCopy,

@@ -30,8 +30,10 @@ ERASED_KEY = "erased"
 
 CUT_VALUE = "execute-value"
 
+FETCHED_DIR = "fetched/"
+
 WORKSPACE_ABOUT: dict[str, str] = {
-    "project-profile-get": "Projektprofil",
+    "project-profile-get": "Steckbrief",
     "project-get": "Projektdaten",
     "project-overview-get": "Projektübersicht",
 }
@@ -94,7 +96,7 @@ async def keep_tool_data(data: ToolData) -> str:
     conversation_id = project_context.get_conversation_id_from_context()
     if not conversation_id:
         return f"The file {data.file['name']} was not kept: this run has no working directory." if data.file else ""
-    filed = await _keep_file(conversation_id, data.file) if data.file else ""
+    filed = await _keep_file(conversation_id, data.file["name"], data.file["text"].encode("utf-8")) if data.file else ""
     if data.content is None:
         return filed
     try:
@@ -105,8 +107,16 @@ async def keep_tool_data(data: ToolData) -> str:
     return "\n".join(line for line in (filed, kept) if line)
 
 
-async def _keep_file(conversation_id: str, file: dict[str, str]) -> str:
-    path, body = f"{draft_store.DRAFT_ROOT}{file['name']}", file["text"].encode("utf-8")
+async def keep_fetched_file(name: str, body: bytes) -> str:
+    safe = re.sub(r"[/\\\x00-\x1f]+|\.{2,}", "_", name).strip(". ") or "file"
+    conversation_id = project_context.get_conversation_id_from_context()
+    if not conversation_id:
+        return f"The file {safe} was not kept: this run has no working directory. The person did not get it."
+    return await _keep_file(conversation_id, f"{FETCHED_DIR}{safe}", body)
+
+
+async def _keep_file(conversation_id: str, name: str, body: bytes) -> str:
+    path = f"{draft_store.DRAFT_ROOT}{name}"
     try:
         if await is_erased(conversation_id):
             return ""
@@ -116,10 +126,10 @@ async def _keep_file(conversation_id: str, file: dict[str, str]) -> str:
             await backend.aerase()
             return ""
     except Exception:
-        logger.warning("The file %s could not be kept", file["name"], exc_info=True)
+        logger.warning("The file %s could not be kept", name, exc_info=True)
         refused = "the working directory could not be reached."
     if refused:
-        return f"The file {file['name']} was not kept: {refused}"
+        return f"The file {name} was not kept, so the person did not get it: {refused}"
     return (
         f"The file is at {path} ({size_text(len(body))}), unseen by the person: present_draft shows it, and "
         "`conversation-message-change` `act: draft-file` puts it into the project when asked."

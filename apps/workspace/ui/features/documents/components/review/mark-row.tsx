@@ -5,7 +5,7 @@ import { Clock, MessageCircle, UserRound } from 'lucide-react'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { CLAUSE_JOIN, formatCalendarDay, localCalendarDay } from '@/lib/format'
+import { CLAUSE_JOIN, formatCalendarDay, formatShortDay, localCalendarDay } from '@/lib/format'
 import { formatRounded } from '../../lib/tape-format'
 import { isForReader, isLive, isMeasurement, isOverdue, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
@@ -67,7 +67,7 @@ export function MarkRowContent({
   const due = annotation.dueOn ? (
     <span className={cn('inline-flex items-center gap-0.5 whitespace-nowrap', overdue && 'text-warning font-medium' /* ochre with its clock and word: this one waits on a person */)}>
       <Clock className="size-3" aria-hidden />
-      {overdue ? t('review.overdue') : formatCalendarDay(annotation.dueOn, locale)}
+      {overdue ? t('review.balls.overdueSince', { day: formatShortDay(annotation.dueOn, locale) }) : formatCalendarDay(annotation.dueOn, locale)}
     </span>
   ) : null
   const measured = isMeasurement(annotation)
@@ -183,7 +183,7 @@ export function MarkRowContent({
       {columns && (
         <span className="text-muted-foreground ml-auto hidden shrink-0 items-start gap-4 pt-0.5 text-xs leading-5 sm:flex" data-testid="review-row-columns">
           <span className="flex w-36 min-w-0 justify-start">{who}</span>
-          <span className="flex w-24 justify-end">{due}</span>
+          <span className="flex w-40 justify-end">{due}</span>
         </span>
       )}
     </>

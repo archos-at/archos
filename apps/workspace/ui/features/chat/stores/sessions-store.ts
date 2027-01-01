@@ -14,7 +14,7 @@ import type { MessageStages } from '@/lib/conversations/message-stages'
 import { cancelRun } from '@/lib/runs/run-view-client'
 import { liveRunMessages } from '../lib/session-activity'
 import { getConversationsClient } from '../lib/conversations-client-access'
-import { markConversationErased } from '../lib/erased-conversations'
+import { markConversationErased } from '../erased-conversations'
 import type { OwnConversationsDeleted } from '@/adapters/api/conversations-client'
 import { createSessionNavigationSlice } from './session-navigation'
 import { createSessionServerSyncSlice } from './session-server-sync'
@@ -112,7 +112,8 @@ const forgetErasedConversations = (
     forgetServerConversation(id)
     forgetThreadPosition(id)
   }
-  const { conversations, currentConversation, composerDrafts, composerMentions, turns, unseenAnswers } = get()
+  const { conversations, currentConversation, composerDrafts, composerMentions, turns, unseenAnswers, pendingMessagesFor } =
+    get()
   const remaining = currentConversation && erased.has(currentConversation.id) ? null : currentConversation
   const keptTurns = Object.fromEntries(Object.entries(turns).filter(([, view]) => !erased.has(view.conversationId)))
   let keptUnseen = unseenAnswers
@@ -125,6 +126,7 @@ const forgetErasedConversations = (
       currentConversation: remaining,
       unseenAnswers: keptUnseen,
       turns: keptTurns,
+      ...(pendingMessagesFor && erased.has(pendingMessagesFor) ? { pendingMessagesFor: null } : {}),
       ...turnStateFor(keptTurns, remaining?.id),
       ...(remaining === currentConversation ? {} : { pendingInteraction: null }),
     },

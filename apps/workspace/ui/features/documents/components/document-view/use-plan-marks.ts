@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
+import { afterLayerSteps } from '@/shared/navigation/layer-steps'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { readDocumentLocus } from '../../lib/document-locus'
 import type { FileTool } from '../../lib/file-view-machine'
@@ -132,18 +133,23 @@ export function usePlanMarks({
   const router = useRouter()
   const pathname = usePathname()
   const seenSelection = useRef(selectedId)
+  const unwritten = useRef<(() => void) | null>(null)
+  useEffect(() => () => unwritten.current?.(), [documentId, linkKey])
   useEffect(() => {
     const changed = seenSelection.current !== selectedId
     seenSelection.current = selectedId
     if (!changed || !enabled || linkKey === null || moving.current || handled.current !== linkKey) return
+    unwritten.current?.()
     if (link.annotationId === selectedId) return
     const next = setReviewParams(
       new URLSearchParams(searchParams?.toString() ?? ''),
       { documentId, annotationId: selectedId },
       { withDocument: false }
     )
-    moving.current = { from: linkKey, to: keyOf({ annotationId: selectedId, tool: null, spot: null }) }
-    router.replace(hrefWithParams(pathname ?? '', next), { scroll: false })
+    unwritten.current = afterLayerSteps(() => {
+      moving.current = { from: linkKey, to: keyOf({ annotationId: selectedId, tool: null, spot: null }) }
+      router.replace(hrefWithParams(pathname ?? '', next), { scroll: false })
+    })
   }, [enabled, linkKey, link.annotationId, selectedId, searchParams, documentId, pathname, router])
 
   const linkedMark = addressed ? link.annotationId : null

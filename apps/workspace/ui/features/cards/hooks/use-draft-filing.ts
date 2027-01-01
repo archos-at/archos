@@ -113,6 +113,7 @@ export function useDraftFiling({
   })
   const [error, setError] = useState<string | null>(null)
   const [isFiling, setIsFiling] = useState(false)
+  const [filedHere, setFiledHere] = useState(false)
   const [filedDoc, setFiledDoc] = useState<DraftFileResponse | null>(null)
   const [liveFiledVersion, setLiveFiledVersion] = useState<number | null>(null)
   const [projectChange, setProjectChange] = useState<ProjectChange | null>(null)
@@ -189,6 +190,7 @@ export function useDraftFiling({
     setReleaseSources(null)
     if (!force) setConflict(null)
     setIsFiling(true)
+    setFiledHere(true)
     try {
       const result = await fileConversationDraft(conversationId, {
         path,
@@ -274,6 +276,7 @@ export function useDraftFiling({
     releaseSources,
     releaseRequest,
     isFiling,
+    filedHere,
     error,
     conflict,
     stateLabel,

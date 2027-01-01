@@ -108,17 +108,7 @@ def elevation():
 
 
 def standing():
-    reach = [
-        (-2, PIER / 2),
-        (SPRING, 1.5),
-        (SPRING + 1.7, 2.2),
-        (LEDGES[0][0], 1.5),
-        (GALLERY, 0.5),
-        (LEDGES[1][0], -0.6),
-        (DECK, None),
-    ]
-    steps = [box(FIRST_BAY * BAY - 1, low, to, high) for (low, to), (high, _) in zip(reach, reach[1:], strict=False)]
-    return union_all(steps)
+    return box(FIRST_BAY * BAY - 1, -2, PIER / 2, DECK)
 
 
 def solid(shape):
@@ -159,7 +149,8 @@ def extrude(shape, near, far):
 
 
 def masonry(until=None):
-    shape = elevation() if until is None else elevation().intersection(until)
+    plumb_end = box(-PIER / 2, -1, PIER / 2, DECK)
+    shape = elevation() if until is None else elevation().union(plumb_end).intersection(until)
     parts = [extrude(shape, 0.0, DEPTH)]
     for low, high, out in LEDGES:
         ledge = box(FIRST_BAY * BAY, low, LAST_BAY * BAY, high)
@@ -366,17 +357,25 @@ def outline(bay):
     }
 
 
-def seen(finished, built, done, line):
+def before_sun(flat):
+    return np.hypot(*(flat - SUN).T) < SUN_RADIUS
+
+
+def parapet():
+    edge = project(stand(*polyline([FIRST_BAY * BAY, PIER / 2], -LEDGES[1][2], [DECK, DECK]).T))
+    return stretches(edge + [WIDTH / 2, 0], before_sun(edge))
+
+
+def seen(finished, done, line):
     at = stand(*line.T)
     ray = at - EYE
     reach = np.linalg.norm(ray, axis=1)
     s, _, z = line.T
     clear = (finished.look(EYE, ray)[0] > reach - 0.25) & ~contains_xy(done, s, z)
     flat = project(at)
-    sunlit = (np.hypot(*(flat - SUN).T) < SUN_RADIUS) & (built.look(EYE, ray)[1] < 0)
+    sunlit = before_sun(flat)
     flat = flat + [WIDTH / 2, 0]
     return {
-        "line": stretches(flat, clear),
         "night": stretches(flat, clear & ~sunlit),
         "sun": stretches(flat, clear & sunlit),
     }
@@ -397,16 +396,17 @@ def written(runs):
 
 
 def drawing():
-    finished, built, done = Scene(masonry()), Scene([*masonry(standing()), hills()]), standing().buffer(0.12)
-    coming, lines = {"line": [], "night": []}, {name: {"night": [], "sun": []} for name in ("behind", "front")}
+    finished, done = Scene(masonry()), standing().buffer(0.02)
+    lines = {name: {"night": [], "sun": []} for name in ("behind", "front")}
     for bay in range(LAST_BAY - 1):
         for name, edges in outline(bay).items():
-            to = coming if (bay, name) == (0, "arch") else lines["front" if name == "arch" else name]
+            to = lines["front" if name == "arch" else name]
             for edge in edges:
-                parts = seen(finished, built, done, edge)
+                parts = seen(finished, done, edge)
                 for over, found in to.items():
                     found += parts[over]
-    foot, head = (project(stand(np.array(-2.7), 1.1, z)) for z in (DECK, DECK + 2.3))
+    lines["front"]["sun"] += parapet()
+    foot, head = (project(stand(np.array(-2.7), -LEDGES[1][2], z)) for z in (DECK, DECK + 2.3))
     return {
         "width": WIDTH,
         "height": HEIGHT,
@@ -415,7 +415,6 @@ def drawing():
             "y": round(float(foot[1]), 1),
             "height": round(float(foot[1] - head[1]), 1),
         },
-        "next": {over: written(runs) for over, runs in coming.items()},
         "lines": {name: {over: written(runs) for over, runs in both.items()} for name, both in lines.items()},
     }
 

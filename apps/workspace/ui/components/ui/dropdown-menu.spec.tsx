@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { fireEvent, render, screen } from '@/test-utils'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
 
@@ -33,6 +34,16 @@ describe('a menu’s trigger', () => {
     expect(isOpen()).toBe(true)
     fireEvent.click(trigger)
     expect(changed.mock.calls).toEqual([[true]])
+  })
+
+  it('waits for the whole press of a mouse in a window as narrow as a phone, where the menu is a sheet under the pointer', () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query === PHONE_QUERY }) as MediaQueryList)
+    const trigger = showMenu()
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    expect(isOpen()).toBe(false)
+    fireEvent.click(trigger)
+    expect(isOpen()).toBe(true)
+    matchMedia.mockRestore()
   })
 
   it('opens from the keyboard', () => {

@@ -18,6 +18,8 @@ vi.mock('@/lib/projects/collection-placement', () => ({ placeProjectDocuments: v
 
 import { ForbiddenError } from '@/lib/api/errors'
 import { findDocumentForSession } from '@/lib/documents/access'
+import { requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { personalShelf } from '@/lib/documents/shelf'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { assertMoveKeepsOutOfStandards } from '@/lib/office-shelf/service'
 import { updateOfficeShelfFolder } from '@/lib/office-shelf/folder-service'
@@ -279,6 +281,25 @@ describe('runReturnMovedItemsSlice', () => {
     expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({
       returned: [moved[0]],
       returnFailures: [{ kind: 'document', id: 'elsewhere', reason: 'gone' }],
+    })
+  })
+})
+
+describe('a run of the job, whose session is pinned, on the requester’s own shelf', () => {
+  it('moves a file there', async () => {
+    vi.clearAllMocks()
+    vi.mocked(updateDocumentMoveRun).mockResolvedValue(runRow())
+    vi.mocked(findDocumentMoveRun).mockResolvedValue(
+      runRow({ scope: 'personal', projectId: null, items: [{ kind: 'document', id: 'mine', from: null }] })
+    )
+    vi.mocked(moveDocumentToFolder).mockImplementation(async (_input, writer) => {
+      await requireShelfWrite(writer, personalShelf('user_1'))
+      return { ok: true, document: {} } as never
+    })
+    await runMoveItemsSlice({ ...session, pinnedForTurn: true }, payload)
+    expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({
+      moved: [{ kind: 'document', id: 'mine', from: null }],
+      refusals: [],
     })
   })
 })

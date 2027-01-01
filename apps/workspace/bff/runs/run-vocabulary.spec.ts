@@ -142,6 +142,13 @@ describe('elapsedMs and phaseDurationMs', () => {
     expect(elapsedMs(asking, at(60_000).getTime())).toBe(102_000)
   })
 
+  it('stops the clock of a stopped run at the stop, though nothing stored an end', () => {
+    const stopped = setRunStatus(researching(), 'cancelled', at(102))
+    expect(stopped.finishedAt).toBeUndefined()
+    expect(elapsedMs(stopped, at(60_000).getTime())).toBe(102_000)
+    expect(phaseDurationMs(stopped, 'researching', at(60_000).getTime())).toBe(90_000)
+  })
+
   it('measures a closed phase by its own bounds and an open one up to now', () => {
     const live = researching()
     expect(phaseDurationMs(live, 'planning', at(100).getTime())).toBe(12_000)

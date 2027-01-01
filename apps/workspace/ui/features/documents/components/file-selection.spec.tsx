@@ -164,12 +164,26 @@ describe('a list row in selection mode', () => {
 })
 
 describe('SelectionBar', () => {
-  it('cannot move nothing, and „Alle" is spent once everything is picked', () => {
+  it('cannot move nothing, and „Alle" is spent once everything is picked', async () => {
+    const onSelectAll = vi.fn()
     const { rerender } = render(
       <SelectionBar count={0} total={3} canMove onSelectAll={vi.fn()} onMove={vi.fn()} onDone={vi.fn()} />
     )
     expect(screen.getByTestId('selection-move')).toBeDisabled()
-    rerender(<SelectionBar count={3} total={3} canMove onSelectAll={vi.fn()} onMove={vi.fn()} onDone={vi.fn()} />)
-    expect(screen.getByTestId('selection-all')).toBeDisabled()
+    screen.getByTestId('selection-all').focus()
+    rerender(<SelectionBar count={3} total={3} canMove onSelectAll={onSelectAll} onMove={vi.fn()} onDone={vi.fn()} />)
+    const all = screen.getByTestId('selection-all')
+    expect(all).toHaveAttribute('aria-disabled', 'true')
+    expect(all).toHaveFocus()
+    await userEvent.click(all)
+    expect(onSelectAll).not.toHaveBeenCalled()
+  })
+
+  it('ends on Escape from within, the way its × does', async () => {
+    const onDone = vi.fn()
+    render(<SelectionBar count={1} total={3} canMove onSelectAll={vi.fn()} onMove={vi.fn()} onDone={onDone} />)
+    screen.getByTestId('selection-all').focus()
+    await userEvent.keyboard('{Escape}')
+    expect(onDone).toHaveBeenCalledTimes(1)
   })
 })

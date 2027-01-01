@@ -11,7 +11,6 @@ vi.mock('./catalog', async () => {
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { FAKE_OPERATIONS } from './test-operations'
 import {
-  RENAMED_BACKEND_OPERATIONS,
   backendInputOf,
   SENSITIVE_SCOPE,
   SENSITIVE_SCOPE_ENFORCED_BY_WORKOS,
@@ -184,23 +183,12 @@ describe('backend operations', () => {
     expect(findVisibleBackendOperation(inProduct, 'law-lookup')?.name).toBe('law-lookup')
   })
 
-  it('answer to a renamed one’s old name for one release, without listing it under that name', () => {
-    expect(findVisibleBackendOperation(person(), 'knowledge-image-view')?.name).toBe('document-look')
-    expect(visibleBackendOperations(person()).map((o) => o.name)).not.toContain('knowledge-image-view')
-    expect(findVisibleBackendOperation(inProduct, 'knowledge-image-view')?.name).toBe('document-look')
-    expect(findVisibleBackendOperation(person(), 'files-list')?.name).toBe('files-browse')
-    for (const current of Object.values(RENAMED_BACKEND_OPERATIONS)) {
-      expect(visibleBackendOperations(person()).map((o) => o.name)).toContain(current)
-    }
-  })
-
   it('take their arguments in the parts every other operation has, or beside them', () => {
     const flat = { query: 'OIB 2', shelf: 'base', excerpts: 8 }
-    expect(backendInputOf('knowledge-search', { body: flat })).toEqual(flat)
-    expect(backendInputOf('knowledge-search', { query: flat })).toEqual(flat)
-    expect(backendInputOf('knowledge-search', { body: { query: 'OIB 2', excerpts: 1 }, shelf: 'base', excerpts: 8 })).toEqual(flat)
-    expect(backendInputOf('knowledge-search', flat)).toEqual(flat)
-    expect(backendInputOf('files-list', { body: { folder: 'Pläne' } })).toEqual(backendInputOf('files-list', { folder: 'Pläne' }))
+    expect(backendInputOf({ body: flat })).toEqual(flat)
+    expect(backendInputOf({ query: flat })).toEqual(flat)
+    expect(backendInputOf({ body: { query: 'OIB 2', excerpts: 1 }, shelf: 'base', excerpts: 8 })).toEqual(flat)
+    expect(backendInputOf(flat)).toEqual(flat)
   })
 
   it('name no argument of their own that is an object called params, query or body', () => {
@@ -208,24 +196,6 @@ describe('backend operations', () => {
       const properties = (op.inputSchema.properties ?? {}) as Record<string, { type?: unknown }>
       for (const part of ['params', 'query', 'body']) expect(properties[part]?.type ?? 'string', `${op.name}.${part}`).toBe('string')
     }
-  })
-
-  it('carry an old files-list input to the files-browse value that does the same', () => {
-    expect(backendInputOf('files-list', { view: 'tree', folder: 'Einreichung/', depth: 3 })).toEqual({ how: 'tree', path: 'Einreichung', depth: 3 })
-    expect(backendInputOf('files-list', { revisions_of: 'EP-01.pdf', compare_to: 'previous' })).toEqual({
-      how: 'revisions',
-      path: 'EP-01.pdf',
-      compare_to: 'previous',
-    })
-    expect(backendInputOf('files-list', { revisions_of: 'EP-01.pdf', folder: 'Pläne' })).toEqual({ how: 'revisions', path: 'Pläne/EP-01.pdf' })
-    expect(backendInputOf('files-list', { name_contains: 'Grundriss', sort: 'newest' })).toEqual({
-      offset: 0,
-      name_contains: 'Grundriss',
-      sort: 'newest',
-      how: 'list',
-    })
-    expect(backendInputOf('files-list', {})).toEqual({ offset: 0, how: 'list' })
-    expect(backendInputOf('files-browse', { how: 'list' })).toEqual({ how: 'list' })
   })
 
   it('are not on the platform door: they read an office’s workspace', () => {

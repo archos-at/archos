@@ -108,6 +108,22 @@ describe('submitJob', () => {
     await expect(submitJob(payload, {})).rejects.toMatchObject({ retryAfterSeconds: 13 })
   })
 
+  it.each([
+    ['the queue is full', new Response('cap', { status: 429 }), true],
+    ['the host restarts', new Response('', { status: 503 }), true],
+    ['nobody listens', new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }), true],
+    ['nobody listens, in Bun', Object.assign(new Error('Unable to connect'), { code: 'ConnectionRefused' }), true],
+    ['the connection broke', new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }), false],
+    ['the gateway gave up', new Response('', { status: 504 }), false],
+    ['the host failed', new Response('', { status: 500 }), false],
+    ['the job is refused', new Response('', { status: 422 }), false],
+    ['the answer is unreadable', new Response('<html>', { status: 200 }), false],
+  ])('knows whether the job can have started when %s', async (_what, answer, surelyNotStarted) => {
+    if (answer instanceof Response) fetchMock.mockResolvedValue(answer)
+    else fetchMock.mockRejectedValue(answer)
+    await expect(submitJob(payload, {})).rejects.toMatchObject({ surelyNotStarted })
+  })
+
   it('maps other failures and network errors to SubmitError', async () => {
     fetchMock.mockResolvedValue(new Response('boom', { status: 500 }))
     await expect(submitJob(payload, {})).rejects.toBeInstanceOf(JobSubmitError)

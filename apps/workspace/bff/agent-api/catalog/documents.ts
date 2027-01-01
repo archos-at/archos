@@ -571,7 +571,8 @@ export const documentsOperations = [
       `Stores one file on a shelf, optionally in a folder, and ingests it. ${SIZE_NOTE} Send \`body.files[0]\` as ` +
       '{ name, mimeType, contentBase64 } and the `shelf`. A file sent through an ' +
       'upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once ' +
-      'it is filed. Follow it with document-get `view: status`.',
+      'it is filed. Follow it with document-get `view: status`. `mayBelongTo` in the answer names another project whose number the ' +
+      'file’s name or folder begins with: tell the person, and move it only when they say so.',
     method: 'POST',
     path: '/api/documents/upload',
     body: uploadBody,

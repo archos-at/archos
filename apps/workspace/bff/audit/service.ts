@@ -98,7 +98,7 @@ async function mayNameDocument(organizationId: string, placement: AuditDocumentP
   }
 }
 
-export const HASHED_NAME_KEYS: readonly string[] = [...DOCUMENT_NAME_KEYS, 'name', 'collectionName']
+export const HASHED_NAME_KEYS: readonly string[] = [...DOCUMENT_NAME_KEYS, 'name', 'collectionName', 'folder']
 
 export const NAME_HASH_PREFIX = 'hmac-sha256:'
 

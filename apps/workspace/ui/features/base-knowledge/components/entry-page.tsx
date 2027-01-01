@@ -26,6 +26,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { SectionLabel } from '@/components/ui/section-label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import {
   Select,
   SelectContent,
@@ -187,7 +189,9 @@ function LicenceSection({
         </div>
       ) : (
         <>
-          <p className="text-sm">{aiAllowed ? t('text.usedHint') : t('text.metadataOnlyHint')}</p>
+          <p className="text-sm">
+            {aiAllowed ? t('text.usedHint') : t('text.metadataOnlyHint')}
+          </p>
           {canManage && (
             <Button
               size="sm"
@@ -222,48 +226,50 @@ function BoughtAfterAll({ entry, busy, run }: { entry: BaseKnowledgeEntry; busy:
   const t = useTranslations(baseKnowledgeCopy)
   const [open, setOpen] = useState(false)
   const [attest, setAttest] = useState({ licence: false, ai: false })
-  if (!open) {
-    return (
-      <section className="space-y-2" data-testid="base-knowledge-licence">
-        <SectionLabel as="h3">{t('detail.licenceSection')}</SectionLabel>
-        <p className="text-muted-foreground text-sm">{t('detail.publicNow')}</p>
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => setOpen(true)}>
-          {t('detail.markLicensed')}
-        </Button>
-      </section>
-    )
-  }
+  const section = useRef<HTMLElement>(null)
+  useHeightGlide(section, open)
   return (
-    <section className="space-y-3" data-testid="base-knowledge-licence">
+    <section ref={section} className={open ? 'space-y-3' : 'space-y-2'} data-testid="base-knowledge-licence">
       <SectionLabel as="h3">{t('detail.licenceSection')}</SectionLabel>
-      <p className="text-muted-foreground text-sm">{t('detail.licenceWhy')}</p>
-      <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={attest.licence} onCheckedChange={(on) => setAttest({ ...attest, licence: on === true })} />
-        {t('detail.attest')}
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={attest.ai} onCheckedChange={(on) => setAttest({ ...attest, ai: on === true })} />
-        <span>
-          {t('detail.attestAi')}
-          <span className="text-muted-foreground block text-xs">{t('detail.attestAiHint')}</span>
-        </span>
-      </label>
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          disabled={busy || !attest.licence}
-          onClick={() =>
-            void run(() =>
-              setBaseKnowledgeLicence(entry.id, { licenceClass: 'licensed', licenceAttested: true, aiProcessingAttested: attest.ai }),
-            )
-          }
-        >
-          {t('detail.saveLicensed')}
-        </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
-          {t('detail.cancel')}
-        </Button>
-      </div>
+      {open ? (
+        <>
+          <p className="text-muted-foreground text-sm">{t('detail.licenceWhy')}</p>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox checked={attest.licence} onCheckedChange={(on) => setAttest({ ...attest, licence: on === true })} />
+            {t('detail.attest')}
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox checked={attest.ai} onCheckedChange={(on) => setAttest({ ...attest, ai: on === true })} />
+            <span>
+              {t('detail.attestAi')}
+              <span className="text-muted-foreground block text-xs">{t('detail.attestAiHint')}</span>
+            </span>
+          </label>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={busy || !attest.licence}
+              onClick={() =>
+                void run(() =>
+                  setBaseKnowledgeLicence(entry.id, { licenceClass: 'licensed', licenceAttested: true, aiProcessingAttested: attest.ai }),
+                )
+              }
+            >
+              {t('detail.saveLicensed')}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
+              {t('detail.cancel')}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-muted-foreground text-sm">{t('detail.publicNow')}</p>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setOpen(true)}>
+            {t('detail.markLicensed')}
+          </Button>
+        </>
+      )}
     </section>
   )
 }
@@ -528,6 +534,19 @@ function Editions({ entry, onOpen }: { entry: BaseKnowledgeEntry; onOpen: (entry
   )
 }
 
+export function EntryPageSkeleton(): JSX.Element {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="base-knowledge-entry-skeleton" aria-hidden>
+      <Skeleton className="h-8 w-24" />
+      <div className="space-y-2">
+        <Skeleton className="h-6 w-1/2" />
+        <Skeleton className="h-4 w-1/3" />
+      </div>
+      <Skeleton className="h-64 w-full" />
+    </div>
+  )
+}
+
 export function EntryPage({
   entry,
   onBack,
@@ -541,7 +560,7 @@ export function EntryPage({
 }): JSX.Element {
   const t = useTranslations(baseKnowledgeCopy)
   return (
-    <article className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="base-knowledge-entry-page">
+    <article className="arrives mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="base-knowledge-entry-page">
       <BackControl label={t('detail.back')} onClick={onBack} className="self-start" testId="base-knowledge-back" />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">

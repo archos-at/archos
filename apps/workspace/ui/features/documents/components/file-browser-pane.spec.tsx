@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { fireEvent, render, screen, within } from '@/test-utils'
+import { act, fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileBrowserPane } from './file-browser-pane'
 import { FileSearchField } from './file-search-bar'
+import { LEVEL_WAIT_MS } from '../hooks/use-until-loaded'
 import { useFileSearch } from '../hooks/use-file-search'
 import { projectSearchScope } from '../lib/file-shelf'
 import { documentSearchAnswer, fileSearchHit } from '@/test-utils/search-answers'
@@ -54,6 +55,7 @@ const files: FileItem[] = [
 type PaneProps = Parameters<typeof FileBrowserPane>[0]
 type HarnessProps = Omit<Partial<PaneProps>, 'search'> & {
   projectId?: string
+  unasked?: boolean
 }
 
 function ShelfHeadRows() {
@@ -66,7 +68,7 @@ function ShelfHeadRows() {
   )
 }
 
-function Harness({ projectId, ...paneProps }: HarnessProps) {
+function Harness({ projectId, unasked, ...paneProps }: HarnessProps) {
   const t = useTranslations(filesCopy)
   const search = useFileSearch(projectId ? projectSearchScope(projectId) : undefined)
   return (
@@ -88,7 +90,7 @@ function Harness({ projectId, ...paneProps }: HarnessProps) {
           onSelectFile={vi.fn()}
           isLoading={false}
           {...paneProps}
-          search={search}
+          search={{ ...search, unasked }}
         />
       </SectionToolRowScope>
     </SectionPlaceScope>
@@ -98,6 +100,18 @@ function Harness({ projectId, ...paneProps }: HarnessProps) {
 function renderPane(overrides: HarnessProps = {}) {
   return render(<Harness {...overrides} />)
 }
+
+describe('FileBrowserPane: a search on its way', () => {
+  it('keeps the listing until the shelf was asked, and only then says that nothing matches', async () => {
+    const { rerender, container } = renderPane({ unasked: true })
+    const listed = () => container.querySelectorAll('[data-file-id]').length
+    await userEvent.type(screen.getByRole('textbox', { name: /search/i }), 'zz')
+    expect(listed()).toBe(2)
+    rerender(<Harness unasked={false} />)
+    expect(await screen.findByText(/match “zz”/)).toBeInTheDocument()
+    expect(listed()).toBe(0)
+  })
+})
 
 describe('FileBrowserPane — card grid', () => {
   it('surfaces the failure reason on failed cards', () => {
@@ -114,6 +128,49 @@ describe('FileBrowserPane — card grid', () => {
     const selected = cards.find((c) => within(c).queryByText('site-plan.pdf'))!
     expect(selected).toHaveAttribute('aria-current', 'true')
     expect(selected).not.toHaveAttribute('aria-pressed')
+  })
+})
+
+describe('FileBrowserPane — landing after its page’s placeholder', () => {
+  const level = () => screen.getByText('site-plan.pdf').closest('.arrives')
+  const pane = () => level()?.parentElement?.closest('.arrives')
+
+  it('stands at once where it was drawn with its listing, and fades once it is drawn another way', () => {
+    const { rerender } = renderPane()
+    expect(level()).toHaveAttribute('data-after-placeholder')
+    expect(pane()).toHaveAttribute('data-after-placeholder')
+    rerender(<Harness view="list" />)
+    expect(level()).not.toHaveAttribute('data-after-placeholder')
+    rerender(<Harness />)
+    expect(level()).not.toHaveAttribute('data-after-placeholder')
+  })
+
+  it('fades in where it was still being read', () => {
+    const { rerender } = renderPane({ files: [], isLoading: true })
+    rerender(<Harness />)
+    expect(level()).not.toHaveAttribute('data-after-placeholder')
+  })
+})
+
+describe('FileBrowserPane — while the next level is read', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('keeps the level that was there for a short wait, and shows the placeholder only for a long one', () => {
+    vi.useFakeTimers()
+    const { rerender } = renderPane()
+    rerender(<Harness files={[]} isLoading />)
+    expect(screen.getByText('site-plan.pdf')).toBeInTheDocument()
+    expect(screen.queryByTestId('file-browser-skeleton')).toBeNull()
+    act(() => vi.advanceTimersByTime(LEVEL_WAIT_MS))
+    expect(screen.queryByText('site-plan.pdf')).toBeNull()
+    expect(screen.getByTestId('file-browser-skeleton')).toBeInTheDocument()
+    rerender(<Harness files={[files[1]!]} />)
+    expect(screen.getByText('permit.pdf')).toBeInTheDocument()
+  })
+
+  it('has nothing to keep on the first read, so the placeholder stands at once', () => {
+    renderPane({ files: [], isLoading: true })
+    expect(screen.getByTestId('file-browser-skeleton')).toBeInTheDocument()
   })
 })
 

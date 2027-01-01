@@ -216,3 +216,19 @@ export function findProjectDocumentsByFilenames(
 ): Promise<DocumentListRow[]> {
   return findDocumentsByFilenames(projectShelf(projectId), organizationId, filenames, options)
 }
+
+export async function findProjectDocumentsByContent(
+  projectId: string,
+  organizationId: string,
+  contentHash: string,
+  options: Pick<ListProjectDocumentsOptions, 'includeArchived' | 'hiddenFolderIds' | 'reader'>,
+): Promise<DocumentListRow[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select(documentListColumns)
+      .from(documents)
+      .where(and(listingWhere(projectShelf(projectId), organizationId, options), eq(documents.contentHash, contentHash)))
+      .orderBy(asc(documents.createdAt), asc(documents.id))
+      .limit(DOCUMENT_LIST_LIMIT),
+  )
+}

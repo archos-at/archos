@@ -2,7 +2,8 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Columns2, Layers, Minus, MoveHorizontal, Plus, Sparkles } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Columns2, Layers, Minus, MoveHorizontal, Plus } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
@@ -193,7 +194,7 @@ export function MarkButton({
       data-testid="compare-mark"
       onClick={onMark}
     >
-      {state.kind === 'done' ? <Check aria-hidden /> : <Sparkles aria-hidden />}
+      {state.kind === 'done' ? <Check aria-hidden /> : <BrandMarkIcon aria-hidden />}
       {label}
     </Button>
   )

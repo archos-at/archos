@@ -31,7 +31,7 @@ export function DrawingStage({ page, drawings, well }: { page: number; drawings:
     read.current = elements
   }, [])
   const finish = async (): Promise<void> => {
-    if (!dirty) return onOpenChange(false)
+    if (!dirty) return void onOpenChange(false)
     if (!read.current) return
     setState('saving')
     try {

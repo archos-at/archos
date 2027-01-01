@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Columns2, ExternalLink, Hash, Link2, MoreHorizontal, Sparkles } from 'lucide-react'
+import { Columns2, ExternalLink, Hash, Link2, MoreHorizontal } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -54,7 +55,7 @@ export function SheetMoreMenu({
       <DropdownMenuContent align="end" className="w-64" data-testid="review-more-menu">
         {check && (
           <DropdownMenuItem disabled={check.busy} onSelect={check.onCheck} data-testid="review-with-agent" data-attr="review-with-agent">
-            <Sparkles aria-hidden />
+            <BrandMarkIcon aria-hidden />
             {t('check')}
           </DropdownMenuItem>
         )}

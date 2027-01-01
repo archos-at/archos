@@ -1,9 +1,10 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
@@ -12,11 +13,11 @@ import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/format'
+import { formatAbsoluteTime, formatMomentNamingToday, formatShortDay, localCalendarDay } from '@/lib/format'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import type { GroundingSnapshot, GroundingSnapshotView, TaskGroundingView } from '@/lib/tasks/grounding'
-import type { TaskRunView } from '@/lib/tasks/task-wire'
-import { listJobRuns } from '@/adapters/api/jobs-client'
+import { TASK_PAGE_MAX_LIMIT, type TaskRunView } from '@/lib/tasks/task-wire'
+import { listJobRuns, stopRun } from '@/adapters/api/jobs-client'
 import { HiddenBasis } from './hidden-basis'
 import { chatlessRunProblem } from '../lib/run-problem'
 import { taskThreadHref } from '../lib/task-view'
@@ -26,66 +27,135 @@ import { groundingChange, latestGrounded, newerSinceRun, versionsAsOf, type Grou
 
 const RUN_LIMIT = 20
 const ACTIVE_POLL_MS = 10_000
+const FRESH_POLL_MS = 2_500
+const FRESH_FOR_MS = 60_000
+const isFresh = (run: TaskRunView): boolean => Date.now() - Date.parse(run.createdAt) < FRESH_FOR_MS
+
+interface LedgerPage {
+  runs: TaskRunView[]
+  shown: number
+  olderUnread: boolean
+}
+
+/** Reads all rows shown in one go, so that statuses, order and the place where older ones begin always fit each other. One row more is read to compare the last with. */
+async function readLedger(projectId: string, taskId: string, shown: number): Promise<LedgerPage> {
+  const byId = new Map<string, TaskRunView>()
+  let cursor: string | null = null
+  do {
+    const page: Awaited<ReturnType<typeof listJobRuns>> = await listJobRuns(projectId, taskId, {
+      limit: Math.min(shown + 1 - byId.size, TASK_PAGE_MAX_LIMIT),
+      ...(cursor ? { cursor } : {}),
+    })
+    for (const run of page.runs) byId.set(run.id, run)
+    cursor = page.nextCursor
+  } while (cursor && byId.size <= shown)
+  return { runs: [...byId.values()], shown, olderUnread: cursor !== null }
+}
 
 interface RunLedgerProps {
   projectId: string
   taskId: string
   refreshToken: number
   current: TaskGroundingView | null
-  canRepeat: boolean
+  canManage: boolean
   onRepeat: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
   latestKnown: TaskRunView | null
+  neverRan?: boolean
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded, latestKnown }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canManage, onRepeat, onLoaded, latestKnown, neverRan = false }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
-  const [runs, setRuns] = useState<TaskRunView[] | null>(null)
+  const [page, setPage] = useState<LedgerPage | null>(null)
   const [failed, setFailed] = useState(false)
   const [missedPolls, setMissedPolls] = useState(0)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const wanted = useRef(RUN_LIMIT)
+  const latestRead = useRef(0)
+
+  const pageRef = useRef(page)
+  pageRef.current = page
+  const runs = page?.runs ?? null
+
+  const read = useCallback(async (): Promise<boolean> => {
+    const mine = ++latestRead.current
+    const isLatest = () => latestRead.current === mine
+    try {
+      const next = await readLedger(projectId, taskId, wanted.current)
+      if (!isLatest()) return true
+      setPage(next)
+      onLoaded?.(next.runs)
+    } catch {
+      if (isLatest()) return false
+    } finally {
+      if (isLatest()) setLoadingOlder(false)
+    }
+    return true
+  }, [projectId, taskId, onLoaded])
 
   const load = useCallback(
-    (quiet: boolean) => {
+    async (quiet: boolean) => {
       if (!quiet) {
-        setRuns(null)
+        wanted.current = RUN_LIMIT
+        setPage(null)
         setFailed(false)
       }
-      listJobRuns(projectId, taskId, { limit: RUN_LIMIT + 1 })
-        .then((rows) => {
-          setRuns(rows)
-          onLoaded?.(rows)
-        })
-        .catch(() => {
-          if (quiet) setMissedPolls((count) => count + 1)
-          else setFailed(true)
-        })
+      if (await read()) return
+      if (quiet) setMissedPolls((count) => count + 1)
+      else setFailed(true)
     },
-    [projectId, taskId, onLoaded],
+    [read],
   )
 
-  useEffect(() => load(false), [load, refreshToken])
+  useEffect(() => void load(pageRef.current !== null), [load, refreshToken])
+
+  const showOlder = async () => {
+    const before = wanted.current
+    wanted.current = before + RUN_LIMIT
+    setLoadingOlder(true)
+    if (await read()) return
+    wanted.current = before
+    toast.error(t('runs.loadError'))
+  }
+
+  const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set())
+  const asked = useRef(new Set<string>())
+  const stop = async (run: TaskRunView) => {
+    if (asked.current.has(run.id)) return
+    asked.current.add(run.id)
+    setStopping(new Set(asked.current))
+    try {
+      await stopRun(projectId, run.id)
+      await load(true)
+    } catch {
+      asked.current.delete(run.id)
+      setStopping(new Set(asked.current))
+      toast.error(t('runs.stopError'))
+    }
+  }
 
   const frameRef = useRef<HTMLDivElement>(null)
   const stateKey = failed ? 'failed' : runs === null ? 'loading' : runs.length === 0 ? 'empty' : 'ready'
   useSwapFade(frameRef, stateKey)
-  useHeightGlide(frameRef, stateKey)
 
   const anyActive = runs?.some((run) => isActiveTaskRunStatus(run.status)) ?? false
   useEffect(() => {
     if (!anyActive) return
-    const timer = setTimeout(() => load(true), ACTIVE_POLL_MS)
+    const fresh = runs?.some((run) => isActiveTaskRunStatus(run.status) && isFresh(run))
+    const timer = setTimeout(() => void load(true), fresh ? FRESH_POLL_MS : ACTIVE_POLL_MS)
     return () => clearTimeout(timer)
   }, [anyActive, runs, missedPolls, load])
 
-  const runsRef = useRef(runs)
-  runsRef.current = runs
   useEffect(() => {
-    const known = runsRef.current
-    if (latestKnown && known && !known.some((run) => run.id === latestKnown.id)) load(true)
+    const known = pageRef.current?.runs
+    if (latestKnown && known && !known.some((run) => run.id === latestKnown.id)) void load(true)
   }, [latestKnown, load])
 
-  if (failed) return <div ref={frameRef}><LoadError title={t('runs.loadError')} onRetry={() => load(false)} /></div>
-  if (runs === null) {
+  if (failed) return <div ref={frameRef}><LoadError title={t('runs.loadError')} onRetry={() => void load(false)} /></div>
+  if (page === null && neverRan) {
+    return <div ref={frameRef}><p className="text-meta invisible" aria-hidden="true">{t('runs.empty')}</p></div>
+  }
+  if (page === null) {
     return (
       <div ref={frameRef}>
         <div className="bg-sheet rounded-lg shadow-sm" aria-hidden="true">
@@ -99,52 +169,69 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
       </div>
     )
   }
-  if (runs.length === 0) return <div ref={frameRef}><p className="text-meta text-muted-foreground">{t('runs.empty')}</p></div>
+  if (page.runs.length === 0) return <div ref={frameRef}><p className="text-meta text-muted-foreground">{t('runs.empty')}</p></div>
 
   return (
     <div ref={frameRef}>
       <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
-        {runs.slice(0, RUN_LIMIT).map((run, index) => (
+        {page.runs.slice(0, page.shown).map((run, index) => (
           <RunRow
             key={run.id}
             projectId={projectId}
             run={run}
-            change={changeSince(runs, index)}
+            change={changeSince(page.runs, index, page.olderUnread)}
             newer={newerSinceRun(current, run.grounding ?? null)}
-            canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
+            canRepeat={canManage && run.grounding != null && !isActiveTaskRunStatus(run.status)}
             onRepeat={onRepeat}
+            canStop={canManage && isActiveTaskRunStatus(run.status)}
+            stopping={stopping.has(run.id)}
+            onStop={() => void stop(run)}
           />
         ))}
       </ul>
+      {(page.runs.length > page.shown || page.olderUnread) && (
+        <Button type="button" size="sm" variant="secondary" className="mt-3" loading={loadingOlder} onClick={() => void showOlder()} data-testid="run-ledger-older">
+          {t('runs.older')}
+        </Button>
+      )}
     </div>
   )
 }
 
 /** Null when the run to compare with lies further back than the rows that were loaded. */
-function changeSince(runs: readonly TaskRunView[], index: number): GroundingChange | null {
+function changeSince(runs: readonly TaskRunView[], index: number, olderExist: boolean): GroundingChange | null {
   const before = latestGrounded(runs.slice(index + 1))?.grounding ?? null
-  if (!before && runs.length > RUN_LIMIT) return null
+  if (!before && olderExist) return null
   return groundingChange(before, runs[index].grounding ?? null)
 }
 
 function RunRow({
+  ref,
   projectId,
   run,
   change,
   newer,
   canRepeat,
   onRepeat,
+  canStop,
+  stopping,
+  onStop,
 }: {
+  ref?: Ref<HTMLLIElement>
   projectId: string
   run: TaskRunView
   change: GroundingChange | null
   newer: NewerDocument[]
   canRepeat: boolean
   onRepeat: (run: TaskRunView) => void
+  canStop: boolean
+  stopping: boolean
+  onStop: () => void
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const when = formatAbsoluteTime(run.createdAt, locale)
+  const shownWhen = formatMomentNamingToday(run.createdAt, locale)
   const [open, setOpen] = useState(false)
   const chatHref = taskThreadHref(projectId, run)
   const problem = chatlessRunProblem(run)
@@ -155,11 +242,12 @@ function RunRow({
   const pinned = grounding?.pinnedFrom != null
   const filesRef = useRef<HTMLDivElement>(null)
   const filesKey = grounding ? (open ? 'open' : 'closed') : 'none'
-  useHeightGlide(filesRef, filesKey)
+  useHeightGlide(filesRef, open)
   useSwapFade(filesRef, filesKey)
 
   return (
     <li
+      ref={ref}
       className={cn(
         'border-hairline group relative border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
         chatHref && 'hover:bg-hover',
@@ -180,32 +268,34 @@ function RunRow({
               aria-label={t('runs.openLabel', { when })}
               data-testid="run-ledger-open"
             >
-              <time dateTime={run.createdAt}>{when}</time>
+              <time dateTime={run.createdAt} className="inline-block whitespace-nowrap first-letter:uppercase">{shownWhen}</time>
             </Link>
           ) : (
-            <time dateTime={run.createdAt} className="text-name tabular-nums">{when}</time>
+            <time dateTime={run.createdAt} className="text-name inline-block whitespace-nowrap tabular-nums first-letter:uppercase">{shownWhen}</time>
           )}
-          <span className="text-meta text-muted-foreground flex min-w-0 items-center" data-testid="run-ledger-basis">
-            {problem ? (
-              <span data-testid="run-ledger-problem">{t(problem.copyKey)}</span>
-            ) : grounding && grounding.documents.length + hidden > 0 ? (
-              <button
-                type="button"
-                className="hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 text-left"
-                aria-expanded={open}
-                aria-label={t('runs.filesLabel', { when })}
-                onClick={() => setOpen((value) => !value)}
-                data-testid="run-ledger-files-toggle"
-              >
-                <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
-                  {basisLine(t, grounding, asOfDay)}
-                </span>
-                <ChevronDown className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
-              </button>
-            ) : (
-              <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
-            )}
-          </span>
+          {(problem || grounding) && (
+            <span className="text-meta text-muted-foreground flex min-w-0 items-center" data-testid="run-ledger-basis">
+              {problem ? (
+                <span data-testid="run-ledger-problem">{t(problem.copyKey)}</span>
+              ) : grounding && grounding.documents.length + hidden > 0 ? (
+                <button
+                  type="button"
+                  className="touch-target hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 py-1 text-left"
+                  aria-expanded={open}
+                  aria-label={t('runs.filesLabel', { when })}
+                  onClick={() => setOpen((value) => !value)}
+                  data-testid="run-ledger-files-toggle"
+                >
+                  <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
+                    <BasisLine t={t} grounding={grounding} asOfDay={asOfDay} />
+                  </span>
+                  <ChevronDown className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+                </button>
+              ) : (
+                grounding && <span className="truncate"><BasisLine t={t} grounding={grounding} asOfDay={asOfDay} /></span>
+              )}
+            </span>
+          )}
         </span>
         {canRepeat && (
           <Button
@@ -225,7 +315,21 @@ function RunRow({
             <RotateCcw className="size-4" aria-hidden />
           </Button>
         )}
-        <span className="text-meta shrink-0" data-testid="run-ledger-verdict" data-outcome={outcome}>
+        {canStop && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="relative z-10 shrink-0"
+            loading={stopping}
+            aria-label={t('runs.stopLabel', { when })}
+            onClick={onStop}
+            data-testid="run-ledger-stop"
+          >
+            {t('runs.stop')}
+          </Button>
+        )}
+        <span className={cn('text-meta shrink-0', canStop && '@max-md/runs:sr-only')} data-testid="run-ledger-verdict" data-outcome={outcome}>
           {t(`status.${outcome}`)}
         </span>
         <ChevronRight className={cn('text-muted-foreground size-4 shrink-0', !chatHref && 'invisible')} aria-hidden />
@@ -261,16 +365,16 @@ function RunRow({
 
 type T = Translator
 
-function basisLine(t: T, grounding: GroundingSnapshotView | null, asOfDay: string): string {
-  if (!grounding) return t('runs.noBasis')
+function BasisLine({ t, grounding, asOfDay }: { t: T; grounding: GroundingSnapshotView; asOfDay: string }): JSX.Element {
   const count = grounding.documents.length + (grounding.hiddenDocuments ?? 0)
-  const files = count > 0
-    ? t('runs.basisLine', { count, date: asOfDay })
-    : t('grounding.documentCount', { count: 0 })
-  const guidelines = grounding.guidelines.length > 0
-    ? grounding.guidelines.map((guideline) => guideline.label).join(', ')
-    : t('runs.noGuideline')
-  return `${files} · ${guidelines}`
+  const files = t('grounding.documentCount', { count })
+  const guidelines = grounding.guidelines.map((guideline) => guideline.label).join(', ') || t('runs.noGuideline')
+  return (
+    <>
+      <span className="@md/runs:hidden">{files}</span>
+      <span className="@max-md/runs:hidden">{`${count > 0 ? t('runs.basisLine', { count, date: asOfDay }) : files} · ${guidelines}`}</span>
+    </>
+  )
 }
 
 function changeLine(t: T, change: GroundingChange | null, grounding: GroundingSnapshot | null): string {

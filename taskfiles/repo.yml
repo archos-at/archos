@@ -175,6 +175,11 @@ tasks:
     cmds:
       - bash scripts/local-stack/local-stack.sh session {{.CLI_ARGS}}
 
+  local:token:
+    desc: 'Print a bearer token for the MCP door of the local stack, /api/mcp, as the client of a local user gets one (`-- anna`, `-- bert` or `-- clara`); needs the flag agent-mcp'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh token {{.CLI_ARGS}}
+
   local:sweep:
     desc: 'Run one scheduled sweep of a running local stack now, which runs none on a clock (`-- page-settling`; without a name it lists them)'
     cmds:

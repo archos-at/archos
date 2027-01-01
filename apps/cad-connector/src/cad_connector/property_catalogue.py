@@ -3,6 +3,7 @@ import math
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from cad_connector.archicad_port import ArchicadPort
@@ -98,10 +99,7 @@ class Property:
         if self.is_list:
             return self._written_list(value)
         if self.type == "integer":
-            number = _number(self, value)
-            if number != int(number):
-                raise CallFailed("invalid", f"{self.key} takes a whole number, not {value}.")
-            return int(number)
+            return _whole_number(self, value)
         if self.is_numeric:
             return _number(self, value)
         if not isinstance(value, str):
@@ -112,6 +110,10 @@ class Property:
         items = value if isinstance(value, list) else [value]
         if self.type == "multiEnum":
             return [self._known_option(_plain(one)) for one in items]
+        if self.base_type == "boolean":
+            return [_boolean(self, one) for one in items]
+        if self.base_type == "integer":
+            return [_whole_number(self, one) for one in items]
         if self.base_type in NUMERIC:
             return [_number(self, one) for one in items]
         texts = [_plain(one) for one in items]
@@ -132,11 +134,13 @@ class Property:
 
     def as_tapir_text(self, value: Any) -> str:
         if isinstance(value, list):
-            return "; ".join(self.as_tapir_text(one) for one in value)
-        return repr(value) if isinstance(value, float) else _plain(value)
+            return "; ".join(map(_listed_text, value))
+        return _without_exponent(value) if isinstance(value, float) else _plain(value)
 
     def same(self, one: Any, other: Any) -> bool:
         if isinstance(one, list) and isinstance(other, list):
+            if self.type == "multiEnum":
+                return set(one) == set(other)
             return len(one) == len(other) and all(map(self.same, one, other))
         if self.base_type in NUMERIC and None not in (one, other):
             return math.isclose(one, other, rel_tol=1e-9, abs_tol=1e-6)
@@ -151,6 +155,25 @@ def _in_degrees(value: Any) -> Any:
 
 def _plain(value: Any) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def _without_exponent(value: float) -> str:
+    """Archicad reads a number up to the first character it does not expect, so 1e-05 would be written as 1."""
+    return format(Decimal(repr(value)), "f")
+
+
+def _listed_text(value: Any) -> str:
+    """In a list Archicad takes 1 and 0 for a boolean, and beside them only the words of its own language."""
+    if isinstance(value, bool):
+        return str(int(value))
+    return _without_exponent(value) if isinstance(value, float) else _plain(value)
+
+
+def _whole_number(prop: Property, value: Any) -> int:
+    number = _number(prop, value)
+    if number != int(number):
+        raise CallFailed("invalid", f"{prop.key} takes a whole number, not {value}.")
+    return int(number)
 
 
 def _number(prop: Property, value: Any) -> float:

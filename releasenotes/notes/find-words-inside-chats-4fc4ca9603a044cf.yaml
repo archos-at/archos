@@ -1,0 +1,8 @@
+---
+# area: search
+# date: 2026-12-30
+improvements:
+  - >
+    The search in All chats now also finds words said inside a chat, not only
+    in its title, and shows the sentence. Opening the result takes you straight
+    to that message, from the general search too.

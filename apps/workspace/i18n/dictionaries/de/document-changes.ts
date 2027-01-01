@@ -17,6 +17,8 @@ export const documentChanges: typeof en.documentChanges = {
     failed: 'Vergleich fehlgeschlagen',
     newer: '{name} ist neuer',
     newerPlain: 'neuere Fassung vorhanden',
+    newest: 'neueste im Projekt',
+    newestAnywhere: 'neueste',
     unconfirmed: 'Es gibt eine neuere Fassung: {name}',
     unconfirmedPlain: 'Es gibt eine neuere Fassung',
     unclear: 'Fassung unklar',

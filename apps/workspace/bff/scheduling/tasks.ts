@@ -11,6 +11,9 @@ import * as sweeps from './sweeps'
 import { sweepCadCalls } from '@/lib/cad/sweep'
 import { sweepLeaversDevices } from '@/lib/cad/device-ending'
 import { sweepCadStates } from '@/lib/cad/states/state-sweep'
+import { sweepAbandoned } from '@/lib/file-server/call-repository'
+import { sweepNewerStates } from '@/lib/file-server/newer-notices'
+import { sweepOutages } from '@/lib/file-server/standing-notices'
 
 // Engine v0.114.2, 2026-11-11: crons honour a `CRON_TZ=<IANA zone> ` prefix (orchestrator.integration.spec.ts).
 const FIRES_PER_ORGANIZATION = 5
@@ -102,6 +105,30 @@ const SWEEPS: SweepSpec[] = [
       'lists the people of every organization whose call to their CAD program nobody finished; each is released as that ' +
       'person: the change it carried is settled and the exported model it holds is deleted',
     run: () => sweepCadCalls(),
+  },
+  {
+    name: 'file-server-sweep',
+    cron: '* * * * *',
+    reason:
+      'deletes, for every organization, the questions to its file server whose asker is gone, with their answers, and the connection ' +
+      'codes and holds past their time, and the lists of what was copied from it a week ago; nothing of them is read, and the files they brought are upload links with their own sweep',
+    run: () => sweepAbandoned(new Date()),
+  },
+  {
+    name: 'file-server-outages',
+    cron: '19 * * * *',
+    reason:
+      'lists the file servers of every organization that projects depend on and that have not answered for a day; the ' +
+      'administrators of each are told once an outage, inside their own organization',
+    run: () => sweepOutages(new Date()),
+  },
+  {
+    name: 'file-server-newer-states',
+    cron: '37 * * * *',
+    reason:
+      'lists who copied files from the file server of every organization into which project; each copy is compared with the ' +
+      'server as that person, with their rights, and they are told once of a later state, inside their own organization',
+    run: () => sweepNewerStates(new Date()),
   },
   {
     name: 'cad-state-sweep',

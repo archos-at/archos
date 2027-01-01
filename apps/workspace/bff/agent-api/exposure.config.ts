@@ -22,6 +22,7 @@ import {
 import { MAIL_EXPOSURE } from './exposure-mail'
 import { BASE_KNOWLEDGE_EXPOSURE } from './exposure-base-knowledge'
 import { CONNECTOR_EXPOSURE } from './exposure-connectors'
+import { FILE_SERVER_EXPOSURE } from './exposure/file-server'
 import { PLATFORM_EXPOSURE } from './exposure/platform'
 import { PLATFORM_KNOWLEDGE_EXPOSURE } from './exposure/platform-knowledge'
 import { PLATFORM_SKILL_EXPOSURE } from './exposure/platform-skills'
@@ -186,6 +187,7 @@ export const EXPOSURE = {
   'document-list#uploads': OFFERED,
   'document-list#quarantine': OFFERED,
   'document-upload#conversation': OFFERED,
+  'document-upload#web': OFFERED,
   'document-upload#link': {
     needs: NO_TURN,
     reason:
@@ -212,11 +214,15 @@ export const EXPOSURE = {
   'folder-change#purge': OFFERED,
   'file-run-start#move': OFFERED,
   'file-run-start#copy': OFFERED,
+  'file-run-start#server': OFFERED,
   'file-run-start#bin': OFFERED,
   'file-run-start#bin-entries': OFFERED,
   'file-run-start#root-sort': OFFERED,
   'file-run-get#move': OFFERED,
   'file-run-get#copy': OFFERED,
+  'file-run-get#server': OFFERED,
+  'file-run-get#server-list': OFFERED,
+  'file-run-get#server-plan': OFFERED,
   'file-run-get#bin': OFFERED,
   'file-run-get#bin-entries': OFFERED,
   'file-run-get#root-sort': OFFERED,
@@ -226,6 +232,8 @@ export const EXPOSURE = {
   'file-run-change#undo-move': OFFERED,
   'file-run-change#resolve-copy': OFFERED,
   'file-run-change#undo-copy': OFFERED,
+  'file-run-change#continue-server': OFFERED,
+  'file-run-change#stop-server': OFFERED,
   'file-run-change#undo-bin': OFFERED,
   'file-run-change#apply-root-sort': OFFERED,
   'file-run-change#cancel-root-sort': OFFERED,
@@ -236,6 +244,7 @@ export const EXPOSURE = {
   ...MAIL_EXPOSURE,
   ...BASE_KNOWLEDGE_EXPOSURE,
   ...CONNECTOR_EXPOSURE,
+  ...FILE_SERVER_EXPOSURE,
 
   'issue-import#list': { agentWrites: 'direct', reason: CANVAS },
   'annotation-create': { agentWrites: 'direct', reason: CANVAS },
@@ -555,11 +564,13 @@ export const EXPOSURE = {
   'memory-get#organization': OFFERED,
   'memory-change#organization-update': OFFERED,
   'organization-settings-get#model-config': withheld('product-config', 'which models the agent runs on; product configuration'),
-  'organization-change#model-config': withheld('product-config', 'which models the agent runs on; product configuration'),
-  'organization-change#model-config-activate': withheld('product-config', 'which models the agent runs on; product configuration'),
+  'organization-model-change#set': withheld('product-config', 'which models the agent runs on; product configuration'),
+  'organization-model-change#activate': withheld('product-config', 'which models the agent runs on; product configuration'),
   'organization-settings-get#model-config-versions': withheld('product-config', 'the history of which models the agent ran on; product configuration'),
   'organization-settings-get#models': withheld('product-config', 'the model catalog the model configuration picks from; product configuration'),
   'access-change#invite': SENSITIVE,
+  'organization-change#invitation-resend': SENSITIVE,
+  'organization-change#invitation-withdraw': SENSITIVE,
   'people-list#invitations': OFFERED,
   'access-change#role-create': SENSITIVE,
   'access-change#role-delete': SENSITIVE,

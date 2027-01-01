@@ -2,7 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { ArrowRight, PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,8 @@ export interface ChangeListProps {
   current: number
   activeRegion: ActiveRegion
   onShow: (number: number) => void
+  /** Goes to the change before or after the one in hand. */
+  onStep?: (delta: 1 | -1) => void
   loadingPage: number | null
   error: { message: string; retryable: boolean } | null
   onRetry: () => void
@@ -84,6 +86,7 @@ export function ChangeList({
   current,
   activeRegion,
   onShow,
+  onStep,
   loadingPage,
   error,
   onRetry,
@@ -116,9 +119,45 @@ export function ChangeList({
   const pagesShown = new Set(groups.map((group) => group.page))
   const listsChanges = count > 0 || groups.length > 0 || loadingPage !== null
   const heading = (
-    <h2 id="compare-changes-heading" className="text-base font-semibold">
-      {t('compare.changesHeading', { count })}
-    </h2>
+    <div className="flex min-h-6 items-center gap-1">
+      <h2 id="compare-changes-heading" className="text-base font-semibold">
+        {t('compare.changesHeading', { count })}
+      </h2>
+      {onStep && count > 1 && (
+        <>
+          <Hinted hint={t('compare.previousChange')} keys="K">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="-my-2 ml-1"
+              aria-label={t('compare.previousChange')}
+              aria-keyshortcuts="K"
+              data-testid="compare-change-previous"
+              data-attr="revision-compare-change-previous"
+              onClick={() => onStep(-1)}
+            >
+              <ChevronUp aria-hidden />
+            </Button>
+          </Hinted>
+          <Hinted hint={t('compare.nextChange')} keys="J">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="-my-2"
+              aria-label={t('compare.nextChange')}
+              aria-keyshortcuts="J"
+              data-testid="compare-change-next"
+              data-attr="revision-compare-change-next"
+              onClick={() => onStep(1)}
+            >
+              <ChevronDown aria-hidden />
+            </Button>
+          </Hinted>
+        </>
+      )}
+    </div>
   )
   return (
     <aside

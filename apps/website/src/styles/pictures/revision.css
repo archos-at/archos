@@ -47,4 +47,4 @@
 .revision-pane > .app-legend { left: 50%; bottom: 14px; translate: -50%; }
 
 [data-crop="middle"] .app-rail { display: none; }
-[data-picture="revision"] [data-crop="middle"] .app-window { grid-template-columns: 1fr 392px; inset: 24px 28px; }
+[data-picture="revision"] [data-crop="middle"] .app-window { grid-template-columns: 1fr 392px; inset: 24px 28px 44px; }

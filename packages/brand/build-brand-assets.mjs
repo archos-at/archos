@@ -6,21 +6,18 @@
  *   node packages/brand/build-brand-assets.mjs          write everything below
  *   node packages/brand/build-brand-assets.mjs --check  fail if the master or a copy drifted
  *
- * The icon is typographic (packages/brand/docs/brand-basis.md, "App icon"): the
- * design system's logo is the wordmark alone, with no pictorial mark, so the
- * icon is the wordmark's first letter, the product name's initial, in Switzer
- * Semibold, outlined, in ink on the warm white; the launcher icons keep the
- * wordmark's clear space (its cap height X on every side). A rename changes the initial: run this
- * script after `sync.mjs`, and `--check` fails until you do.
+ * The icon is the symbol (packages/brand/docs/brand-basis.md, "App icon"): two
+ * equal walls around one room, seen in isometry, in ink on the warm white. The
+ * logo stays the wordmark; the symbol stands in where the word would be too small.
  *
  * `mark.svg` beside this file is the master this script writes; its <title> is
  * the token `{productName}`, filled in from `identity.json` in each copy
  * (name-copies.mjs). Each app gets a committed copy, because neither Docker
  * build can see `packages/` (each builds from its own directory). The website's
- * `bun run check` runs `--check`, so a hand-edited copy or master, or a master
- * not redrawn after a rename, fails CI instead of shipping. The same check holds
- * the inline `currentColor` copy of the glyph (INLINE_COPIES) to the master;
- * writing rewrites that copy's `viewBox`, `aspect` and `path` too.
+ * `bun run check` runs `--check`, so a hand-edited copy or master fails CI
+ * instead of shipping. The same check holds
+ * the inline `currentColor` copies of the symbol (INLINE_COPIES) to the master;
+ * writing rewrites their `viewBox`, `aspect` and `path` too.
  *
  * The share card (1200 x 630, every page's og:image) is the wordmark and the
  * tagline, outlined the same way, so a rename or a new tagline redraws it here.
@@ -69,16 +66,15 @@ const TRACKING = -0.02
 
 const SVG_COPIES = MARK_COPIES.map((path) => resolve(repoRoot, path))
 /**
- * Where the glyph is drawn inline in `currentColor` (the app's icon rail and PDF
- * exports): the `viewBox`, `aspect` and `path` lines of a `BRAND_MARK` object.
- * This script writes them; `--check` compares them.
+ * Where the symbol is drawn inline in `currentColor` (the workspace's icons and
+ * PDF exports, the MCP server's icon, the website's homepage): the `viewBox`,
+ * `aspect` and `path` lines of a `BRAND_MARK` object. This script writes them;
+ * `--check` compares them.
  */
-const INLINE_COPIES = [resolve(uiRoot, 'bff/brand.ts')]
+const INLINE_COPIES = [resolve(uiRoot, 'bff/brand.ts'), resolve(siteRoot, 'src/lib/brand-mark.ts')]
 
 const identity = JSON.parse(readFileSync(resolve(brandRoot, 'identity.json'), 'utf8'))
 const { name, tagline } = identity
-/** The icon's letter: the name's first, in capitals as the wordmark sets it. */
-const initial = [...name.trim()][0].toLocaleUpperCase('de')
 
 const fontkit = loadFontkit(siteRoot)
 if (!fontkit) {
@@ -90,38 +86,54 @@ const logoFont = fontkit.openSync(LOGO_FONT)
 const CAP = logoFont.layout('H').glyphs[0].path.bbox.maxY / logoFont.unitsPerEm
 
 /**
- * A 96-unit tile, at two sizes of the glyph:
- * - the launcher icons (manifest, home screen, 180 px and up) keep the
- *   wordmark's clear space: the cap height X is a third of the tile, X free
- *   on every side;
+ * A 96-unit tile, at two widths of the symbol:
+ * - the launcher icons (manifest, home screen, 180 px and up) set it at 5/12 of
+ *   the tile, so it sits quietly with more than its clear space around it;
  * - the master, which is the tab icon (favicon.svg, icon.svg, favicon.ico at
- *   16 to 48 px), sets the letter at 10/16 of the tile, so at 16 px it is
- *   10 px tall on whole pixels; at a third it was a 5 px smudge. The tile's
- *   edge is its clear space there (3 px at 16 px).
+ *   16 to 48 px), sets it at 3/4, so at 16 px its four upright edges fall on
+ *   whole pixels, and opens the gap between the walls so it does not close up.
  */
 const TILE = 96
-const X = TILE / 3
-const TAB_X = (TILE * 10) / 16
+const LAUNCHER = { width: (TILE * 5) / 12, gap: 0.3 }
+const TAB = { width: (TILE * 3) / 4, gap: 0.4 }
 /** The tile's corner, 20 of 96 (about a fifth); launchers that cut their own shape get none. */
 const RADIUS = 20
 
-/** The initial at cap height `x`, centred on its ink box in a `side`-unit square. */
-function glyph(side, x) {
-  const size = x / CAP
-  const probe = outline(logoFont, initial, { size })
-  const dx = (side - (probe.ink.right - probe.ink.left)) / 2 - probe.ink.left
-  const baseline = (side + x) / 2
-  return outline(logoFont, initial, { size, x: dx, y: baseline })
+const round = (n) => Math.round(n * 100) / 100
+
+/**
+ * The symbol centred on the tile. Unit: a wall's short arm; its long arm is 2,
+ * its height 1.25. `gap` is the room left between the walls, in wall heights.
+ * The second wall is the first turned by 180 degrees.
+ */
+function symbol({ width, gap }) {
+  const across = Math.sqrt(3) / 2
+  const height = 1.25
+  const x = across / 4
+  const y = height + (gap * height + 0.75) / 2
+  const wall = [
+    [x, y],
+    [x - across, y - 0.5],
+    [x - across, y - 0.5 - height],
+    [x, y - height],
+    [x + 2 * across, y - 1 - height],
+    [x + 2 * across, y - 1],
+  ]
+  const scale = width / (4.5 * across)
+  const draw = (turn) => `M${wall.map((p) => p.map((n) => round(TILE / 2 + turn * n * scale)).join(' ')).join('L')}Z`
+  return {
+    d: draw(-1) + draw(1),
+    ink: { left: (TILE - width) / 2, right: (TILE + width) / 2, top: TILE / 2 - y * scale, bottom: TILE / 2 + y * scale },
+  }
 }
 
-const mark = glyph(TILE, TAB_X)
+const mark = symbol(TAB)
 const box = mark.ink
-const round = (n) => Math.round(n * 100) / 100
-/** The glyph's ink box as a viewBox, for the inline copies that set it flush. */
+/** The symbol's ink box as a viewBox, for the inline copies that set it flush. */
 const inkViewBox = [box.left, box.top, box.right - box.left, box.bottom - box.top].map(round).join(' ')
 
-/** `text` with the BRAND_MARK object's three lines set to the master's glyph; throws when they are missing. */
-function withInlineGlyph(text, path) {
+/** `text` with the BRAND_MARK object's three lines set to the master's symbol; throws when they are missing. */
+function withInlineSymbol(text, path) {
   const [, , w, h] = inkViewBox.split(' ')
   const lines = [
     [/(\n  viewBox: ')[^']*(',)/, inkViewBox],
@@ -135,20 +147,16 @@ function withInlineGlyph(text, path) {
 }
 
 const masterSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TILE} ${TILE}">
-  <!-- The app icon: the wordmark's first letter, ${JSON.stringify(initial)}, in Switzer Semibold,
-       outlined, in ink on the warm white; a dark scheme inverts it. This is the
-       tab icon, the letter at 10/16 of the tile so it reads at 16 px; the
-       launcher icons keep the wordmark's clear space (brand-basis.md, "App
-       icon"; derived, pending designer sign-off).
-       GENERATED by \`node packages/brand/build-brand-assets.mjs\` from identity.json
-       and the font; do not edit. That script copies it into both apps, renders
-       every raster icon and checks the inline copy of the glyph. The <title>
-       is the product's name, filled in from identity.json in each copy
-       (name-copies.mjs). -->
+  <!-- The app icon: two equal walls around one room, in ink on the warm white;
+       a dark scheme inverts it (brand-basis.md, "App icon").
+       GENERATED by \`node packages/brand/build-brand-assets.mjs\`; do not edit.
+       That script copies it into both apps, renders every raster icon and checks
+       the inline copy of the symbol. The <title> is the product's name, filled in
+       from identity.json in each copy (name-copies.mjs). -->
   <title>{productName}</title>
   <style>@media (prefers-color-scheme: dark) { #tile { fill: ${INK} } #mark path { fill: ${PAPER} } }</style>
   <rect id="tile" width="${TILE}" height="${TILE}" rx="${RADIUS}" fill="${PAPER}"/>
-  <g id="mark" data-initial="${initial}">
+  <g id="mark">
     <path fill="${INK}" d="${mark.d}"/>
   </g>
 </svg>
@@ -193,14 +201,14 @@ const SETUP_WORDMARK = resolve(setupArt, 'wordmark.txt')
 if (process.argv.includes('--check')) {
   const problems = []
   if (readFileSync(MASTER, 'utf8') !== masterSvg) {
-    problems.push(`${MASTER} is not what identity.json and the font draw (initial ${JSON.stringify(initial)}).`)
+    problems.push(`${MASTER} is not what this script draws.`)
   }
   for (const path of SVG_COPIES) {
     if (readFileSync(path, 'utf8') !== named) problems.push(`${path} differs from ${MASTER}.`)
   }
   for (const path of INLINE_COPIES) {
     const text = readFileSync(path, 'utf8')
-    if (withInlineGlyph(text, path) !== text) problems.push(`${path} does not draw the master's glyph.`)
+    if (withInlineSymbol(text, path) !== text) problems.push(`${path} does not draw the master's symbol.`)
   }
   if (readFileSync(SETUP_WORDMARK, 'utf8') !== setupWordmark()) problems.push(`${SETUP_WORDMARK} is not the wordmark.`)
   for (const p of problems) console.error(p)
@@ -208,17 +216,17 @@ if (process.argv.includes('--check')) {
     console.error('Run node packages/brand/build-brand-assets.mjs.')
     process.exit(1)
   }
-  console.log(`Brand icon (${JSON.stringify(initial)}) and its copies match identity.json and the font.`)
+  console.log('The brand icon and its copies match.')
   process.exit(0)
 }
 
 const sharp = createRequire(resolve(siteRoot, 'package.json'))('sharp')
 
-/** The glyph at the clear-space size X on a tile; `radius` 0 is full bleed, for launchers and iOS that cut their own shape. */
+/** The symbol at its launcher size on a tile; `radius` 0 is full bleed, for launchers and iOS that cut their own shape. */
 function launcher(ground, ink, radius) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TILE} ${TILE}">
   <rect width="${TILE}" height="${TILE}" rx="${radius}" fill="${ground}"/>
-  <path fill="${ink}" d="${glyph(TILE, X).d}"/>
+  <path fill="${ink}" d="${symbol(LAUNCHER).d}"/>
 </svg>`
 }
 
@@ -278,8 +286,9 @@ const setupIcon = ico(
 write(MASTER, masterSvg)
 write(SETUP_WORDMARK, setupWordmark())
 write(resolve(setupArt, 'setup.ico'), setupIcon)
-for (const [file, ground, letter] of [['background', INK, PAPER], ['background-dark', PAPER, INK]])
-  write(resolve(setupArt, `../../macos/art/${file}.png`), await lowerLeftOfInstaller(await png(launcher(ground, letter, RADIUS), 112)))
+write(resolve(repoRoot, 'apps/file-server/build/setup.ico'), setupIcon)
+for (const [file, ground, ink] of [['background', INK, PAPER], ['background-dark', PAPER, INK]])
+  write(resolve(setupArt, `../../macos/art/${file}.png`), await lowerLeftOfInstaller(await png(launcher(ground, ink, RADIUS), 112)))
 for (const path of SVG_COPIES) write(path, named)
 write(resolve(siteRoot, 'public/favicon.ico'), favicon)
 write(resolve(siteRoot, 'public/apple-touch-icon.png'), touch)
@@ -290,4 +299,4 @@ for (const [file, data] of Object.entries(manifestIcons)) {
   write(resolve(siteRoot, 'public', file), data)
   write(resolve(uiRoot, 'public', file), data)
 }
-for (const path of INLINE_COPIES) write(path, withInlineGlyph(readFileSync(path, 'utf8'), path))
+for (const path of INLINE_COPIES) write(path, withInlineSymbol(readFileSync(path, 'utf8'), path))

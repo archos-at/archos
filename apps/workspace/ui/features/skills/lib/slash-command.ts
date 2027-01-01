@@ -1,4 +1,5 @@
 import { canonicalSkillName, legacyNamesOf } from '@/lib/skills/legacy-names'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface SlashCommandQuery {
   query: string
@@ -76,7 +77,7 @@ export function filterSlashCommands<T extends { name: string; description: strin
     const typedTheOldName = legacyNamesOf(skill.name).some((legacy) => legacy.startsWith(needle))
     if (name.startsWith(needle)) ranked.push({ skill, rank: 0 })
     else if (name.includes(needle) || typedTheOldName) ranked.push({ skill, rank: 1 })
-    else if (skill.description.toLowerCase().includes(needle)) ranked.push({ skill, rank: 2 })
+    else if (matchesEveryWord([skill.name, skill.description], needle)) ranked.push({ skill, rank: 2 })
   }
   return ranked.sort((left, right) => left.rank - right.rank).map((entry) => entry.skill)
 }

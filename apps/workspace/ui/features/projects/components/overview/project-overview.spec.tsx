@@ -131,7 +131,7 @@ describe('ProjectOverview', () => {
     const setup = screen.getByRole('link', { name: /Continue setup/ })
     expect(setup).toHaveAttribute('href', '/app/projects/p1/setup')
     expect(setup).toHaveTextContent('3 questions open')
-    expect(screen.queryByRole('link', { name: /Briefing/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Project profile/ })).not.toBeInTheDocument()
 
     rerender(
       <ProjectOverview
@@ -147,7 +147,7 @@ describe('ProjectOverview', () => {
 
     rerender(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} />)
     expect(screen.queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Briefing/ })).toHaveAttribute('href', '/app/projects/p1/intake')
+    expect(screen.getByRole('link', { name: /Project profile/ })).toHaveAttribute('href', '/app/projects/p1/intake')
   })
 
   test('an open setup without counts says nothing it does not know', () => {

@@ -234,7 +234,7 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
       </Arrival>
 
       {!isLoading && !hasError && status && (
-        <>
+        <div className="arrives space-y-8">
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={t('title')}>
             <StatCard label={t('summary.documents')} value={(status.summary.totalFiles + documents.length).toLocaleString(locale)} />
             <StatCard label={t('summary.indexed')} value={indexed.toLocaleString(locale)} />
@@ -305,7 +305,7 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
               )}
             </CardContent>
           </Card>
-        </>
+        </div>
       )}
 
       <WhileOpen value={viewerFile}>

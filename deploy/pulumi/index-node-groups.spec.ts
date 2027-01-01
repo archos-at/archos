@@ -60,7 +60,6 @@ const DATA = [
   "dragonfly-ratelimit",
   "dragonfly-langfuse",
 ];
-const BATCH = ["gotenberg", "files-bulk", "address-register-refresh"];
 
 function workloads(): string[] {
   const podMakers = /:(apps\/v1:(Deployment|StatefulSet)|batch\/v1:(Job|CronJob)|postgresql\.cnpg\.io\/v1:(Cluster|Pooler))$/;
@@ -94,10 +93,10 @@ describe("worker-group placement with prod's knobs", () => {
   it("names IPAX's groups as the nodes carry them, case and all", () => {
     expect(PROD["grid-oib:nodeGroupApp"]).toBe("Node");
     expect(PROD["grid-oib:nodeGroupData"]).toBe("data");
-    expect(PROD["grid-oib:nodeGroupBatch"]).toBe("batch");
+    expect(PROD["grid-oib:nodeGroupBatch"]).toBe("Node");
   });
 
-  it("places every workload, the stores on data and the document converter, the file service's bulk pool and the address register refresh on batch", () => {
+  it("places every workload, the stores on data and everything else on Node", () => {
     const selectors = nodeSelectors();
     // 2026-10-12: an unplaced pod landed on the 32 GB data nodes (frontend tier); a group cannot be tainted.
     const unplaced = workloads().filter((w) => !(w in selectors));
@@ -110,7 +109,7 @@ describe("worker-group placement with prod's knobs", () => {
     expect(unplaced).toEqual([]);
     for (const w of workloads()) {
       const name = w.split("/")[1];
-      const want = DATA.includes(name) ? "data" : BATCH.includes(name) ? "batch" : "Node";
+      const want = DATA.includes(name) ? "data" : "Node";
       expect(groupOf(w), w).toBe(want);
     }
     expect(workloads()).toEqual(expect.arrayContaining(DATA.map((n) => expect.stringContaining(`/${n}`))));

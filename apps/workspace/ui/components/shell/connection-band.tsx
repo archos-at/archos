@@ -7,12 +7,12 @@ import { useTranslations } from '@/i18n'
 import { presenceCopy } from '@/i18n/namespaces/presence'
 import { requestConnectionCheck, useConnectionPresence } from '@/shared/hooks/use-connection-presence'
 import { cn } from '@/lib/utils'
+import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { useSignInWait } from '@/shared/hooks/use-sign-in-wait'
-import { SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
 import { ConnectionPresenceIndicator, type ShownPresence } from './connection-presence-indicator'
 
 const APPEARANCE = {
-  band: 'h-7 justify-center px-4 pointer-coarse:h-11',
+  band: 'h-9 justify-center px-1',
   line: 'h-6 justify-start px-1',
   rail: 'min-h-9 flex-col items-start justify-center gap-2 px-3 py-2.5',
 } as const
@@ -31,6 +31,7 @@ export function ConnectionBand({
   const postponedSignIn = useSignInWait() === 'postponed'
   const presence: ShownPresence = connection === 'connected' && postponedSignIn ? 'signedOut' : connection
   const quiet = presence === 'connected'
+  const { inside: _inside, ...signInLink } = useSignInLink(presence === 'signedOut')
   return (
     <div
       data-slot="connection-band"
@@ -45,7 +46,7 @@ export function ConnectionBand({
         className
       )}
     >
-      <ConnectionPresenceIndicator presence={presence} compact={compact} iconSlot={appearance === 'rail'} />
+      <ConnectionPresenceIndicator presence={presence} compact={compact} label={appearance !== 'rail' && presence === 'offline' ? t('offlineKeepsOpen') : undefined} iconSlot={appearance === 'rail'} />
       {/* While the server does not answer, a way to ask now rather than at the
           next interval. Offline has none: the browser says when the network
           is back, and the page then checks by itself. */}
@@ -65,9 +66,7 @@ export function ConnectionBand({
       )}
       {presence === 'signedOut' && !compact && (
         <a
-          href={SIGN_IN_BESIDE_THE_PAGE}
-          target="_blank"
-          rel="opener"
+          {...signInLink}
           data-attr="connection-sign-in-open"
           className={cn(
             'text-foreground touch-target shrink-0 rounded-control text-xs font-medium underline underline-offset-2',

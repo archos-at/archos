@@ -18,6 +18,7 @@ hosts:
   tinyurl.com: a URL shortener the citation sanitizer strips, never fetched
   yourls.org: a URL shortener the citation sanitizer strips, never fetched
   cloudflare-dns.com: the operator's project-mail smoke script resolves MX records through it; no product data
+  www.apple.com: the document type of a macOS property list (apps/file-server/src/install/macos.ts), an identifier that is never fetched
   docs.hatchet.run: a documentation link in a comment
   esm.sh: Excalidraw's font fallback CDN; copy-excalidraw-assets.mjs stages every font so it is never fetched
   gateway.envoyproxy.io: a Kubernetes API group name, never fetched
@@ -145,6 +146,8 @@ env:
   CORPUS_EXPORT_TOKEN: a token our own internal route checks
   DEFAULT_ACCOUNT_KEY: a constant's name, not a variable
   FILES_CALLBACK_TOKEN: our own file service's token to our own internal routes
+  FILE_SERVER_RELEASE_KEY: the private key a release of the program for an office's file server is signed with, in the release job only (apps/file-server/build/release.mjs)
+  FILE_SERVER_RELEASE_SIGNING_KEY: the name GitHub keeps that private key under, which apps/file-server/build/release-key.mjs makes and hands over once
   FILES_CALLER_KEY: the public keys our own file service verifies its callers' tokens by
   FILES_GRANT_TOKEN: a token our own internal route checks
   FILES_SIGNING_KEY: the key our own BFF signs its file service tokens with
@@ -350,6 +353,7 @@ packages:
     - 'js:motion'
     - 'js:nextstepjs'
     - 'js:postal-mime'
+    - 'js:unpdf'
     - 'js:react'
     - 'js:react-dom'
     - 'js:react-markdown'
@@ -386,6 +390,7 @@ packages:
     - 'py:lxml'
     - 'py:mail-parser-reply'
     - 'py:matplotlib'
+    - 'py:meteorjson'
     - 'py:openpyxl'
     - 'py:pillow'
     - 'py:py3langid'

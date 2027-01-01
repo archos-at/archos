@@ -3,7 +3,7 @@
 import type { JSX } from 'react'
 import { useMemo, useState } from 'react'
 import { Check, FileStack, FolderInput, FolderPlus, History, Paperclip } from 'lucide-react'
-import { AgentGlyph } from '@/components/ui/agent-glyph'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -13,8 +13,6 @@ import { CLAUSE_JOIN } from '@/lib/format'
 import { folderDestinations, targetForFolderId, targetForPath, type FolderOption, type FolderTarget } from '../lib/draft'
 import type { QuickPick } from '../lib/filing-plan'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
-
-const AgentIcon = (props: { className?: string }): JSX.Element => <AgentGlyph size="xs" className={props.className} />
 
 export interface FolderChoiceProps {
   /** How many attachments one pick sends: two or more read „Alle {n} in diesen Ordner“. */
@@ -81,7 +79,7 @@ export function FolderChoice({
             key={pick.target.path}
             label={place(pick.target)}
             hint={hint(pick)}
-            icon={pick.why === 'suggestion' ? AgentIcon : pick.target.kind === 'new' ? FolderPlus : pick.why === 'revision' ? FileStack : pick.why === 'sender' ? History : Paperclip}
+            icon={pick.why === 'suggestion' ? BrandMarkIcon : pick.target.kind === 'new' ? FolderPlus : pick.why === 'revision' ? FileStack : pick.why === 'sender' ? History : Paperclip}
             here={here(pick.target)}
             disabled={here(pick.target)}
             current="chosen"

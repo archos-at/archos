@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { Ban, ChevronDown, CircleCheck, CircleDashed, Hand, MessageCircleQuestion, type LucideIcon } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -51,7 +52,9 @@ export function ToolSettingMenu({ value, subject, label, onChange, 'data-testid'
           data-testid={testId}
           data-setting={value}
         >
-          <Icon aria-hidden />
+          <GlyphSwap name={value}>
+            <Icon aria-hidden />
+          </GlyphSwap>
           {t(value)}
           <ChevronDown className="size-3.5" aria-hidden />
         </Button>

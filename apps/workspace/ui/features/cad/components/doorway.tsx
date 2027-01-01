@@ -16,7 +16,7 @@ import { SetupPage, SetupSwitchedOff } from './setup-page'
 import { StationWaiting } from './station-states'
 import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
-/** The bridge may arrive after the page; until then a page the program opened does not take itself for a browser's. */
+/** The bridge may arrive long after the page, above all after a sign-in; past this a page the program opened says that it takes longer, and goes on waiting. */
 export const BRIDGE_PATIENCE_MS = 5_000
 
 export interface CadDoorwayProps {
@@ -46,8 +46,8 @@ export function CadDoorway(props: CadDoorwayProps): JSX.Element {
     )
   return (
     <Window>
-      {place === 'unknown' ? (
-        <StationWaiting station={{ kind: 'loading', name: null }} />
+      {place !== 'program' ? (
+        <StationWaiting station={{ kind: place === 'late' ? 'slow' : 'loading', name: null }} />
       ) : (
         <Step {...props} cad={cad} office={office} relink={relink} />
       )}
@@ -55,17 +55,18 @@ export function CadDoorway(props: CadDoorwayProps): JSX.Element {
   )
 }
 
-type Place = 'unknown' | 'program' | 'browser'
+type Place = 'unknown' | 'late' | 'program' | 'browser'
 
 function usePlace(looked: boolean, inside: boolean, fromProgram: boolean): Place {
-  const [waited, setWaited] = useState(!fromProgram)
+  const [waited, setWaited] = useState(false)
   useEffect(() => {
-    if (waited) return
+    if (!fromProgram) return
     const timer = setTimeout(() => setWaited(true), BRIDGE_PATIENCE_MS)
     return () => clearTimeout(timer)
-  }, [waited])
+  }, [fromProgram])
   if (inside) return 'program'
-  return looked && waited ? 'browser' : 'unknown'
+  if (fromProgram) return waited ? 'late' : 'unknown'
+  return looked ? 'browser' : 'unknown'
 }
 
 function Window({ children }: { children: JSX.Element }): JSX.Element {

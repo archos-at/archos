@@ -77,7 +77,7 @@ export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: 
               <Skeleton className="h-20 w-full" />
             )
           ) : (
-            <>
+            <div className="arrives flex flex-col gap-2">
               {data.models.length === 0 && data.hidden === 0 && (
                 <p className="text-muted-foreground text-sm">{t('office.copies.none')}</p>
               )}
@@ -89,7 +89,7 @@ export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: 
               {data.hidden > 0 && (
                 <p className="text-muted-foreground text-sm">{t('office.copies.hidden', { count: data.hidden })}</p>
               )}
-            </>
+            </div>
           )}
         </section>
       </CardContent>

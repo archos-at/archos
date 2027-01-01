@@ -61,7 +61,7 @@ def test_at_most_two_of_the_six_are_whole_pages():
         assert overviews == [True] * MAX_OVERVIEW_VIEWS_PER_TURN + [False]
         regions = [try_consume_image_view("region") for _ in range(MAX_IMAGE_VIEWS_PER_TURN)]
         assert regions.count(True) == MAX_IMAGE_VIEWS_PER_TURN - MAX_OVERVIEW_VIEWS_PER_TURN
-        assert remaining_views_text() == "0 looks left this turn (0 of them whole pages, 0 contact sheets)."
+        assert remaining_views_text().startswith("0 looks left this turn, and no more come")
     finally:
         end_image_view_budget(token)
     assert remaining_views_text() == ""  # outside a turn there is nothing to count down
@@ -117,9 +117,9 @@ def test_a_spent_budget_is_told_in_the_period_it_is_counted_in(period, span):
     assert f"at most {MAX_IMAGE_VIEWS_PER_TURN} looks {span}." in told("region", looks)
 
 
-def test_a_client_counted_by_the_minute_is_told_it_may_look_again():
+def test_a_client_counted_by_the_minute_is_told_to_answer_now_and_name_what_it_did_not_see():
     token = begin_image_view_budget(spent=LooksSpent(looks=MAX_IMAGE_VIEWS_PER_TURN), period="five_minutes")
     try:
-        assert "look again" in spent_text("look", "region")
+        assert "answer now and name what you did not look at" in spent_text("look", "region")
     finally:
         end_image_view_budget(token)

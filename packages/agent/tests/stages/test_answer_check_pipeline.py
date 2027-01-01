@@ -210,6 +210,22 @@ async def test_the_quote_check_tells_the_check_which_quotation_held():
     assert not any("zwei Fenster" in quote for quote in evidence.quotes_found)
 
 
+async def test_a_quotation_that_holds_far_from_its_marker_is_never_called_missing():
+    registry = SourceRegistry()
+    registry.add(_oib_passage())
+    prose = (
+        "Es heißt: „Die lichte Raumhöhe von Aufenthaltsräumen muss mindestens 2,50 m betragen“. "
+        "Das gilt im ganzen Haus. So steht es im Punkt zur Raumhöhe [1]."
+        "\n\n**Quellen:**\n- [1] oib-rl_3.pdf, p.7"
+    )
+    messages = [HumanMessage("Raumhöhe?"), AIMessage(ANSWER_ENVELOPE.format(prose=prose))]
+
+    evidence = await _evidence(messages, registry)
+
+    assert not evidence.quotes_not_found
+    assert any("2,50 m betragen" in quote for quote in evidence.quotes_found)
+
+
 async def test_a_quote_no_passage_holds_caps_a_high_check_at_medium():
     registry = SourceRegistry()
     registry.add(_oib_passage())
@@ -307,6 +323,18 @@ async def test_a_measurement_and_a_reading_reach_the_check_and_a_place_is_no_pas
 
     assert list(evidence.measurements) == ["2,70 m"] and not evidence.passages
     assert any("Gangbreite 1,10 m" in reading for reading in evidence.readings)
+
+
+async def test_a_page_looked_at_this_turn_reaches_the_check():
+    seen = ToolFacts(from_door=True, looked_at=["/server/A/Scan.pdf, page 1 -> Page 1 of 1"])
+    asked = {"id": "l1", "name": "call_operation", "args": {"name": "document-look", "input": {}}}
+    look = [
+        AIMessage(content="", tool_calls=[asked]),
+        ToolMessage(content="x", tool_call_id="l1", name="call_operation", artifact=with_facts(None, seen)),
+    ]
+    messages = [HumanMessage("Bis wann?"), *_workspace_read(), *look, AIMessage(ANSWER_ENVELOPE.format(prose="Bald."))]
+
+    assert list((await _evidence(messages)).pages_looked_at) == seen.looked_at
 
 
 async def test_a_record_never_enters_the_source_registry():

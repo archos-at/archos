@@ -9,6 +9,7 @@ import { toolsHost } from "./tools/host.js";
 import TYPST_COMPILER from "./typst-compiler.wasm";
 import TYPST_FILES from "./typst-files.bin";
 import { LIMITS, WORKSPACE_ROOT } from "./limits.js";
+import { withPlainValue } from "./plain-value.js";
 import { BadRequest, parseRunRequest } from "./request.js";
 import { isOfficeFile, withoutDirectoryEntries } from "./zip.js";
 
@@ -99,7 +100,7 @@ function hostModules(modules, browser, tools) {
 function backend(env, modules, browser, tools) {
   const binaries = binariesFor(modules);
   return new CodemodeBackend({
-    loader: withBinaryModules(env.LOADER, binaries),
+    loader: withPlainValue(withBinaryModules(env.LOADER, binaries)),
     globalOutbound: null,
     modules: hostModules(modules, browser, tools),
     defaultTimeoutMs: LIMITS.defaultTimeoutMs,
@@ -141,10 +142,6 @@ async function sha256(bytes) {
   return Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
 }
 
-const VALUE_NOT_JSON = /Workspace code inputs and results (must be JSON-compatible values|must use plain objects)/;
-const VALUE_HINT =
-  "The returned value must be plain JSON: no undefined in an array (exceljs row.values and getSheetValues leave holes for empty cells), no Date, Decimal, Map, Set or other class instance. Map holes to null, dates to ISO strings, decimals with toNumber(), Maps with Object.fromEntries and Sets with Array.from.";
-
 const FILE_CALL_NOT_THERE =
   /\b\w+Sync\b.*(is not a function|is not defined)|does not provide an export named '\w+Sync'|Module "fs(\/promises)?" is not configured|require is not defined/;
 const FILE_HINT =
@@ -153,10 +150,7 @@ const FILE_HINT =
 function explainedStderr(stderr) {
   const text = stderr ?? "";
   if (FILE_CALL_NOT_THERE.test(text)) return keepTail(`${text.trimEnd()}\n${FILE_HINT}\n`, LIMITS.maxStdioBytes);
-  if (!VALUE_NOT_JSON.test(text)) return truncate(text);
-  const hint = `\n${VALUE_HINT}\n`;
-  const log = text.split(VALUE_HINT).join("").trimEnd();
-  return keepTail(log, LIMITS.maxStdioBytes - new TextEncoder().encode(hint).byteLength) + hint;
+  return truncate(text);
 }
 
 function stripTypes(source) {

@@ -85,7 +85,7 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
     const failed = request.load.state === 'error' || list.load.state === 'error'
     return (
       <div className="flex flex-col gap-6">
-        {header()}
+        {header(failed ? undefined : '\u00a0')}
         <SectionCard loading={!failed} error={failed} onRetry={failed ? (list.load.state === 'error' ? list.reload : request.reload) : undefined} />
       </div>
     )
@@ -121,8 +121,7 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
       {header(`${t('request', { title: view.title })} · ${tPlatform(`countryKnowledge.status.${view.status}`)}`)}
       {asked && !named ? <p className="text-warning text-sm">{t('badRequestLink')}</p> : null}
       <p className="text-muted-foreground text-sm tabular-nums" data-testid="law-map-progress">
-        {t('progress', { checked: counts.checked, total: counts.total })}
-        {counts.wrong > 0 ? ` · ${t('wrongEntries', { count: counts.wrong })}` : ''}
+        {`${t('progress', { checked: counts.checked, total: counts.total })}${counts.wrong > 0 ? ` · ${t('wrongEntries', { count: counts.wrong })}` : ''}`}
       </p>
       <ApprovalState view={view} />
       {list.load.state === 'ready' ? (

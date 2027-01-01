@@ -21,6 +21,8 @@ const SAMPLES: readonly unknown[] = [UUID, 's_66666666_6666_4666_8666_6666666666
 /** What a sample of the right type does not reach: a value the field's own rule asks for. */
 const NEEDED: Readonly<Record<string, Call>> = {
   'project-consistency-check': { freeText: [{ field: 'site', value: 'x' }] },
+  'server-files-keep-plan': { folder: '/server/2024 School' },
+  'server-file-get': { path: '/server/2024 School/Plan.pdf' },
   'document-measure': { operation: 'rooms_detected' },
   'office-shelf-folder-list': { shelf: OFFICE_SHELF },
   'office-shelf-folder-bin-list': { shelf: OFFICE_SHELF },

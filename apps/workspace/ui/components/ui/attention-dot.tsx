@@ -18,7 +18,7 @@ export function AttentionDot({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       data-slot="attention-dot"
-      className={cn('bg-primary ring-background pointer-events-none block size-2.5 rounded-full ring-2', className)}
+      className={cn('arrives bg-primary ring-background pointer-events-none block size-2.5 rounded-full ring-2', className)}
     />
   )
 }

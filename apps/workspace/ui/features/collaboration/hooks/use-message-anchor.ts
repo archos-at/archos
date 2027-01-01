@@ -1,17 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { messageIdFromHash, onGoToMessage } from '@/shared/utils/message-link'
 import { settleAddress } from '@/shared/utils/settle-address'
 
 const HIGHLIGHT_MS = 2600
-
-const ANCHOR_PREFIX = '#message-'
-
-export function messageIdFromHash(hash: string | null | undefined): string | null {
-  if (!hash || !hash.startsWith(ANCHOR_PREFIX)) return null
-  const id = decodeURIComponent(hash.slice(ANCHOR_PREFIX.length))
-  return id.length > 0 ? id : null
-}
 
 export interface MessageAnchorOptions {
   onLand?: (messageId: string) => void
@@ -58,17 +51,23 @@ export function useMessageAnchor(
   const [hashTick, setHashTick] = useState(0)
 
   useEffect(() => {
-    const onHashChange = () => {
-      const target = messageIdFromHash(window.location.hash)
-      if (!target) return
+    const goTo = (target: string, inConversation: string | null) => {
       pendingRef.current = target
-      boundRef.current = shownRef.current
+      boundRef.current = inConversation
       missedInRef.current = undefined
       blockingRef.current = true
       setHashTick((tick) => tick + 1)
     }
+    const onHashChange = () => {
+      const target = messageIdFromHash(window.location.hash)
+      if (target) goTo(target, shownRef.current)
+    }
+    const stopListening = onGoToMessage(goTo)
     window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
+    return () => {
+      stopListening()
+      window.removeEventListener('hashchange', onHashChange)
+    }
   }, [])
 
   useEffect(() => {

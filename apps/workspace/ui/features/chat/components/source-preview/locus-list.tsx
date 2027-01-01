@@ -52,7 +52,7 @@ export const LocusStepper: FC<{
         aria-expanded={listOpen}
         aria-controls={listOpen ? listId : undefined}
         onClick={onToggleList}
-        className={cn('text-foreground', TOOLBAR_WORD, listOpen && 'bg-accent')}
+        className={cn('text-foreground', TOOLBAR_WORD, listOpen && 'bg-accent', 'tabular-nums')}
         data-testid="citation-loci-toggle"
         data-attr="citation-loci-toggle"
       >

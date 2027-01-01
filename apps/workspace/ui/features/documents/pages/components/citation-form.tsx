@@ -8,6 +8,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
+import { useTypedTextGuard } from '@/components/ui/unsaved-edit-confirm'
 import { useCorpusFiles } from '@/features/knowledge/corpus-files'
 import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useTranslations } from '@/i18n'
@@ -72,6 +73,7 @@ export function CitationForm({
   const [chosen, setChosen] = useState<Chosen | null>(() => start && chosenBefore(start, written))
   const [isChoosing, setIsChoosing] = useState(start === null)
   const corpusFiles = useCorpusFiles()
+  const guard = useTypedTextGuard((open) => !open && onLeave())
 
   const choose = async ({ href, title, hasSheets }: PageLink): Promise<void> => {
     const address = securely(withinWorkspace(href, window.location.origin))
@@ -87,43 +89,47 @@ export function CitationForm({
   }
 
   return (
-    <Popover open onOpenChange={(open) => !open && onLeave()}>
-      <PopoverAnchor virtualRef={anchor} />
-      <PopoverContent align="start" className={cn(PANEL, 'p-0')} aria-label={t(start ? 'citations.edit' : 'citations.add')} data-testid="page-citation-form" onCloseAutoFocus={(event) => event.preventDefault()}>
-        {isChoosing || !chosen ? (
-          <LinkField
-            current={null}
-            page={page}
-            purpose="citation"
-            withOwn={page.scope === 'personal'}
-            className="w-full max-w-none shadow-none"
-            guidelines={(query) => guidelinesNamed(corpusFiles, query, GUIDELINES_SHOWN)}
-            onLink={(link) => void choose(link)}
-            onGuideline={({ fileName, title }) => {
-              setChosen({ document: fileName, url: null, title, hasSheets: true })
-              setIsChoosing(false)
-            }}
-            onLeave={chosen ? () => setIsChoosing(false) : onLeave}
-          />
-        ) : (
-          <PlaceFields
-            key={chosen.document ?? chosen.url}
-            chosen={chosen}
-            before={start?.citation ?? NO_CITATION}
-            action={t(start ? 'citations.save' : 'citations.insert')}
-            onChooseAgain={() => setIsChoosing(true)}
-            onDone={({ title, page: at, clause, quote }) => {
-              const { document, url } = chosen
-              const isSame = start !== null && start.citation.document === document && start.citation.url === url
-              const isWhereItWas = isSame && start.citation.page === at && start.citation.clause === clause && title === chosen.title
-              const label = isWhereItWas ? start.citation.label : labelOf(title, { page: at, clause }, written)
-              const citation = citationIn(label, { document, url, page: at, clause, quote })
-              if (citation) onDone(citation)
-            }}
-          />
-        )}
-      </PopoverContent>
-    </Popover>
+    <>
+      <Popover open onOpenChange={guard.onOpenChange}>
+        <PopoverAnchor virtualRef={anchor} />
+        <PopoverContent align="start" className={cn(PANEL, 'p-0')} aria-label={t(start ? 'citations.edit' : 'citations.add')} data-testid="page-citation-form" onCloseAutoFocus={(event) => event.preventDefault()}>
+          {isChoosing || !chosen ? (
+            <LinkField
+              current={null}
+              page={page}
+              purpose="citation"
+              withOwn={page.scope === 'personal'}
+              className="w-full max-w-none shadow-none"
+              guidelines={(query) => guidelinesNamed(corpusFiles, query, GUIDELINES_SHOWN)}
+              onLink={(link) => void choose(link)}
+              onGuideline={({ fileName, title }) => {
+                setChosen({ document: fileName, url: null, title, hasSheets: true })
+                setIsChoosing(false)
+              }}
+              onLeave={chosen ? () => setIsChoosing(false) : onLeave}
+            />
+          ) : (
+            <PlaceFields
+              key={chosen.document ?? chosen.url}
+              chosen={chosen}
+              before={start?.citation ?? NO_CITATION}
+              action={t(start ? 'citations.save' : 'citations.insert')}
+              onInputCapture={guard.onInputCapture}
+              onChooseAgain={() => setIsChoosing(true)}
+              onDone={({ title, page: at, clause, quote }) => {
+                const { document, url } = chosen
+                const isSame = start !== null && start.citation.document === document && start.citation.url === url
+                const isWhereItWas = isSame && start.citation.page === at && start.citation.clause === clause && title === chosen.title
+                const label = isWhereItWas ? start.citation.label : labelOf(title, { page: at, clause }, written)
+                const citation = citationIn(label, { document, url, page: at, clause, quote })
+                if (citation) onDone(citation)
+              }}
+            />
+          )}
+        </PopoverContent>
+      </Popover>
+      {guard.question}
+    </>
   )
 }
 
@@ -131,7 +137,7 @@ interface Entered extends Pick<PageCitation, 'page' | 'clause' | 'quote'> {
   readonly title: string
 }
 
-function PlaceFields({ chosen, before, action, onChooseAgain, onDone }: { chosen: Chosen; before: PageCitation; action: string; onChooseAgain: () => void; onDone: (entered: Entered) => void }): JSX.Element {
+function PlaceFields({ chosen, before, action, onInputCapture, onChooseAgain, onDone }: { chosen: Chosen; before: PageCitation; action: string; onInputCapture: (event: FormEvent) => void; onChooseAgain: () => void; onDone: (entered: Entered) => void }): JSX.Element {
   const t = useTranslations(pagesCopy)
   const id = useId()
   const form = useRef<HTMLFormElement>(null)
@@ -159,7 +165,7 @@ function PlaceFields({ chosen, before, action, onChooseAgain, onDone }: { chosen
     </Button>
   )
   return (
-    <form ref={form} className="space-y-3 p-3" onSubmit={submit}>
+    <form ref={form} className="animate-arrive space-y-3 p-3" onSubmit={submit} onInputCapture={onInputCapture}>
       <div className="max-md:bg-popover max-md:sticky max-md:top-0 max-md:z-1 flex items-center gap-2">
         <button
           type="button"

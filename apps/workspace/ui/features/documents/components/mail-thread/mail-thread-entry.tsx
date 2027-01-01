@@ -3,13 +3,15 @@
 import type { JSX, Ref } from 'react'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Archive, Bot, FileText, Folder, Forward, MailCheck, MoreHorizontal, Paperclip, Repeat2, ShieldAlert, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react'
+import { Archive, Bot, FileText, Folder, Forward, MailCheck, MoreHorizontal, Paperclip, Repeat2, ShieldAlert, ShieldCheck, ShieldQuestion, FolderCheck } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { FittedName } from '@/components/ui/fitted-name'
 import { Item } from '@/components/ui/item'
 import { usePrefersReducedMotion } from '@/components/motion'
+import { Arrival } from '@/components/motion/height-arrival'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { useLocale, useTranslations } from '@/i18n'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import type { MailThreadEntryView, MailThreadFiledVia } from '@/lib/mail-thread/mail-thread-wire'
@@ -24,7 +26,7 @@ import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
 
 const FILED_VIA_ICON: Partial<Record<MailThreadFiledVia, typeof Bot>> = {
   agent: Bot,
-  agent_proposal: Sparkles,
+  agent_proposal: FolderCheck,
   follow: Repeat2,
   archive_import: Archive,
   sender: MailCheck,
@@ -65,6 +67,8 @@ export function MailThreadEntryItem({
   useImperativeHandle(handed, () => ref.current as HTMLLIElement)
   const [comparison, setComparison] = useState<TextComparison | null>(null)
   const reduceMotion = usePrefersReducedMotion()
+  const compareFrame = useRef<HTMLDivElement>(null)
+  useHeightGlide(compareFrame, comparison?.status)
   const trust = filedSenderTrust(entry.senderTrust)
   const compared = versions ? comparedVersions(entry, versions) : null
   const ViaIcon = FILED_VIA_ICON[entry.filedVia]
@@ -211,24 +215,26 @@ export function MailThreadEntryItem({
 
       {!originalOnLine && original}
 
-      {comparison && (
-        <div className="flex flex-col gap-2" data-testid="mail-thread-entry-comparison" data-state={comparison.status}>
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-muted-foreground text-xs font-medium">{t('entry.compare')}</p>
-            <Button
-              type="button"
-              variant="inline"
-              className="touch-target h-auto p-0 text-xs"
-              aria-label={t('entry.compareCloseLabel', { heading: entry.heading })}
-              onClick={() => setComparison(null)}
-              data-testid="mail-thread-entry-compare-close"
-            >
-              {t('entry.compareClose')}
-            </Button>
+      <Arrival>
+        {comparison && (
+          <div ref={compareFrame} className="flex flex-col gap-2" data-testid="mail-thread-entry-comparison" data-state={comparison.status}>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-muted-foreground text-xs font-medium">{t('entry.compare')}</p>
+              <Button
+                type="button"
+                variant="inline"
+                className="touch-target h-auto p-0 text-xs"
+                aria-label={t('entry.compareCloseLabel', { heading: entry.heading })}
+                onClick={() => setComparison(null)}
+                data-testid="mail-thread-entry-compare-close"
+              >
+                {t('entry.compareClose')}
+              </Button>
+            </div>
+            <TextComparisonView comparison={comparison} />
           </div>
-          <TextComparisonView comparison={comparison} />
-        </div>
-      )}
+        )}
+      </Arrival>
     </Item>
   )
 }

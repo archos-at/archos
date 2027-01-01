@@ -49,7 +49,11 @@ export function RequestReviewButton({
       data-testid={testId}
     >
       <ShieldQuestion className="size-4" aria-hidden />
-      {state === 'sent' ? t('summary.files.releaseRequested') : t('summary.files.requestRelease')}
+      {state === 'sent' ? (
+        <span className="animate-text-lands inline-block">{t('summary.files.releaseRequested')}</span>
+      ) : (
+        t('summary.files.requestRelease')
+      )}
     </Button>
   )
 }

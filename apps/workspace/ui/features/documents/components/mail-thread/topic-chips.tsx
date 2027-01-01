@@ -5,6 +5,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { PresentChips } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Input } from '@/components/ui/input'
@@ -21,6 +22,7 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import { useTranslations } from '@/i18n'
 import { mailTopicsCopy } from '@/i18n/namespaces/mail-topics'
 import type { ProjectTopicCreateInput, ProjectTopicsView, ProjectTopicView, TopicLabelView } from '@/lib/project-topics/project-topics-wire'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface TopicChipsClient {
   list(projectId: string): Promise<ProjectTopicsView>
@@ -111,31 +113,33 @@ export function TopicChips({ projectId, topics, target, canEdit, onChanged, clie
   const taken = new Set(topics.map((topic) => topic.id))
   const wanted = query.trim()
   const choices = (book?.topics ?? []).filter(
-    (topic) => !taken.has(topic.id) && (wanted === '' || topic.name.toLowerCase().includes(wanted.toLowerCase()) || topic.tags.some((tag) => sameName(tag, wanted))),
+    (topic) => !taken.has(topic.id) && (matchesEveryWord([topic.name], wanted) || topic.tags.some((tag) => sameName(tag, wanted))),
   )
   const mayCreate = wanted !== '' && !(book?.topics ?? []).some((topic) => sameName(topic.name, wanted))
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid={`topic-chips-${scope}`}>
-      {topics.map((topic) => (
-        <Chip key={topic.id} variant="secondary" size="sm" className="max-w-[16rem]" data-testid="topic-chip">
-          <Link href={topicPageHref(projectId, topic.id)} className="truncate hover:underline" data-attr="topic-chip-open">
-            {topic.name}
-          </Link>
-          {canEdit && (
-            <button
-              type="button"
-              className="text-muted-foreground hover:text-foreground touch-target -mr-1 rounded-full"
-              aria-label={t('chips.remove', { name: topic.name })}
-              onClick={() => void remove(topic)}
-              data-testid="topic-chip-remove"
-              data-attr="topic-chip-remove"
-            >
-              <X className="size-3" aria-hidden />
-            </button>
-          )}
-        </Chip>
-      ))}
+      <PresentChips>
+        {topics.map((topic) => (
+          <Chip key={topic.id} variant="secondary" size="sm" className="max-w-[16rem]" data-testid="topic-chip">
+            <Link href={topicPageHref(projectId, topic.id)} className="truncate hover:underline" data-attr="topic-chip-open">
+              {topic.name}
+            </Link>
+            {canEdit && (
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground touch-target -mr-1 rounded-full"
+                aria-label={t('chips.remove', { name: topic.name })}
+                onClick={() => void remove(topic)}
+                data-testid="topic-chip-remove"
+                data-attr="topic-chip-remove"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            )}
+          </Chip>
+        ))}
+      </PresentChips>
       {canEdit && (
         <Popover open={open} onOpenChange={opened}>
           <PopoverTrigger asChild>
@@ -173,7 +177,7 @@ export function TopicChips({ projectId, topics, target, canEdit, onChanged, clie
             {book === null ? (
               <p className="text-muted-foreground text-xs">{t('chips.loading')}</p>
             ) : (
-              <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto" data-testid="topic-chips-choices">
+              <ul className="animate-arrive flex max-h-60 flex-col gap-1 overflow-y-auto" data-testid="topic-chips-choices">
                 {choices.map((topic) => (
                   <li key={topic.id}>
                     <Button

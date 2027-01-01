@@ -6,6 +6,7 @@
 # The environment of fake-workos.mjs, for `start`, `session` and `flags`.
 WORKOS_ENV=(env LOCAL_STACK_DIR="$LOCAL_STACK_DIR" LOCAL_STACK_UI_DIR="$LOCAL_STACK_UI_DIR"
   LOCAL_STACK_WORKOS_PORT="$LOCAL_STACK_WORKOS_PORT" LOCAL_STACK_UI_ORIGIN="$UI_URL"
+  LOCAL_STACK_AUTHKIT_DOMAIN="$LOCAL_STACK_AUTHKIT_DOMAIN"
   WORKOS_CLIENT_ID="$LOCAL_STACK_CLIENT_ID" WORKOS_COOKIE_PASSWORD="$LOCAL_STACK_COOKIE_PASSWORD")
 
 workos_up() {
@@ -113,7 +114,7 @@ fake_files_up() {
 real_files_up() {
   local llm_env
   read -r -a llm_env <<<"$(model_provider_env)"
-  wait_http qdrant "http://127.0.0.1:$LOCAL_STACK_QDRANT_PORT/readyz" 60
+  vector_store_answers
   bucket_ready
   mkdir -p "$LOCAL_STACK_DIR/files-service"
   start files "$LOCAL_STACK_DIR/files-service" "$(hash_of <"$FILES_RUNS")" env "${llm_env[@]}" \
@@ -133,6 +134,43 @@ files_up() {
   case "$FILES_KIND" in elsewhere) return 0 ;; fake) fake_files_up ;; real) real_files_up ;; esac
   wait_http files "http://127.0.0.1:$LOCAL_STACK_FILES_PORT/livez" 60
   echo "$FILES_KIND" >"$LOCAL_STACK_DIR/files-kind"
+}
+
+# ── the code runner ──────────────────────────────────────────────────────────
+
+RUNNER_DIR="$REPO_ROOT/apps/code-runner"
+
+# RUNNER_KIND is `elsewhere` (CODE_RUNNER_URL), `ours` or `none`; RUNNER_URL what the UI and the backend ask.
+runner_env() {
+  RUNNER_URL="${CODE_RUNNER_URL:-}"
+  if [ -n "$RUNNER_URL" ]; then RUNNER_KIND=elsewhere; return; fi
+  case "$LOCAL_STACK_RUNNER" in
+    true) RUNNER_KIND=ours ;;
+    false) RUNNER_KIND=none ;;
+    auto) if [ -d "$RUNNER_DIR/node_modules" ]; then RUNNER_KIND=ours; else RUNNER_KIND=none; fi ;;
+    *) die "LOCAL_STACK_RUNNER is '$LOCAL_STACK_RUNNER'; it takes auto, true or false" ;;
+  esac
+  [ "$RUNNER_KIND" = none ] || RUNNER_URL="http://127.0.0.1:$LOCAL_STACK_RUNNER_PORT"
+}
+
+# Four seconds, when its code changed.
+runner_build() {
+  local stamp="$RUNNER_DIR/dist/local-stack-build"
+  [ -d "$RUNNER_DIR/node_modules" ] || die "the code runner is not installed. Fix: task runner:install, or LOCAL_STACK_RUNNER=false"
+  if [ "$(cat "$stamp" 2>/dev/null)" = "$1" ]; then return 0; fi
+  (cd "$RUNNER_DIR" && bun install --frozen-lockfile && node build/build.mjs) >"$LOG_DIR/runner-build.log" 2>&1 ||
+    { tail -n 30 "$LOG_DIR/runner-build.log" >&2; die "the code runner does not build; its log is above ($LOG_DIR/runner-build.log)"; }
+  echo "$1" >"$stamp"
+}
+
+runner_up() {
+  local code
+  if [ "$RUNNER_KIND" != ours ]; then stop runner; return 0; fi
+  code="$(checkout_hash "$RUNNER_DIR" .)"
+  runner_build "$code"
+  start runner "$RUNNER_DIR" "$code $(checkout_hash "$STACK_SCRIPTS" runner-box.sh)" \
+    bash "$STACK_SCRIPTS/runner-box.sh" "$RUNNER_DIR" "$LOCAL_STACK_RUNNER_PORT" "$LOCAL_STACK_DIR/runner"
+  wait_http runner "$RUNNER_URL/health" 60
 }
 
 # ── the backend ──────────────────────────────────────────────────────────────
@@ -172,7 +210,7 @@ backend_up() {
   start "$role" "$REPO_ROOT" "$code" env PROCESS_ROLE="$role" CONFIG_FILE="$config" HOST=127.0.0.1 PORT="$port" \
     APP_ENV=development LOG_LEVEL=INFO PYTHONWARNINGS=ignore PYTHONUNBUFFERED=1 PYTHONPATH="$REPO_ROOT/packages/agent/src" \
     "${auth_env[@]}" FRONTEND_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_UI_PORT" INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" \
-    REDIS_URL="$REDIS_URL_LOCAL" "${FILES_ENV[@]}" "${llm_env[@]}" \
+    REDIS_URL="$REDIS_URL_LOCAL" CODE_RUNNER_URL="${RUNNER_URL:-}" "${FILES_ENV[@]}" "${llm_env[@]}" \
     JOB_PAYLOAD_KEK="$LOCAL_STACK_JOB_PAYLOAD_KEK" NAT_JOB_STORE_DB_URL="postgresql+asyncpg://$db/jobs" \
     CHECKPOINT_DB="postgresql://$db/checkpoints" SUMMARY_DB="postgresql+psycopg://$db/jobs" \
     LOCK_DB_URL="postgresql://$db/jobs" \

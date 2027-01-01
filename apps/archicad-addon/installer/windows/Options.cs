@@ -57,6 +57,7 @@ namespace PanelSetup
         public string ForWorker(string pipe)
         {
             var arguments = new List<string> { "/WORK=" + pipe };
+            if (Quiet) arguments.Add("/VERYSILENT");
             if (Remove) arguments.Add("/REMOVE");
             if (RenewTapir) arguments.Add("/RENEWTAPIR");
             if (Update) arguments.Add("/UPDATE");

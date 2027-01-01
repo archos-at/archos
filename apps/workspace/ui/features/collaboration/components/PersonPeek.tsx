@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Sparkles } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { useTranslations } from '@/i18n'
@@ -39,7 +39,7 @@ export function PersonPeek({
           aria-hidden
           className="border-border bg-muted text-foreground/80 inline-flex size-9 shrink-0 items-center justify-center rounded-full border"
         >
-          <Sparkles className="size-4" />
+          <BrandMarkIcon className="size-4" />
         </span>
       ) : (
         <PersonAvatar person={person} size="md" />

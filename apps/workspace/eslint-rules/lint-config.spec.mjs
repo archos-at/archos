@@ -100,6 +100,7 @@ const FIXTURES = {
     'expect(Math.abs(started)).toBeLessThan(40)',
   ].join('\n'),
   'bff/canary-repository.ts': "import { projects } from '@/lib/db/schema'\nexport const table = projects",
+  'ui/canary-icon.ts': "import { Sparkles } from 'lucide-react'\nexport const icon = Sparkles",
   'bff/canary-table.ts': "import { projects } from '@/lib/db/schema/projects'\nexport const table = projects",
 }
 
@@ -126,6 +127,7 @@ const EXPECTED = [
   ['ui/canary-store.ts', 'grid(no-restricted-syntax)'],
   ['ui/canary-pdf.ts', 'grid(no-restricted-browser-syntax)'],
   ['tests/canary.test.ts', 'typescript(no-explicit-any)'],
+  ['ui/canary-icon.ts', 'grid(no-sparkle-icon)'],
 ]
 
 let workdir

@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-30
+improvements:
+  - >
+    Clicked the wrong corner while measuring a model? Backspace or "Undo last"
+    takes back that one click, and the other measurements stay.

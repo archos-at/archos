@@ -2,13 +2,14 @@
 
 import * as React from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, Cable, CircleHelp, FolderKanban, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
+import { Building2, Cable, CircleHelp, FolderKanban, LogOut, Moon, NotebookText, Plus, SquarePen, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { DialogClose } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import { useHeightGlide } from '@/components/motion/height-glide'
+import { GlyphSwap } from '@/components/motion/swap'
+import { TextSwap } from '@/components/motion/text-swap'
 import { useLayoutStore } from '@/features/layout/store'
 import {
   PALETTE_ALL_RESULTS_VALUE,
@@ -34,13 +35,15 @@ import {
   UnderstoodChips,
   type PaletteKind,
 } from '@/features/search'
-import { useIsMobile } from '@/hooks/use-is-mobile'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
 import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
+import { goToLinkedMessage } from '@/shared/utils/message-link'
 import { cn } from '@/lib/utils'
+import { askHref } from '@/shared/navigation/ask-href'
 import { HELP_PATH } from '@/lib/features/help-paths'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -56,10 +59,12 @@ import { ShortcutKeys } from './shortcut-keys'
 import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
 import { openOverviewFor } from './project-overview-entry'
+import { useShellOverlays } from './shell-overlays'
 
 const PALETTE_ITEM_CLASS = 'pointer-coarse:min-h-11 pointer-coarse:text-[15px]'
 
-const DESKTOP_PALETTE_CLASS = 'md:top-[15%] md:max-w-2xl!'
+const DESKTOP_PALETTE_CLASS = 'md:top-[15%] md:max-w-2xl! md:flex md:flex-col'
+const SEARCHING_PALETTE_CLASS = 'md:h-[min(calc(60dvh+8rem),40rem)]'
 
 const PHONE_PALETTE_CLASS = [
   'max-md:inset-x-0! max-md:top-0! max-md:bottom-auto! max-md:left-0! max-md:translate-x-0! max-md:translate-y-0!',
@@ -67,6 +72,9 @@ const PHONE_PALETTE_CLASS = [
   'max-md:flex! max-md:flex-col max-md:rounded-none! max-md:border-0! max-md:pt-[env(safe-area-inset-top)]',
   'max-md:data-[state=open]:zoom-in-100 max-md:data-[state=closed]:zoom-out-100',
 ].join(' ')
+
+/** The panel covers what is under it at once and only its content fades in, and leaving it goes without its content: two texts in one place read as one garbled text. */
+const PHONE_PALETTE_FADES = 'max-md:data-[state=open]:fade-in-100 max-md:[&>[data-slot=command]]:animate-arrive max-md:data-[state=closed]:[&>[data-slot=command]]:opacity-0 motion-reduce:[&>[data-slot=command]]:animate-none'
 
 const OFFICE_AND_OWN = { scope: 'office_and_own' } as const
 
@@ -120,7 +128,13 @@ interface PaletteEntry {
   attr?: string
 }
 
-const entryValue = (entry: PaletteEntry): string => `entry-${entry.key}`
+const entryValue = (entry: Pick<PaletteEntry, 'key'>): string => `entry-${entry.key}`
+
+const ASK_KEY = 'ask'
+const PALETTE_ASK_VALUE = entryValue({ key: ASK_KEY })
+
+/** What the palette selected by itself, which a better answer may take over. */
+const selectedByPalette = (value: string): boolean => value === PALETTE_ALL_RESULTS_VALUE || value === PALETTE_ASK_VALUE || isPaletteHitValue(value)
 
 export function CommandPalette({ open, instant = true, onOpenChange, authRequired, showConnectors = false, destinations = [], projectId = null }: CommandPaletteProps) {
   const router = useRouter()
@@ -156,12 +170,18 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     field.current?.focus()
   }, [])
 
+  useBackCloses(open, () => onOpenChange(false))
+  const setDrawerOpen = useShellOverlays((state) => state.setMenuOpen)
+  const closeForChoice = React.useCallback(() => {
+    onOpenChange(false)
+    setDrawerOpen(false)
+  }, [onOpenChange, setDrawerOpen])
   const runCommand = React.useCallback(
     (action: () => void) => {
-      onOpenChange(false)
+      closeForChoice()
       action()
     },
-    [onOpenChange],
+    [closeForChoice],
   )
   const toggleTheme = React.useCallback(() => {
     const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -178,7 +198,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   const openNewPage = async (title?: string): Promise<void> => {
     if (!(await newPage?.create({ title }))) return
     setLeavesForPage(true)
-    onOpenChange(false)
+    closeForChoice()
   }
   const everywhere: PaletteEntry[] = [
     ...(newPage
@@ -224,6 +244,9 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         ]
       : []
 
+  const ask: PaletteEntry[] =
+    words === '' ? [] : [{ key: ASK_KEY, label: t('ask', { text: words }), icon: SquarePen, run: () => router.push(askHref(projectId, words)), attr: 'palette-ask' }]
+
   const pathname = usePathname()
   const reachable = destinations.flatMap((target): (PaletteEntry & { href: string })[] => {
     const href = target.href(projectId)
@@ -232,13 +255,16 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     return [{ key: `goto-${target.key}`, href, label, icon: target.icon, run: () => router.push(href), jump: target.key }]
   })
   const asksForNothing = words === ''
+  const answerIsLate = useDelayedFlag(words !== '' && !search.failed && search.answered !== words, PALETTE_LATE_ANSWER_MS)
+  const answeredWords = search.failed || answerIsLate ? words : search.answered
   const byName = [...reachable, ...general].filter((entry) =>
     entry.changesSomething ? entry.label.toLowerCase() === words.toLowerCase() : namesWholeWords(entry.label, words)
   )
-  const matches = (entry: PaletteEntry): boolean => beginsAWord(entry.label, words) && !byName.includes(entry)
+  /** Listed with the answer above it, or once that is late: a line that is there first moves away as hits land over it. */
+  const matches = (entry: PaletteEntry): boolean => answeredWords !== '' && beginsAWord(entry.label, answeredWords) && !byName.includes(entry)
   const places = asksForNothing
     ? NEXT_PLACES.flatMap((key) => reachable.filter((place) => place.jump === key && place.href !== pathname))
-    : reachable.filter((place) => words.length >= DESTINATION_MIN_CHARS && matches(place))
+    : reachable.filter((place) => answeredWords.length >= DESTINATION_MIN_CHARS && matches(place))
   const offered = general.filter(asksForNothing ? (item) => OFFERED_UNASKED.includes(item.key) : matches)
   const fallback = [...places, ...offered].find((entry) => !entry.changesSomething)
 
@@ -261,8 +287,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     if (!firstHit) return
     setSelected((current) =>
       current === '' ||
-      current === PALETTE_ALL_RESULTS_VALUE ||
-      (isPaletteHitValue(current) && !(movedByReader.current && answerHits.includes(current)))
+      (selectedByPalette(current) && !(movedByReader.current && (current === PALETTE_ASK_VALUE || answerHits.includes(current))))
         ? firstHit
         : current,
     )
@@ -274,10 +299,21 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
 
   const suggestion = answeredEmpty && !search.failed ? (search.response?.suggestion ?? null) : null
   const contentFailed = answeredEmpty && search.response?.contentFailed === true
-  const fallbackValue = fallback ? entryValue(fallback) : suggestion ? PALETTE_SUGGESTION_VALUE : contentFailed ? PALETTE_RETRY_VALUE : null
+  const onlyOlder = firstHit === null && Object.values(search.response?.sections ?? {}).some((section) => section.olderHidden)
+  const nothingNamed = byName.length + places.length + offered.length === 0
+  const nothingLeftToSearch = answeredEmpty && nothingNamed && !search.failed && !contentFailed && !onlyOlder && kind === 'all'
+  const fallbackValue = fallback
+    ? entryValue(fallback)
+    : suggestion
+      ? PALETTE_SUGGESTION_VALUE
+      : contentFailed
+        ? PALETTE_RETRY_VALUE
+        : nothingLeftToSearch
+          ? PALETTE_ASK_VALUE
+          : null
   React.useEffect(() => {
     if (!answeredEmpty || search.failed) return
-    setSelected((current) => (current === PALETTE_ALL_RESULTS_VALUE || isPaletteHitValue(current) ? (fallbackValue ?? PALETTE_ALL_RESULTS_VALUE) : current))
+    setSelected((current) => (selectedByPalette(current) ? (fallbackValue ?? PALETTE_ALL_RESULTS_VALUE) : current))
   }, [answeredEmpty, search.failed, fallbackValue])
 
   const { opening, response } = search
@@ -286,12 +322,12 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     (href: string) => {
       remember(response, href)
       opening(href)
-      onOpenChange(false)
+      closeForChoice()
       router.push(withSearchOrigin(href, window.location))
+      goToLinkedMessage(href)
     },
-    [remember, response, opening, onOpenChange, router],
+    [remember, response, opening, closeForChoice, router],
   )
-  const onlyOlder = firstHit === null && Object.values(search.response?.sections ?? {}).some((section) => section.olderHidden)
   const allHref = searchPageHref(words, null, asked.kinds ?? null, onlyOlder, projectId)
   const awaitingAnswer = words !== '' && !search.failed && (search.loading || search.answered !== words)
   const [heldEnter, setHeldEnter] = React.useState<string | null>(null)
@@ -305,8 +341,9 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     setHeldEnter(null)
     if (!firstHit && fallback) runCommand(fallback.run)
     else if (!firstHit && suggestion) setQuery(suggestion)
+    else if (!firstHit && nothingLeftToSearch) runCommand(() => router.push(askHref(projectId, words)))
     else openSearchHref(firstHit ? paletteHitHref(firstHit) : allHref)
-  }, [heldEnter, words, search.failed, awaitingAnswer, firstHit, fallback, suggestion, runCommand, openSearchHref, allHref])
+  }, [heldEnter, words, search.failed, awaitingAnswer, firstHit, fallback, suggestion, nothingLeftToSearch, runCommand, openSearchHref, allHref, router, projectId])
   const onFieldKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -320,7 +357,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         openSearchHref(allHref)
         return
       }
-      if (!chord && awaitingAnswer && !movedByReader.current && (selected === PALETTE_ALL_RESULTS_VALUE || isPaletteHitValue(selected))) {
+      if (!chord && awaitingAnswer && !movedByReader.current && selectedByPalette(selected)) {
         event.preventDefault()
         setHeldEnter(words)
       }
@@ -335,25 +372,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     PALETTE_LATE_HOLD_MS
   )
 
-  const desktop = !useIsMobile()
   const [listElement, setListElement] = React.useState<HTMLDivElement | null>(null)
-  const listRef = React.useMemo(() => ({ current: listElement }), [listElement])
-  const awaitingFirst = desktop && open && words !== '' && !search.failed && search.response === null
-  const floor = React.useRef(0)
-  React.useLayoutEffect(() => {
-    if (!listElement) return
-    if (!awaitingFirst) {
-      floor.current = 0
-      if (listElement.firstElementChild instanceof HTMLElement) listElement.firstElementChild.style.minHeight = ''
-      return
-    }
-    const sizer = listElement.firstElementChild
-    if (!(sizer instanceof HTMLElement) || listElement.style.height !== '') return
-    const { paddingTop, paddingBottom } = getComputedStyle(listElement)
-    const visible = listElement.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)
-    floor.current = Math.min(Math.max(floor.current, sizer.offsetHeight), visible)
-    sizer.style.minHeight = `${floor.current}px`
-  })
   const [overflows, setOverflows] = React.useState(false)
   React.useLayoutEffect(() => {
     if (!listElement || typeof ResizeObserver === 'undefined') return
@@ -364,7 +383,6 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     measure()
     return () => observer.disconnect()
   }, [listElement])
-  useHeightGlide(listRef, desktop && open ? `${search.answered}|${search.loading}` : null)
 
   const group = (heading: string, entries: readonly PaletteEntry[], testId?: string): React.ReactNode =>
     entries.length > 0 ? (
@@ -379,8 +397,16 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
             data-testid={entry.attr}
             className={PALETTE_ITEM_CLASS}
           >
-            {entry.busyLabel ? <Spinner size="sm" aria-hidden /> : <entry.icon className="text-muted-foreground" aria-hidden />}
-            <span className="min-w-0 flex-1 truncate">{entry.busyLabel ?? entry.label}</span>
+            {entry.staysOpen ? (
+              <GlyphSwap name={entry.busyLabel ? 'busy' : 'idle'}>
+                {entry.busyLabel ? <Spinner size="sm" aria-hidden /> : <entry.icon className="text-muted-foreground" aria-hidden />}
+              </GlyphSwap>
+            ) : (
+              <entry.icon className="text-muted-foreground" aria-hidden />
+            )}
+            <span className="min-w-0 flex-1 truncate">
+              {entry.key === 'new-page' ? <TextSwap>{entry.busyLabel ?? entry.label}</TextSwap> : (entry.busyLabel ?? entry.label)}
+            </span>
             {entry.jump ? <JumpShortcut jumpKey={entry.jump} /> : null}
           </CommandItem>
         ))}
@@ -395,7 +421,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
       title={t('title')}
       description={t('description')}
       showHints={finePointer}
-      className={`motion-reduce:animate-none ${DESKTOP_PALETTE_CLASS} ${PHONE_PALETTE_CLASS}`}
+      className={cn('motion-reduce:animate-none', DESKTOP_PALETTE_CLASS, words && SEARCHING_PALETTE_CLASS, PHONE_PALETTE_CLASS, !instant && PHONE_PALETTE_FADES)}
       commandProps={{ shouldFilter: false, value: selected, onValueChange: setSelected }}
       hintLabels={{
         move: t('hints.move'),
@@ -470,8 +496,14 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
       <CommandList
         ref={setListElement}
         aria-busy={searching || undefined}
-        className={cn(overflows && 'md:scroll-fade-bottom md:[--scroll-fade-size:44px]', awaitingFirst && '[&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:flex-col', 'min-h-0 md:max-h-[min(60dvh,32rem)] max-md:max-h-none max-md:flex-1 max-md:overscroll-contain')}>
+        className={cn(
+          'min-h-0 max-md:max-h-none max-md:flex-1 max-md:overscroll-contain',
+          words ? 'md:max-h-none md:flex-1' : 'md:max-h-[min(60dvh,32rem)]',
+          overflows && 'md:scroll-fade-bottom md:[--scroll-fade-size:44px]',
+        )}
+      >
         {group(t('goTo'), byName, 'palette-named')}
+        {nothingLeftToSearch ? group(t('askHeading'), ask) : null}
         {words ? (
           <PaletteSearchResults
             text={query}
@@ -491,7 +523,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         )}
         {group(t('goTo'), places, 'palette-places')}
         {words === '' && (recent.entries.length > 0 || places.length > 0) && <div className="bg-border -mx-1 h-px" aria-hidden />}
-        {group(t('general'), [...offered, ...named])}
+        {group(t('general'), [...offered, ...(nothingLeftToSearch ? [] : ask), ...named])}
       </CommandList>
     </CommandDialog>
   )

@@ -66,7 +66,7 @@ export function AddConnectorDialog({
       <DialogContent
         ref={panel}
         aria-busy={stage !== 'filling' || undefined}
-        className={inStore ? 'flex h-[min(85dvh,46rem)] flex-col sm:max-w-4xl' : undefined}
+        className={start === 'store' ? 'flex h-[min(85dvh,46rem)] flex-col sm:max-w-4xl' : undefined}
         fullScreenOnMobile={start === 'store'}
         onCloseAutoFocus={onCloseAutoFocus}
         data-testid={inStore ? 'connector-store' : 'add-connector'}
@@ -84,19 +84,21 @@ export function AddConnectorDialog({
         )}
         {chosen && (
           <Activity mode={inStore ? 'hidden' : 'visible'}>
-            <AddConnectorForm
-              key={chosen.entry?.id ?? chosen.address}
-              forOffice={forOffice}
-              connectors={connectors}
-              again={again}
-              onAdded={onAdded}
-              onListChanged={onListChanged}
-              entry={chosen.entry}
-              address={chosen.address}
-              onBack={start === 'store' ? () => setStep('store') : null}
-              stage={stage}
-              onStage={setStage}
-            />
+            <div className={start === 'store' ? 'mx-auto w-full max-w-md' : 'contents'}>
+              <AddConnectorForm
+                key={chosen.entry?.id ?? chosen.address}
+                forOffice={forOffice}
+                connectors={connectors}
+                again={again}
+                onAdded={onAdded}
+                onListChanged={onListChanged}
+                entry={chosen.entry}
+                address={chosen.address}
+                onBack={start === 'store' ? () => setStep('store') : null}
+                stage={stage}
+                onStage={setStage}
+              />
+            </div>
           </Activity>
         )}
       </DialogContent>

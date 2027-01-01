@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import {
-  Archive,
+  Clock,
   ArrowDownUp,
   ArrowLeftRight,
   AtSign,
@@ -17,6 +17,7 @@ import {
   Maximize2,
   Move,
   Pencil,
+  Reply,
   Scissors,
   Trash2,
   Undo2,
@@ -28,7 +29,6 @@ import {
   MailOpen,
   MessageCircle,
   MessageSquarePlus,
-  Sparkles,
   SquareCheck,
   SquareDashed,
   WrapText,
@@ -168,11 +168,13 @@ export function resolveJump(
 
 export type ShortcutGroupId = 'general' | 'navigation' | 'chat' | 'search' | 'files' | 'model' | 'review' | 'inbox' | 'inboundMail'
 
+export const AGENT_ICON = 'agent'
+
 export interface ShortcutRow {
   id: string
   label: { namespace: 'nav' | 'collaboration' | 'shortcuts'; key: string }
   keys: readonly KeySegment[]
-  icon: ShortcutIcon
+  icon: ShortcutIcon | typeof AGENT_ICON
   gate?: keyof ShortcutFlags
 }
 
@@ -239,6 +241,12 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
           icon: WrapText,
         },
         {
+          id: 'recallQuestion',
+          label: shortcutLabel('recallQuestion'),
+          keys: [chord('↑')],
+          icon: Pencil,
+        },
+        {
           id: 'mention',
           label: shortcutLabel('mention'),
           keys: [chord('@')],
@@ -300,7 +308,7 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
         { id: 'filesStep', label: shortcutLabel('filesStep'), keys: [chord('←'), OR, chord('→')], icon: ArrowLeftRight },
         { id: 'reviewPoint', label: shortcutLabel('reviewPoint'), keys: [chord('C')], icon: MessageSquarePlus },
         { id: 'reviewRegion', label: shortcutLabel('reviewRegion'), keys: [chord('R')], icon: SquareDashed },
-        { id: 'reviewAsk', label: shortcutLabel('reviewAsk'), keys: [chord('P')], icon: Sparkles },
+        { id: 'reviewAsk', label: shortcutLabel('reviewAsk'), keys: [chord('P')], icon: AGENT_ICON },
         { id: 'reviewStep', label: shortcutLabel('reviewStep'), keys: [chord('J'), OR, chord('K')], icon: ArrowDownUp },
         { id: 'reviewSettle', label: shortcutLabel('reviewSettle'), keys: [chord('E')], icon: CircleCheck },
         { id: 'reviewDismiss', label: shortcutLabel('reviewDismiss'), keys: [chord('⌫')], icon: Delete },
@@ -313,7 +321,10 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
       rows: [
         { id: 'inboxStep', label: shortcutLabel('inboxStep'), keys: [chord('J'), OR, chord('K')], icon: ArrowDownUp, gate: 'canAccessInbox' },
         { id: 'inboxOpen', label: shortcutLabel('inboxOpen'), keys: [chord('Enter')], icon: CornerDownLeft, gate: 'canAccessInbox' },
-        { id: 'inboxArchive', label: shortcutLabel('inboxArchive'), keys: [chord('E')], icon: Archive, gate: 'canAccessInbox' },
+        { id: 'inboxArchive', label: shortcutLabel('inboxArchive'), keys: [chord('E')], icon: CircleCheck, gate: 'canAccessInbox' },
+        { id: 'inboxReply', label: shortcutLabel('inboxReply'), keys: [chord('R')], icon: Reply, gate: 'canAccessInbox' },
+        { id: 'inboxLater', label: shortcutLabel('inboxLater'), keys: [chord('H')], icon: Clock, gate: 'canAccessInbox' },
+        { id: 'inboxBringBack', label: shortcutLabel('inboxBringBack'), keys: [chord('Z')], icon: Undo2, gate: 'canAccessInbox' },
         { id: 'inboxToggleRead', label: shortcutLabel('inboxToggleRead'), keys: [chord('U')], icon: MailOpen, gate: 'canAccessInbox' },
       ],
     },

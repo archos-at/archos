@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 
 namespace PanelSetup
@@ -12,7 +10,7 @@ namespace PanelSetup
         {
             Options options = Options.Read(arguments);
             if (options.WorkFor != null) return Worker.Serve(options);
-            if (options.Quiet) return RunQuietly(options, arguments);
+            if (options.Quiet) return RunQuietly(options);
 
             using (var shown = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\WorkspacePanelSetupWindow", out bool first))
             {
@@ -26,14 +24,12 @@ namespace PanelSetup
             }
         }
 
-        private static int RunQuietly(Options options, string[] arguments)
+        /// <summary>Without the rights Windows asks once, and an administrator's process does the work: the person's sign-in and settings stay with this one.</summary>
+        private static int RunQuietly(Options options)
         {
-            if (!Worker.IsAdministrator)
-            {
-                if (options.Remove) EndOwnConnectionUnlessOpen(ArchicadSearch.Run().Supported);
-                return Worker.RunElevated("\"" + string.Join("\" \"", arguments) + "\"");
-            }
-            Result result = Work.Run(options, new NoProgress());
+            Result result = Worker.IsAdministrator
+                ? Work.Run(options, new NoProgress())
+                : Worker.Run(options, _ => { }, () => OwnConnection.End(ArchicadSearch.Run().Supported)).GetAwaiter().GetResult();
             bool personal = !options.Update && !Worker.IsSystem;
             if (personal && (result.Outcome == Outcome.Done || result.Outcome == Outcome.UnsuitableTapir))
             {
@@ -41,11 +37,6 @@ namespace PanelSetup
                 else PersonalSettings.Adjust();
             }
             return result.ExitCode();
-        }
-
-        private static void EndOwnConnectionUnlessOpen(IReadOnlyList<Archicad> archicads)
-        {
-            if (!archicads.Any(one => one.IsOpen())) OwnConnection.End(archicads);
         }
     }
 }

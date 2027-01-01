@@ -2,7 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import Link from 'next/link'
-import { Building2, Laptop, Sparkles, type LucideIcon } from 'lucide-react'
+import { Building2, Cpu, Laptop, type LucideIcon } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
@@ -54,7 +54,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
             </More>
           )}
         </Place>
-        <Place icon={Sparkles} name={t('models.name')} lines={[t('models.asked'), ...madeBy, keepingStatus(facts.keeping, tOrganization, locale)]}>
+        <Place icon={Cpu} name={t('models.name')} lines={[t('models.asked'), ...madeBy, keepingStatus(facts.keeping, tOrganization, locale)]}>
           <More href={MODELS_PATH} data-attr="cad-rollout-models">
             {t('models.more')}
           </More>

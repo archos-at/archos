@@ -34,7 +34,8 @@
       "routes": {
         "add": "assignment-add",
         "remove": "assignment-remove",
-        "remind": "inbox-waiting-on-remind"
+        "remind": "inbox-waiting-on-remind",
+        "ask-server-folder": "server-folder-request"
       }
     },
     "base-knowledge-change": {
@@ -223,7 +224,8 @@
         "similar-passage": "passage-similar-search",
         "quotes": "passage-check",
         "suggest": "workspace-search-suggest",
-        "export": "workspace-search-export"
+        "export": "workspace-search-export",
+        "on-server": "server-files-search"
       }
     },
     "document-get": {
@@ -239,7 +241,8 @@
         "page-rendition": "wiki-rendition-get",
         "thumbnail": "document-thumbnail-get",
         "quarantine": "document-quarantine-get",
-        "run-file": "run-file-rendition-get"
+        "run-file": "run-file-rendition-get",
+        "server-file": "server-file-get"
       }
     },
     "document-list": {
@@ -337,7 +340,10 @@
         "diagram": "diagram-file",
         "base-knowledge": "base-knowledge-upload",
         "edition": "base-knowledge-edition-add",
-        "link": "document-upload-link"
+        "link": "document-upload-link",
+        "web": "document-link-import",
+        "server": "server-files-keep",
+        "to-server": "server-file-save"
       }
     },
     "document-upload-batch": {
@@ -427,6 +433,8 @@
         "undo-move": "document-move-run-undo",
         "resolve-copy": "document-copy-run-resolve",
         "undo-copy": "document-copy-run-undo",
+        "continue-server": "server-files-keep-run-continue",
+        "stop-server": "server-files-keep-run-stop",
         "undo-bin": "document-bin-run-restore",
         "apply-root-sort": "root-sort-run-apply",
         "cancel-root-sort": "root-sort-run-cancel",
@@ -439,6 +447,9 @@
       "routes": {
         "move": "document-move-run-get",
         "copy": "document-copy-run-get",
+        "server": "server-files-keep-run-get",
+        "server-list": "server-files-keep-runs-get",
+        "server-plan": "server-files-keep-plan",
         "bin": "document-bin-run-get",
         "bin-entries": "bin-entry-run-get",
         "root-sort": "root-sort-run-get",
@@ -455,6 +466,7 @@
       "routes": {
         "move": "document-move-run-start",
         "copy": "document-copy-run-start",
+        "server": "server-files-keep-run-start",
         "bin": "document-bin-run-start",
         "bin-entries": "bin-entry-run-start",
         "root-sort": {
@@ -496,7 +508,9 @@
           "project": "project-folder-bin-purge",
           "office": "office-shelf-folder-bin-purge",
           "personal": "personal-shelf-folder-bin-purge"
-        }
+        },
+        "server-link": "server-folder-link",
+        "server-unlink": "server-folder-unlink"
       }
     },
     "folder-list": {
@@ -512,7 +526,10 @@
           "project": "project-folder-bin-list",
           "office": "office-shelf-folder-bin-list",
           "personal": "personal-shelf-folder-bin-list"
-        }
+        },
+        "server-linked": "server-folders-get",
+        "server-choices": "server-folder-choices",
+        "server-copies": "server-copies-get"
       }
     },
     "inbound-mail-change": {
@@ -743,11 +760,13 @@
         "budget-remove": "organization-budget-remove",
         "settings": "organization-settings-update",
         "instructions": "organization-instructions-set",
-        "model-config": "organization-model-config-set",
-        "model-config-activate": "organization-model-config-version-activate",
         "computer-end": "organization-computer-end",
         "cad-updates": "organization-cad-updates-set",
-        "cad-reports": "organization-cad-reports-set"
+        "cad-reports": "organization-cad-reports-set",
+        "file-server-end": "file-server-disconnect",
+        "file-server-link-end": "file-server-invitation-withdraw",
+        "invitation-resend": "organization-invitation-resend",
+        "invitation-withdraw": "organization-invitation-withdraw"
       }
     },
     "organization-get": {
@@ -765,7 +784,16 @@
         "cad-reports": "organization-cad-reports-get",
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
-        "budgets": "organization-budget-get"
+        "budgets": "organization-budget-get",
+        "file-servers": "file-servers-get"
+      }
+    },
+    "organization-model-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "set": "organization-model-config-set",
+        "activate": "organization-model-config-version-activate"
       }
     },
     "organization-secret-change": {
@@ -1508,6 +1536,12 @@
         "id"
       ]
     },
+    "document-link-import": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
     "document-list": {
       "query": [
         "authoredBy",
@@ -1715,6 +1749,76 @@
       "params": [
         "id"
       ],
+      "body": true
+    },
+    "server-file-get": {
+      "query": [
+        "path"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-file-save": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-keep": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-keep-plan": {
+      "query": [
+        "folder"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-keep-run-continue": {
+      "params": [
+        "runId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-keep-run-get": {
+      "params": [
+        "runId"
+      ],
+      "query": [
+        "after"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-keep-run-start": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-keep-run-stop": {
+      "params": [
+        "runId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-keep-runs-get": {
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-search": {
       "body": true
     },
     "session-document-upload": {
@@ -2012,6 +2116,41 @@
       "params": [
         "runId"
       ]
+    },
+    "server-copies-get": {
+      "params": [
+        "serverId"
+      ]
+    },
+    "server-folder-choices": {
+      "params": [
+        "serverId"
+      ],
+      "query": [
+        "path"
+      ]
+    },
+    "server-folder-link": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-folder-request": {
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-folder-unlink": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-folders-get": {
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-address-create": {
       "renamed": {
@@ -4138,6 +4277,20 @@
       ],
       "body": true
     },
+    "file-server-disconnect": {
+      "params": [
+        "serverId"
+      ],
+      "query": [
+        "forgetFolders"
+      ]
+    },
+    "file-server-invitation-withdraw": {
+      "params": [
+        "invitationId"
+      ]
+    },
+    "file-servers-get": {},
     "help-get": {
       "query": [
         "page",
@@ -4189,6 +4342,7 @@
         "userId",
         "document",
         "kind",
+        "source",
         "from",
         "to",
         "cursor",
@@ -4204,6 +4358,16 @@
       "body": true
     },
     "organization-invitation-list": {},
+    "organization-invitation-resend": {
+      "params": [
+        "id"
+      ]
+    },
+    "organization-invitation-withdraw": {
+      "params": [
+        "id"
+      ]
+    },
     "organization-llm-credential-create": {
       "body": true
     },
@@ -4943,6 +5107,7 @@
     "feedback-office-report-list",
     "feedback-report-list",
     "feedback-thread-get",
+    "file-servers-get",
     "files-browse",
     "help-get",
     "hold-list",
@@ -5107,6 +5272,14 @@
     "root-sort-run-get",
     "run-file-rendition-get",
     "saved-search-list",
+    "server-copies-get",
+    "server-file-get",
+    "server-files-keep-plan",
+    "server-files-keep-run-get",
+    "server-files-keep-runs-get",
+    "server-files-search",
+    "server-folder-choices",
+    "server-folders-get",
     "session-document-list",
     "sharing-candidate-list",
     "sharing-get",

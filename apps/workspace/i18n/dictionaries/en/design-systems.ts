@@ -1,5 +1,6 @@
 export const designSystems = {
   title: 'Appearance',
+  subtitle: 'The logo, colours and typeface your office’s files are made with.',
   ask: {
     create: {
       office: 'Give our office its own look.',
@@ -208,7 +209,7 @@ export const designSystems = {
   save: 'Save',
   discard: 'Discard changes',
   saved: 'Appearance saved',
-  saveError: 'The appearance could not be saved. Your changes are still here.',
+  saveError: 'The appearance could not be saved. Your changes are still here. Please try again.',
   overtaken: {
     title: 'Not saved: somebody else changed the look in the meantime',
     body: 'Your changes are still here.',

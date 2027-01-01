@@ -8,7 +8,14 @@ vi.mock('@/lib/workos/client', () => ({
   getWorkOS: () => ({ userManagement: { listOrganizationMemberships } }),
 }))
 
-import { lookupSubjectMembership, resolveSubjectMembership } from './project-membership'
+const held = vi.hoisted(() => vi.fn())
+vi.mock('./resource-check', () => ({ effectiveResourcePermissions: held }))
+vi.mock('./org-role-permissions', () => ({ rolesHoldPermission: async () => false }))
+vi.mock('@/lib/projects/repository', () => ({
+  findProjectTenancy: async () => ({ id: 'p1', organizationId: 'org_1', deletedAt: null, status: 'closed' }),
+}))
+
+import { lookupSubjectMembership, resolveSubjectMembership, roleOpensProjectStrict, userHoldsProjectPermissionStrict } from './project-membership'
 import { setCacheStore } from '@/lib/cache'
 import { MapCacheStore } from '@/test-utils/cache-store'
 
@@ -54,5 +61,17 @@ describe('resolveSubjectMembership', () => {
 
     listOrganizationMemberships.mockResolvedValueOnce({ data: [] })
     await expect(lookupSubjectMembership('org_1', 'u-gone')).resolves.toBeNull()
+  })
+})
+
+describe('a closed project, which the whole office may read', () => {
+  it('is opened by a role only to who holds one', async () => {
+    setCacheStore(new MapCacheStore())
+    listOrganizationMemberships.mockResolvedValue({ data: [MEMBERSHIP] })
+    held.mockResolvedValueOnce(new Set())
+    expect(await userHoldsProjectPermissionStrict({ organizationId: 'org_1' }, 'p1', 'u-anna', 'project:view')).toBe(true)
+    expect(await roleOpensProjectStrict({ organizationId: 'org_1' }, 'p1', 'u-anna')).toBe(false)
+    held.mockResolvedValueOnce(new Set(['project:view']))
+    expect(await roleOpensProjectStrict({ organizationId: 'org_1' }, 'p1', 'u-anna')).toBe(true)
   })
 })

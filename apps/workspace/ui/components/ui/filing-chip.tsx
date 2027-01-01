@@ -4,7 +4,6 @@ import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type JSX } 
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from './focus-ring'
 import { PRESSABLE } from './press'
-import { AgentGlyph } from './agent-glyph'
 
 export function NewMark({ className, ...props }: HTMLAttributes<HTMLSpanElement>): JSX.Element {
   return (
@@ -35,7 +34,7 @@ export const FilingChip = forwardRef<HTMLButtonElement, FilingChipProps>(functio
       aria-haspopup="dialog"
       data-slot="filing-chip"
       className={cn(
-        'border-strong bg-card text-foreground -my-1 inline-flex h-6 min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-control border border-dashed pl-[3px] pr-2 text-[11px] font-medium leading-none',
+        'border-strong bg-card text-foreground -my-1 inline-flex h-6 min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-control border border-dashed px-2 text-[11px] font-medium leading-none',
         'hover:bg-sheet-hover aria-expanded:bg-accent hover:border-solid aria-expanded:border-solid',
         PRESSABLE,
         'animate-in fade-in-0 motion-reduce:animate-none',
@@ -45,7 +44,6 @@ export const FilingChip = forwardRef<HTMLButtonElement, FilingChipProps>(functio
       )}
       {...props}
     >
-      <AgentGlyph size="xs" className="size-4" />
       <span className="min-w-0 truncate">
         <span aria-hidden>→ </span>
         {target}

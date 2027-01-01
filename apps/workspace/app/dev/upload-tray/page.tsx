@@ -95,6 +95,13 @@ const HELD: TrackedFile[] = [
   file({ id: 'h3', fileName: 'Lageplan_Bestand.pdf', fileSize: 1.1 * MB, status: 'stored', serverFileId: 'doc-h3' }),
 ]
 
+const LINDENGASSE = { projectId: 'proj-2', projectName: '2024_017 Lindengasse 12' }
+const ELSEWHERE: TrackedFile[] = [
+  file({ id: 'e1', fileName: '2024_017_S-101_D.pdf', fileSize: 2.1 * MB, status: 'success', serverFileId: 'doc-e1', mayBelongTo: LINDENGASSE }),
+  file({ id: 'e2', fileName: '2024_017_Lageplan.pdf', fileSize: 1.4 * MB, status: 'success', serverFileId: 'doc-e2', mayBelongTo: LINDENGASSE }),
+  file({ id: 'e3', fileName: 'Brandschutzkonzept_Wohnbau-Nord.pdf', fileSize: 4.8 * MB, status: 'success', serverFileId: 'doc-e3' }),
+]
+
 const doc = (
   id: string,
   filename: string,
@@ -221,6 +228,13 @@ export default function UploadTrayDevPage() {
         note="The content check held one file back: warning, not red, what it found beneath the row, no retry. The batch stays until it is read."
       >
         <UploadTray files={HELD} onRetry={noop} onDismiss={noop} />
+      </Stage>
+
+      <Stage
+        title="6 · Perhaps for another project"
+        note="The names begin with another project's number. One line for all of them; nothing moves unasked."
+      >
+        <UploadTray files={ELSEWHERE} onRetry={noop} onDismiss={noop} onMoveElsewhere={async () => new Set()} />
       </Stage>
 
       <Stage

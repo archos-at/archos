@@ -44,7 +44,7 @@ export const features: typeof en.features = {
       tasks: {
         title: 'Regelmäßig erledigen lassen',
         hint: '{productName} macht das jede Woche von selbst und legt das Ergebnis ins Projekt.',
-        ask: 'Mach daraus eine Aufgabe, die du jede Woche von selbst erledigst.',
+        ask: 'Mach daraus eine Automatisierung, die du jede Woche von selbst erledigst.',
       },
     },
   },
@@ -73,6 +73,7 @@ export const features: typeof en.features = {
       project_files: 'Projektdateien',
       pages: 'Seiten schreiben und verknüpfen',
       office_shelf: 'Bürobibliothek',
+      office_server: 'Büroserver',
       personal_shelf: 'Meine Ablage',
       preview: 'Dokumente ansehen',
       ask_on_plan: 'Auf dem Plan fragen',
@@ -117,7 +118,7 @@ export const features: typeof en.features = {
       project: 'Projektgedächtnis',
     },
     automation: {
-      tasks: 'Aufgaben und Zeitpläne',
+      tasks: 'Automatisierungen und Zeitpläne',
       skills: 'Eigene Skills anlegen',
     },
     team: {
@@ -134,7 +135,7 @@ export const features: typeof en.features = {
       profile: 'Profil und Einstellungen',
       connectors: 'Konnektoren',
       help: 'Hilfe',
-      whats_new: 'Neuigkeiten',
+      whats_new: 'Neuerungen',
       onboarding: 'Einführung',
       product_feedback: 'Fehler und Ideen melden',
     },

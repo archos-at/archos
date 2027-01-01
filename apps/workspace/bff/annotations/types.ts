@@ -392,6 +392,7 @@ export const agentRepliedSince = (
 }
 
 export const LIVE_ANNOTATION_STATUSES = ['open', 'proposed'] as const satisfies readonly AnnotationStatus[]
+export const CLOSED_ANNOTATION_STATUSES = ['resolved', 'dismissed'] as const satisfies readonly AnnotationStatus[]
 
 export const isLive = (annotation: Pick<AnnotationView, 'status'>): boolean =>
   (LIVE_ANNOTATION_STATUSES as readonly AnnotationStatus[]).includes(annotation.status)

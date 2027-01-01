@@ -156,6 +156,12 @@ describe('folders', () => {
     expect(screen.getByText(/This decision does not exist any more/)).toBeInTheDocument()
   })
 
+  it('says so when the address names a folder the log does not have', () => {
+    nav.path = '/app/projects/p1/files/decisions/Keller'
+    open()
+    expect(screen.getByText('There is no folder of this name among the decisions.')).toBeInTheDocument()
+  })
+
   it('opens a link to a replaced decision even where nothing else is left in its folder', () => {
     log = [decision(1, 'Linoleum', { folder: 'Böden', standing: 'replaced' })]
     show(log[0])
@@ -493,6 +499,7 @@ describe('answering', () => {
   it('gives the focus back to what opened a window', async () => {
     log = [waits(1, 'Zink')]
     const user = show()
+    expect(screen.getByTestId('decision-new')).toHaveClass('h-8')
     for (const [opener, dialog, first] of [
       ['decisions-waiting', 'decision-answer', () => screen.getByRole('heading', { name: 'Zink' })],
       ['decision-new', 'decision-record', () => screen.getByTestId('decision-statement')],

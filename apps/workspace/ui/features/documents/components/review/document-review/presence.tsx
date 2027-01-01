@@ -63,7 +63,7 @@ export function Presence({
       {agent && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span data-testid="review-presence-agent" className="ring-background rounded-full ring-2">
+            <span data-testid="review-presence-agent" className="arrives ring-background rounded-full ring-2">
               <AgentGlyph size="md" working={agent.working} label={onBehalf ?? PRODUCT_NAME} />
             </span>
           </TooltipTrigger>
@@ -90,7 +90,7 @@ export function Presence({
                 aria-pressed={on}
                 aria-label={on ? t('review.unfollow', { name: person.name }) : t('review.follow', { name: person.name })}
                 onClick={() => onFollow(on ? null : person.peerId)}
-                className="relative rounded-full focus-visible:ring-2"
+                className="arrives relative rounded-full focus-visible:ring-2"
               >
                 <PersonAvatar
                   size="sm"

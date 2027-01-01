@@ -16,6 +16,7 @@ from agent.common.brand import PRODUCT_NAME
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "packages" / "brand" / "identity.json"
 UI_BRAND = Path("apps/workspace/bff/brand.ts")
+SITE_MARK = Path("apps/website/src/lib/brand-mark.ts")
 MCP_SERVER = Path("apps/workspace/bff/agent-api/mcp-server.ts")
 MCP_CONFIG = Path("apps/workspace/bff/agent-api/mcp-config.ts")
 AGENT_BRAND = Path("packages/agent/src/agent/common/brand.py")
@@ -24,6 +25,7 @@ IDENTITY_COPIES = (
     Path("apps/workspace/shared/brand/identity.json"),
     Path("apps/website/src/styles/brand/identity.json"),
     Path("apps/agent-host/src/agent_host/drawings/brand/identity.json"),
+    Path("apps/file-server/src/config/identity.json"),
 )
 SERVICE_WORKER = Path("apps/workspace/public/sw.js")
 ICONS = (Path("apps/workspace/app/icon.svg"), Path("apps/website/public/favicon.svg"))
@@ -45,6 +47,12 @@ def _sw_title(root: Path) -> str:
 def _svg_title(path: Path) -> str:
     match = re.search(r"<title>([^<]*)</title>", path.read_text(encoding="utf-8"))
     assert match, f"no <title> in {path}"
+    return match.group(1)
+
+
+def _svg_symbol(path: Path) -> str:
+    match = re.search(r'<g id="mark">\s*<path [^>]*d="([^"]+)"', path.read_text(encoding="utf-8"))
+    assert match, f"no symbol in {path}"
     return match.group(1)
 
 
@@ -114,7 +122,7 @@ def drill(tmp_path_factory: pytest.TempPathFactory) -> Path:
     brand = scratch / "packages" / "brand"
     shutil.copytree(ROOT / "packages" / "brand", brand, ignore=shutil.ignore_patterns("node_modules"))
     shutil.copytree(ROOT / DOCUMENT_DESIGN, scratch / DOCUMENT_DESIGN, ignore=shutil.ignore_patterns("test"))
-    for path in (UI_BRAND, SERVICE_WORKER, *ICONS, Path("apps/workspace/tsconfig.json"), AGENT_BRAND):
+    for path in (UI_BRAND, SITE_MARK, SERVICE_WORKER, *ICONS, Path("apps/workspace/tsconfig.json"), AGENT_BRAND):
         (scratch / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / path, scratch / path)
     (scratch / AGENT_BRAND).with_name("__init__.py").write_text("", encoding="utf-8")
@@ -174,7 +182,7 @@ def test_rename_drill_reaches_the_literal_copies(drill: Path) -> None:
 WEBSITE_DEPS = ROOT / "apps" / "website" / "node_modules"
 
 
-def test_rename_drill_redraws_the_icon(drill: Path) -> None:
+def test_rename_drill_keeps_the_symbol(drill: Path) -> None:
     if not all((WEBSITE_DEPS / dep).is_dir() for dep in ("fontkit", "sharp")):
         pytest.skip("build-brand-assets.mjs borrows fontkit and sharp from apps/website (bun install there)")
     site = drill / "apps" / "website"
@@ -184,9 +192,8 @@ def test_rename_drill_redraws_the_icon(drill: Path) -> None:
         (site / "node_modules").symlink_to(WEBSITE_DEPS, target_is_directory=True)
     script = "packages/brand/build-brand-assets.mjs"
     subprocess.run(["node", script], cwd=drill, check=True, capture_output=True)
-    initial = f'data-initial="{DRILL_NAME[0].upper()}"'
     for icon in (Path("packages/brand/mark.svg"), *ICONS):
-        assert initial in (drill / icon).read_text(encoding="utf-8"), icon
+        assert _svg_symbol(drill / icon) == _svg_symbol(ROOT / icon), icon
     for icon in ICONS:
         assert _svg_title(drill / icon) == DRILL_NAME, icon
     assert (site / "public" / "media" / "share-card.png").is_file()

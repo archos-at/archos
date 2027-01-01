@@ -11,7 +11,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AtSign, Sparkles, UserPlus } from 'lucide-react'
+import { AtSign, UserPlus } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +29,7 @@ import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { MentionCandidate } from '@/lib/mentions/types'
 import { cn } from '@/lib/utils'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface MentionPickerHandle {
   move: (delta: number) => void
@@ -107,7 +109,8 @@ function rankOf(candidate: MentionCandidate, query: string, agentLabel: string):
     if (best === null || rank < best) best = rank
   }
   if (best !== null) return best
-  return fold(candidate.person.email ?? '').includes(needle) ? RANK.emailOnly : null
+  if (matchesEveryWord(names, query)) return RANK.inName
+  return matchesEveryWord([...names, candidate.person.email], query) ? RANK.emailOnly : null
 }
 
 export function filterMentionCandidates(
@@ -183,7 +186,7 @@ function CandidateAvatar({
         className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg"
         title={agentLabel}
       >
-        <Sparkles className="size-4" />
+        <BrandMarkIcon className="size-4" />
       </span>
     )
   }

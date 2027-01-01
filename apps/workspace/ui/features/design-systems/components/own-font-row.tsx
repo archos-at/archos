@@ -31,7 +31,7 @@ export function OwnFontRow({ slot, busy, design, editable, refusals, onChange, o
         </span>
         {editable ? (
           <>
-            <Button data-attr="appearance-font-file-add" size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+            <Button type="button" data-attr="appearance-font-file-add" size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
               {t('files.upload')}
             </Button>
             <input

@@ -9,12 +9,11 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { calleeName, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { toJsonSchema } from '@/lib/api/zod-json-schema'
-import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, RENAMED_OPERATIONS, findOperation, renamedTo, variantOfRoute } from './catalog'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, variantOfRoute } from './catalog'
 import { exposureOf, isOnDoor, isRouteOnPlatform, rowOfferedTo } from './exposure'
 import { PROXY_ROUTES } from '@/lib/proxy/v1-allowlist'
 import type { Exposure, WithheldCategory } from './exposure.config'
-import { validateOperationInput } from './dispatch'
-import { type AgentOperation, type Sensitivity, descriptionOf, isMerged, isShelfRoutes, pathParams, routesOf, servesOwnShelf, withInputDefaults } from './operation'
+import { type AgentOperation, type Sensitivity, descriptionOf, isMerged, isShelfRoutes, pathParams, routesOf, servesOwnShelf } from './operation'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const API_DIR = join(HERE, '../../app/api')
@@ -45,6 +44,38 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'GET /api/cad/installer/[system]': {
     category: 'other',
     reason: 'a program the person downloads and starts on their own machine; an agent has no machine to install it on',
+  },
+  'POST /api/organization/file-servers': {
+    category: 'other',
+    reason: 'makes the one-time code or link that connects the office’s file server: a credential an administrator hands on themselves',
+  },
+  'POST /api/organization/file-servers/[serverId]/links': {
+    category: 'ui-state',
+    reason: 'the one press that links every matched folder; an agent links the same folders with folder-change `act: server-link`, many in one script-run',
+  },
+  'GET /api/file-server/installer/[system]': {
+    category: 'other',
+    reason: 'a program an administrator downloads and starts on the office’s file server; an agent has no machine to install it on',
+  },
+  'POST /api/projects/[id]/server-files/browse': {
+    category: 'ui-state',
+    reason: 'the person’s own look into the office’s server; an agent asks the same service with files-browse and a path under /server/',
+  },
+  'GET /api/projects/[id]/server-files/destination': {
+    category: 'ui-state',
+    reason: 'names the folder a copy will go into before the person presses the button; an agent reads `filedIn` in the answer of document-upload `as: server`, which picks the same folder',
+  },
+  'DELETE /api/projects/[id]/server-files/keep-runs/[runId]': {
+    category: 'ui-state',
+    reason: 'puts the line about an ended copy away on the person’s own page; the copies stay and nothing else reads the line. An agent stops a running copy with file-run-change `act: stop-server`',
+  },
+  'POST /api/projects/[id]/server-files/newer': {
+    category: 'ui-state',
+    reason: 'the mark on the documents of an open list whose file on the office’s server is newer; an agent sees the same on each row of files-browse there, and in document-get `view: status`',
+  },
+  'POST /api/documents/[id]/server-origin': {
+    category: 'ui-state',
+    reason: 'the details comparing a document with the office’s server by content while they are open. An agent gets less in one answer: document-get `view: status` says where the copy came from, a files-browse row there whether its file is newer or may differ; that it is gone, or lies elsewhere now, it finds by looking',
   },
   'DELETE /api/cad/devices/[deviceId]': {
     category: 'other',
@@ -257,11 +288,17 @@ const PROXIED_BACKEND_PATHS: Record<string, Exemption> = {
 
 const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/projects/[id]/folders/[folderId]/access': 'access',
+  'PUT /api/projects/[id]/server-folders': 'access',
+  'DELETE /api/projects/[id]/server-folders': 'access',
+  'DELETE /api/organization/file-servers/[serverId]': 'access',
+  'DELETE /api/organization/file-servers/invitations/[invitationId]': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]': 'access',
   'POST /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
   'POST /api/organization/invitations': 'access',
+  'POST /api/organization/invitations/[id]/resend': 'access',
+  'DELETE /api/organization/invitations/[id]': 'access',
   'POST /api/connectors': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',
@@ -647,44 +684,5 @@ describe('the catalog is well formed', () => {
         if (schema) expect(() => toJsonSchema(schema), op.name).not.toThrow()
       }
     }
-  })
-})
-
-describe('renamed operations (one release)', () => {
-  it('lead from a name no operation has to one that exists, and resolve to it', () => {
-    const names = new Set([...AGENT_OPERATIONS, ...MERGED_OPERATIONS].map((op) => op.name))
-    for (const old of Object.keys(RENAMED_OPERATIONS)) {
-      const current = renamedTo(old) ?? ''
-      expect(names.has(current), `${old} -> ${current}`).toBe(true)
-      expect(names.has(old), old).toBe(false)
-      expect(findOperation(old)?.name).toBe(current)
-    }
-  })
-
-  it('carry the input an old name stood for, under what the caller sends', () => {
-    const list = findOperation('office-shelf-document-list')
-    expect(list?.inputDefaults).toEqual({ query: { scope: 'office_shelf' } })
-    expect(findOperation('document-list')?.inputDefaults).toBeUndefined()
-    const withDefaults = (op: typeof list, input: Parameters<typeof withInputDefaults>[0]) =>
-      withInputDefaults(input, op?.inputDefaults)
-    expect(withDefaults(list, { query: { limit: 10 } })).toEqual({ query: { scope: 'office_shelf', limit: 10 } })
-    expect(withDefaults(list, { query: { scope: 'project', projectId: 'p1' } }).query).toEqual({ scope: 'project', projectId: 'p1' })
-    const upload = findOperation('office-shelf-document-upload')
-    expect(withDefaults(upload, { body: { files: [], fields: { folderId: 'f1' } } }).body).toEqual({
-      files: [],
-      fields: { scope: 'office_shelf', folderId: 'f1' },
-    })
-  })
-
-  it('ask the one search what document-search asked, its fields under their new names', () => {
-    const projectId = '0b6f0c1e-3a55-4c0e-9a1d-7f2b5d0e1a01'
-    expect(validateOperationInput(findOperation('document-search')!, { body: { q: 'Fluchtweg', topK: 10, projectId } })).toEqual({
-      query: { projectId },
-      body: { text: 'Fluchtweg', limit: 10, kinds: ['document'], facets: false },
-    })
-    expect(validateOperationInput(findOperation('office-shelf-document-search')!, { body: { q: 'Fluchtweg' } })).toEqual({
-      query: { scope: 'office_shelf' },
-      body: { text: 'Fluchtweg', kinds: ['document'], facets: false },
-    })
   })
 })

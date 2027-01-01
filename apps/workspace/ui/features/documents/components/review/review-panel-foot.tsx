@@ -51,55 +51,58 @@ export function ReviewPanelFoot({ review, meeting = {} }: { review: DocumentRevi
       setSending(null)
     }
   }
-  if (sends.length > 0) {
-    return (
-      <div className="flex shrink-0 flex-col items-start gap-2 px-4 pt-3 pb-4" data-testid="review-panel-foot">
-        {sends.map((entry) => (
-          <Button
-            key={entry.to}
-            type="button"
-            size="sm"
-            disabled={sending !== null}
-            onClick={() => void send(entry.to)}
-            data-attr="review-send-done"
-            data-testid="review-send-done"
-          >
-            <Send className="size-3.5" aria-hidden />
-            {t('review.foot.sendDone', { count: entry.count, name: entry.name })}
+  const actions = (): JSX.Element | null => {
+    if (sends.length > 0) {
+      return (
+        <div className="flex shrink-0 flex-col items-start gap-2 px-4 pt-3 pb-4" data-testid="review-panel-foot">
+          {sends.map((entry) => (
+            <Button
+              key={entry.to}
+              type="button"
+              size="sm"
+              disabled={sending !== null}
+              onClick={() => void send(entry.to)}
+              data-attr="review-send-done"
+              data-testid="review-send-done"
+            >
+              <Send className="size-3.5" aria-hidden />
+              {t('review.foot.sendDone', { count: entry.count, name: entry.name })}
+            </Button>
+          ))}
+          {failed && (
+            <span role="alert" className="arrives text-destructive text-xs">
+              {t('review.foot.sendFailed')}
+            </span>
+          )}
+        </div>
+      )
+    }
+    if (current?.closedAt) {
+      if (!meeting.minutes) return null
+      const { day, open } = meeting.minutes
+      return (
+        <div className="flex shrink-0 gap-2 px-4 pt-3 pb-4" data-testid="review-panel-foot">
+          <Button type="button" variant="secondary" size="sm" onClick={open} data-attr="review-open-minutes">
+            {t('review.foot.openMinutes', { day: formatShortDay(day, locale) })}
           </Button>
-        ))}
-        {failed && (
-          <span role="alert" className="arrives text-destructive text-xs">
-            {t('review.foot.sendFailed')}
-          </span>
+        </div>
+      )
+    }
+    if (!current || !review.canAnnotate || (!meeting.onStartMeeting && !meeting.onCreateMinutes)) return null
+    return (
+      <div className="flex shrink-0 gap-2 px-4 pt-3 pb-4" data-testid="review-panel-foot">
+        {meeting.onStartMeeting && (
+          <Button type="button" variant="secondary" size="sm" onClick={meeting.onStartMeeting} data-attr="review-start-meeting">
+            {t('review.foot.startMeeting')}
+          </Button>
+        )}
+        {meeting.onCreateMinutes && (
+          <Button type="button" variant="secondary" size="sm" onClick={meeting.onCreateMinutes} data-attr="review-create-minutes">
+            {t('review.foot.createMinutes')}
+          </Button>
         )}
       </div>
     )
   }
-  if (current?.closedAt) {
-    if (!meeting.minutes) return null
-    const { day, open } = meeting.minutes
-    return (
-      <div className="flex shrink-0 gap-2 px-4 pt-3 pb-4" data-testid="review-panel-foot">
-        <Button type="button" variant="secondary" size="sm" onClick={open} data-attr="review-open-minutes">
-          {t('review.foot.openMinutes', { day: formatShortDay(day, locale) })}
-        </Button>
-      </div>
-    )
-  }
-  if (!current || !review.canAnnotate || (!meeting.onStartMeeting && !meeting.onCreateMinutes)) return null
-  return (
-    <div className="flex shrink-0 gap-2 px-4 pt-3 pb-4" data-testid="review-panel-foot">
-      {meeting.onStartMeeting && (
-        <Button type="button" variant="secondary" size="sm" onClick={meeting.onStartMeeting} data-attr="review-start-meeting">
-          {t('review.foot.startMeeting')}
-        </Button>
-      )}
-      {meeting.onCreateMinutes && (
-        <Button type="button" variant="secondary" size="sm" onClick={meeting.onCreateMinutes} data-attr="review-create-minutes">
-          {t('review.foot.createMinutes')}
-        </Button>
-      )}
-    </div>
-  )
+  return actions()
 }

@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { PageHeader } from '@/components/ui/page-header'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
@@ -6,6 +7,11 @@ import { hasPlatformPermission } from '@/lib/authz/platform'
 import { getTranslations } from '@/i18n/server'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { FeedbackTriage } from '@/features/product-feedback/components/feedback-triage'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(platformCopy)
+  return { title: t('sections.feedback.title') }
+}
 
 export default async function PlatformFeedbackPage({
   searchParams,

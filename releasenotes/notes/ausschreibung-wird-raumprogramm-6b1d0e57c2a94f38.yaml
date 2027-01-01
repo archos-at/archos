@@ -1,0 +1,14 @@
+---
+# area: agents
+# date: 2026-12-28
+features:
+  - >
+    Send ARCHOS the link to a competition or tender: it fetches the documents
+    into your project once you agree, and draws up the room programme with
+    areas, deadlines and binding rules, each line with its source, also as
+    Excel. Sums that do not add up and areas that are missing come back as
+    open points.
+improvements:
+  - >
+    ARCHOS now reads a web page whose link you send in the chat, and the pages
+    linked there. Files behind a sign-in still have to be downloaded by you.

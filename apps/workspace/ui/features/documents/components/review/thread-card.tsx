@@ -1,10 +1,11 @@
 'use client'
 
-import { useId, useState, type JSX, type ReactNode } from 'react'
-import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Sparkles, Trash2, Undo2, X } from 'lucide-react'
+import { useCallback, useId, useState, type JSX, type ReactNode } from 'react'
+import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Trash2, Undo2, X, UserRoundPlus } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Arrival } from '@/components/motion/height-arrival'
+import { PresentChips } from '@/components/motion/presence-list'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
-import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils'
 import { isAgentKind } from '@/lib/agent-kind'
 import { useAnnotationPhotos } from '../../hooks/use-annotation-photos'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import type { DraftText } from '../../hooks/use-draft-work'
 import { useFollowEnd } from '../../hooks/use-follow-end'
 import { useSelfAssignee } from '../../hooks/use-self-assignee'
 import { Composer, type ComposerSend } from './composer'
@@ -45,6 +47,7 @@ import { markWordKey } from '../../lib/mark-word'
 import { markInk } from './review-page-layer'
 import { toggleDelegation } from './thread-card/delegation'
 import { useGuestAccess } from './guests/guest-access'
+import { useEditEscape } from './use-edit-escape'
 import { markRef, pinFace } from '../../lib/mark-ref'
 
 export { DraftCard } from './thread-card/draft-card'
@@ -74,6 +77,8 @@ export function ThreadCard({
   const [failed, setFailed] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [editing, setEditing] = useState(false)
+  const editEscape = useEditEscape(() => setEditing(false))
+  const [openedWith] = useState(() => new Set(annotation.replies.map((reply) => reply.id)))
   const self = useSelfAssignee(review)
   const replyPhotos = useAnnotationPhotos(review.documentId)
   const guest = useGuestAccess()
@@ -99,6 +104,10 @@ export function ThreadCard({
     `${annotation.replies.length}:${annotation.pilotiWork?.state ?? ''}:${threadAsk?.id ?? ''}:${threadAsk?.status ?? ''}`
   )
 
+  const { replyTexts } = review
+  const [begunReply] = useState(() => replyTexts.of(annotation.id))
+  const keepReply = useCallback((text: DraftText) => replyTexts.keep(annotation.id, text), [annotation.id, replyTexts])
+
   const sendReply = async (body: string, { piloti: mentioned, mentions, photoIds }: ComposerSend) => {
     const before = annotation.sharedWith ?? []
     const shownTo = annotation.canEdit ? await share.confirm(mentions, before) : before
@@ -109,6 +118,7 @@ export function ThreadCard({
       mentions,
       photoIds,
     })
+    replyTexts.letGo(annotation.id)
     const kept = after.replies.find((reply) => reply.id === replyId)?.mentions
     if (wake !== 'off' || !agent.available) return kept
     agent.ask({
@@ -168,6 +178,7 @@ export function ThreadCard({
             id: 'edit',
             label: t('review.edit'),
             icon: Pencil,
+            movesFocus: true,
             onSelect: () => setEditing(true),
           },
         ]
@@ -178,7 +189,7 @@ export function ThreadCard({
             type: 'item' as const,
             id: 'ask',
             label: t('review.askAgent'),
-            icon: Sparkles,
+            icon: BrandMarkIcon,
             onSelect: () => void agent.compose(regionAround(annotation), { annotationId: annotation.id }),
           },
         ]
@@ -189,7 +200,7 @@ export function ThreadCard({
             type: 'item' as const,
             id: 'delegate',
             label: annotation.delegatedBy ? t('review.takeBackFromAgent') : t('review.delegateToAgent'),
-            icon: annotation.delegatedBy ? Undo2 : Sparkles,
+            icon: annotation.delegatedBy ? Undo2 : UserRoundPlus,
             onSelect: () => void act(() => toggleDelegation(review, annotation)),
           },
         ]
@@ -284,16 +295,18 @@ export function ThreadCard({
             <span className="sr-only">{isChange(annotation) ? null : ` #${annotation.number}`}</span>
             {!annotation.onCurrentRevision && annotation.revisionNumber !== null && ` · ${t('review.fromRevision', { number: annotation.revisionNumber })}`}
           </span>
-          {proposed && (
-            <span className="text-muted-foreground border-foreground/50 ml-1 rounded-full border border-dashed px-1.5 text-[10px] font-medium">
-              {t('review.proposal')}
-            </span>
-          )}
-          {!live && (
-            <span className="text-muted-foreground bg-muted ml-1 shrink-0 rounded-full px-1.5 text-[10px] font-medium">
-              {annotation.status === 'resolved' ? t('review.resolved') : t('review.dismissed')}
-            </span>
-          )}
+          <PresentChips>
+            {proposed && (
+              <span key="proposal" className="text-muted-foreground border-foreground/50 ml-1 rounded-full border border-dashed px-1.5 text-[10px] font-medium">
+                {t('review.proposal')}
+              </span>
+            )}
+            {!live && (
+              <span key="closed" className="text-muted-foreground bg-muted ml-1 shrink-0 rounded-full px-1.5 text-[10px] font-medium">
+                {annotation.status === 'resolved' ? t('review.resolved') : t('review.dismissed')}
+              </span>
+            )}
+          </PresentChips>
         </span>
         <span className="ml-auto flex min-w-0 items-center gap-0.5">
           {!measured && !isChange(annotation) && <VisibilityChip review={review} annotation={annotation} />}
@@ -345,7 +358,6 @@ export function ThreadCard({
       {annotation.delegatedBy && (
         <div className="border-b px-3 py-1.5" data-testid="thread-delegate">
           <Chip size="sm" variant="secondary" className="gap-1">
-            <AgentGlyph size="xs" />
             {t('review.piloti.delegateChip', { name: annotation.delegatedByName ?? t('review.someone') })}
           </Chip>
         </div>
@@ -374,8 +386,9 @@ export function ThreadCard({
               initialMentions={annotation.mentions}
               describeFailure={() => t('review.saveFailed')}
               onSubmit={saveEdit}
-              onEscape={() => setEditing(false)}
+              onEscape={editEscape.onEscape}
             />
+            {editEscape.question}
             <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditing(false)}>
               {t('review.editCancel')}
             </Button>
@@ -422,7 +435,7 @@ export function ThreadCard({
         )}
         <SitePhotoLines annotation={annotation} busy={busy} onDecide={(decision, photoId) => void act(() => review.decideSitePhoto(annotation.id, photoId, decision))} />
         {annotation.replies.map((reply) => (
-          <ReplyEntry key={reply.id} review={review} annotation={annotation} reply={reply} />
+          <ReplyEntry key={reply.id} review={review} annotation={annotation} reply={reply} arriving={!openedWith.has(reply.id)} />
         ))}
         <AgentWorkRow annotation={annotation} />
         {threadAsk && <AgentThreadRow ask={threadAsk} review={review} />}
@@ -478,6 +491,9 @@ export function ThreadCard({
         {(annotation.canEdit || (guest !== null && review.round.open)) && !isChange(annotation) && (
           <Composer
             testId="thread-reply"
+            initialBody={begunReply?.body}
+            initialMentions={begunReply?.mentions}
+            onDraftChange={keepReply}
             placeholder={t('review.replyPlaceholder')}
             submitLabel={t('review.send')}
             mentionAgent={agent.available}

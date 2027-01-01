@@ -1,0 +1,12 @@
+---
+# area: projects
+# date: 2026-12-30
+fixes:
+  - >
+    A folder on the office server that holds many projects, such as “Projekte”,
+    is no longer offered as the folder of one project. If you choose it anyway,
+    ARCHOS first says what would be opened and who could read it.
+improvements:
+  - >
+    The list of linked folders now points out a link that also opens the
+    folders of other projects.

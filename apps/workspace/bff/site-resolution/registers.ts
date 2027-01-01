@@ -11,6 +11,7 @@ export interface AddressRegister {
   crossBorderPostcodes: RegExp | null
   stateOf: (code: string) => string | null
   downloadUrl: (referenceDate: string) => string
+  latestDownloadUrl: string | null
 }
 
 function compiled(pattern: string): RegExp {
@@ -34,6 +35,7 @@ export function registerFromRecord(country: string, record: AddressRegisterRecor
       return match && stateOfCode ? stateOfCode.territory.replace('{1}', match[1] ?? '') : null
     },
     downloadUrl: (referenceDate) => record.downloadUrl.replace('{yyyymmdd}', referenceDate.replace(/-/g, '')),
+    latestDownloadUrl: record.latestDownloadUrl ?? null,
   }
 }
 

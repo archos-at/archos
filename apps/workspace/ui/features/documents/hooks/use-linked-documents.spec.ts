@@ -56,6 +56,14 @@ describe('useLinkedDocuments', () => {
     const { result } = renderHook(() => useLinkedDocuments({ known: NOTHING_LOADED, ids: ['gone'] }))
     await waitFor(() => expect(result.current.settled).toBe(true))
     expect(result.current.files).toEqual([])
+    expect([...result.current.missing]).toEqual(['gone'])
+  })
+
+  it('names a model no document is called', async () => {
+    const { result } = renderHook(() =>
+      useLinkedDocuments({ known: NOTHING_LOADED, ids: [], byName: { name: 'weg.ifc', resolve: async () => [] } })
+    )
+    await waitFor(() => expect(result.current.missingName).toBe('weg.ifc'))
   })
 
   it('does not conclude a document is absent when the read itself failed', async () => {

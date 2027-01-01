@@ -143,7 +143,11 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
             {t(`countryKnowledge.warnings.${warning.code}`)}
           </p>
         ))}
-        {primary?.why ? <p className="text-muted-foreground mr-auto text-sm">{primary.why}</p> : null}
+        {primary?.why ? (
+          <p className="text-muted-foreground mr-auto text-sm">
+            {primary.why}
+          </p>
+        ) : null}
         {noRole ? <p className="text-muted-foreground mr-auto text-sm">{noRole}</p> : null}
         {canReview ? (
           <>

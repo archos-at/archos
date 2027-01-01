@@ -7,6 +7,7 @@ import { answerInShort, settledAnswer } from '@/features/chat/settled-answer'
 import { proposesModelChange } from '@/shared/cards/model-change'
 import { endsOnApproval, endsOnPrompt } from '@/features/chat/turn-rows'
 import { previousRunFindings } from '@/features/runs/lib/carry-forward'
+import { askAgain } from '@/features/chat/ask-again'
 import { cn } from '@/lib/utils'
 import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { AwaitingBanner } from '@/features/collaboration/components/AwaitingBanner'
@@ -204,7 +205,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                       : undefined
 
                     const settled =
-                      controller.revealingId === message.id ? undefined : settledAnswer(message, controller.activeProjectId)
+                      controller.revealingId === message.id ? undefined : settledAnswer(message, controller.activeProjectId, { inRun: controller.currentConversation?.startedByAgent })
 
                     const isAnchorTarget = message.id === controller.anchorId
 
@@ -245,6 +246,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               ? previousRunFindings(controller.messages ?? [], message.id)
                               : undefined
                           }
+                          onAskAgain={askAgain}
                           onErrorDismiss={controller.dismissErrorCard}
                           onErrorRetry={controller.handleErrorRetry}
                           author={messageAuthorship?.author}

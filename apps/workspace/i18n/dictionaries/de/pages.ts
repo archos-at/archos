@@ -10,7 +10,7 @@ export const pages: typeof en.pages = {
   toggleHint: 'Was sich hier aufklappen lässt',
   create: 'Neue Seite',
   creating: 'Seite wird angelegt',
-  createFailed: 'Die Seite konnte nicht angelegt werden.',
+  createFailed: 'Die Seite konnte nicht angelegt werden. Bitte versuchen Sie es erneut.',
   createScreened: 'Ihr Büro hält Dateien mit diesem Namen zurück. Wählen Sie einen anderen Titel.',
   renameFailed: 'Der Titel konnte nicht gespeichert werden. Ändern Sie ihn noch einmal, um es erneut zu versuchen.',
   loadFailed: 'Die Seite konnte nicht geöffnet werden.',
@@ -89,7 +89,7 @@ export const pages: typeof en.pages = {
     linkOpen: 'Link öffnen',
     linkCopy: 'Adresse kopieren',
     linkCopied: 'Adresse kopiert',
-    linkCopyFailed: 'Die Adresse konnte nicht kopiert werden.',
+    linkCopyFailed: 'Die Adresse konnte nicht kopiert werden. Bitte versuchen Sie es erneut.',
     linkEdit: 'Link ändern',
   },
   menu: {
@@ -142,7 +142,7 @@ export const pages: typeof en.pages = {
     title: 'Seite umbenennen',
     description: 'Der neue Titel steht überall, wo die Seite genannt wird, auch in Zitaten.',
     label: 'Titel',
-    failed: 'Die Seite konnte nicht umbenannt werden.',
+    failed: 'Die Seite konnte nicht umbenannt werden. Bitte versuchen Sie es erneut.',
     empty: 'Bitte einen Titel eingeben.',
     tooLong: 'Dieser Titel ist zu lang.',
     invalidCharacters: 'Ein Titel darf keine Schrägstriche oder Zeilenumbrüche enthalten.',
@@ -311,7 +311,7 @@ export const pages: typeof en.pages = {
       missing: 'Fehlt schon im Export',
       stopped: 'Nach dem Anhalten nicht mehr übernommen',
     },
-    failed: 'Der Import konnte nicht beginnen, es wurde nichts angelegt.',
+    failed: 'Der Import konnte nicht beginnen, es wurde nichts angelegt. Bitte versuchen Sie es erneut.',
     retry: 'Erneut versuchen',
   },
   image: {
@@ -346,7 +346,7 @@ export const pages: typeof en.pages = {
     remove: 'Entfernen',
     search: 'Symbol suchen',
     empty: 'Kein Symbol gefunden',
-    failed: 'Das Symbol konnte nicht gespeichert werden.',
+    failed: 'Das Symbol konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     offered:
       '🏠 Haus Dach Einfamilienhaus Wohnen | 🏡 Haus Garten Siedlung | 🏘️ Siedlung Reihenhaus Quartier | 🏢 Büro Gebäude | 🏬 Kaufhaus Geschäft | 🏫 Schule Bildung | ' +
       '🏥 Krankenhaus Gesundheit | 🏨 Hotel | 🏭 Fabrik Industrie Gewerbe | 🏛️ Amt Behörde Museum | ⛪ Kirche | 🏚️ Altbau Bestand | ' +

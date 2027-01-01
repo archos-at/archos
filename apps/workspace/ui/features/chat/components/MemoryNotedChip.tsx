@@ -2,7 +2,7 @@
 
 import { useId, useState, type FC, type JSX } from 'react'
 import Link from 'next/link'
-import { Brain, BrainCog, Building2, FileText, Lock, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { Brain, BrainCog, Building2, FileText, Lock, Users, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Chip, ChipCount } from '@/components/ui/chip'
 import {
@@ -122,7 +122,7 @@ function NoteOutcome({
   const t = useTranslations(chatCopy)
   if (removal === 'removed') {
     return (
-      <p className="mt-1" role="status" data-testid="memory-item-removed">
+      <p className="arrives mt-1" role="status" data-testid="memory-item-removed">
         {t('memory.removed')}
       </p>
     )
@@ -251,10 +251,7 @@ export const MemoryNotedChipView: FC<MemoryNotedChipViewProps> = ({
                       parts={[
                         ...(item.supersedes ? [<NoteEmphasis key="corrected">{t('memory.correctedLabel')}</NoteEmphasis>] : []),
                         label,
-                        <>
-                          {item.provenance === 'distillation' && <Sparkles className="size-3" aria-hidden="true" />}
-                          {provenanceLabel(item.provenance)}
-                        </>,
+                        provenanceLabel(item.provenance),
                         ...(audience
                           ? [
                               <span key="audience" data-testid="memory-item-audience">

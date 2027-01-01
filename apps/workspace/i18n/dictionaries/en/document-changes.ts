@@ -14,6 +14,8 @@ export const documentChanges = {
     notCompared: 'not compared',
     failed: 'comparison failed',
     newer: '{name} is newer',
+    newest: 'newest in the project',
+    newestAnywhere: 'newest',
     newerPlain: 'newer revision available',
     unconfirmed: 'There is a newer revision: {name}',
     unconfirmedPlain: 'There is a newer revision',

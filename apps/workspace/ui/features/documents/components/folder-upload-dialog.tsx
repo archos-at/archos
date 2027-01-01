@@ -123,13 +123,15 @@ export function FolderUploadDialog({
           <div className="flex items-start gap-3.5">
             <StatCardIcon icon={HeaderIcon} tone={single?.action === 'unchanged' ? 'muted' : 'info'} />
             <div className="min-w-0 space-y-1.5">
-              <DialogTitle className="leading-snug">{title}</DialogTitle>
+              <DialogTitle className="leading-snug">
+                {title}
+              </DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <DialogBody>
+        <DialogBody key={!plan || !counts ? 'planning' : 'planned'}>
           {!plan || !counts ? (
             <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground" data-testid="folder-upload-planning">
               <Spinner size="sm" />
@@ -181,9 +183,9 @@ export function FolderUploadDialog({
               <Button
                 onClick={() => void onConfirm()}
                 disabled={pending || nothingToDo}
+                loading={pending}
                 data-testid="folder-upload-confirm"
               >
-                {pending && <Spinner size="sm" />}
                 {confirmLabel({ t, counts, single, nothingToDo, revisions })}
               </Button>
             </>
@@ -195,5 +197,5 @@ export function FolderUploadDialog({
 }
 
 function DialogBody({ children }: { children: JSX.Element }): JSX.Element {
-  return <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">{children}</div>
+  return <div className="animate-arrive min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">{children}</div>
 }

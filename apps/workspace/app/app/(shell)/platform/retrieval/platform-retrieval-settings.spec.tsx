@@ -82,6 +82,20 @@ describe('PlatformRetrievalSettings', () => {
     expect(await screen.findByLabelText('Knowledge hits')).toBeDisabled()
     expect(screen.getByText(/do not have permission to change them/)).toBeInTheDocument()
   })
+
+  test('asks for confirmation on Enter, and resetting a row does not submit', async () => {
+    render(<PlatformRetrievalSettings />)
+    const field = await screen.findByLabelText('Knowledge hits')
+    await userEvent.clear(field)
+    await userEvent.type(field, '20')
+    await userEvent.click(screen.getByRole('button', { name: 'Back to default: Knowledge hits' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+
+    await userEvent.clear(field)
+    await userEvent.type(field, '25{Enter}')
+
+    expect(await screen.findByRole('button', { name: 'Change settings' })).toBeInTheDocument()
+  })
 })
 
 describe('parseSettingValue', () => {

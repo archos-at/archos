@@ -1,7 +1,11 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
+import { GlyphSwap } from '@/components/motion/swap'
 import { useState, type JSX, type ReactNode } from 'react'
-import { ChevronRight, Clock, GitCompare, History, Sparkles, UserRound } from 'lucide-react'
+import { ChevronRight, Clock, GitCompare, History, UserRound } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import NextLink from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
@@ -48,7 +52,9 @@ function CheckFixedButton({
       data-testid={from ? 'review-check-fixed-from' : 'review-check-fixed-earlier'}
       onClick={() => onCheckFixed(marks, from)}
     >
-      {running ? <Spinner size="sm" /> : <Sparkles className="size-3" aria-hidden />}
+      <GlyphSwap name={running ? 'running' : 'idle'}>
+        {running ? <Spinner size="sm" /> : <BrandMarkIcon className="size-3" aria-hidden />}
+      </GlyphSwap>
       {running ? t('review.checkFixed.running') : t('review.checkFixed.short')}
     </Button>
   )
@@ -89,12 +95,11 @@ export function EarlierBar({ review, onCheckFixed }: { review: DocumentReview; o
   const t = useTranslations(filesCopy)
   const { busy, failed, carry } = useCarrying(review)
   const marks = review.annotations.filter((annotation) => !annotation.onCurrentRevision && annotation.carryTarget)
-  if (marks.length === 0) return null
-  return (
+  const bar = marks.length === 0 ? null : (
     <div className="bg-muted mx-0.5 mb-2 rounded-surface px-2.5 py-1.5" data-testid="review-earlier-bar">
       <CarryLine
         title={
-          <span className="text-foreground flex min-w-0 items-center gap-2 text-xs font-medium">
+          <span className="text-foreground flex min-w-0 items-center gap-2 text-xs font-medium tabular-nums">
             <History className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
             {t('review.earlierOpen', { count: marks.length })}
           </span>
@@ -106,9 +111,12 @@ export function EarlierBar({ review, onCheckFixed }: { review: DocumentReview; o
           </>
         }
       />
-      {failed && <p className="text-destructive text-[11px] leading-4">{t('review.carryFailed')}</p>}
+      <Arrival>
+        {failed && <p className="text-destructive text-[11px] leading-4">{t('review.carryFailed')}</p>}
+      </Arrival>
     </div>
   )
+  return <Arrival>{bar}</Arrival>
 }
 
 function AgentVerdict({ annotation, viewerId }: { annotation: AnnotationView; viewerId: string | null }): JSX.Element | null {
@@ -117,7 +125,7 @@ function AgentVerdict({ annotation, viewerId }: { annotation: AnnotationView; vi
   if (!isAgentKind(newest?.authorKind)) return null
   return (
     <span className="text-muted-foreground mt-1 flex gap-1 text-xs leading-4" data-testid="review-carried-verdict">
-      <Sparkles className="mt-0.5 size-3 shrink-0" aria-hidden />
+      <BrandMarkIcon className="mt-0.5 size-3 shrink-0" aria-hidden />
       <span className="line-clamp-3 min-w-0">
         <span className="sr-only">{t('review.checkFixed.verdict')}: </span>
         <MarkBody text={newest.body} mentions={newest.mentions} viewerId={viewerId} clamped />
@@ -207,67 +215,73 @@ export function CarriedFrom({
             )}
           </div>
           <ul className="space-y-0.5 px-0.5 pb-1">
-            {group.annotations.map((annotation) => (
-              <li key={annotation.id} className="flex gap-3 rounded-control px-2.5 py-2" data-testid="review-carried-row">
-                <span className="pt-0.5">
-                  <CommentPin as="span" number={annotation.number} color={markInk(annotation)} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="text-foreground line-clamp-2 text-sm leading-5">
-                    <MarkBody text={annotation.body} mentions={annotation.mentions} viewerId={review.me} clamped />
+            <PresentRows>
+              {group.annotations.map((annotation) => (
+                <li key={annotation.id} className="flex gap-3 rounded-control px-2.5 py-2" data-testid="review-carried-row">
+                  <span className="pt-0.5">
+                    <CommentPin as="span" number={annotation.number} color={markInk(annotation)} />
                   </span>
-                  <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
-                    <span className="whitespace-nowrap">{t(markWordKey(annotation))}</span>
-                    {t('review.page', { page: annotation.page })}
-                    {annotation.assigneeName && (
-                      <span className="inline-flex min-w-0 items-center gap-0.5 whitespace-nowrap">
-                        <UserRound className="size-3 shrink-0" aria-hidden />
-                        <span className="truncate">{annotation.assigneeName}</span>
-                      </span>
-                    )}
-                    {annotation.dueOn && (
-                      <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-                        <Clock className="size-3" aria-hidden />
-                        {formatShortDay(annotation.dueOn, locale)}
-                      </span>
-                    )}
-                  </span>
-                  <AgentVerdict annotation={annotation} viewerId={review.me} />
-                  {annotation.carryTarget && (
-                    <span className="mt-1.5 flex flex-wrap gap-1.5">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="h-7 text-xs"
-                        disabled={busy}
-                        data-testid="review-carry-from"
-                        aria-label={carryWords(annotation, annotation.carryTarget).aria}
-                        onClick={() => void carry([annotation])}
-                      >
-                        {carryWords(annotation, annotation.carryTarget).label}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-xs"
-                        disabled={busy}
-                        data-testid="review-resolve-from"
-                        aria-label={t('review.checkFixed.resolveMark', { number: annotation.number, name: group.from.filename })}
-                        onClick={() => void resolve(annotation)}
-                      >
-                        {t('review.checkFixed.resolve')}
-                      </Button>
+                  <span className="min-w-0 flex-1">
+                    <span className="text-foreground line-clamp-2 text-sm leading-5">
+                      <MarkBody text={annotation.body} mentions={annotation.mentions} viewerId={review.me} clamped />
                     </span>
-                  )}
-                </span>
-              </li>
-            ))}
+                    <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
+                      <span className="whitespace-nowrap">{t(markWordKey(annotation))}</span>
+                      {t('review.page', { page: annotation.page })}
+                      {annotation.assigneeName && (
+                        <span className="inline-flex min-w-0 items-center gap-0.5 whitespace-nowrap">
+                          <UserRound className="size-3 shrink-0" aria-hidden />
+                          <span className="truncate">{annotation.assigneeName}</span>
+                        </span>
+                      )}
+                      {annotation.dueOn && (
+                        <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+                          <Clock className="size-3" aria-hidden />
+                          {formatShortDay(annotation.dueOn, locale)}
+                        </span>
+                      )}
+                    </span>
+                    <AgentVerdict annotation={annotation} viewerId={review.me} />
+                    {annotation.carryTarget && (
+                      <span className="mt-1.5 flex flex-wrap gap-1.5">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="h-7 text-xs"
+                          disabled={busy}
+                          data-testid="review-carry-from"
+                          aria-label={carryWords(annotation, annotation.carryTarget).aria}
+                          onClick={() => void carry([annotation])}
+                        >
+                          {carryWords(annotation, annotation.carryTarget).label}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs"
+                          disabled={busy}
+                          data-testid="review-resolve-from"
+                          aria-label={t('review.checkFixed.resolveMark', { number: annotation.number, name: group.from.filename })}
+                          onClick={() => void resolve(annotation)}
+                        >
+                          {t('review.checkFixed.resolve')}
+                        </Button>
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </PresentRows>
           </ul>
         </CollapsibleContent>
-        {failed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.carryFailed')}</p>}
-        {resolveFailed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.checkFixed.resolveFailed')}</p>}
+        <Arrival>
+          {failed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.carryFailed')}</p>}
+        </Arrival>
+        <Arrival>
+          {resolveFailed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.checkFixed.resolveFailed')}</p>}
+        </Arrival>
       </section>
     </Collapsible>
   )

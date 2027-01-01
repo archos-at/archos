@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type JSX, type KeyboardEvent } from 'react'
 import {
   Camera,
   Eye,
@@ -24,22 +24,18 @@ import { cn } from '@/lib/utils'
 
 import { measurementText } from '../lib/measure-overlay'
 import { elementName } from '../lib/model-menu'
-import type { BimModelTab } from '../lib/model-link'
 
-import { ModelAdvancedSheet } from './model-advanced-sheet'
-import { ModelInspector } from './model-inspector'
-import { ModelMarksPanel } from './model-marks-panel'
 import { ModelStand } from './model-stand'
 import { PillNote, PillShow, useMenuWithShow } from './show-in-program'
 import { PillWord } from './model-pill'
 import { StageCanvas } from './stage-canvas'
 import { StageViewMenu } from './stage-view-menu'
-import { visibilityActions } from './model-stage-helpers'
+import { hasNoPicture } from './model-stage-helpers'
 import type { ModelViewController } from './use-model-view-controller'
 import { ViewerIconButton, ViewerLegend, ViewerSurface } from './viewer'
 import { ModelHintChip } from './model-hint'
-import { ModelRail } from './model-rail'
-import { ModelStoreys } from './model-storeys'
+import { ModelPanels } from './model-panels'
+import { ModelStoreyMenu, ModelStoreys } from './model-storeys'
 import { ModelSearch } from './model-search'
 import { useRoomStamps } from '../hooks/use-room-stamps'
 import { modeOf } from '../lib/plan-mode'
@@ -60,10 +56,6 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
     </OpenModelHere>
   )
 }
-
-/** Without a picture there is nothing to steer: the tools would lie over the words that say why. */
-const hasNoPicture = ({ source, viewport }: ModelViewController): boolean =>
-  !viewport.webGpu || source.error !== null || viewport.status.phase === 'error'
 
 function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
   const camera = model.viewport.camera
@@ -88,7 +80,7 @@ function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boo
       <ModelCanvasLayer model={model} plan={plan} />
       <ModelPointLayer model={model} narrow={narrow} />
       {!noPicture && <ModelBar model={model} plan={plan} beside={!narrow && Boolean(model.toolTab)} />}
-      {!model.toolTab && <ModelModeSwitch model={model} />}
+      {!model.toolTab && <ModelModeSwitch model={model} narrow={narrow} />}
       {!narrow && !model.toolTab && !noPicture && (
         <div data-viewer-cover="left" className="pointer-events-none absolute top-14 bottom-16 left-3 z-20 flex items-center">
           <ModelStoreys
@@ -133,7 +125,7 @@ function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boo
   )
 }
 
-function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element {
+function ModelModeSwitch({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
   const { mode, t, viewport } = model
   return (
     <div className="pointer-events-none absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 *:pointer-events-auto">
@@ -158,6 +150,18 @@ function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element
             {t('view.model')}
           </ToggleGroupItem>
         </ToggleGroup>
+      )}
+      {narrow && !hasNoPicture(model) && (
+        <ModelStoreyMenu
+          levels={model.levels}
+          storey={model.storey}
+          onSelect={model.showStorey}
+          label={t('overview.storeys')}
+          allLabel={t('tree.allStoreys')}
+          disabled={viewport.status.phase !== 'ready'}
+          locale={model.locale}
+          plan={mode === 'plan'}
+        />
       )}
       <ModelStand model={model} />
     </div>
@@ -194,7 +198,7 @@ function ModelCanvasLayer({ model, plan }: { model: ModelViewController; plan: P
             source={source}
             viewport={viewport}
             bridge={model.check.bridge}
-            isVeiled={model.isAwaitingPlan}
+            isVeiled={model.isAwaitingDrawing}
             canvasOverride={{ ...marks.canvasOverride, glides: model.toolTab === 'compliance', onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels, rooms, planExport: plan.planExport }}
           />
         </div>
@@ -228,7 +232,7 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
     <>
       {stageWarning && (
         <div className="absolute top-3 left-1/2 z-20 -translate-x-1/2">
-          <ViewerSurface className="flex items-start gap-2 px-3 py-2 text-xs">
+          <ViewerSurface className="arrives flex items-start gap-2 px-3 py-2 text-xs">
             <TriangleAlert className="text-warning mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span className="max-w-[min(28rem,calc(100cqw-5rem))]">{stageWarning.text}</span>
             {stageWarning.retry && (
@@ -262,9 +266,11 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           role="group"
           aria-label={t('stage.picks.count', { count: picks.size })}
           data-testid="model-picks"
-          className="absolute bottom-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
+          className="arrives absolute bottom-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
         >
-          <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">{narrow ? picks.size : t('stage.picks.count', { count: picks.size })}</span>
+          <span className="min-w-0 truncate px-2.5 py-1.5 font-medium tabular-nums">
+            {narrow ? picks.size : t('stage.picks.count', { count: picks.size })}
+          </span>
           <PillWord
             label={t('stage.selection.isolate')}
             data-attr="model-picks-isolate"
@@ -304,11 +310,12 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           role="group"
           aria-label={elementName(offered)}
           data-testid="model-element-offer"
-          className="absolute bottom-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
+          className="arrives absolute bottom-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
         >
           <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">
-            {elementName(offered)}
-            {!narrow && offered.storeyName ? ` · ${offered.storeyName}` : ''}
+            <span className="inline-block max-w-full truncate align-top">
+              {!narrow && offered.storeyName ? `${elementName(offered)} · ${offered.storeyName}` : elementName(offered)}
+            </span>
           </span>
           <PillWord label={t('view.properties')} data-attr="model-element-properties" onClick={model.openProperties} />
           {model.askAboutSelected && (
@@ -344,7 +351,7 @@ function ModelBar({ model, plan, beside }: { model: ModelViewController; plan: P
         className="flex max-w-full flex-wrap-reverse items-center justify-center gap-2"
       >
         {model.isolation && (
-          <FloatingToolbar data-testid="model-isolation" className="pointer-events-auto pl-3">
+          <FloatingToolbar data-testid="model-isolation" className="arrives pointer-events-auto pl-3">
             <span className="text-sm">{model.isolation}</span>
             <ViewerIconButton
               label={t('stage.isolatedClear')}
@@ -358,7 +365,7 @@ function ModelBar({ model, plan, beside }: { model: ModelViewController; plan: P
           </FloatingToolbar>
         )}
         {model.boxed && (
-          <FloatingToolbar data-testid="model-box" className="pointer-events-auto pl-3">
+          <FloatingToolbar data-testid="model-box" className="arrives pointer-events-auto pl-3">
             <span className="text-sm">{model.boxed}</span>
             <ViewerIconButton
               label={t('menu.removeBox')}
@@ -466,94 +473,3 @@ function ModelBar({ model, plan, beside }: { model: ModelViewController; plan: P
     </div>
   )
 }
-
-function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element | null {
-  const { detail, marks, model: shown, modelId, propertiesOpen, selectedGlobalId, t, toolTab, viewport } = model
-  const placement = narrow ? 'bottom' : 'side'
-  const [snap, setSnap] = useState<'peek' | 'full'>('peek')
-  const side = 'pointer-events-none absolute top-3 right-3 bottom-3 z-30 flex flex-row-reverse items-start gap-2'
-  const bottom = 'absolute inset-x-0 bottom-0 z-30 flex flex-col'
-  if (toolTab && modelId && shown) {
-    const noting = model.check.noting
-    return (
-      <>
-      {noting && (
-        <div data-viewer-cover="right" className={narrow ? bottom : side}>
-          <div className={cn('pointer-events-auto flex max-h-full items-start', !narrow && 'h-full')}>
-            <ModelMarksPanel marks={marks} placement={placement} swapped={!narrow} />
-          </div>
-        </div>
-      )}
-      <ModelAdvancedSheet
-        hidden={noting}
-        check={model.check.stage}
-        judged={model.judged}
-        onAsk={model.askAboutSelected}
-        onClose={model.closeTool}
-        projectId={model.projectId}
-        model={shown}
-        models={model.models ?? []}
-        elements={model.elementList}
-        elementsLoading={model.elementsLoading}
-        elementsError={model.elementsError !== null}
-        onReloadElements={model.reloadElements}
-        tab={toolTab}
-        onTabChange={(tab: BimModelTab) => model.setView({ tab })}
-        storey={model.storey}
-        onSelectStorey={(next) => model.setView({ storey: next ?? undefined, element: undefined })}
-        selectedGlobalId={selectedGlobalId}
-        onSelectElement={model.handleSelect}
-        onShowElements={(globalIds, status = 'fail') =>
-          model.setView({ element: globalIds[0], storey: undefined, highlights: [{ status, globalIds }], xray: true })
-        }
-        onOpenModel={model.openOtherModel}
-      />
-      </>
-    )
-  }
-  const panel = marks.open ? (
-    <ModelMarksPanel marks={marks} placement={placement} />
-  ) : propertiesOpen && selectedGlobalId ? (
-        <ModelInspector
-          element={detail.data}
-          isLoading={detail.isLoading}
-          error={detail.error}
-          projectId={model.projectId}
-          modelFilename={shown?.filename ?? null}
-          units={shown?.summary?.units}
-          sheet={{
-            placement,
-            collapse: {
-              snap,
-              onSnapChange: setSnap,
-              expandLabel: t('stage.sheet.expand'),
-              collapseLabel: t('stage.sheet.collapse'),
-            },
-          }}
-          onClose={model.closeProperties}
-          {...visibilityActions(viewport, () => model.setView({ element: undefined }), model.focusViewport, model.asOneStep)}
-        />
-  ) : null
-  const noPicture = hasNoPicture(model)
-  if (narrow) {
-    if (noPicture && !panel) return null
-    if (panel) return <div className={bottom}>{panel}</div>
-    return (
-      <div className={cn(RAIL_COLUMN, 'right-3')}>
-        <ModelRail model={model} touch={model.touch} />
-      </div>
-    )
-  }
-  return (
-    <div data-viewer-cover="right" className={side}>
-      {panel && <div className="pointer-events-auto flex h-full items-start">{panel}</div>}
-      {!noPicture && (
-        <div className="flex h-full items-center pb-13">
-          <ModelRail model={model} touch={model.touch} />
-        </div>
-      )}
-    </div>
-  )
-}
-
-const RAIL_COLUMN = 'pointer-events-none absolute top-3 bottom-16 z-20 flex items-center'

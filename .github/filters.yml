@@ -97,6 +97,9 @@ backend:
   - 'apps/archicad-addon/addon.json'
   - 'apps/cad-connector/pyproject.toml'
   - 'apps/code-runner/README.md'
+  - 'apps/code-runner/test/skill-scripts.test.mjs'
+  - 'apps/file-server/package.json'
+  - 'apps/file-server/src/config/identity.json'
   - 'apps/files/openapi.json'
   - 'apps/files/passages/src/lib.rs'
   - 'apps/files/service/src/config.rs'
@@ -105,6 +108,7 @@ backend:
   - 'apps/website/package.json'
   - 'apps/website/public/favicon.svg'
   - 'apps/website/public/media/share-card.png'
+  - 'apps/website/src/lib/brand-mark.ts'
   - 'apps/website/src/styles/brand/identity.json'
   - 'apps/workspace/.gitignore'
   - 'apps/workspace/README.md'
@@ -213,8 +217,10 @@ backend:
   - 'ci/checks/check_spec_source_reads.py'
   - 'ci/checks/declaration_inputs.py'
   - 'ci/checks/validate_skills.py'
+  - 'ci/code_runner_shard.sh'
   - 'ci/comment_baseline.json'
   - 'ci/english_names_baseline_py.json'
+  - 'ci/native_builds.py'
   - 'ci/size_baseline.json'
   - 'contracts/cards/schemas.json'
   - 'contracts/thread-index.json'
@@ -296,6 +302,8 @@ workspace:
   - 'contracts/cad-connector.json'
   - 'contracts/cad-install-outcome.json'
   - 'contracts/cad-release.json'
+  - 'contracts/file-server.json'
+  - 'contracts/file-server-release.json'
   # Data the UI specs read from ci/ and .github/: the German stems
   # (english-names.spec.ts, english-only.spec.ts), the browser work loops
   # (browser-work-loops.spec.ts) and the image build action
@@ -403,6 +411,7 @@ packages:
   # and Typst (task pkg:test:document-design).
   - 'packages/document-design/**'
   - 'ci/hatchet_engine.sh'
+  - 'ci/code_runner_shard.sh'
   - 'apps/code-runner/**'
   - 'apps/browser-renderer/**'
   - 'Taskfile.yml'
@@ -415,6 +424,12 @@ files:
   - 'taskfiles/files.yml'
   - '.github/actions/setup-task/**'
   - '.github/actions/setup-rust/**'
+  - 'ci/beside.sh'
+  - 'ci/side_by_side.sh'
+  - 'scripts/qdrant-test-server.sh'
+  - 'scripts/local-stack/files-test-stores.sh'
+  - 'scripts/local-stack/processes.sh'
+  - 'scripts/local-stack/stores.sh'
 files_memory:
   - 'apps/files/memory/**'
   - 'apps/files/reader/**'
@@ -445,7 +460,7 @@ runner_e2e:
   - '.github/actions/setup-python-env/**'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
-# The per-migration backfill and down checks at the end of
+# The per-migration backfill and down checks of
 # scripts/rls-test-db.sh. They read only the migrations and the script, so the
 # workspace job skips them unless one of those changed. The rest of the tenant
 # isolation suite runs with the workspace tier as before.

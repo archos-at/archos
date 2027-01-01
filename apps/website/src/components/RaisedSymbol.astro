@@ -1,0 +1,88 @@
+---
+import { ALONE, axes, dimension, footprint, hatching, people, PLOT, shadeAt, wallsAt } from '../lib/raised-symbol';
+
+interface Props {
+  /** The plan around the walls: axes, shade, people. Once a page, its clip path has an id. */
+  plot?: boolean;
+  class?: string;
+}
+
+const { plot = false, class: className } = Astro.props;
+
+const COAT =
+  'M-1-100C5-100 7-96 7-91C7-87 5-84 4-82V-80C10-78 15-76 16-70L18-50L31-54L33-49L18-43L17-40L13-41L14-31L9-30L8-3L13 0H1L0-29H-2L-4 0H-15L-11-3V-30L-15-31L-14-46L-17-47C-18-56-18-66-15-72C-13-77-9-79-6-80V-83C-9-86-9-89-9-92C-9-97-6-100-1-100Z';
+---
+
+<raised-symbol class:list={['raised', className]}>
+  <svg viewBox={plot ? PLOT : ALONE} aria-hidden="true" focusable="false">
+    {plot && (
+      <>
+        <clipPath id="raised-shade"><path data-shade d={shadeAt(1)} /></clipPath>
+        {axes.map(({ path }) => <path class="raised-axis" d={path} />)}
+        <path class="raised-hatching" d={hatching} clip-path="url(#raised-shade)" />
+        {axes.map(({ name, head: [x, y] }) => (
+          <g class="raised-name" transform={`translate(${x} ${y})`}><circle r="22" /><text dy="0.35em">{name}</text></g>
+        ))}
+      </>
+    )}
+    <path class="raised-foot" d={footprint} />
+    <path class="raised-walls" data-walls d={wallsAt(1)} />
+    {plot && (
+      <>
+        {people.map(({ place: [x, y], facing, shade }) => (
+          <><path class="raised-shade" d={shade} /><path class="raised-person" d={COAT} transform={`translate(${x} ${y}) scale(${0.42 * facing} 0.42)`} /></>
+        ))}
+        <path class="raised-dimension" d={dimension} />
+      </>
+    )}
+  </svg>
+</raised-symbol>
+
+<style>
+  .raised { display: block; }
+  .raised svg { display: block; width: 100%; height: auto; color: var(--ink); }
+  .raised path { fill: none; stroke: currentColor; }
+  .raised .raised-axis { stroke-width: 1.8; stroke-dasharray: 22 5 3 5; opacity: 0.55; }
+  .raised .raised-hatching { stroke-width: 1.8; }
+  .raised .raised-foot { stroke-width: 5; }
+  .raised .raised-walls, .raised .raised-person { fill: currentColor; stroke: none; }
+  .raised .raised-shade { stroke-width: 3; }
+  .raised .raised-dimension { stroke: var(--markup); stroke-width: 2.5; }
+  .raised-name circle { fill: var(--surface); stroke: currentColor; stroke-width: 1.8; }
+  .raised-name text { fill: currentColor; font-size: 20px; font-weight: 500; text-anchor: middle; }
+</style>
+
+<script>
+  import { shadeAt, wallsAt } from '../lib/raised-symbol';
+
+  const IN_VIEW = 0.55;
+  const RISE_MS = 1800;
+  const settle = (t: number) => 1 - (1 - t) ** 3;
+
+  class RaisedSymbol extends HTMLElement {
+    connectedCallback() {
+      const shown = this.checkVisibility() && this.getBoundingClientRect().top < innerHeight * IN_VIEW;
+      if (shown || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      this.raise(0);
+      const watch = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        watch.disconnect();
+        const start = performance.now() + 350;
+        const step = (now: number) => {
+          const t = Math.min(1, Math.max(0, (now - start) / RISE_MS));
+          this.raise(settle(t));
+          if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }, { threshold: IN_VIEW });
+      watch.observe(this);
+    }
+
+    raise(share: number) {
+      this.querySelector('[data-walls]')?.setAttribute('d', wallsAt(share));
+      this.querySelector('[data-shade]')?.setAttribute('d', shadeAt(share));
+    }
+  }
+
+  customElements.define('raised-symbol', RaisedSymbol);
+</script>

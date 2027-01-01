@@ -4,8 +4,8 @@ import { refuseLicensedFileForAgent } from '@/lib/base-knowledge/door-guard'
 import { documentTitle } from '@/lib/documents/display-name'
 import { draftWriter } from '@/lib/documents/draft-writer'
 import { kindOfStored, type QuotePlace } from '@/lib/passage-check/find-place'
+import { quoteHref } from '@/lib/passage-check/quote-href'
 import { BASE_CORPUS_COLLECTION } from '@/lib/retrieval-scope/collection-scope'
-import { describeResource } from '@/lib/sharing/registry'
 import { asShelf } from '@/lib/source-kinds'
 import { citationKey, citationsIn, type PageCitation } from '@/lib/text/page-citations'
 import { inPool } from '@/lib/utils/in-pool'
@@ -17,23 +17,16 @@ import { readWorkingCopy, storedText } from './working-copy'
 
 const CHECKS_AT_ONCE = 4
 const MOST_CHECKED = 200
-const HIGHLIGHT_CHARACTERS = 200
 
 const A_FILE_OF_THE_CORPUS = /\.pdf$/i
 
 type Told = Pick<CitedSource, 'title' | 'kind' | 'href' | 'publicUrl'> & Partial<Pick<CitedSource, 'documentId' | 'fileName' | 'collection' | 'shelf' | 'projectId'>>
-
-const highlighted = (quote: string | null): string | undefined => {
-  if (quote === null || quote.length <= HIGHLIGHT_CHARACTERS) return quote ?? undefined
-  return quote.slice(0, HIGHLIGHT_CHARACTERS).replace(/\s+\S*$/, '')
-}
 
 async function toldOf(lookup: CitedSourceLookup, origin: CitedOrigin, citation: PageCitation, page: number | null): Promise<Told> {
   switch (origin.at) {
     case 'stored': {
       const { document } = origin
       const { id: documentId, projectId, collectionName } = document
-      const link = describeResource('document').deepLink(documentId, { projectId, collectionName, passage: highlighted(citation.quote) })
       return {
         title: documentTitle(document),
         kind: kindOfStored(document),
@@ -42,7 +35,7 @@ async function toldOf(lookup: CitedSourceLookup, origin: CitedOrigin, citation: 
         collection: collectionName,
         shelf: asShelf(document.scope) ?? null,
         projectId,
-        href: page === null ? link : `${link}&page=${page}`,
+        href: quoteHref(document, { quote: citation.quote, page }),
         publicUrl: null,
       }
     }

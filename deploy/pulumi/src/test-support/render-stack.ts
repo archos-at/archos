@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { load } from "js-yaml";
 import * as pulumi from "@pulumi/pulumi";
+import { quantityBytes } from "../config/quantity";
+import { cpuMillicores } from "../config/resources";
+import { NODE_GROUP_LABEL } from "../constants";
 import { SIGNING_KEYS } from "./app-zone-config";
 import { baseStackConfig, langfuseStackConfig } from "./stack-config";
 
@@ -132,54 +135,90 @@ export function cpuRequestRender(resources: Rendered[]): { resources: Record<str
   return { resources: resourceBlocks(resources), cpuScalingTargets: cpuScalingTargets(resources) };
 }
 
-export type PodRequest = { pod: string; kind: "steady" | "daemon" | "transient"; replicas: number; millicores: number; group?: string };
+export type PodRequest = {
+  pod: string;
+  kind: "steady" | "daemon" | "transient";
+  replicas: number;
+  maxReplicas: number;
+  surges: boolean;
+  apart: boolean;
+  millicores: number;
+  mebibytes: number;
+  group?: string;
+};
 
 const REPLICA_KEYS = ["replicas", "replicaCount", "instances"];
 const TRANSIENT = /^batch\/v1:(Job|CronJob)\//;
 const DAEMON = /^apps\/v1:DaemonSet\//;
+const REPLACED_IN_PLACE = /^(apps\/v1:StatefulSet|postgresql\.cnpg\.io\/v1:Cluster|rabbitmq\.com\/v1beta1:RabbitmqCluster)\//;
+
+type Size = { millicores: number; mebibytes: number };
+type Scaling = { min: number; max: number };
+
+function groupOf(obj: Record<string, any>): string | undefined {
+  const selected = (obj.nodeSelector ?? obj.affinity?.nodeSelector)?.[NODE_GROUP_LABEL];
+  if (typeof selected === "string") return selected;
+  const terms = obj.affinity?.nodeAffinity?.requiredDuringSchedulingIgnoredDuringExecution?.nodeSelectorTerms ?? [];
+  return terms.flatMap((t: any) => t.matchExpressions ?? []).find((e: any) => e.key === NODE_GROUP_LABEL)?.values?.[0];
+}
+
+function keptApart(obj: Record<string, any>): boolean {
+  return (
+    obj.affinity?.podAntiAffinityType === "required" ||
+    obj.affinity?.podAntiAffinity?.requiredDuringSchedulingIgnoredDuringExecution !== undefined ||
+    (obj.topologySpreadConstraints ?? []).some((c: any) => c.whenUnsatisfiable === "DoNotSchedule")
+  );
+}
 
 export function podRequests(resources: Rendered[]): PodRequest[] {
-  const minReplicas: Record<string, number> = {};
+  const scaling: Record<string, Scaling> = {};
   for (const r of resources) {
     const spec = (r.inputs.spec ?? {}) as Record<string, any>;
     const target = spec.scaleTargetRef?.name;
     const min = spec.minReplicas ?? spec.minReplicaCount;
-    if (typeof target === "string" && typeof min === "number") minReplicas[target] = min;
+    const max = spec.maxReplicas ?? spec.maxReplicaCount;
+    if (typeof target === "string" && typeof min === "number") scaling[target] = { min, max: max ?? min };
   }
-  const pods = new Map<string, PodRequest & { containers: number; init: number }>();
-  const walk = (value: unknown, path: string, replicas: number | undefined, group: string | undefined, init: boolean): void => {
-    if (Array.isArray(value)) return value.forEach((v, i) => walk(v, `${path}[${(v as { name?: string })?.name ?? i}]`, replicas, group, init));
+  const pods = new Map<string, { replicas: number; scaling?: Scaling; group?: string; apart: boolean; containers: Size; init: Size }>();
+  const walk = (value: unknown, path: string, replicas: number | undefined, scaled: Scaling | undefined, group: string | undefined, apart: boolean, init: boolean): void => {
+    if (Array.isArray(value)) return value.forEach((v, i) => walk(v, `${path}[${(v as { name?: string })?.name ?? i}]`, replicas, scaled, group, apart, init));
     if (value === null || typeof value !== "object") return;
     const obj = value as Record<string, any>;
     for (const key of REPLICA_KEYS) if (typeof obj[key] === "number") replicas = obj[key];
-    const selected = obj.nodeSelector?.["k8s.at/node-group"];
-    if (typeof selected === "string") group = selected;
+    group = groupOf(obj) ?? group;
+    apart ||= keptApart(obj);
     if (obj.requests && typeof obj.requests === "object" && typeof obj.requests.cpu === "string") {
       const pod = path.replace(/\.(initContainers|containers)\[[^\]]*\]\.resources$/, "").replace(/\.resources$/, "");
-      const entry = pods.get(pod) ?? { pod, kind: "steady", replicas: 1, millicores: 0, containers: 0, init: 0, group };
-      const m = cpuMillicoresOf(obj.requests.cpu);
-      if (init) entry.init = Math.max(entry.init, m);
-      else entry.containers += m;
+      const entry = pods.get(pod) ?? { replicas: 1, apart, containers: { millicores: 0, mebibytes: 0 }, init: { millicores: 0, mebibytes: 0 } };
+      const millicores = cpuMillicores(obj.requests.cpu);
+      const mebibytes = obj.requests.memory === undefined ? 0 : quantityBytes(obj.requests.memory) / 1024 ** 2;
+      if (init) {
+        entry.init = { millicores: Math.max(entry.init.millicores, millicores), mebibytes: Math.max(entry.init.mebibytes, mebibytes) };
+      } else {
+        entry.containers = { millicores: entry.containers.millicores + millicores, mebibytes: entry.containers.mebibytes + mebibytes };
+      }
       entry.replicas = replicas ?? entry.replicas;
+      entry.scaling = scaled;
       entry.group = group ?? entry.group;
       pods.set(pod, entry);
     }
-    for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`, replicas, group, init || key === "initContainers");
+    for (const [key, child] of Object.entries(obj)) walk(child, `${path}.${key}`, replicas, scaled, group, apart, init || key === "initContainers");
   };
   for (const r of resources) {
-    const id = resourceId(r);
     const name = (r.inputs.metadata as { name?: string } | undefined)?.name ?? r.name;
-    walk(r.inputs, id, minReplicas[name], undefined, false);
+    walk(r.inputs, resourceId(r), undefined, scaling[name], undefined, false, false);
   }
-  return [...pods.values()].map(({ containers, init, ...p }) => ({
-    ...p,
-    kind: TRANSIENT.test(p.pod) ? "transient" : DAEMON.test(p.pod) ? "daemon" : "steady",
-    millicores: Math.max(containers, init),
+  return [...pods.entries()].map(([pod, { replicas, scaling: scaled, group, apart, containers, init }]) => ({
+    pod,
+    kind: TRANSIENT.test(pod) ? "transient" : DAEMON.test(pod) ? "daemon" : "steady",
+    replicas: scaled?.min ?? replicas,
+    maxReplicas: scaled?.max ?? replicas,
+    surges: !REPLACED_IN_PLACE.test(pod),
+    apart,
+    millicores: Math.max(containers.millicores, init.millicores),
+    mebibytes: Math.max(containers.mebibytes, init.mebibytes),
+    group,
   }));
-}
-
-function cpuMillicoresOf(quantity: string): number {
-  return quantity.endsWith("m") ? Number(quantity.slice(0, -1)) : Number(quantity) * 1000;
 }
 
 export const pathKey = (path: string): string => createHash("sha256").update(path).digest("hex").slice(0, 16);

@@ -30,6 +30,8 @@ describe('ConnectAgentCard', () => {
     expect(screen.getByText(/Ask an administrator/)).toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(screen.queryByText(/api\/mcp/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'What your agent can do' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   test('not configured: says so, names no environment variable', () => {

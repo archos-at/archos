@@ -309,7 +309,8 @@ async function removeAnswering(result: TreeResult, folderId: string, ok: boolean
   const question = result.current.deleteConfirm?.question ?? ''
   let removed = false
   await act(async () => {
-    result.current.deleteConfirm?.answer(ok)
+    if (ok) void result.current.deleteConfirm?.confirm()
+    else result.current.deleteConfirm?.cancel()
     removed = await done
   })
   return { question, removed }
@@ -383,5 +384,97 @@ describe('useFolderTree over a shelf with a Papierkorb', () => {
 
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/nicht löschen dürfen|may not delete/))
     expect(reloadFiles).not.toHaveBeenCalled()
+  })
+})
+
+describe('useFolderTree when what it asks for takes a moment or is not there', () => {
+  const foldersUrl = '/api/projects/proj-1/folders'
+  const reloadFiles = vi.fn().mockResolvedValue(undefined)
+  const onSelectFolder = vi.fn()
+  let folders: FolderItem[] = FOLDERS
+  let reads = 0
+  const render = (selected: string | null) =>
+    renderHook(
+      ({ selectedFolderId }) => useFolderTree({ foldersUrl, selectedFolderId, onSelectFolder, reloadFiles }),
+      { initialProps: { selectedFolderId: selected } }
+    )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    folders = FOLDERS
+    reads = 0
+    server.use(
+      http.get(foldersUrl, () => {
+        reads += 1
+        return HttpResponse.json({ folders })
+      })
+    )
+  })
+
+  it('keeps the delete dialog open until the server has answered', async () => {
+    let answer: () => void = () => undefined
+    server.use(
+      http.delete(`${foldersUrl}/:id`, async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve
+        })
+        return HttpResponse.json({ documentsMoved: 0 })
+      })
+    )
+    const { result } = render(null)
+    await waitFor(() => expect(result.current.folders).toHaveLength(2))
+    let removed: Promise<boolean> = Promise.resolve(false)
+    act(() => {
+      removed = result.current.remove('f-1')
+    })
+    await waitFor(() => expect(result.current.deleteConfirm).not.toBeNull())
+    let confirmed: Promise<void> = Promise.resolve()
+    act(() => {
+      confirmed = result.current.deleteConfirm!.confirm()
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(result.current.deleteConfirm).not.toBeNull()
+
+    await act(async () => {
+      answer()
+      await confirmed
+    })
+    expect(await removed).toBe(true)
+    expect(result.current.deleteConfirm).toBeNull()
+  })
+
+  it('says that the folder in the address is not there, and leaves it, after reading the tree once more', async () => {
+    render('gone')
+    await waitFor(() => expect(onSelectFolder).toHaveBeenCalledWith(null, { replace: true }))
+    expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/Ordner|folder/), { id: 'folder-gone' })
+    expect(reads).toBe(2)
+  })
+
+  it('stays with a folder that was made since the tree was read', async () => {
+    const { rerender, result } = render(null)
+    await waitFor(() => expect(result.current.folders).toHaveLength(2))
+    folders = [...FOLDERS, { id: 'f-new', name: 'Neu', parentId: null, path: 'Neu' }]
+    rerender({ selectedFolderId: 'f-new' })
+    await waitFor(() => expect(result.current.folders).toHaveLength(3))
+    expect(onSelectFolder).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it('goes to the parent when the reader deletes the folder they stand under, without calling it missing', async () => {
+    server.use(
+      http.delete(`${foldersUrl}/:id`, () => {
+        folders = []
+        return HttpResponse.json({ documentsMoved: 0 })
+      })
+    )
+    const { result } = render('f-2')
+    await waitFor(() => expect(result.current.folders).toHaveLength(2))
+    await removeAnswering(result, 'f-1', true)
+    await waitFor(() => expect(result.current.folders).toHaveLength(0))
+
+    expect(onSelectFolder.mock.calls).toEqual([[null, { replace: true }]])
+    expect(toastError).not.toHaveBeenCalled()
   })
 })

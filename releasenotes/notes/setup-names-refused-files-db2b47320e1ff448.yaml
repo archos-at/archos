@@ -1,0 +1,14 @@
+---
+# area: general
+# date: 2026-12-30
+fixes:
+  - >
+    Setting up a project tells you in the same window which files it did not
+    take, instead of behind it.
+  - >
+    After an upload the setup no longer goes back to “No documents yet” when the
+    files are already in the project.
+improvements:
+  - >
+    The first step of the setup says that single files can be dropped too, not
+    only a whole project folder.

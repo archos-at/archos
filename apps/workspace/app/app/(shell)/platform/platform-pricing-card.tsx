@@ -4,8 +4,8 @@ import type { JSX } from 'react'
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react'
 import { Calculator } from 'lucide-react'
 import { toast } from 'sonner'
-
 import { Arrival } from '@/components/motion/height-arrival'
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { SaveButton } from '@/components/form/save-button'
@@ -314,7 +314,9 @@ export const PlatformPricingCard: FC<{ onSaved?: () => void }> = ({ onSaved }) =
       action={
         pricing ? (
           pricing.explicit ? (
-            <Badge variant="secondary">{t('pricing.setBadge')}</Badge>
+            <Badge variant="secondary">
+              {t('pricing.setBadge')}
+            </Badge>
           ) : (
             <Badge variant="outline" className="text-muted-foreground">
               {t('pricing.bootFloorBadge')}
@@ -337,85 +339,95 @@ export const PlatformPricingCard: FC<{ onSaved?: () => void }> = ({ onSaved }) =
       />
 
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-          {numberField(
-            'marginMultiplier',
-            t('pricing.margin'),
-            t(
-              'pricing.marginHint',
-              rangeVars(bounds?.marginMultiplier ?? { min: 0, max: 0 }, locale)
-            ),
-            { end: '×' }
-          )}
-          {numberField('usdPerCredit', t('pricing.usdPerCredit'), t('pricing.usdPerCreditHint'), {
-            start: '$',
-          })}
-          {numberField(
-            'defaultOrgDailyCredits',
-            t('pricing.defaultDaily'),
-            t('pricing.allowanceHint'),
-            {
-              end: creditsUnit,
-            }
-          )}
-          {numberField(
-            'defaultOrgMonthlyCredits',
-            t('pricing.defaultMonthly'),
-            t('pricing.allowanceHint'),
-            {
-              end: creditsUnit,
-            }
-          )}
-        </div>
-
-        {/* The worked example: the one sentence that makes two abstract
-            numbers concrete, recomputed as the owner types. A note, not an
-            alert: it changes on every keystroke and must not be announced. */}
-        <Alert role="note" data-testid="pricing-example">
-          <Calculator aria-hidden />
-          <AlertTitle>{t('pricing.exampleTitle')}</AlertTitle>
-          <AlertDescription className="tabular-nums">
-            {exampleCredits !== null && margin !== null
-              ? t('pricing.example', {
-                  cost: formatUsd(EXAMPLE_COST_USD, locale),
-                  price: formatUsd(EXAMPLE_COST_USD * margin, locale),
-                  credits: exampleCredits,
-                  creditsFormatted: formatCredits(exampleCredits, locale),
-                })
-              : t('pricing.exampleIncomplete')}
-          </AlertDescription>
-        </Alert>
-
-        {canManage ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <Field className="flex-1">
-              <FieldLabel htmlFor="pricing-note">{t('pricing.note')}</FieldLabel>
-              <Input
-                id="pricing-note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t('pricing.notePlaceholder')}
-                maxLength={500}
-                disabled={saving}
-              />
-            </Field>
-            <SaveButton
-              className="w-full sm:w-auto"
-              onClick={() => setConfirmOpen(true)}
-              busy={saving}
-              saved={savedHere && !dirty}
-              disabled={!dirty || !valid}
-              busyLabel={tc('states.saving')}
-              savedLabel={tc('states.saved')}
-            >
-              {t('pricing.save')}
-            </SaveButton>
+        <form
+          className="contents"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (canManage && !saving && dirty && valid) setConfirmOpen(true)
+          }}
+        >
+          <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+            {numberField(
+              'marginMultiplier',
+              t('pricing.margin'),
+              t(
+                'pricing.marginHint',
+                rangeVars(bounds?.marginMultiplier ?? { min: 0, max: 0 }, locale)
+              ),
+              { end: '×' }
+            )}
+            {numberField('usdPerCredit', t('pricing.usdPerCredit'), t('pricing.usdPerCreditHint'), {
+              start: '$',
+            })}
+            {numberField(
+              'defaultOrgDailyCredits',
+              t('pricing.defaultDaily'),
+              t('pricing.allowanceHint'),
+              {
+                end: creditsUnit,
+              }
+            )}
+            {numberField(
+              'defaultOrgMonthlyCredits',
+              t('pricing.defaultMonthly'),
+              t('pricing.allowanceHint'),
+              {
+                end: creditsUnit,
+              }
+            )}
           </div>
-        ) : (
-          <p className="text-muted-foreground text-sm" data-testid="pricing-read-only">
-            {t('pricing.readOnly')}
-          </p>
-        )}
+
+          {/* The worked example: the one sentence that makes two abstract
+              numbers concrete, recomputed as the owner types. A note, not an
+              alert: it changes on every keystroke and must not be announced. */}
+          <Alert role="note" data-testid="pricing-example">
+            <Calculator aria-hidden />
+            <AlertTitle>{t('pricing.exampleTitle')}</AlertTitle>
+            <AlertDescription className="tabular-nums">
+              {exampleCredits !== null && margin !== null
+                ? t('pricing.example', {
+                    cost: formatUsd(EXAMPLE_COST_USD, locale),
+                    price: formatUsd(EXAMPLE_COST_USD * margin, locale),
+                    credits: exampleCredits,
+                    creditsFormatted: formatCredits(exampleCredits, locale),
+                  })
+                : t('pricing.exampleIncomplete')}
+            </AlertDescription>
+          </Alert>
+
+          {canManage ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <Field className="flex-1">
+                <FieldLabel htmlFor="pricing-note">{t('pricing.note')}</FieldLabel>
+                <Input
+                  id="pricing-note"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t('pricing.notePlaceholder')}
+                  maxLength={500}
+                  disabled={saving}
+                />
+              </Field>
+              <SaveButton
+                type="submit"
+                size="field"
+                className="w-full sm:w-auto"
+                busy={saving}
+                saved={savedHere && !dirty}
+                disabled={!dirty || !valid}
+                busyLabel={tc('states.saving')}
+                savedLabel={tc('states.saved')}
+              >
+                {t('pricing.save')}
+              </SaveButton>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-sm" data-testid="pricing-read-only">
+              {t('pricing.readOnly')}
+            </p>
+          )}
+        </form>
 
         {pricing && pricing.history.length > 0 ? (
           <div className="flex flex-col gap-2">

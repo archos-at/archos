@@ -12,6 +12,7 @@ const IN_THE_VERSIONED_VIEW = 'inside DocumentView, which remounts on a new vers
 
 const READERS: Record<string, string> = {
   'ui/features/documents/components/document-view/document-view.tsx': IN_THE_VERSIONED_VIEW,
+  'ui/features/documents/components/document-actions/use-document-actions.ts': 'fetches the file anew each time it is printed',
   'ui/features/documents/components/document-view/view-plan.tsx': IN_THE_VERSIONED_VIEW,
   'ui/features/documents/hooks/use-revision-view.ts': `${IN_THE_VERSIONED_VIEW} (its drawing review)`,
   'ui/features/similar-passages/lib/use-similar-passages.ts': 'a dialog stage, built afresh each time a passage opens',

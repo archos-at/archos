@@ -4,6 +4,7 @@ import { useMemo, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { SearchField } from '@/components/ui/search-field'
 import { useTranslations } from '@/i18n'
+import { cn } from '@/lib/utils'
 import { helpCopy } from '@/i18n/namespaces/help'
 import type { HelpLink, UseCaseHelp } from '@/lib/features/help'
 import { findHelp, type HelpEntry } from '@/lib/features/help-search'
@@ -73,10 +74,10 @@ export function HelpIndex({ useCases, others, pages }: HelpIndexProps): JSX.Elem
 
 function FeatureNames({ features }: { features: readonly HelpLink[] }): JSX.Element {
   return (
-    <ul className="grid gap-x-4 gap-y-1.5 text-sm @md/section:grid-cols-2">
+    <ul className="grid gap-x-4 gap-y-1.5 pointer-coarse:gap-y-0 text-sm @md/section:grid-cols-2">
       {features.map(({ href, title }) => (
         <li key={href} className="min-w-0">
-          <Link href={href} className={LINK} data-attr="help-page-open">
+          <Link href={href} className={cn(LINK, 'pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center')} data-attr="help-page-open">
             {title}
           </Link>
         </li>

@@ -57,6 +57,42 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     gate: 'operational',
     push: { category: 'office', urgency: 'normal' },
   },
+  'file_server.connected_by_link': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'office', urgency: 'normal' },
+  },
+  'file_server.away': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'office', urgency: 'normal' },
+  },
+  'file_server.read_through': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'office', urgency: 'normal' },
+  },
+  'file_server.newer_state': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'results', urgency: 'normal' },
+  },
+  'file_server.folder_requested': {
+    actionable: true,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'requests', urgency: 'normal' },
+  },
+  'file_server.project_folder_linked': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'results', urgency: 'normal' },
+  },
   'storage.quota_warning': {
     actionable: false,
     grouping: 'per-anchor',

@@ -59,7 +59,6 @@ export function HandoverCard(): JSX.Element {
         toast.success(t(handedOver ? 'given' : 'taken'))
       } catch {
         toast.error(t('saveError'))
-        setHandovers(null)
         await load()
       } finally {
         setSaving(null)

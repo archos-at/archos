@@ -12,6 +12,16 @@ const identity = JSON.parse(
   readFileSync(fileURLToPath(new URL('./src/styles/brand/identity.json', import.meta.url)), 'utf8'),
 )
 
+/** Resizing pictures at request time takes the pod's whole memory; the build makes every size. */
+const noImageEndpoint = {
+  name: 'no-image-endpoint',
+  hooks: {
+    'astro:config:setup': ({ command, updateConfig }) => {
+      if (command === 'build') updateConfig({ image: { endpoint: { entrypoint: './src/no-image-endpoint.ts' } } })
+    },
+  },
+}
+
 export default defineConfig({
   site: siteUrl({
     stackFile: fileURLToPath(new URL('../../deploy/pulumi/Pulumi.prod.yaml', import.meta.url)),
@@ -25,6 +35,7 @@ export default defineConfig({
   adapter: node({ mode: 'standalone' }),
   redirects,
   integrations: [
+    noImageEndpoint,
     mdx(),
     sitemap({
       i18n: { defaultLocale: 'de', locales: { de: 'de', en: 'en' } },

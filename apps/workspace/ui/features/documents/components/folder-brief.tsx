@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, type JSX, type ReactNode } from 'react'
-import { Camera, ChevronDown, CircleAlert, CircleDashed, Clock, CornerDownRight, RotateCcw, Sparkles } from 'lucide-react'
+import { Camera, ChevronDown, CircleAlert, CircleDashed, Clock, CornerDownRight, RotateCcw } from 'lucide-react'
 import { MovingRows } from '@/components/motion/moving-rows'
 import { HeightExpand } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
@@ -105,7 +105,7 @@ export function FolderBrief({
     ? t(hasSubfolders ? 'brief.scopeFolderTree' : 'brief.scopeFolder')
     : t(shelfKind === 'office' ? 'brief.scopeOffice' : shelfKind === 'personal' ? 'brief.scopePersonal' : 'brief.scopeProject')
   const headline = briefHeadline(tally, t)
-  const meterLabel = `${headline} ${scope}. ${legendSentence(tally, t)}`
+  const meterLabel = `${headline}${CLAUSE_JOIN}${scope}. ${legendSentence(tally, t)}`
 
   const open = !collapsed
   const allRead = everythingRead(tally)
@@ -137,15 +137,14 @@ export function FolderBrief({
                   'hover:text-foreground focus-visible:ring-ring flex min-w-0 items-center gap-2 rounded-surface py-2 text-left text-xs',
                   (open || foundCount === 0) && 'w-full',
                   'transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none pointer-coarse:min-h-11',
-                  open ? 'text-foreground px-4' : 'text-muted-foreground px-0' /* folded, its glyph on the listing's edge */
+                  open ? 'text-foreground px-4' : 'text-muted-foreground px-0' /* folded, on the listing's edge */
                 )}
                 data-testid="folder-brief-toggle"
               >
                 <MovingRows listRef={toggle} order={String(open)}>
-                  <Sparkles className="size-3.5 shrink-0" aria-hidden />
                   <span className="min-w-0" /* wraps, never cuts (a long project's line was cut at 768px); the chevron follows the last word */>
-                    <span className={cn(open && 'font-medium')}>{headline}</span>{' '}
-                    <span className="text-muted-foreground">{scope}</span>
+                    <span className={cn(open && 'font-medium')}>{headline}</span>
+                    {folderName !== null && <span className="text-muted-foreground">{CLAUSE_JOIN}{scope}</span>}
                     {/* All read, the page count is the brief's one figure: on its line, not a row of its own. */}
                     {open && quietPages && <span className="arrives text-muted-foreground tabular-nums">{CLAUSE_JOIN}{pagesLine}</span>}
                     {/* What it found is ink on the quiet line: one more clause, not a second strip (dev, 2026-11-10). */}
@@ -155,7 +154,10 @@ export function FolderBrief({
                         {td('findings.count', { count: foundCount })}
                       </span>
                     )}
-                    <ChevronDown className={cn(BRIEF_CHEVRON, 'ml-1 inline align-[-2px]', open && 'rotate-180')} aria-hidden />
+                    <span className="whitespace-nowrap">
+                      {'\u00a0'}
+                      <ChevronDown className={cn(BRIEF_CHEVRON, 'inline align-[-2px]', open && 'rotate-180')} aria-hidden />
+                    </span>
                   </span>
                 </MovingRows>
               </button>

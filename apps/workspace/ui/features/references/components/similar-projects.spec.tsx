@@ -67,7 +67,7 @@ function page(projects: SimilarProject[], more = 0, editable = true): SimilarPro
 describe('SimilarProjects', () => {
   test('names each project, what it shares with this one, and links it to the project', () => {
     render(<SimilarProjects projectId="current" page={page([WOHNHAUS])} />)
-    expect(screen.getByRole('link', { name: 'Wohnhaus Mödling' })).toHaveAttribute('href', '/app/projects/proj-mödling')
+    expect(screen.getByRole('link', { name: 'Wohnhaus Mödling' })).toHaveAttribute('href', '/app/projects/proj-mödling/chat')
     expect(screen.getByText('GK 4')).toBeInTheDocument()
     expect(screen.getByText('Holzbau')).toBeInTheDocument()
     expect(screen.getByText('2019–2021')).toBeInTheDocument()
@@ -101,14 +101,14 @@ describe('SimilarProjects', () => {
   test('says what it compared, names the open facts the brief asks for and links to the brief that fills them', () => {
     render(<SimilarProjects projectId="current" page={page([WOHNHAUS])} />)
     expect(screen.getByText('Federal state: Niederösterreich')).toBeInTheDocument()
-    expect(screen.getByText(/^Still missing from the brief: Construction, Uses, Kind of work\./)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Add in the brief' })).toHaveAttribute('href', '/app/projects/current/intake')
+    expect(screen.getByText(/^Still missing from the project profile: Construction, Uses, Kind of work\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add in the project profile' })).toHaveAttribute('href', '/app/projects/current/intake')
   })
 
   test('names the open facts but offers no brief that the reader cannot edit, as of a closed project', () => {
     render(<SimilarProjects projectId="current" page={page([WOHNHAUS], 0, false)} />)
-    expect(screen.getByText(/^Still missing from the brief: Construction, Uses, Kind of work\./)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Add in the brief' })).not.toBeInTheDocument()
+    expect(screen.getByText(/^Still missing from the project profile: Construction, Uses, Kind of work\./)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add in the project profile' })).not.toBeInTheDocument()
   })
 
   test('marks a shared trait only one side has from its documents as unconfirmed', () => {

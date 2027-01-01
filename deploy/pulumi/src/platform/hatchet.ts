@@ -42,9 +42,10 @@ type Resources = { requests: Record<string, string>; limits: Record<string, stri
 
 export const HATCHET_RESOURCES: Record<keyof typeof HATCHET_COMPONENTS | "frontend", Resources> = {
   api: { requests: { cpu: "50m", memory: "512Mi" }, limits: { cpu: "1", memory: "512Mi" } },
-  grpc: { requests: { cpu: "75m", memory: "1Gi" }, limits: { cpu: "2", memory: "1Gi" } },
+  // Peaks in the 21 days to 2026-12-28: grpc 63Mi, scheduler 29Mi.
+  grpc: { requests: { cpu: "75m", memory: "128Mi" }, limits: { cpu: "2", memory: "1Gi" } },
   controllers: { requests: { cpu: "50m", memory: "512Mi" }, limits: { cpu: "1", memory: "512Mi" } },
-  scheduler: { requests: { cpu: "75m", memory: "1Gi" }, limits: { cpu: "2", memory: "1Gi" } },
+  scheduler: { requests: { cpu: "75m", memory: "128Mi" }, limits: { cpu: "2", memory: "1Gi" } },
   frontend: { requests: { cpu: "50m", memory: "64Mi" }, limits: { cpu: "250m", memory: "128Mi" } },
 };
 

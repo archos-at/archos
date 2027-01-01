@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { UserRoundPlus } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,6 +13,11 @@ import { isConnectorsEnabled } from '@/lib/authz/feature-flags'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { listConnectors } from '@/lib/connectors/service'
 import { memberConnectorsAllowed } from '@/lib/organizations/member-connectors'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.connectors.title') }
+}
 
 export default async function OrganizationConnectorsPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {

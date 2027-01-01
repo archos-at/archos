@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from agent.common.action_rows import ActionRow
+from agent.common.estate_paths import is_server_path
+from agent.common.estate_paths import server_documents
 from agent.common.search_row import search_row_fields
 
 from .named_document import announced_name
@@ -43,7 +45,9 @@ def drawing_row(given: Mapping[str, Any]) -> ActionRow:
 
 
 def look_row(given: Mapping[str, Any]) -> ActionRow:
-    return ActionRow("look", target=announced_name(given.get("document")), pages=str(given.get("page") or 1))
+    document = given.get("document")
+    seen = server_documents([document]) if is_server_path(document) else {"target": announced_name(document)}
+    return ActionRow("look", pages=str(given.get("page") or 1), **seen)
 
 
 def search_row(given: Mapping[str, Any]) -> ActionRow:

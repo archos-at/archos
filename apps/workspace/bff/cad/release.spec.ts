@@ -29,20 +29,20 @@ describe('a release, signed by the build', () => {
     expect(connector.examples.syncResponse.update.release).toEqual(example.envelope)
   })
 
-  it('says its manifest when the signature of a pinned key holds', async () => {
-    expect(await verifiedManifest(example.envelope, EXAMPLE_KEYS)).toEqual(example.manifest)
+  it('says its manifest when the signature of a pinned key holds', () => {
+    expect(verifiedManifest(example.envelope, EXAMPLE_KEYS)).toEqual(example.manifest)
   })
 
   it.each([
     ['a key that is not pinned', { keyId: 'cad-release-other' }],
     ['a payload changed by one bit', { payload: flipped(example.envelope.payload, 40) }],
     ['a signature changed by one bit', { signature: flipped(example.envelope.signature, 10) }],
-  ])('is refused with %s', async (_case, changed) => {
-    expect(await verifiedManifest({ ...example.envelope, ...changed }, EXAMPLE_KEYS)).toBeNull()
+  ])('is refused with %s', (_case, changed) => {
+    expect(verifiedManifest({ ...example.envelope, ...changed }, EXAMPLE_KEYS)).toBeNull()
   })
 
-  it('is refused under the production keys when the example key signed it', async () => {
-    expect(await verifiedManifest(example.envelope)).toBeNull()
+  it('is refused under the production keys when the example key signed it', () => {
+    expect(verifiedManifest(example.envelope)).toBeNull()
   })
 })
 

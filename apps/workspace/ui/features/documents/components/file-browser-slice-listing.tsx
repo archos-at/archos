@@ -64,22 +64,24 @@ export function BriefSliceListing({
           </div>
         )
       ) : slice.files.length === 0 ? (
-        <div className="p-8">
+        <div key="empty" className="arrives p-8">
           <EmptyState variant="bare" icon={FolderOpen} title={t('brief.sliceEmpty')} />
         </div>
       ) : view === 'list' ? (
-        <FileListView
-          files={orderedSlice}
-          selectedFileId={selectedFileId}
-          onSelectFile={onSelectFile}
-          renderActions={renderActions}
-          wrapRow={wrapFileRow}
-          sort={sort}
-          onSortChange={onSortChange}
-          selection={selection}
-        />
+        <div className="arrives">
+          <FileListView
+            files={orderedSlice}
+            selectedFileId={selectedFileId}
+            onSelectFile={onSelectFile}
+            renderActions={renderActions}
+            wrapRow={wrapFileRow}
+            sort={sort}
+            onSortChange={onSortChange}
+            selection={selection}
+          />
+        </div>
       ) : (
-        <div className="p-4">
+        <div key="tiles" className="arrives p-4">
           <FileGrid>
             {orderedSlice.map((file) => (
               <Fragment key={file.id}>{fileCard(file)}</Fragment>

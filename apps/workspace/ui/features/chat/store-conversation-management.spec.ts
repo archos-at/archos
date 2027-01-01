@@ -68,6 +68,22 @@ describe('useChatStore', () => {
 
   describe('conversation management', () => {
 
+    test('deleting a chat whose messages are still being fetched leaves nothing loading', async () => {
+      const opening: Conversation = {
+        id: 'conv-opening',
+        userId: 'user-1',
+        title: 'Test',
+        messages: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }
+      useChatStore.setState({ conversations: [opening], currentConversation: opening, pendingMessagesFor: 'conv-opening' })
+
+      await useChatStore.getState().deleteConversation('conv-opening')
+
+      expect(useChatStore.getState().pendingMessagesFor).toBeNull()
+    })
+
     test('deleteConversation keeps current if different', async () => {
       const conv1: Conversation = {
         id: 'conv-1',

@@ -56,4 +56,4 @@ export function keptInsideCadProgram(event: string, telemetry: CadTelemetry | nu
 }
 
 export const withoutPageTitle = <T extends Record<string, unknown>>(properties: T): T =>
-  Object.fromEntries(Object.entries(properties).filter(([key]) => key !== '$title')) as T
+  Object.fromEntries(Object.entries(properties).filter(([key]) => key !== '$title' && key !== 'title')) as T

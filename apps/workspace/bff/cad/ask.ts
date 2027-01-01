@@ -1,11 +1,11 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { CadCall } from '@/lib/db/schema/cad'
+import { untilAnswered } from '@/lib/realtime/until-answered'
 import { dropCall, findCall, insertCall, takeFinishedCall } from './call-repository'
 import { listLiveModels, type LiveModel } from './device-repository'
 import { callFailure, noAnswer, noModel, severalModels, tooManyCalls, type OpenModel, type OpenModelLink } from './errors'
 import { callTopic, wakeDevice, type CadOwner } from './live'
-import { untilAnswered } from './wake'
 import type { CadCallKind, CadCallPurpose, CadChangeRow } from './wire'
 
 const CALLS_OF_ONE_SCRIPT = 50

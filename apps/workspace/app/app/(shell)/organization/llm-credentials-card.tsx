@@ -55,6 +55,7 @@ export const LlmCredentialsCard: FC = () => {
 
   const active = credentials.find((credential) => credential.status === 'active') ?? null
   const history = credentials.filter((credential) => credential.status !== 'active')
+  const connectable = apiKey.trim().length >= 8
 
   const reload = useCallback(async () => {
     try {
@@ -176,7 +177,7 @@ export const LlmCredentialsCard: FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="animate-arrive flex flex-col gap-6">
       <ConfirmDialog
         open={revokeOpen}
         onOpenChange={setRevokeOpen}
@@ -216,11 +217,9 @@ export const LlmCredentialsCard: FC = () => {
               <KeyRound className="size-4 text-muted-foreground" aria-hidden />
               <span className="text-sm font-medium">{active.label}</span>
               <Badge variant="secondary">{active.provider}</Badge>
-              {mode === 'byok' ? (
-                <Badge>{t('byok.activeBadge')}</Badge>
-              ) : (
-                <Badge variant="outline">{t('byok.standbyBadge')}</Badge>
-              )}
+              <Badge variant={mode === 'byok' ? 'default' : 'outline'}>
+                {mode === 'byok' ? t('byok.activeBadge') : t('byok.standbyBadge')}
+              </Badge>
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="secondary" onClick={() => void handleVerify()} disabled={busy}>
@@ -287,7 +286,13 @@ export const LlmCredentialsCard: FC = () => {
         />
       )}
 
-      <div className="flex flex-col gap-4">
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!busy && connectable) void handleConnect()
+        }}
+      >
         <p className="text-sm font-medium">{active ? t('byok.rotateTitle') : t('byok.connectTitle')}</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field>
@@ -347,19 +352,12 @@ export const LlmCredentialsCard: FC = () => {
           <FieldDescription>{t('byok.apiKeyHint')}</FieldDescription>
         </Field>
         <div>
-          <Button onClick={() => void handleConnect()} disabled={busy || apiKey.trim().length < 8}>
-            {busy ? (
-              <>
-                <Spinner size="xs" /> {t('byok.saving')}
-              </>
-            ) : active ? (
-              t('byok.rotate')
-            ) : (
-              t('byok.connect')
-            )}
+          <Button type="submit" disabled={busy || !connectable}>
+            {busy && <Spinner size="xs" />}
+            {busy ? t('byok.saving') : active ? t('byok.rotate') : t('byok.connect')}
           </Button>
         </div>
-      </div>
+      </form>
 
       {history.length > 0 && (
         <div className="flex flex-col gap-2">

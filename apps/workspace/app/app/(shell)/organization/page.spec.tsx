@@ -37,6 +37,15 @@ describe('the office’s overview page', () => {
     expect(screen.getByTestId('instructions-form')).toBeInTheDocument()
   })
 
+  test('leads from the members and the open invitations to where they are managed', async () => {
+    render(await OrganizationOverviewPage())
+    for (const [name, description] of [['4', 'overview.members'], ['0', 'overview.pendingInvites']] as const) {
+      const link = screen.getByRole('link', { name })
+      expect(link).toHaveAttribute('href', '/app/organization/access')
+      expect(link).toHaveAccessibleDescription(description)
+    }
+  })
+
   test('puts a dash where a read failed, never a number or a „none“', async () => {
     reads.overview.mockResolvedValue({ ...OVERVIEW, memberCount: null, pendingInviteCount: null })
     const { unmount } = render(await OrganizationOverviewPage())

@@ -5,6 +5,7 @@ import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { UserRound } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { BusyButton } from '@/components/ui/busy-button'
 import { useLocale, useTranslations } from '@/i18n'
 import { formatDate } from '@/lib/format'
@@ -133,33 +134,35 @@ export function FollowControl({ projectId, view, viewerUserId, client, onChanged
         <div className={cn('flex flex-col gap-1', switchable && 'border-t pt-2.5')} data-testid="mail-thread-followers">
           <p className="text-muted-foreground text-xs font-medium">{t('follow.followers')}</p>
           <ul className="flex flex-col">
-            {others.map((follow) => {
-              const name = names.get(follow.userId) ?? t('follow.someone')
-              return (
-                <li key={follow.id} className="flex min-w-0 items-center gap-2 py-1 pointer-coarse:min-h-11" data-testid="mail-thread-follower">
-                  <UserRound className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 text-xs">
-                    <span className="font-medium [overflow-wrap:anywhere]">{name}</span>{' '}
-                    <span className="text-muted-foreground tabular-nums">{t('follow.follower', { date: date(follow.expiresAt) })}</span>
-                  </span>
-                  {mayEndFollow(view, follow, viewerUserId) && (
-                    <BusyButton
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0"
-                      busy={pending === `end:${follow.userId}`}
-                      busyLabel={t('follow.end')}
-                      aria-label={t('follow.endLabel', { name })}
-                      onClick={() => void end(follow, name)}
-                      data-testid="mail-thread-follower-end"
-                    >
-                      {t('follow.end')}
-                    </BusyButton>
-                  )}
-                </li>
-              )
-            })}
+            <PresentRows>
+              {others.map((follow) => {
+                const name = names.get(follow.userId) ?? t('follow.someone')
+                return (
+                  <li key={follow.id} className="flex min-w-0 items-center gap-2 py-1 pointer-coarse:min-h-11" data-testid="mail-thread-follower">
+                    <UserRound className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1 text-xs">
+                      <span className="font-medium [overflow-wrap:anywhere]">{name}</span>{' '}
+                      <span className="text-muted-foreground tabular-nums">{t('follow.follower', { date: date(follow.expiresAt) })}</span>
+                    </span>
+                    {mayEndFollow(view, follow, viewerUserId) && (
+                      <BusyButton
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        className="shrink-0"
+                        busy={pending === `end:${follow.userId}`}
+                        busyLabel={t('follow.end')}
+                        aria-label={t('follow.endLabel', { name })}
+                        onClick={() => void end(follow, name)}
+                        data-testid="mail-thread-follower-end"
+                      >
+                        {t('follow.end')}
+                      </BusyButton>
+                    )}
+                  </li>
+                )
+              })}
+            </PresentRows>
           </ul>
         </div>
       )}

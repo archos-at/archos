@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useLayoutEffect, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ArrowLeft, ChevronLeft } from 'lucide-react'
@@ -12,7 +12,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { describeAppPath } from '@/lib/navigation/describe-path'
 import { backMisses } from '@/lib/navigation/history-step'
-import { backReaches, previousVisit, readTrail, type TrailEntry } from '@/lib/navigation/return-trail'
+import { backReaches, previousVisit, readTrail, recordVisit, type TrailEntry } from '@/lib/navigation/return-trail'
 import { isPlainClick } from '@/shared/utils/plain-click'
 
 export interface BackLinkProps {
@@ -27,11 +27,12 @@ export function BackLink({ fallbackHref, fallbackLabel, className, appearance = 
   const pathname = usePathname()
   const router = useRouter()
 
-  const [previous, setPrevious] = useState<TrailEntry | null>(null)
-  useEffect(() => {
-    setPrevious(pathname ? previousVisit(readTrail(), pathname) : null)
+  const [read, setRead] = useState<TrailEntry | null | undefined>(undefined)
+  useLayoutEffect(() => {
+    setRead(pathname ? previousVisit(recordVisit(readTrail(), pathname), pathname) : null)
   }, [pathname])
 
+  const previous = read ?? null
   const label = useReturnLabel(previous, fallbackLabel)
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>): void => {
@@ -59,6 +60,7 @@ export function BackLink({ fallbackHref, fallbackLabel, className, appearance = 
       className={cn(className, 'max-md:hidden')}
       testId="back-link"
       quiet
+      pending={read === undefined}
     />
   )
 }
@@ -85,6 +87,7 @@ export function BackControl({
   className,
   testId,
   quiet = false,
+  pending = false,
   'data-attr': dataAttr,
 }: {
   href?: string
@@ -94,6 +97,7 @@ export function BackControl({
   testId?: string
   /** On the line over a page's title, where a project's pages name the project. */
   quiet?: boolean
+  pending?: boolean
   'data-attr'?: string
 }): JSX.Element {
   const shell = cn(
@@ -115,7 +119,7 @@ export function BackControl({
           <ArrowLeft className="size-3.5" />
         </span>
       )}
-      {quiet ? <span className="min-w-0 truncate">{label}</span> : label}
+      <span className={cn('transition-opacity duration-quick ease-out motion-reduce:transition-none', quiet && 'min-w-0 truncate', pending && 'opacity-0')}>{label}</span>
     </>
   )
 

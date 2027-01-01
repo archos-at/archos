@@ -51,6 +51,7 @@ class TestBuildResult:
             confidence_pending=True,
             verified_sources=[{"content": "[OIB] a.pdf", "number": 1, "file_name": "a.pdf"}],
             read_sources=read,
+            files_not_read=[{"file_name": "Statik.pdf", "reason": "too_large"}],
             citations_removed={"count": 1, "reasons": ["no_passage"]},
             research_truncated=True,
             answer_meta={"kind": "ruling", "verdict": "40 m"},
@@ -58,6 +59,7 @@ class TestBuildResult:
             reasoning_effort="high",
         )
         assert result.reasoning_effort == "high"
+        assert [(file.file_name, file.reason) for file in result.files_not_read] == [("Statik.pdf", "too_large")]
         assert (
             to_frame(stamp(finished(result), conversation_id="c", turn_id="t", seq=0, ts=0))["result"][
                 "reasoning_effort"

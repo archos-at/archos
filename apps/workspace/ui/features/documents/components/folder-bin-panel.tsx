@@ -20,6 +20,8 @@ import { ROW_GLYPH_PRESS, ROW_HAIRLINE, ROW_REVEAL } from '@/components/ui/row-h
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
+import { PresentRows } from '@/components/motion/presence-list'
+import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -27,7 +29,9 @@ import { CLAUSE_JOIN, formatDate } from '@/lib/format'
 import type { DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_LIST_DELETED_REASON, FOLDER_NAME_TAKEN_REASON, RESTORE_FOLDER_FIRST_REASON } from '@/lib/projects/folder-bin-codes'
 import { binPathOf } from '@/lib/projects/folder-bin-wire'
+import { cn } from '@/lib/utils'
 import { useBinEntryRuns } from '../hooks/use-bin-entry-runs'
+import { LEVEL_WAIT_MS } from '../hooks/use-until-loaded'
 import { documentsRestored } from '../lib/restored-documents'
 import { FolderBinToolbar, binShelfCopyKey, restorableIds } from './folder-bin-toolbar'
 
@@ -60,6 +64,7 @@ export function FolderBinPanel({ shelf }: FolderBinPanelProps): JSX.Element {
   useEffect(() => {
     void reload()
   }, [reload])
+  const slow = useDelayedFlag(!listing && !loadFailed, LEVEL_WAIT_MS)
   const runs = useBinEntryRuns(shelf, reload)
   const pick = (folderId: string, on: boolean): void =>
     setPicked((now) => {
@@ -137,8 +142,8 @@ export function FolderBinPanel({ shelf }: FolderBinPanelProps): JSX.Element {
 
   if (!listing && !loadFailed) {
     return (
-      <div className={BIN_FRAME} data-testid="folder-bin-loading">
-        <Spinner size="sm" className="self-center" />
+      <div key="loading" className={BIN_FRAME} data-testid="folder-bin-loading">
+        {slow && <Spinner size="sm" className="arrives m-auto" />}
       </div>
     )
   }
@@ -163,7 +168,7 @@ export function FolderBinPanel({ shelf }: FolderBinPanelProps): JSX.Element {
   }
 
   return (
-    <div className={BIN_FRAME} data-testid="folder-bin">
+    <div key="loaded" className={cn(BIN_FRAME, 'arrives')} data-testid="folder-bin">
       {listing.entries.length > 0 && (
         <FolderBinToolbar
           listing={listing}
@@ -173,9 +178,12 @@ export function FolderBinPanel({ shelf }: FolderBinPanelProps): JSX.Element {
         />
       )}
       {listing.entries.length === 0 ? (
-        <EmptyState variant="bare" icon={Trash2} title={t('bin.empty')} description={t('bin.emptyHint')} />
+        <div className="arrives my-auto">
+          <EmptyState variant="bare" icon={Trash2} title={t('bin.empty')} description={t('bin.emptyHint')} />
+        </div>
       ) : (
         <ul className="-mx-4 flex max-w-[calc(880px+2rem)] flex-col">
+          <PresentRows>
           {listing.entries.map((entry) => {
             const meta = binMetaLine(entry, t, date)
             return (
@@ -285,6 +293,7 @@ export function FolderBinPanel({ shelf }: FolderBinPanelProps): JSX.Element {
               </Item>
             )
           })}
+          </PresentRows>
         </ul>
       )}
       {listing.nextCursor && (
@@ -343,4 +352,4 @@ function binMetaLine(
   return { text: `${lead}${CLAUSE_JOIN}${fate}`, lead, fate, phone }
 }
 
-const BIN_FRAME = 'flex flex-col gap-6'
+const BIN_FRAME = 'flex min-h-48 flex-col gap-6'

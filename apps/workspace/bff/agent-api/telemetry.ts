@@ -14,6 +14,7 @@ import type { Why } from './refusal-reason'
 
 export interface McpCallContext {
   principal: AgentPrincipal
+  signal?: AbortSignal
   door?: CallDoor
   confirmation?: Confirmation | null
   decisionSource?: DecisionSource

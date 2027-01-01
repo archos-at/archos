@@ -5,6 +5,7 @@ export const errors = {
     description:
       "The page or project you're looking for doesn't exist, or you no longer have access to it.",
     action: 'Back to start',
+    search: 'Search',
   },
   appError: {
     code: 'Error',
@@ -39,20 +40,20 @@ export const errors = {
     'This draft draws on confidential sources that not everyone who sees the chosen folder may read. Check whether it contains anything confidential from them, and confirm to file it there.',
   confinement: {
     personalShelf:
-      'This conversation read from “My files”, so these steps are blocked in it: filing outside My files, tasks, memory, changes to the project profile, and annotations on documents outside My files. A file from My files enters a project only by a step of its own.',
+      'This conversation read from “My files”, so these steps are blocked in it: filing outside My files, automations, memory, changes to the project profile, and annotations on documents outside My files. A file from My files enters a project only by a step of its own.',
     connector:
-      'This conversation read from a connector, with your account there, so these steps are blocked in it: tasks, project and office memory, changes to the project profile, and annotations on documents. You can file a draft yourself once you checked it.',
-    task: 'This conversation draws on a folder with restricted access or on another project, so it cannot create a task: tasks are visible to everyone in the project, including people who may not read that folder or project.',
+      'This conversation read from a connector, with your account there, so these steps are blocked in it: automations, project and office memory, changes to the project profile, and annotations on documents. You can file a draft yourself once you checked it.',
+    task: 'This conversation draws on a folder with restricted access or on another project, so it cannot create an automation: automations are visible to everyone in the project, including people who may not read that folder or project.',
     memory:
       'This conversation draws on a folder with restricted access or on another project, so nothing from it can be kept in memory: memory is read by everyone in the project or the office, including people who may not read that folder or project.',
     profilePatch:
-      'This conversation draws on a folder with restricted access or on another project, so it cannot change the project context: the project context is visible to everyone in the project, including people who may not read that folder or project.',
+      'This conversation draws on a folder with restricted access or on another project, so it cannot change the project profile: the project profile is visible to everyone in the project, including people who may not read that folder or project.',
     filing:
       'This conversation draws on a folder with restricted access or on another project, so nothing from it can be filed there: that place is visible to people who may not read the restricted folder or the other project. Filing works only into a folder restricted at least as narrowly, and never for content from other projects.',
     revision:
-      'This document is in a folder with restricted access, so {productName} cannot revise it: the task for that would be visible to everyone in the project, including people not cleared for that folder. Request the changes without {productName}.',
+      'This document is in a folder with restricted access, so {productName} cannot revise it: the work for that would be visible to everyone in the project, including people not cleared for that folder. Request the changes without {productName}.',
     taskBasis:
-      'A file you chose sits in a folder with restricted access, so a task cannot read it: a task’s result is visible to everyone in the project, including people not cleared for that folder. Remove the file from the task.',
+      'A file you chose sits in a folder with restricted access, so an automation cannot read it: an automation’s result is visible to everyone in the project, including people not cleared for that folder. Remove the file from the automation.',
   },
   crossProject: {
     audienceChanged:

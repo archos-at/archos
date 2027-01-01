@@ -1,3 +1,5 @@
+import { bestEffort } from '@/lib/best-effort'
+import { mayBelongTo } from '@/lib/projects/belongs-elsewhere'
 import { apiRoute, parseFormData } from '@/lib/api/handler'
 import { DOCUMENT_UPLOAD_LIMIT } from '@/lib/limits'
 import { BadRequestError, ForbiddenError } from '@/lib/api/errors'
@@ -9,6 +11,7 @@ import { uploadDocument, type UploadConflictPolicy } from '@/lib/documents/shelf
 import { SHELF_SCOPES, shelfOf } from '@/lib/documents/shelf-scope'
 import { uploadKeyIn } from '@/lib/documents/upload-key'
 import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
+import { lookSoon } from '@/lib/file-server/recognise'
 import { uploadToPersonalShelf } from '@/lib/personal-shelf/service'
 import { announceNormReadingAtUpload } from '@/lib/base-knowledge/office/upload-reading-event'
 import { readMailRelease, readScreeningRelease } from '@/lib/upload-screening/service'
@@ -98,13 +101,19 @@ export const POST = apiRoute(
           })
     if (!(source instanceof File)) await forgetLinkedUpload(session, source.stagedFileId)
     if (shelf.kind === 'personal') return uploaded
+    if (shelf.kind === 'project' && !uploaded.unchanged && !uploaded.skipped) lookSoon(session, shelf.projectId, uploaded.documentId)
     announceNormReadingAtUpload(session, {
       shelf: shelf.kind === 'project' ? 'project' : 'office_shelf',
       fileName: file.name,
       uploadId: input.uploadBatchId,
       revisionOf: input.revisionOf,
     })
-    return uploaded
+    if (shelf.kind !== 'project' || uploaded.unchanged || uploaded.skipped || uploaded.replaced || input.revisionOf) return uploaded
+    const { projectId } = shelf
+    const elsewhere = await bestEffort('looking whether a file belongs to another project', () =>
+      mayBelongTo(session, { projectId, folderId: input.folderId, name: file.name, originPath: input.originPath })
+    )
+    return elsewhere ? { ...uploaded, mayBelongTo: elsewhere } : uploaded
   },
   {
     authz: {

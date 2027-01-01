@@ -1,0 +1,13 @@
+---
+import { BRAND_MARK } from '../lib/brand-mark';
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<svg class={className} viewBox={BRAND_MARK.viewBox} fill="currentColor" aria-hidden="true" focusable="false">
+  <path d={BRAND_MARK.path} />
+</svg>

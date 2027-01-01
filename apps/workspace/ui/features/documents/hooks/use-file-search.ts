@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
+import { useAddressQuery } from '@/hooks/use-address-query'
 import { withQueryParam } from '@/lib/documents/level-client'
 import type { ShelfEndpoints } from '../lib/file-shelf'
 import { useSemanticSearch, type SemanticSearchState } from './use-semantic-search'
@@ -15,10 +16,12 @@ export interface FileSearch {
   canSearch: boolean
   semantic: SemanticSearchState
   suggestion?: string | null
+  /** What was typed has not been asked for yet: what is loaded can say what matches, not that nothing does. */
+  unasked?: boolean
 }
 
 export function useFileSearch(scope?: SearchScope, folderId: string | null = null): FileSearch {
-  const [query, setQueryState] = useState('')
+  const [query, setQueryState] = useAddressQuery()
   const endpoint = scope?.search && folderId ? withQueryParam(scope.search, 'folderId', folderId) : scope?.search
   const bodyKey = JSON.stringify(scope?.searchBody ?? {})
   const extraBody = useMemo(() => JSON.parse(bodyKey) as Record<string, unknown>, [bodyKey])
@@ -30,7 +33,7 @@ export function useFileSearch(scope?: SearchScope, folderId: string | null = nul
       setQueryState(value)
       if (semantic.active) semantic.reset()
     },
-    [semantic]
+    [semantic, setQueryState]
   )
 
   const run = useCallback(() => {
@@ -40,7 +43,7 @@ export function useFileSearch(scope?: SearchScope, folderId: string | null = nul
   const clear = useCallback(() => {
     setQueryState('')
     semantic.reset()
-  }, [semantic])
+  }, [semantic, setQueryState])
 
   return { query, setQuery, run, clear, canSearch, semantic }
 }

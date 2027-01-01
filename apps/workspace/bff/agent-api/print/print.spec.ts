@@ -142,6 +142,7 @@ const classificationBody = {
 describe('the search print', () => {
   const nothing = { sections: { document: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null } }, contentPartial: false }
   it('tells a search inside documents that is not answering from one that found nothing', () => {
+    expect(printed('workspace-search', { ...nothing, projectsOnServer: 2 })).toContain('The office’s own server was not searched')
     expect(printed('workspace-search', { ...nothing, contentPartial: true, contentFailed: true })).toContain('is not answering right now: only names and recorded details were searched')
     expect(printed('workspace-search', nothing)).not.toContain('not answering')
   })
@@ -223,6 +224,13 @@ describe('the receipt of a call that made something', () => {
     const text = said('wiki-duplicate', { params: { id: PROJECT } }, { page: { id: OTHER } })
     expect(text).toContain(`"act":"bin","id":"${OTHER}"`)
     expect(text).not.toContain(PROJECT)
+  })
+
+  it('undoes keeping files of the office’s server by binning what is new, never what was there', () => {
+    const file = (documentId: string, status: string) => ({ path: `/server/2019 School/${status}.pdf`, status, documentId, name: `${status}.pdf` })
+    const kept = (...files: object[]) => said('server-files-keep', { params: { id: PROJECT }, body: { paths: ['/server/2019 School'] } }, { files })
+    expect(kept(file(OTHER, 'kept'), file(PROJECT, 'already_there'))).toContain(`"act":"bin","id":"${OTHER}"`)
+    expect(kept(file(OTHER, 'already_there'))).not.toContain('"act":"bin"')
   })
 
   it('follows and undoes a delegated task by the ids the route answers', () => {
@@ -569,4 +577,19 @@ it('a help page is read whole: when it helps, every step and where it opens', ()
   const text = printed('help-get', { read, pages }, { query: { page: 'docs.measure' } })
   for (const said of [read.summary, read.when[0], ...read.steps, read.ask, read.opens, read.href, 'docs.measure_rooms']) expect(text).toContain(said)
   expect(text).not.toContain('Not shown')
+})
+
+describe('the office’s file servers', () => {
+  const server = { id: 'server-1', name: 'SRV-BUERO', platform: 'windows', version: '1', connected: true, folders: [], links: [] }
+
+  it('come with the links that still connect one, and the id to withdraw each', () => {
+    const text = printed('file-servers-get', { servers: [server], installers: [], invitations: [{ id: 'f'.repeat(64), madeBy: 'Anna Berger', expiresAt: '2027-01-04T10:00:00.000Z' }] })
+    expect(text).toContain('open links to connect a server (1):')
+    expect(text).toContain('f'.repeat(64))
+    expect(text).toContain('Anna Berger')
+  })
+
+  it('say nothing of links when none is open', () => {
+    expect(printed('file-servers-get', { servers: [server], installers: [], invitations: [] })).not.toContain('open links')
+  })
 })

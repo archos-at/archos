@@ -3,8 +3,8 @@
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Bandage, CircleAlert, CircleCheck, History, Lock, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
-
 import { Arrival } from '@/components/motion/height-arrival'
+
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -261,7 +261,7 @@ export const PlatformLessons: FC = () => {
             <DialogDescription>{t('lessons.provenanceSubtitle')}</DialogDescription>
           </DialogHeader>
           {provenance ? (
-            <div className="flex flex-col gap-6">
+            <div className="arrives flex flex-col gap-6">
               <Quote className="text-sm leading-relaxed">{provenance.lesson.content}</Quote>
               <section className="space-y-2">
                 <SectionLabel as="h3">{t('lessons.provenanceReports')}</SectionLabel>

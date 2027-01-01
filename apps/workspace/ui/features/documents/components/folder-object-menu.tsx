@@ -18,6 +18,7 @@ import { outsideOf } from './selection-group'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
 import { useSelectionMenuOf } from './document-actions'
 import { objectAnchors } from './document-actions/document-actions-menu'
+import { itemKeyAction } from '../lib/item-keys'
 import { folderKey } from '../lib/selection-key'
 import { isRovingItem, rovingKey, useRovingStop } from '../hooks/use-roving-focus'
 import { copyExplorerLink, openExplorerTab } from '../lib/explorer-link'
@@ -174,11 +175,12 @@ export function FolderObjectMenu({
   )
 
   const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (readOnly || selectionMenu.isManySelected() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (readOnly || selectionMenu.isManySelected() || event.defaultPrevented) return
     if (!isRovingItem(event.target)) return
-    if (event.key === 'F2') onRename()
-    else if (event.key === 'Delete') onDelete()
-    else return
+    const action = itemKeyAction(event)
+    if (!action) return
+    if (action === 'rename') onRename()
+    else onDelete()
     event.preventDefault()
   }
 

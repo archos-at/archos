@@ -35,7 +35,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
 import type { ResourceSharingState, ResourceVisibility } from '@/lib/sharing/types'
 import { useHeaderHeight } from '../hooks/use-header-height'
-import { AllRunsButton, RunOfChatDate } from '@/features/runs'
+import { AllRunsButton, AllRunsMenuItem, RunOfChatDate } from '@/features/runs'
 import { ChatConnectionLine } from './ChatConnectionLine'
 import { THREAD_COLUMN_INNER, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { ChatTitleText } from './chat-title-text'
@@ -201,7 +201,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   }, [isAuthenticated, onNewSession])
 
   return (
-    <header ref={headerRef} className={cn(THREAD_GUTTER, 'bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] max-md:px-13 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
+    <header ref={headerRef} data-title-bar="" className={cn(THREAD_GUTTER, 'bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] max-md:px-13 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
       <ChatConnectionLine className={cn(THREAD_COLUMN_INNER, 'max-md:landscape:mx-0 max-md:landscape:w-auto max-md:landscape:shrink-0')} />
       <div className={cn(THREAD_COLUMN_INNER, 'flex items-start justify-between gap-3 max-sm:items-stretch sm:items-center max-md:landscape:mx-0 max-md:landscape:min-w-0 max-md:landscape:flex-1')}>
       {!isChatStarted && <PhonePlaceOfShell className="mt-0.5 self-center md:hidden" />}
@@ -314,6 +314,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       <SquarePen className="size-4" aria-hidden="true" />
                       {t('chatToolbar.newChat')}
                     </DropdownMenuItem>
+                    <AllRunsMenuItem />
                     {canRename && (
                       <DropdownMenuItem onSelect={startEditingTitleFromMenu} data-testid="rename-session">
                         <PencilLine className="size-4" aria-hidden="true" />

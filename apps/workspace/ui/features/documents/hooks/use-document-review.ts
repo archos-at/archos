@@ -39,6 +39,7 @@ import { useHeldDecisions } from './use-held-decisions'
 import { useDetectedRooms } from './use-detected-rooms'
 import { useAskBesideDraft } from './use-ask-beside-draft'
 import { useDraftWork } from './use-draft-work'
+import { useReplyTexts } from './use-reply-texts'
 import { useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
 import { useDocumentRoom, type RoomTransport } from './use-document-room'
 import { useAnnotationList } from './use-annotation-list'
@@ -85,6 +86,7 @@ export function useDocumentReview(
   const me = room.self?.userId ?? viewerUserId ?? sessionUserId ?? null
   const [tool, setToolState] = useState<ReviewTool>('select')
   const { draft, setDraft, sent, sendDraft, askedWith, comeBack, work: draftWork } = useDraftWork(documentId)
+  const replyTexts = useReplyTexts()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [timesSought, setTimesSought] = useState(0)
   const { sendSelection } = room
@@ -474,6 +476,7 @@ export function useDocumentReview(
       draft,
       setDraft: placeDraft,
       draftWork,
+      replyTexts,
       selectedId,
       timesSought,
       select,
@@ -536,6 +539,7 @@ export function useDocumentReview(
       draft,
       placeDraft,
       draftWork,
+      replyTexts,
       selectedId,
       timesSought,
       select,

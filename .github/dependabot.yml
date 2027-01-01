@@ -118,6 +118,7 @@ updates:
       - "/apps/website"
       - "/apps/browser-renderer"
       - "/apps/files/clients"
+      - "/apps/file-server"
     schedule:
       interval: monthly
       time: "06:00"

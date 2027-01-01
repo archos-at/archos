@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
 import { resolveDesignSystem } from '@/adapters/api/design-systems-client'
 import type { OfficeLookRights } from '@/lib/shell/chrome'
 
@@ -54,7 +54,7 @@ export function OfficeLookProvider({
   const { canManage, designsInChat, holder } = rights
   const [declined, setDeclined] = useState(EVERY_OFFER)
   const [revision, setRevision] = useState(0)
-  useEffect(() => setDeclined(holder === null ? EVERY_OFFER : readDeclined(holder)), [holder])
+  useEffect(() => startTransition(() => setDeclined(holder === null ? EVERY_OFFER : readDeclined(holder))), [holder])
   const decline = useCallback((offer: LookOffer) => {
     setDeclined((current) => new Set([...current, offer]))
     try {

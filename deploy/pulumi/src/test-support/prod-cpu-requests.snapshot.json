@@ -87,7 +87,7 @@
       },
       "requests": {
         "cpu": "250m",
-        "memory": "1Gi"
+        "memory": "256Mi"
       }
     },
     "df2de3224ec3e5b1": {
@@ -427,7 +427,7 @@
       },
       "requests": {
         "cpu": "19m",
-        "memory": "1Gi"
+        "memory": "128Mi"
       }
     },
     "2ae4c626a0807de2": {
@@ -437,7 +437,7 @@
       },
       "requests": {
         "cpu": "19m",
-        "memory": "1Gi"
+        "memory": "128Mi"
       }
     },
     "43fb188c9006dfd7": {
@@ -677,7 +677,7 @@
       },
       "requests": {
         "cpu": "125m",
-        "memory": "2Gi"
+        "memory": "768Mi"
       }
     },
     "4d147ac951c858c4": {
@@ -687,7 +687,7 @@
       },
       "requests": {
         "cpu": "125m",
-        "memory": "2Gi"
+        "memory": "768Mi"
       }
     },
     "850365770cd476bf": {
