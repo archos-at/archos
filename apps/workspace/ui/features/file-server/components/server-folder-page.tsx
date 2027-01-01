@@ -163,7 +163,10 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
   const away = link !== null && (!reachable || trouble === 'away')
   const name = lastStep(path)
   const askAgain = reachable && trouble === 'away'
-  const addressed = link !== null && !away ? file : null
+  const resting = away && data !== null && !link.signedOff && link.problem !== 'not_shared'
+  const [reading, setReading] = useState<string | null>(null)
+  if (!away && reading !== file) setReading(file)
+  const addressed = link !== null && (!away || (resting && reading === file)) ? file : null
   const { entry: openedEntry, missing } = useAddressed(projectId, addressed, data?.entries)
   const left = addressed !== null && (missing || trouble === 'gone') ? addressed : null
   const present = left === null ? addressed : null
@@ -207,7 +210,7 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
   const found = words === '' || away || trouble ? undefined : searching ? t('place.searching') : data ? t('place.found', { count: data.total, formatted: count(data.total) }) : undefined
 
   const body = (): JSX.Element | null => {
-    if (away) return <Away link={link} />
+    if (away && !resting) return null
     if (link === null) return <EmptyState variant="bare" icon={FolderX} title={t('place.unlinkedTitle')} description={t('place.unlinkedHint')} data-testid="server-folder-unlinked" />
     if (trouble === 'gone') return <EmptyState variant="bare" icon={FolderX} title={t('place.goneTitle')} description={t('place.gone')} data-testid="server-folder-gone" />
     if (!data) return trouble ? <LoadError title={t('place.loadError')} onRetry={reload} /> : <LoadingRows />
@@ -227,7 +230,7 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
       )
     }
     return (
-      <div className={cn('duration-quick transition-opacity ease-out motion-reduce:transition-none', stale && 'opacity-50')} aria-busy={searching || undefined}>
+      <div className={cn('duration-quick transition-opacity ease-out motion-reduce:transition-none', (stale || resting) && 'opacity-50')} inert={resting} aria-busy={searching || undefined}>
         {data.entries.length > 0 && (
           <ServerEntries
             projectId={projectId}
@@ -268,13 +271,20 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
           )}
         </div>
       </ProjectSectionActions>
+      <Arrival className="shrink-0">
+        {away && (
+          <div className="px-4 pt-3 md:px-8">
+            <Away link={link} />
+          </div>
+        )}
+      </Arrival>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-8 md:px-8" aria-busy={reachable && !data && !trouble}>
         {keeping && <CopyRuns projectId={projectId} />}
         {left && <FileElsewhere key={left} projectId={projectId} path={left} />}
         {body()}
       </div>
       <Arrival>
-        {keeping && selected.size > 0 && (
+        {keeping && !away && selected.size > 0 && (
           <div className="bg-sheet shadow-md rounded-overlay mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 md:mx-8" data-foot-bar data-testid="server-selection-bar">
             <div className="flex items-center gap-3 px-4">
               <Button type="button" variant="ghost" size="icon" className="-ml-2.5" onClick={() => setSelected(new Set())} aria-label={t('place.clearSelection')} data-attr="server-selection-clear" data-testid="server-selection-clear">

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { Server, TriangleAlert } from 'lucide-react'
 import { listServerCopies } from '@/adapters/api/file-server-client'
 import { Arrival } from '@/components/motion/height-arrival'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -38,6 +39,8 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
   const { name, connected, signedOff, folders, reading } = server
   const copied = useLoaded(`copies:${server.id}:${signedOff}`, (signal) => listServerCopies(server.id, signal))
   const going = connected && reading !== null && readingStage(reading) === 'going'
+  const standing = useRef<HTMLDivElement>(null)
+  useHeightGlide(standing, connected ? 'live' : signedOff ? 'signed-off' : 'away')
   return (
     <Card className="relative gap-0 pt-4 pb-1" data-testid="file-server" data-server-id={server.id}>
       <div className="flex items-start gap-4 px-6">
@@ -45,6 +48,7 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
           <Server className="size-5" strokeWidth={1.6} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div ref={standing} className="flex flex-col gap-1">
           <p className="flex min-h-5 flex-wrap items-center gap-x-2.5 pr-20 text-sm" role="status" data-testid="file-server-state">
             <span className="font-medium [overflow-wrap:anywhere]">{name}</span>
             <span className={cn('inline-flex items-center gap-1.5', connected ? 'text-muted-foreground' : 'text-foreground')}>
@@ -81,6 +85,7 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
                 </p>
               )
           )}
+          </div>
           <Arrival>
             {going && (
               <div className="flex flex-col gap-1">

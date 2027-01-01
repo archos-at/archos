@@ -567,8 +567,8 @@ export function RevisionCompare({
                 />
               )}
             </div>
-            {!blocked && (
-              <StageBar className={cn(phone && mode !== 'overlay' && 'hidden')}>
+            {!finalNotice && (
+              <StageBar className={cn(blocked && 'invisible', phone && mode !== 'overlay' && 'hidden')}>
                 {mode === 'overlay' && <OverlayLegend older={shownName(older)} newer={shownName(newer)} />}
                 {mode !== 'overlay' && (
                   <span className="text-muted-foreground hidden text-xs md:inline pointer-coarse:hidden" aria-hidden>

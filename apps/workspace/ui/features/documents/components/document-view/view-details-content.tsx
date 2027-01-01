@@ -2,9 +2,10 @@
 
 
 
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, ScanText } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { ClampedText } from '@/components/ui/clamped-text'
 import { InspectorGroup, InspectorRow, InspectorSection } from '@/components/ui/inspector-group'
@@ -47,6 +48,9 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
   const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMark, showPage, shownFinding, t, wellSeen } = state
   const { serverOrigin } = state
   const outdated = serverOrigin?.standing?.state === 'newer'
+  const [onceOutdated, setOnceOutdated] = useState<string | null>(null)
+  if (outdated && onceOutdated !== file.id) setOnceOutdated(file.id)
+  const originLeads = onceOutdated === file.id
   const originSection = serverOrigin && projectId && (
     <ServerOriginSection
       {...serverOrigin}
@@ -56,7 +60,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
       mayTake={canManage === true}
       planDate={file.revisionFacts?.revisionDate ?? null}
       mayHaveSuccessor={state.holdsDrawing || namedAsDrawing(file)}
-      className={outdated ? 'mb-5' : 'mt-5'}
+      className={originLeads ? 'mb-5' : 'mt-5'}
     />
   )
   const originPathSection = serverOrigin !== undefined && file.originPath ? (
@@ -127,7 +131,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               {projectId && !mailThread && <MailProvenanceRow key={`provenance-${file.id}`} projectId={projectId} documentId={file.id} />}
               {reviewEnabled && <ChangesRow changes={state.changes} file={file} review={review} className="mb-4 rounded-control border px-3" />}
               {detailsLead && <div className="mb-5" data-testid="file-preview-details-lead">{detailsLead}</div>}
-              {outdated && originSection}
+              <Arrival key={`origin-${file.id}`}>{originLeads && originSection}</Arrival>
               {hasOwnershipBlock && (
               <div className="mb-5 flex flex-col gap-3">
                 <AuthorshipLine authoredBy={file.authoredBy} />
@@ -202,7 +206,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 className={cn(showIndexedHeading && 'mt-5')}
               />
 
-              {!outdated && originSection}
+              {!originLeads && originSection}
 
               {reviewEnabled && state.holdsDrawing && (
                 <RoomsDetails rooms={state.rooms} measure={state.takesRooms ? state.takeRoom : null} className="mt-5" />
