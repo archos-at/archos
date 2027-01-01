@@ -19,7 +19,8 @@ export const onboarding = {
   errors: {
     createFailed: 'Failed to create organization. Please try again.',
     selfServeDisabled: 'Creating new organizations is disabled on this platform. Ask your administrator for an invitation.',
-    generic: 'Something went wrong.',
+    unreachable: 'No connection. What you entered stays here; try again once you are back online.',
+    signedOut: 'Your sign-in has expired. Sign out above and sign in again.',
     title: 'Organization setup failed',
   },
   form: {

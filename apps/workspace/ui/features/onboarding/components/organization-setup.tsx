@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useEffect } from 'react'
 import { z } from 'zod'
 import { Check, Compass, Lock, LogOut, UserPlus, type LucideIcon } from 'lucide-react'
 
@@ -18,7 +19,7 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { onboardingCopy } from '@/i18n/namespaces/onboarding'
 import type { JSX } from 'react'
-import { HOME_COUNTRIES, type HomeCountry } from '@/lib/organizations/home-country'
+import { HOME_COUNTRIES, homeCountryInTimeZone, type HomeCountry } from '@/lib/organizations/home-country'
 
 const isHomeCountry = (value: string): value is HomeCountry => (HOME_COUNTRIES as readonly string[]).includes(value)
 
@@ -102,12 +103,16 @@ function SetupForm({
 
   const form = useAppForm({
     defaultValues: { name: '', homeCountry: '' },
-    validators: { onChange: schema },
+    validators: { onSubmit: schema },
     onSubmit: async ({ value }) => {
       if (!isHomeCountry(value.homeCountry)) return
       await onCreate({ name: value.name.trim(), homeCountry: value.homeCountry })
     },
   })
+  useEffect(() => {
+    const suggested = homeCountryInTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone)
+    if (suggested && !form.getFieldValue('homeCountry')) form.setFieldValue('homeCountry', suggested, { dontUpdateMeta: true })
+  }, [form])
   const countryOptions = HOME_COUNTRIES.map((code) => ({ value: code, label: t(`form.homeCountries.${code}`) }))
 
   const next: { icon: LucideIcon; label: string }[] = [

@@ -101,6 +101,8 @@ export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
   done: 'Im Steckbrief bestätigen Sie, was {productName} gefunden hat.',
   nothingTitle: 'Keine Rückfragen',
   nothing: 'Die Unterlagen nennen alles, was die Einstufung entscheidet.',
+  nothingOpen: 'Für die Einstufung ist nichts mehr offen.',
+  unjudged: 'Ohne diese Länderdaten kann {productName} nicht sagen, was für die Einstufung fehlt.',
   waitingTitle: 'Noch keine Rückfragen',
   waiting: '{productName} liest die Unterlagen noch. Was dabei offen bleibt, fragt {productName} hier.',
   more: 'Weitere Angaben',

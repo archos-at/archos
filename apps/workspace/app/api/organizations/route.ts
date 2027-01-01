@@ -9,6 +9,7 @@ import { getWorkOS } from '@/lib/workos/client'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { HOME_COUNTRIES, homeCountrySchema } from '@/lib/organizations/home-country'
 import { placeOrganization } from '@/lib/organizations/repository'
+import { selfServeDisabled } from '@/lib/organizations/self-serve'
 
 const createOrganizationSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -18,13 +19,6 @@ const createOrganizationSchema = z.object({
 function creationKey(userId: string, name: string): string {
   return `organization-create:${createHash('sha256').update(`${userId}\n${name}`).digest('hex')}`
 }
-
-export const GET = publicApiRoute(
-  async () => ({
-    selfServeDisabled: (process.env.DISABLE_SELF_SERVE_ORGS ?? '').toLowerCase() === 'true',
-  }),
-  { why: 'mirrors one deployment flag the onboarding UI needs before a session exists' }
-)
 
 export const POST = publicApiRoute(
   async ({ request }) => {
@@ -50,7 +44,7 @@ export const POST = publicApiRoute(
       throw new UnauthorizedError()
     }
 
-    if ((process.env.DISABLE_SELF_SERVE_ORGS ?? '').toLowerCase() === 'true') {
+    if (selfServeDisabled()) {
       return NextResponse.json({ error: 'self-serve-disabled' }, { status: 403 })
     }
 
