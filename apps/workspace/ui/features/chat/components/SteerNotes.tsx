@@ -32,7 +32,7 @@ export function SteerNotes({ notes, onTake }: { notes: readonly SteerNote[]; onT
             <div className="flex flex-col items-end pt-2 pb-px">
               <NoteBubble id={id} text={text} />
               {(!read || !notes[index + 1]?.read) && (
-              <span className="text-subtle mt-1 mr-[14px] flex items-center gap-2 text-xs">
+              <span className={read ? 'sr-only' : 'text-subtle mt-1 mr-[14px] flex items-center gap-2 text-xs'}>
                 {t(read ? 'notes.read' : 'notes.unread')}
                 {!read && onTake && (
                   <button
