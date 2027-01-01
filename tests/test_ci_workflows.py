@@ -1215,12 +1215,15 @@ def test_the_staging_preview_runs_on_a_pull_request_from_this_repository_only():
 # --- Where a job runs: GitHub's runners, or the dev cluster's (ADR-0184) ---
 
 CLUSTER = {"CI_RUNNER": "dev-cluster"}
-CLUSTER_WORKFLOWS = ["ci.yml", "testmon.yml", "sourcemaps.yml"]
-# The run's first and last job: on the cluster each waited up to 1.6 min for a cold runner
-# at both ends of every run, for under a minute of work.
-GATE_JOBS = {"changes", "ci-ok"}
+# deploy.yml has a switch of its own (DEPLOY_RUNNER); the other two build for Windows and macOS.
+OUTSIDE_THE_RULE = {"deploy.yml", "archicad-addon.yml", "file-server.yml"}
+CLUSTER_WORKFLOWS = sorted(path.name for path in WORKFLOWS.glob("*.yml") if path.name not in OUTSIDE_THE_RULE)
+# A job holding one of these may move: the worst it can do is post on a pull request or an issue.
+POSTING = {"pull-requests", "issues"}
+DOCKER_ACTIONS = ("docker/", "google/osv-scanner-action/")
+ON_GITHUB_BY_CHOICE = {("files-proof.yml", "report"): "the alarm for a failing proof must not wait for our cluster"}
 ROOT = WORKFLOWS.parents[1]
-SCRIPT = re.compile(r"\b((?:ci|scripts)/[\w./-]+\.sh)\b")
+SCRIPT = re.compile(r"\b((?:ci|scripts|apps/files)/[\w./-]+\.sh)\b")
 TASK = re.compile(r"\btask ([\w:-]+)")
 DOCKER_OR_ROOT = re.compile(r"^(?!\s*#).*\b(docker|sudo)\b", re.M)
 RUNNER_IMAGE_HAS_RUST = "rustup" in (ROOT / "deploy" / "ci-runner" / "Dockerfile").read_text(encoding="utf-8")
@@ -1251,6 +1254,7 @@ TASKS = _tasks()
 
 
 def _needs_docker(text: str, seen: frozenset = frozenset()) -> bool:
+    text = text.replace("{{.FILE_SERVICE}}", "apps/files")
     for call in DOCKER_FREE_CALLS:
         text = text.replace(call, "")
     if DOCKER_OR_ROOT.search(text):
@@ -1290,10 +1294,20 @@ def _may_run(step: dict, variables: dict, inputs: dict | None = None) -> bool:
     return bool(evaluate(condition, **run_context(variables, inputs)))
 
 
-def github_only(job: dict, variables: dict = CLUSTER) -> list[str]:
+def _runs_pull_request_code(job: dict) -> bool:
+    steps = job.get("steps", [])
+    checked_out = any(step.get("uses", "").startswith("actions/checkout@") for step in steps)
+    return checked_out and any("run" in step or step.get("uses", "").startswith("./") for step in steps)
+
+
+def github_only(workflow: dict, job: dict, variables: dict = CLUSTER) -> list[str]:
     reasons = []
-    if "write" in (job.get("permissions") or {}).values():
-        reasons.append("can write")
+    permissions = job.get("permissions", workflow.get("permissions")) or {}
+    writes = {scope for scope, level in permissions.items() if level == "write"}
+    if writes - POSTING:
+        reasons.append(f"can write {sorted(writes - POSTING)}")
+    elif writes and "pull_request" in workflow["on"] and _runs_pull_request_code(job):
+        reasons.append("can write, beside the pull request's code")
     if "secrets." in json.dumps(job):
         reasons.append("reads a secret")
     context = run_context(variables)
@@ -1311,7 +1325,7 @@ def _step_reasons(step: dict, variables: dict) -> list[str]:
     if uses.startswith("./.github/actions/"):
         action = yaml.safe_load((ROOT / uses / "action.yml").read_text(encoding="utf-8"))
         return [reason for inner in action["runs"].get("steps", []) for reason in _step_reasons(inner, variables)]
-    if uses.startswith("docker/"):
+    if uses.startswith(DOCKER_ACTIONS):
         return [f"builds images ({uses})"]
     no_docker = resolve(step.get("env", {}).get("NO_DOCKER", "false"), **run_context(variables)) in (True, "true")
     if not no_docker and _needs_docker(step.get("run", "")):
@@ -1323,16 +1337,16 @@ def _step_reasons(step: dict, variables: dict) -> list[str]:
 
 @pytest.mark.parametrize("workflow", CLUSTER_WORKFLOWS)
 def test_a_job_runs_on_github_exactly_when_it_needs_what_the_cluster_lacks(workflow):
-    for name, job in load(workflow)["jobs"].items():
-        if workflow == "ci.yml" and name in GATE_JOBS:
-            assert job["runs-on"] == "ubuntu-latest", name
-            continue
-        reasons = github_only(job)
+    loaded = load(workflow)
+    for name, job in loaded["jobs"].items():
+        reasons = github_only(loaded, job) or (
+            [ON_GITHUB_BY_CHOICE.get((workflow, name))] if (workflow, name) in ON_GITHUB_BY_CHOICE else []
+        )
         if reasons:
             assert job["runs-on"] == "ubuntu-latest", f"{workflow} {name} could land on the cluster: {reasons}"
         else:
             assert lands_on(job, CLUSTER) == "dev-cluster", f"{workflow} {name} needs nothing the cluster lacks"
-            assert lands_on(job, {}) == "ubuntu-latest", name
+        assert lands_on(job, {}) == "ubuntu-latest", name
 
 
 @pytest.mark.parametrize("workflow", CLUSTER_WORKFLOWS)
@@ -1354,10 +1368,9 @@ def test_a_hand_run_takes_one_of_two_runners_and_may_overrule_the_variable(workf
     assert chosen["options"] == ["as-configured", "ubuntu-latest", "dev-cluster"]
     assert chosen["default"] == "as-configured"
 
-    for name, job in load(workflow)["jobs"].items():
-        if workflow == "ci.yml" and name in GATE_JOBS:
-            continue
-        if not github_only(job):
+    loaded = load(workflow)
+    for name, job in loaded["jobs"].items():
+        if not github_only(loaded, job):
             assert lands_on(job, {}, {"runner": "dev-cluster"}) == "dev-cluster", name
         assert lands_on(job, CLUSTER, {"runner": "ubuntu-latest"}) == "ubuntu-latest", name
         for service in (job.get("services") or {}).values():
@@ -1418,19 +1431,38 @@ def test_the_cluster_path_swaps_each_container_for_the_runner_images_binary():
     assert resolve(trivy["env"]["NO_DOCKER"], **run_context({})) is False
 
 
-def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
+@pytest.mark.parametrize("workflow", CLUSTER_WORKFLOWS)
+def test_no_step_that_may_run_on_the_cluster_names_a_command_only_github_has(workflow):
+    loaded = load(workflow)
+    for name, job in loaded["jobs"].items():
+        if github_only(loaded, job):
+            continue
+        for step in job.get("steps", []):
+            assert step.get("shell") != "python", f"{workflow} {name}: the runner image has python3 and no python"
+
+
+def test_the_jobs_of_ci_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {
-        "runners",
-        "image",
-        "image-push",
-        "publish",
-        "release-notes-publish",
-        "infra-preview",
-        *GATE_JOBS,
-    }
+    assert hosted == {"runners", "image", "image-push", "publish", "release-notes-publish", "infra-preview"}
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
+
+
+def test_the_plan_and_the_gate_go_where_the_run_goes_and_a_lost_plan_still_turns_the_gate_red():
+    gate = JOBS["ci-ok"]
+
+    assert PLAN["runs-on"] == PLAN["outputs"]["runner"]
+    assert lands_on(gate, CLUSTER) == "dev-cluster"
+    assert resolve(gate["runs-on"], needs={"changes": {"outputs": {}}}) == "ubuntu-latest"
+    assert gate["if"] == "always()"
+
+
+def test_what_repairs_the_cluster_never_runs_on_it():
+    for workflow in ("deploy.yml", "ci-runner-image.yml"):
+        for name, job in load(workflow)["jobs"].items():
+            assert "CI_RUNNER" not in json.dumps(job), (
+                f"{workflow} {name}: unset CI_RUNNER must not be needed to repair"
+            )
 
 
 def test_on_the_cluster_the_file_tests_need_no_daemon():
@@ -1491,6 +1523,7 @@ def test_the_detector_sees_docker_inside_a_local_action():
 def test_the_detector_sees_docker_behind_a_task_and_a_script():
     assert _needs_docker("task browser:test")
     assert _needs_docker("task runner:test")
+    assert _needs_docker("task files:test:proof")
     assert _needs_docker("bash ci/hatchet_engine.sh start")
     assert not _needs_docker("task db:test:rls")
     assert not _needs_docker("bash scripts/qdrant-test-server.sh --start")

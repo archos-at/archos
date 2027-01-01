@@ -15,7 +15,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "pr.yml"
 def run_check(body: str) -> subprocess.CompletedProcess[str]:
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     step = next(step for step in workflow["jobs"]["text"]["steps"] if step["name"] == "One closing keyword per issue")
-    assert step["shell"] == "python"
+    assert step["shell"] == "python3 {0}"
     assert step["env"]["BODY"] == "${{ github.event.pull_request.body }}"
     assert "${{" not in step["run"]
     return subprocess.run(
