@@ -120,6 +120,11 @@ export function frameOf(shapes: readonly PlanShape[], zoom = 1): Frame | null {
   }
 }
 
+export function viewBoxIn(room: number, width: number, height: number): string {
+  const taken = Math.max(room, height)
+  return `0 ${((height - taken) / 2).toFixed(0)} ${width} ${taken.toFixed(0)}`
+}
+
 export function pathOf(points: readonly Point[], closed: boolean): string {
   const steps = points.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`)
   return steps.join('') + (closed ? 'Z' : '')

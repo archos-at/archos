@@ -16,6 +16,7 @@ export function ShowInModel({
   guids,
   view,
   label,
+  quiet,
 }: {
   projectId: string
   changeId: string
@@ -23,6 +24,7 @@ export function ShowInModel({
   /** The picture the person looks at: the CAD program opens the same view. */
   view?: StoryView
   label?: string
+  quiet?: boolean
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { key, state, problem } = useShownStore()
@@ -48,6 +50,7 @@ export function ShowInModel({
       dataAttr="cad-change-show-all"
       state={mine ? state : 'rest'}
       label={label}
+      quiet={quiet}
     />
   )
 }

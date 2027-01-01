@@ -60,6 +60,7 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   /** A third way out beside the two decisions, such as asking for another draft. */
   beside?: ReactNode
   pinnedDecision?: boolean
+  atDecision?: ReactNode
 }
 
 const Pinned = ({ when, children }: { when: boolean; children: ReactNode }): ReactNode =>
@@ -105,6 +106,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   beside,
   quietDismiss = false,
   pinnedDecision = false,
+  atDecision,
 }: ProposalReceiptProps<K>) {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
@@ -236,6 +238,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
 
       {proposal?.canDecide && (
         <Pinned when={pinnedDecision}>
+          {atDecision}
           <div className={buttonRow}>
             {prompt !== null && (
               <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>

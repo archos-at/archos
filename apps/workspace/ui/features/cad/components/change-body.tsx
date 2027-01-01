@@ -200,7 +200,7 @@ function ShowChange({
     () => guidsOf(askedRows(kept).filter((row) => status !== 'applied' || row.action !== 'delete')),
     [kept, status]
   )
-  return <ShowInModel projectId={projectId} changeId={id} guids={guids} view={view} />
+  return <ShowInModel projectId={projectId} changeId={id} guids={guids} view={view} quiet />
 }
 
 export const STATE_LINE = 'scroll-mb-4 scroll-mt-[calc(var(--chat-toolbar-clear,4.5rem)+1rem)]'

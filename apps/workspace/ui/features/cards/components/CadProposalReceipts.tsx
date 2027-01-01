@@ -12,6 +12,7 @@ import {
   ChangeLead,
   FiledCoverage,
   NextStep,
+  NotPictured,
   STATE_LINE,
   commonAction,
   closedOf,
@@ -127,6 +128,7 @@ function ChangeProposal({
         server={server}
         oneButton
         pinnedDecision
+        atDecision={change && !empty && <NotPictured change={change} rows={selection.kept} />}
         refusal={refusal}
         lead={change && <ChangeLead change={change} selection={applying ? selection : chosen} />}
         open={
