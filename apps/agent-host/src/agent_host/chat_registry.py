@@ -31,8 +31,8 @@ from agent_host.chat_wire import TurnWire
 from agent_host.conversation_bus import CANCEL
 from agent_host.conversation_bus import FRAME
 from agent_host.conversation_bus import STEER
-from agent_host.conversation_bus import WITHDRAW_STEER
 from agent_host.conversation_bus import SUPERSEDE
+from agent_host.conversation_bus import WITHDRAW_STEER
 from agent_host.conversation_bus import BusUnavailable
 from agent_host.conversation_bus import ConversationBus
 from agent_host.conversation_bus import Envelope
