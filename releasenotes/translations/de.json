@@ -8184,6 +8184,10 @@
     "de": "Kann die Vorschau einer geöffneten Datei nicht geladen werden, wird dies jetzt angezeigt und Sie können es erneut versuchen, statt das Bild der zuvor geöffneten Datei zu sehen."
   },
   {
+    "en": "Opening a long chat no longer makes the message box stop halfway on its way down.",
+    "de": "Beim Öffnen eines langen Chats bleibt das Nachrichtenfeld nicht mehr auf halbem Weg nach unten hängen."
+  },
+  {
     "en": "Opening a menu or panel with a click no longer pops up the hint of its first help icon, as the Aufwand dial and the project choice in the chat input did. Hints now appear on hover, and when you reach them with the Tab key.",
     "de": "Wenn Sie ein Menü oder Panel per Klick öffnen, erscheint der Hinweis des ersten Hilfe-Icons nicht mehr automatisch, wie zuvor beim Aufwand-Drehregler und bei der Projektauswahl in der Chat-Eingabe. Hinweise erscheinen jetzt beim Hover und wenn Sie sie mit der Tab-Taste erreichen."
   },
@@ -12492,6 +12496,10 @@
     "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
   },
   {
+    "en": "When ARCHOS reads something you added to a running answer, you see it move from the message box to its place under your question.",
+    "de": "Wenn ARCHOS etwas liest, das Sie zu einer laufenden Antwort hinzugefügt haben, sehen Sie, wie es aus dem Nachrichtenfeld an seinen Platz unter Ihrer Frage wandert."
+  },
+  {
     "en": "When ARCHOS recalls an earlier model change, it now says how many elements that change wrote, when, and whether it was taken back since, so it is not mistaken for the change at hand. It also calls the end of a highlight by the words on its button.",
     "de": "Wenn ARCHOS an eine frühere Modelländerung erinnert, gibt es jetzt an, wie viele Elemente diese Änderung erstellt hat, wann das war und ob sie seither zurückgenommen wurde, damit sie nicht mit der aktuellen Änderung verwechselt wird. Außerdem bezeichnet ARCHOS das Beenden einer Hervorhebung mit der Beschriftung ihrer Schaltfläche."
   },
@@ -14066,6 +14074,10 @@
   {
     "en": "While ARCHOS works on a task, its run shows as running. Until now it looked as if it had not started, until the answer was there.",
     "de": "Während ARCHOS eine Aufgabe bearbeitet, wird der Lauf als laufend angezeigt. Bisher sah es so aus, als hätte ARCHOS noch nicht begonnen, bis die Antwort vorlag."
+  },
+  {
+    "en": "While ARCHOS works on an answer, the line above it stays calm: only the words for the current step change, everything else keeps its place.",
+    "de": "Während ARCHOS an einer Antwort arbeitet, bleibt die Zeile darüber ruhig: Nur die Wörter für den aktuellen Schritt ändern sich, alles andere bleibt an seinem Platz."
   },
   {
     "en": "While ARCHOS works on an answer, the line under your question now says what it is looking for, holds each step long enough to read and slides smoothly to the next one. The clock appears only if an answer takes longer than 15 seconds.",
