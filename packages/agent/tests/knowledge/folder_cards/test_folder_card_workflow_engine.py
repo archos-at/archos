@@ -42,7 +42,7 @@ def engine(tmp_path_factory):
         [sys.executable, "-m", "agent_testing.folder_cards_engine_worker", str(directory)], env=env
     )
     try:
-        _wait_for_worker(process)
+        _wait_for_worker(process, directory)
         yield directory
     finally:
         process.terminate()
@@ -56,7 +56,7 @@ def engine(tmp_path_factory):
                 os.environ[key] = value
 
 
-def _wait_for_worker(process: subprocess.Popen) -> None:
+def _wait_for_worker(process: subprocess.Popen, directory: Path) -> None:
     from agent.knowledge.folder_cards import queue
     from agent.knowledge.folder_cards import workflow
 
@@ -69,6 +69,7 @@ def _wait_for_worker(process: subprocess.Popen) -> None:
         except Exception:  # noqa: BLE001, S110 - the engine or the registration is not there yet
             pass
         if not queue.queued("warm-up"):
+            assert _starts(directory, "warm-up", "ok-warm"), "the worker dropped the warm-up folder without building it"
             return
         time.sleep(2)
     raise AssertionError("the worker never built the warm-up folder")

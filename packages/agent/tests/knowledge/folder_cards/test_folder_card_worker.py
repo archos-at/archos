@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from agent_testing import folder_cards_engine_worker
 from agent_testing.folder_cards import FakeModel
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
@@ -98,6 +99,15 @@ class TestHooks:
         _file("Bescheid.pdf", "Behörde")
 
         assert _paths() == []
+
+
+async def test_the_engine_suites_stand_in_still_builds_a_folder(agent_db, tmp_path, monkeypatch):
+    folder_cards_engine_worker.script(tmp_path / "events.log", monkeypatch.setattr)
+    queue.mark("proj", ["ok-folder"], ORG)
+
+    report = await worker.build_collection("proj", ORG)
+
+    assert report.outcomes == {"fresh": 1}
 
 
 def _run(llm, **kwargs):
