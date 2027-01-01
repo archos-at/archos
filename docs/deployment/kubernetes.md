@@ -45,6 +45,23 @@ Change a count there together with the console.
   A runner requests 8Gi and may use 16Gi, so 15 fit on a 125 GiB node: a job's
   memory peaked at 3.5 GiB in the median and 8.8 GiB at most (2026-12-31).
 
+### Which runners CI uses
+
+The repository variable `CI_RUNNER` moves the jobs that may run here. Unset, every job runs on
+GitHub's. A hand run overrules it for that run alone, takes any branch, and reports
+`CI OK (by hand)`, so it never counts for a pull request:
+
+```bash
+gh workflow run ci.yml --ref <branch> -f runner=dev-cluster
+```
+
+Before setting the variable, fill the cache: a branch reads `develop`'s entries, so run `ci.yml`
+and `testmon.yml` that way with `--ref develop`.
+
+While the cluster is down nothing merges, because jobs wait for a runner that never comes. Unset the
+variable, cancel the waiting runs, then **Re-run all jobs** or push. Not **Re-run failed jobs**: it
+keeps what `Plan` decided.
+
 ### The CI runners' cache
 
 `grid-oib:ciCacheEnabled` runs a server in namespace `ci-cache` that speaks

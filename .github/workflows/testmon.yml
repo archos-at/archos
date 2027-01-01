@@ -11,6 +11,13 @@ on:
       - '.github/workflows/testmon.yml'
       - '.github/actions/setup-python-env/**'
       - '.github/actions/setup-workspace/**'
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Where this run's jobs run; `as-configured` follows the CI_RUNNER variable
+        type: choice
+        options: [as-configured, ubuntu-latest, dev-cluster]
+        default: as-configured
 
 permissions:
   contents: read
@@ -22,11 +29,11 @@ concurrency:
 jobs:
   backend-testmon:
     name: Backend test database (testmon)
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     services:
       qdrant:
-        image: ${{ !vars.CI_RUNNER && 'qdrant/qdrant:v1.19.2' || '' }}
+        image: ${{ (inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest') == 'ubuntu-latest' && 'qdrant/qdrant:v1.19.2' || '' }}
         options: --tmpfs /qdrant/storage
         ports:
           - 6333:6333
@@ -37,7 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Start Qdrant from its binary
-        if: ${{ vars.CI_RUNNER }}
+        if: runner.environment == 'self-hosted'
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
       - uses: ./.github/actions/setup-workspace
