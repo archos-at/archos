@@ -5,6 +5,7 @@ import { violations } from "./policy/violations.fixture";
 import { LEGACY_PROJECT } from "./src/names";
 import { planDevStack } from "./src/test-support/dev-stack";
 import { type Rendered, captureResources } from "./src/test-support/render-stack";
+import { ciReleaseRunnersStackConfig, forProject } from "./src/test-support/stack-config";
 
 const RESOURCES: Rendered[] = captureResources("dev");
 
@@ -42,9 +43,10 @@ function planned(): Rendered[] {
 
 describe("the dev stack's plan against the policy pack the deploy runs", () => {
   beforeAll(async () => {
+    const release = { ...ciReleaseRunnersStackConfig(), "grid-oib:ciReleaseRunnersBuildkitEnabled": "true" };
     await planDevStack({
+      ...forProject(release, LEGACY_PROJECT),
       [`${LEGACY_PROJECT}:imageTag`]: `sha-${"0".repeat(40)}`,
-      [`${LEGACY_PROJECT}:ciBuildkitEnabled`]: "true",
     });
   }, 120_000);
 

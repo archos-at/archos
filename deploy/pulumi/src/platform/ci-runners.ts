@@ -1,6 +1,6 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import { CI_IMAGE_MIRROR_NODE_PORT, type CiRunnersConfig } from "../config/ci-runners";
+import { CI_IMAGE_MIRROR_NODE_PORT, type CiRunnersConfig, type RunnerSetConfig } from "../config/ci-runners";
 import { NODE_GROUP_LABEL, HELM_RELEASE_TIMEOUT_SECONDS } from "../constants";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { cpuMillicores } from "../config/resources";
@@ -10,6 +10,7 @@ const ARC_CHARTS = "oci://ghcr.io/actions/actions-runner-controller-charts";
 
 export const ARC_SYSTEM_NAMESPACE = "arc-systems";
 export const ARC_RUNNERS_NAMESPACE = "arc-runners";
+export const ARC_RELEASE_NAMESPACE = "arc-release";
 const CONTROLLER_RELEASE = "arc";
 const GITHUB_APP_SECRET = "arc-github-app";
 export const RUNNER_PRIORITY_CLASS = "ci-runner";
@@ -43,13 +44,28 @@ export interface RunnerService {
   beforeRun?: string;
 }
 
-export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provider, services: RunnerService[] = []): void {
-  const systemNs = namespace(ARC_SYSTEM_NAMESPACE, provider);
-  const runnersNs = namespace(ARC_RUNNERS_NAMESPACE, provider);
-  installRunnerIsolation(provider, runnersNs, services.flatMap((s) => s.target ?? []));
-  const priorityClass = installPriorityClass(provider);
+export interface RunnerSet {
+  namespace: string;
+  resourceNames: { isolation: string; githubApp: string; scaleSet: string; priorityClass: string };
+  priorityClass: { name: string; value: number };
+  podAnnotations?: Record<string, string>;
+  protect?: boolean;
+}
 
-  const controller = new k8s.helm.v3.Release(
+export const PULL_REQUEST_SET: RunnerSet = {
+  namespace: ARC_RUNNERS_NAMESPACE,
+  resourceNames: {
+    isolation: "arc-runners-isolation",
+    githubApp: GITHUB_APP_SECRET,
+    scaleSet: "arc-scale-set",
+    priorityClass: RUNNER_PRIORITY_CLASS,
+  },
+  priorityClass: { name: RUNNER_PRIORITY_CLASS, value: -100 },
+};
+
+export function installArcController(provider: k8s.Provider, protect: boolean): k8s.helm.v3.Release {
+  const systemNs = namespace(ARC_SYSTEM_NAMESPACE, provider, protect);
+  return new k8s.helm.v3.Release(
     "arc-controller",
     {
       name: CONTROLLER_RELEASE,
@@ -62,13 +78,27 @@ export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provide
         flags: { ephemeralRunnerMaxConcurrentReconciles: 16, k8sClientRateLimiterQPS: 50, k8sClientRateLimiterBurst: 100 },
       },
     },
-    { provider, dependsOn: [systemNs] },
+    { provider, dependsOn: [systemNs], protect },
   );
+}
 
+export function installRunnerSet(
+  set: RunnerSet,
+  runners: RunnerSetConfig,
+  provider: k8s.Provider,
+  controller: pulumi.Resource,
+  services: RunnerService[] = [],
+): void {
+  const { namespace: name, resourceNames, protect } = set;
+  const runnersNs = namespace(name, provider, protect);
+  installRunnerIsolation(set, provider, runnersNs, services.flatMap((s) => s.target ?? []));
+  const priorityClass = installPriorityClass(set, provider);
+
+  // Not protected: a new key replaces the Secret, and protect refuses a replacement.
   const githubApp = new k8s.core.v1.Secret(
-    GITHUB_APP_SECRET,
+    resourceNames.githubApp,
     {
-      metadata: { name: GITHUB_APP_SECRET, namespace: ARC_RUNNERS_NAMESPACE },
+      metadata: { name: GITHUB_APP_SECRET, namespace: name },
       stringData: {
         github_app_id: runners.githubApp.appId,
         github_app_installation_id: runners.githubApp.installationId,
@@ -79,42 +109,47 @@ export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provide
   );
 
   new k8s.helm.v3.Release(
-    "arc-scale-set",
+    resourceNames.scaleSet,
     {
       name: runners.scaleSetName,
       chart: `${ARC_CHARTS}/gha-runner-scale-set`,
       version: ARC_CHART_VERSION,
       timeout: HELM_RELEASE_TIMEOUT_SECONDS,
-      namespace: ARC_RUNNERS_NAMESPACE,
-      values: scaleSetValues(runners, githubApp.metadata.name, services),
+      namespace: name,
+      values: scaleSetValues(runners, githubApp.metadata.name, services, set),
     },
-    { provider, dependsOn: [controller, githubApp, priorityClass, ...services.flatMap((s) => s.resources)] },
+    { provider, dependsOn: [controller, githubApp, priorityClass, ...services.flatMap((s) => s.resources)], protect },
   );
 }
 
 export function scaleSetValues(
-  runners: CiRunnersConfig,
+  runners: RunnerSetConfig,
   githubAppSecret: pulumi.Input<string>,
   services: RunnerService[] = [],
+  set: RunnerSet = PULL_REQUEST_SET,
 ): Record<string, unknown> {
   return {
     githubConfigUrl: runners.githubConfigUrl,
     githubConfigSecret: githubAppSecret,
     runnerScaleSetName: runners.scaleSetName,
+    ...(runners.runnerGroup ? { runnerGroup: runners.runnerGroup } : {}),
     minRunners: runners.minRunners,
     maxRunners: runners.maxRunners,
     controllerServiceAccount: { namespace: ARC_SYSTEM_NAMESPACE, name: `${CONTROLLER_RELEASE}-gha-rs-controller` },
-    template: { spec: runnerPodSpec(runners, services) },
+    template: {
+      ...(set.podAnnotations ? { metadata: { annotations: set.podAnnotations } } : {}),
+      spec: runnerPodSpec(runners, services, set.priorityClass.name),
+    },
   };
 }
 
-function runnerPodSpec(runners: CiRunnersConfig, services: RunnerService[]): Record<string, unknown> {
+function runnerPodSpec(runners: RunnerSetConfig, services: RunnerService[], priorityClassName: string): Record<string, unknown> {
   const { requests, limits } = runners.resources;
   const cores = String(wholeCores(limits.cpu));
   const diskRequest: Record<string, string> = runners.scratch.onNodeDisk ? { "ephemeral-storage": SCRATCH_REQUEST } : {};
   return {
     automountServiceAccountToken: false,
-    priorityClassName: RUNNER_PRIORITY_CLASS,
+    priorityClassName,
     securityContext: {
       runAsNonRoot: true,
       runAsUser: RUNNER_UID,
@@ -148,8 +183,8 @@ function runnerPodSpec(runners: CiRunnersConfig, services: RunnerService[]): Rec
   };
 }
 
-function runnerImage(runners: CiRunnersConfig): string {
-  if (!runners.cache.imageMirror) return runners.image;
+function runnerImage(runners: RunnerSetConfig & { cache?: CiRunnersConfig["cache"] }): string {
+  if (!runners.cache?.imageMirror) return runners.image;
   return runners.image.replace(/^ghcr\.io\//, `localhost:${CI_IMAGE_MIRROR_NODE_PORT}/`);
 }
 
@@ -159,7 +194,7 @@ function runnerCommand(beforeRun: string[]): string[] {
   return ["bash", "-ceu", [...beforeRun, `exec ${run.join(" ")}`].join("\n")];
 }
 
-function runnerPlacement(runners: CiRunnersConfig): Record<string, unknown> {
+function runnerPlacement(runners: RunnerSetConfig): Record<string, unknown> {
   const labelSelector = { matchLabels: { "actions.github.com/scale-set-name": runners.scaleSetName } };
   const topologyKey = "kubernetes.io/hostname";
   if (!runners.nodeGroup) {
@@ -172,7 +207,7 @@ function runnerPlacement(runners: CiRunnersConfig): Record<string, unknown> {
   };
 }
 
-function scratchVolume(scratch: CiRunnersConfig["scratch"]): Record<string, unknown> {
+function scratchVolume(scratch: RunnerSetConfig["scratch"]): Record<string, unknown> {
   if (scratch.onNodeDisk) return { emptyDir: { sizeLimit: scratch.size } };
   return {
     ephemeral: {
@@ -190,17 +225,17 @@ function scratchVolume(scratch: CiRunnersConfig["scratch"]): Record<string, unkn
 export function wholeCores(cpu: string): number {
   const millicores = cpuMillicores(cpu);
   if (!Number.isFinite(millicores) || millicores <= 0) {
-    throw new Error(`grid-oib:ciRunnersLimitsCpu is not a CPU quantity: "${cpu}"`);
+    throw new Error(`A runner's CPU limit (grid-oib:ciRunnersLimitsCpu, ciReleaseRunnersLimitsCpu) is not a CPU quantity: "${cpu}"`);
   }
   return Math.max(1, Math.floor(millicores / 1000));
 }
 
-function installPriorityClass(provider: k8s.Provider): k8s.scheduling.v1.PriorityClass {
+function installPriorityClass(set: RunnerSet, provider: k8s.Provider): k8s.scheduling.v1.PriorityClass {
   return new k8s.scheduling.v1.PriorityClass(
-    RUNNER_PRIORITY_CLASS,
+    set.resourceNames.priorityClass,
     {
-      metadata: { name: RUNNER_PRIORITY_CLASS },
-      value: -100,
+      metadata: { name: set.priorityClass.name },
+      value: set.priorityClass.value,
       preemptionPolicy: "Never",
       globalDefault: false,
     },
@@ -208,7 +243,7 @@ function installPriorityClass(provider: k8s.Provider): k8s.scheduling.v1.Priorit
   );
 }
 
-function namespace(name: string, provider: k8s.Provider): k8s.core.v1.Namespace {
+function namespace(name: string, provider: k8s.Provider, protect = false): k8s.core.v1.Namespace {
   return new k8s.core.v1.Namespace(
     `${name}-ns`,
     {
@@ -220,15 +255,15 @@ function namespace(name: string, provider: k8s.Provider): k8s.core.v1.Namespace 
         },
       },
     },
-    { provider },
+    { provider, protect },
   );
 }
 
-function installRunnerIsolation(provider: k8s.Provider, runnersNs: k8s.core.v1.Namespace, targets: ClusterTarget[]): void {
+function installRunnerIsolation(set: RunnerSet, provider: k8s.Provider, runnersNs: k8s.core.v1.Namespace, targets: ClusterTarget[]): void {
   new k8s.networking.v1.NetworkPolicy(
-    "arc-runners-isolation",
+    set.resourceNames.isolation,
     {
-      metadata: { name: "runner-isolation", namespace: ARC_RUNNERS_NAMESPACE },
+      metadata: { name: "runner-isolation", namespace: set.namespace },
       spec: {
         podSelector: {},
         policyTypes: ["Ingress", "Egress"],
@@ -254,6 +289,6 @@ function installRunnerIsolation(provider: k8s.Provider, runnersNs: k8s.core.v1.N
         ],
       },
     },
-    { provider, dependsOn: [runnersNs] },
+    { provider, dependsOn: [runnersNs], protect: set.protect },
   );
 }

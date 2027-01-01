@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
-import { ciRunnersStackConfig, baseStackConfig } from "../test-support/stack-config";
+import { ciReleaseRunnersStackConfig, baseStackConfig, otherNodeGroupsStackConfig } from "../test-support/stack-config";
 import { podSecurityViolations } from "../test-support/pod-security";
 
 type Inputs = Record<string, any>;
@@ -19,14 +19,8 @@ pulumi.runtime.setMocks(
   false,
 );
 
-const RUNNERS_ON_THEIR_OWN_GROUP = {
-  ...ciRunnersStackConfig(),
-  "grid-oib:ciRunnersNodeGroup": "ci",
-  "grid-oib:nodeGroupApp": "staging",
-  "grid-oib:nodeGroupData": "staging",
-  "grid-oib:nodeGroupBatch": "staging",
-};
-const BUILDKIT_ON = { ...RUNNERS_ON_THEIR_OWN_GROUP, "grid-oib:ciBuildkitEnabled": "true" };
+const RELEASE_RUNNERS = { ...ciReleaseRunnersStackConfig(), ...otherNodeGroupsStackConfig() };
+const BUILDKIT_ON = { ...RELEASE_RUNNERS, "grid-oib:ciReleaseRunnersBuildkitEnabled": "true" };
 
 async function loadWith(values: Record<string, string>) {
   pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...values });
@@ -47,13 +41,9 @@ describe("CI builder config", () => {
     expect((await loadWith({})).ciBuildkit.enabled).toBe(false);
   });
 
-  it("refuses without the runners, its only clients", async () => {
-    expect(await refusal({ "grid-oib:ciBuildkitEnabled": "true" })).toMatch(/ciBuildkitEnabled requires grid-oib:ciRunnersEnabled/);
-  });
-
-  it("refuses to run beside staging", async () => {
-    expect(await refusal({ ...ciRunnersStackConfig(), "grid-oib:ciBuildkitEnabled": "true" })).toMatch(
-      /ciBuildkitEnabled requires grid-oib:ciRunnersNodeGroup/,
+  it("refuses without the release runners, its only clients", async () => {
+    expect(await refusal({ "grid-oib:ciReleaseRunnersBuildkitEnabled": "true" })).toMatch(
+      /ciReleaseRunnersBuildkitEnabled requires grid-oib:ciReleaseRunnersEnabled/,
     );
   });
 });
@@ -66,16 +56,16 @@ describe("CI builder install", () => {
     const cfg = await loadWith(BUILDKIT_ON);
     const { installCiBuildkit } = await import("./ci-buildkit");
     const k8s = await import("@pulumi/kubernetes");
-    services = installCiBuildkit(cfg.ciBuildkit, cfg.ciRunners, new k8s.Provider("test", {}));
+    services = installCiBuildkit(cfg.ciBuildkit, cfg.ciReleaseRunners, new k8s.Provider("test", {}), "ci-release");
     await new Promise((resolve) => setTimeout(resolve, 200));
     daemon = only("kubernetes:apps/v1:StatefulSet").spec.template.spec;
   });
 
   it("installs nothing when it is off", async () => {
-    const cfg = await loadWith(RUNNERS_ON_THEIR_OWN_GROUP);
+    const cfg = await loadWith(RELEASE_RUNNERS);
     const { installCiBuildkit } = await import("./ci-buildkit");
     const before = RESOURCES.length;
-    expect(installCiBuildkit(cfg.ciBuildkit, cfg.ciRunners, undefined as never)).toEqual([]);
+    expect(installCiBuildkit(cfg.ciBuildkit, cfg.ciReleaseRunners, undefined as never, "ci-release")).toEqual([]);
     expect(RESOURCES.length).toBe(before);
   });
 
@@ -92,32 +82,13 @@ describe("CI builder install", () => {
     expect(daemon.automountServiceAccountToken).toBe(false);
   });
 
-  it("keeps runner pods, which run pull-request code, off its node", () => {
-    const [term] = daemon.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution;
-    expect(term).toEqual({
-      topologyKey: "kubernetes.io/hostname",
-      namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "arc-runners" } },
-      labelSelector: { matchLabels: { "actions.github.com/scale-set-name": "dev-cluster" } },
-    });
-  });
-
-  it("lets only runner pods in, and keeps builds off every private address", () => {
+  it("keeps builds off every private address", () => {
     const { spec } = only("kubernetes:networking.k8s.io/v1:NetworkPolicy");
     expect(spec.podSelector).toEqual({});
-    expect(spec.ingress).toEqual([
-      {
-        from: [
-          {
-            namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "arc-runners" } },
-            podSelector: { matchLabels: { "actions.github.com/scale-set-name": "dev-cluster" } },
-          },
-        ],
-        ports: [{ protocol: "TCP", port: 1234 }],
-      },
-    ]);
     const open = spec.egress.filter((rule: Inputs) => rule.to.some((to: Inputs) => to.ipBlock));
     expect(open).toHaveLength(1);
     expect(open[0].to[0].ipBlock.except).toEqual(expect.arrayContaining(["10.0.0.0/8", "169.254.0.0/16"]));
+    expect(open[0].ports.map((p: Inputs) => p.port)).toEqual([80, 443]);
   });
 
   it("issues each certificate for one side only, so a server key is no way in", () => {

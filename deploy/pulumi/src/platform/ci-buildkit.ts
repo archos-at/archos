@@ -1,10 +1,10 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import type { CiBuildkitConfig } from "../config/ci-buildkit";
-import type { CiRunnersConfig } from "../config/ci-runners";
+import type { RunnerSetConfig } from "../config/ci-runners";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { NODE_GROUP_LABEL } from "../constants";
-import { ARC_RUNNERS_NAMESPACE, CLUSTER_PRIVATE_RANGES, type RunnerService } from "./ci-runners";
+import { ARC_RELEASE_NAMESPACE, CLUSTER_PRIVATE_RANGES, type RunnerService } from "./ci-runners";
 
 export const CI_BUILDKIT_NAMESPACE = "ci-buildkit";
 export const BUILDKIT_PORT = 1234;
@@ -23,8 +23,9 @@ const RESOURCES = { requests: { cpu: "4", memory: "16Gi" }, limits: { cpu: "30",
 
 export function installCiBuildkit(
   buildkit: CiBuildkitConfig,
-  runners: CiRunnersConfig,
+  release: RunnerSetConfig,
   provider: k8s.Provider,
+  priorityClassName: string,
   dependsOn: pulumi.Resource[] = [],
 ): RunnerService[] {
   if (!buildkit.enabled) return [];
@@ -40,10 +41,9 @@ export function installCiBuildkit(
     { provider },
   );
   const install = { provider, namespace };
-  const policy = installIsolation(install, runners.scaleSetName);
+  const policy = installIsolation(install, release.scaleSetName);
   const serverTls = installCertificates(install, dependsOn);
   const config = installConfig(install, buildkit);
-  const priority = installPriorityClass(provider);
 
   const service = new k8s.core.v1.Service(
     BUILDKITD,
@@ -69,10 +69,10 @@ export function installCiBuildkit(
             annotations: { "cluster-autoscaler.kubernetes.io/safe-to-evict": "false" },
           },
           spec: {
-            ...daemonPlacement(runners),
+            nodeSelector: { [NODE_GROUP_LABEL]: release.nodeGroup! },
             automountServiceAccountToken: false,
             enableServiceLinks: false,
-            priorityClassName: priority.metadata.name,
+            priorityClassName,
             terminationGracePeriodSeconds: 600,
             securityContext: {
               runAsNonRoot: true,
@@ -144,24 +144,6 @@ function daemonContainer(): k8s.types.input.core.v1.Container {
   };
 }
 
-// Required anti-affinity also keeps runner pods, which run pull-request code, off the builder's node.
-function daemonPlacement(runners: CiRunnersConfig): Record<string, unknown> {
-  return {
-    nodeSelector: { [NODE_GROUP_LABEL]: runners.nodeGroup },
-    affinity: {
-      podAntiAffinity: {
-        requiredDuringSchedulingIgnoredDuringExecution: [
-          {
-            topologyKey: "kubernetes.io/hostname",
-            namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": ARC_RUNNERS_NAMESPACE } },
-            labelSelector: { matchLabels: { "actions.github.com/scale-set-name": runners.scaleSetName } },
-          },
-        ],
-      },
-    },
-  };
-}
-
 export function buildkitdToml(cacheSizeGi: number): string {
   return `[grpc]
   address = ["unix://${SOCKET}", "tcp://0.0.0.0:${BUILDKIT_PORT}"]
@@ -204,7 +186,7 @@ function installIsolation(install: Install, scaleSetName: string): k8s.networkin
           {
             from: [
               {
-                namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": ARC_RUNNERS_NAMESPACE } },
+                namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": ARC_RELEASE_NAMESPACE } },
                 podSelector: { matchLabels: { "actions.github.com/scale-set-name": scaleSetName } },
               },
             ],
@@ -288,19 +270,5 @@ function installCertificates(install: Install, dependsOn: pulumi.Resource[]): k8
       issuerRef: { name: "ca-issuer" },
     },
     [issuer],
-  );
-}
-
-// Never preempts: moving the builder would otherwise evict the runners, and their jobs, in its way.
-function installPriorityClass(provider: k8s.Provider): k8s.scheduling.v1.PriorityClass {
-  return new k8s.scheduling.v1.PriorityClass(
-    "ci-buildkit",
-    {
-      metadata: { name: "ci-buildkit" },
-      value: 0,
-      preemptionPolicy: "Never",
-      globalDefault: false,
-    },
-    { provider },
   );
 }

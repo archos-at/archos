@@ -43,9 +43,9 @@ import { installHatchet, installHatchetNamespace } from "./src/platform/hatchet"
 import { installHatchetNetworkPolicies } from "./src/platform/hatchet-network-policies";
 import { installRabbitmq, installRabbitmqOperator } from "./src/platform/rabbitmq";
 import { installKeda } from "./src/platform/keda";
-import { installCiBuildkit } from "./src/platform/ci-buildkit";
 import { installCiCache } from "./src/platform/ci-cache";
-import { installCiRunners } from "./src/platform/ci-runners";
+import { installArcController, installRunnerSet, PULL_REQUEST_SET } from "./src/platform/ci-runners";
+import { installCiReleaseRunners } from "./src/platform/ci-release-runners";
 import { installHttpRoutes } from "./src/app/httproutes";
 import { installOtelCollector } from "./src/platform/otel-collector";
 import { installOtelAgent } from "./src/platform/otel-agent";
@@ -77,11 +77,14 @@ const certManager = installCertManager(cfg, provider, namespace, [gatewayControl
 if (cfg.ingress.installMetricsServer) {
   installMetricsServer(provider);
 }
-if (cfg.ciRunners.enabled) {
-  installCiRunners(cfg.ciRunners, provider, [
-    ...installCiCache(cfg.ciRunners, provider),
-    ...installCiBuildkit(cfg.ciBuildkit, cfg.ciRunners, provider, [certManager.release]),
-  ]);
+if (cfg.ciRunners.enabled || cfg.ciReleaseRunners.enabled) {
+  const arc = installArcController(provider, cfg.ciReleaseRunners.enabled);
+  if (cfg.ciRunners.enabled) {
+    installRunnerSet(PULL_REQUEST_SET, cfg.ciRunners, provider, arc, installCiCache(cfg.ciRunners, provider));
+  }
+  if (cfg.ciReleaseRunners.enabled) {
+    installCiReleaseRunners(cfg.ciReleaseRunners, cfg.ciBuildkit, provider, arc, [certManager.release]);
+  }
 }
 
 const extraBuckets = [
