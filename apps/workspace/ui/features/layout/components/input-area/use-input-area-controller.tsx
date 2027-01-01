@@ -169,7 +169,7 @@ export function useInputAreaController({
   const subject = useComposerSubject(sessionFiles)
 
   const setRespondToInteractionFn = useChatStore((state) => state.setRespondToInteractionFn)
-  const { sendMessage, isLoading, respondToInteraction, pendingInteraction, noteSendIntent, canSteer } =
+  const { sendMessage, isLoading, respondToInteraction, pendingInteraction, noteSendIntent, canSteer, withdrawNote } =
     wsChat
   useEffect(() => {
     setRespondToInteractionFn(respondToInteraction)
@@ -619,6 +619,7 @@ export function useInputAreaController({
     addsNote,
     handleStopClick,
     waitingNotes,
+    withdrawNote,
     sendGlyph,
     glyphEnter,
     glyphExit,

@@ -32,3 +32,7 @@ class WireModel(BaseModel):
 
 class OpenWireModel(BaseModel):
     model_config = ConfigDict(extra="allow", frozen=True)
+
+
+class CustomBody(WireModel):
+    type: Literal["CUSTOM"] = "CUSTOM"

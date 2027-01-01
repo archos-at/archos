@@ -37,8 +37,12 @@ from agent.common.wire_answer_gaps import CitationsRemoved
 from agent.common.wire_answer_gaps import FileNotRead
 from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
+from agent.common.wire_model import CustomBody as _CustomBody
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
+from agent.common.wire_steer import SteerAppliedBody
+from agent.common.wire_steer import SteerReceivedBody
+from agent.common.wire_steer import SteerWithdrawnBody
 from agent.common.wire_steps import Step
 
 WIRE_VERSION: Literal[2] = 2
@@ -197,7 +201,7 @@ class StageValue(_Model):
 
 
 class RejectedValue(_Model):
-    of: Literal["user_message", "interaction_response", "cancel_turn", "attach", "steer", "unknown"]
+    of: Literal["user_message", "interaction_response", "cancel_turn", "attach", "steer", "withdraw_steer", "unknown"]
     code: Literal[
         "auth_expired",
         "conversation_mismatch",
@@ -208,18 +212,9 @@ class RejectedValue(_Model):
         "invalid_message",
         "busy",
         "steer_limit",
+        "steer_read",
     ]
     message: str | None = None
-
-
-class SteerReceivedValue(_Model):
-    steer_id: str = Field(min_length=1, max_length=128)
-    text: str = Field(min_length=1)
-
-
-class SteerAppliedValue(_Model):
-    steer_id: str = Field(min_length=1, max_length=128)
-    round: int = Field(ge=1)
 
 
 ViewerActionName = Literal[
@@ -284,10 +279,6 @@ class ViewerActionValue(_Model):
         return self
 
 
-class _CustomBody(_Model):
-    type: Literal["CUSTOM"] = "CUSTOM"
-
-
 class MastheadBody(_CustomBody):
     name: Literal["masthead"] = "masthead"
     value: MastheadValue
@@ -323,16 +314,6 @@ class RejectedBody(_CustomBody):
     value: RejectedValue
 
 
-class SteerReceivedBody(_CustomBody):
-    name: Literal["steer_received"] = "steer_received"
-    value: SteerReceivedValue
-
-
-class SteerAppliedBody(_CustomBody):
-    name: Literal["steer_applied"] = "steer_applied"
-    value: SteerAppliedValue
-
-
 class ViewerActionBody(_CustomBody):
     name: Literal["viewer_action"] = "viewer_action"
     value: ViewerActionValue
@@ -355,6 +336,7 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     ANSWER_READ_IN_FIELD,
     ASKED_ON_COMPUTER_FIELD,
     "steer",
+    "withdraw_steer",
 )
 
 
@@ -449,6 +431,10 @@ class SteerApplied(Envelope, SteerAppliedBody):
     pass
 
 
+class SteerWithdrawn(Envelope, SteerWithdrawnBody):
+    pass
+
+
 class ViewerAction(Envelope, ViewerActionBody):
     pass
 
@@ -463,6 +449,7 @@ CustomEvent = Annotated[
     | Rejected
     | SteerReceived
     | SteerApplied
+    | SteerWithdrawn
     | ViewerAction,
     Field(discriminator="name"),
 ]
@@ -500,6 +487,7 @@ EventBody = (
     | RejectedBody
     | SteerReceivedBody
     | SteerAppliedBody
+    | SteerWithdrawnBody
     | ViewerActionBody
 )
 
@@ -522,6 +510,7 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     RejectedBody: Rejected,
     SteerReceivedBody: SteerReceived,
     SteerAppliedBody: SteerApplied,
+    SteerWithdrawnBody: SteerWithdrawn,
     ViewerActionBody: ViewerAction,
 }
 
@@ -690,6 +679,16 @@ class Steer(_ClientBase):
     )
 
 
+class WithdrawSteer(_ClientBase):
+    type: Literal["withdraw_steer"] = "withdraw_steer"
+    turn_id: str = Field(min_length=1)
+    steer_id: str = Field(
+        min_length=1,
+        max_length=128,
+        description="The note to take back. One that has not arrived yet is refused when it does.",
+    )
+
+
 class Attach(_ClientBase):
     type: Literal["attach"] = "attach"
     turn_id: str = Field(min_length=1)
@@ -697,7 +696,7 @@ class Attach(_ClientBase):
 
 
 ClientMessage = Annotated[
-    UserMessage | InteractionResponse | CancelTurn | Attach | Steer,
+    UserMessage | InteractionResponse | CancelTurn | Attach | Steer | WithdrawSteer,
     Field(discriminator="type"),
 ]
 

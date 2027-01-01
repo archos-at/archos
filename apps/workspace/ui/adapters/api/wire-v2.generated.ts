@@ -54,7 +54,9 @@ export const interactionResponseSchema = z.object({ "answer": z.union([textAnswe
 
 export const steerSchema = z.object({ "conversation_id": z.string().min(1), "focus_region": z.union([focusRegionSchema, z.null()]).describe("A place drawn on the document while the agent works: what the note is about.").default(null), "steer_id": z.string().min(1).max(128).describe("Idempotency key and ack correlation."), "text": z.string().min(1).max(2000), "turn_id": z.string().min(1).describe("The running turn (Codex's expectedTurnId)."), "type": z.literal("steer").default("steer"), "v": z.literal(2).default(2) }).strict()
 
-export const clientMessageSchema = z.discriminatedUnion("type", [userMessageSchema, interactionResponseSchema, cancelTurnSchema, attachSchema, steerSchema])
+export const withdrawSteerSchema = z.object({ "conversation_id": z.string().min(1), "steer_id": z.string().min(1).max(128).describe("The note to take back. One that has not arrived yet is refused when it does."), "turn_id": z.string().min(1), "type": z.literal("withdraw_steer").default("withdraw_steer"), "v": z.literal(2).default(2) }).strict()
+
+export const clientMessageSchema = z.discriminatedUnion("type", [userMessageSchema, interactionResponseSchema, cancelTurnSchema, attachSchema, steerSchema, withdrawSteerSchema])
 
 export const confidenceFindingSchema = z.object({ "problem": z.enum(["unbacked","contradicted","omitted","uncovered"]), "reason": z.string().max(1000), "source": z.string().max(200), "statement": z.string().max(300) })
 
@@ -90,7 +92,7 @@ export const mastheadSchema = z.object({ "conversation_id": z.string().min(1), "
 
 export const quoteStampSchema = z.object({ "clause": z.union([z.string(), z.null()]).default(null), "file_name": z.union([z.string(), z.null()]).default(null), "number": z.union([z.number().int().gte(1), z.null()]).default(null), "page": z.union([z.number().int(), z.null()]).default(null), "status": z.enum(["verbatim","not_found","unchecked"]), "text": z.string().describe("The wording between the quote marks, as the final text writes it."), "title": z.union([z.string(), z.null()]).default(null), "url": z.union([z.string(), z.null()]).default(null) })
 
-export const rejectedValueSchema = z.object({ "code": z.enum(["auth_expired","conversation_mismatch","duplicate_turn","not_asker","no_pending_interaction","turn_not_found","invalid_message","busy","steer_limit"]), "message": z.union([z.string(), z.null()]).default(null), "of": z.enum(["user_message","interaction_response","cancel_turn","attach","steer","unknown"]) })
+export const rejectedValueSchema = z.object({ "code": z.enum(["auth_expired","conversation_mismatch","duplicate_turn","not_asker","no_pending_interaction","turn_not_found","invalid_message","busy","steer_limit","steer_read"]), "message": z.union([z.string(), z.null()]).default(null), "of": z.enum(["user_message","interaction_response","cancel_turn","attach","steer","withdraw_steer","unknown"]) })
 
 export const rejectedSchema = z.object({ "conversation_id": z.string().min(1), "name": z.literal("rejected").default("rejected"), "seq": z.number().int().gte(0), "ts": z.number().int().gte(0), "turn_id": z.string().min(1), "type": z.literal("CUSTOM").default("CUSTOM"), "v": z.literal(2).default(2), "value": rejectedValueSchema })
 
@@ -128,6 +130,10 @@ export const steerReceivedValueSchema = z.object({ "steer_id": z.string().min(1)
 
 export const steerReceivedSchema = z.object({ "conversation_id": z.string().min(1), "name": z.literal("steer_received").default("steer_received"), "seq": z.number().int().gte(0), "ts": z.number().int().gte(0), "turn_id": z.string().min(1), "type": z.literal("CUSTOM").default("CUSTOM"), "v": z.literal(2).default(2), "value": steerReceivedValueSchema })
 
+export const steerWithdrawnValueSchema = z.object({ "steer_id": z.string().min(1).max(128) })
+
+export const steerWithdrawnSchema = z.object({ "conversation_id": z.string().min(1), "name": z.literal("steer_withdrawn").default("steer_withdrawn"), "seq": z.number().int().gte(0), "ts": z.number().int().gte(0), "turn_id": z.string().min(1), "type": z.literal("CUSTOM").default("CUSTOM"), "v": z.literal(2).default(2), "value": steerWithdrawnValueSchema })
+
 export const toolStepSchema = z.object({ "id": z.string().min(1).max(200), "kind": z.literal("tool").default("tool"), "mount": z.union([z.enum(["drafts","skills","project","office","personal","chat","law","decisions","server","estate","results","history"]), z.null()]).describe("Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call over every mount the person may see, `results` for a tool result the agent set aside to read in parts, or `history` for the earlier conversation the agent summarized away. Absent on every other tool, and on a file tool of a turn stored before the field existed, which only ever reached the drafts.").default(null).catch(null), "scope": z.enum(["chat","deep"]).default("chat"), "status": z.enum(["running","ok","error"]).default("running"), "tool": z.string().min(1) })
 
 export const todoItemSchema = z.object({ "status": z.enum(["pending","in_progress","completed"]), "text": z.string().min(1).max(200) })
@@ -150,4 +156,4 @@ export const viewerActionValueSchema = z.object({ "args": viewerActionArgsSchema
 
 export const viewerActionSchema = z.object({ "conversation_id": z.string().min(1), "name": z.literal("viewer_action").default("viewer_action"), "seq": z.number().int().gte(0), "ts": z.number().int().gte(0), "turn_id": z.string().min(1), "type": z.literal("CUSTOM").default("CUSTOM"), "v": z.literal(2).default(2), "value": viewerActionValueSchema })
 
-export const wireEventSchema = z.union([z.discriminatedUnion("type", [runStartedSchema, textMessageStartSchema, textMessageContentSchema, textMessageEndSchema, stateSnapshotSchema, stepStartedSchema, stepFinishedSchema, runFinishedSchema, runErrorSchema]), z.discriminatedUnion("name", [mastheadSchema, cardSchema, cardRefusedSchema, answerRetractedSchema, heartbeatSchema, stageSchema, rejectedSchema, steerReceivedSchema, steerAppliedSchema, viewerActionSchema])])
+export const wireEventSchema = z.union([z.discriminatedUnion("type", [runStartedSchema, textMessageStartSchema, textMessageContentSchema, textMessageEndSchema, stateSnapshotSchema, stepStartedSchema, stepFinishedSchema, runFinishedSchema, runErrorSchema]), z.discriminatedUnion("name", [mastheadSchema, cardSchema, cardRefusedSchema, answerRetractedSchema, heartbeatSchema, stageSchema, rejectedSchema, steerReceivedSchema, steerAppliedSchema, steerWithdrawnSchema, viewerActionSchema])])

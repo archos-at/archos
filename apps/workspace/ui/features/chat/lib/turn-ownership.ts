@@ -1,6 +1,5 @@
-import type { ChatMessage } from '../types'
-import { SAID_MESSAGE_TYPES } from './turn-selectors'
-
+import type { ChatMessage, ChatStore } from '../types'
+import { SAID_MESSAGE_TYPES, questionIdOfTurn, runningTurnIn } from './turn-selectors'
 
 export const ownsUnansweredTurnIn = (
   messages: ChatMessage[] | undefined,
@@ -20,4 +19,16 @@ export const ownsUnansweredTurnIn = (
     return message.isStreaming === true
   }
   return false
+}
+
+/** In a shared chat a colleague watches the answer too; only who asked may take something back from it. */
+export const ownsRunningTurnIn = ({
+  turns,
+  currentConversation,
+  currentUserId,
+}: Pick<ChatStore, 'turns' | 'currentConversation' | 'currentUserId'>): boolean => {
+  const running = runningTurnIn(turns, currentConversation?.id)
+  const questionId = running && questionIdOfTurn(currentConversation, running.turnId)
+  const author = currentConversation?.messages.find(({ id }) => id === questionId)?.authorUserId
+  return !author || author === currentUserId
 }

@@ -44,7 +44,7 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
   const { officeName } = useOfficeLook()
   return (
     <>
-      <WaitingNotes notes={controller.waitingNotes} />
+      <WaitingNotes notes={controller.waitingNotes} onWithdraw={controller.withdrawNote} />
       <Arrival>
         {controller.questionPanel && !controller.cannotContribute && (
           <QuestionPanel

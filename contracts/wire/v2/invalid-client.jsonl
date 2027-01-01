@@ -10,6 +10,7 @@
 {"v":2,"type":"user_message","conversation_id":"5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11","message_id":"m","text":"x","focus_region":{"page":1,"points":[[0.1,0.1],[0.3,0.1],[0.3,0.3],[0.1,0.3]],"unit":"px"}}
 {"v":2,"type":"steer","conversation_id":"5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11","turn_id":"msg_1759000700000_21","steer_id":"s","text":""}
 {"v":2,"type":"steer","conversation_id":"5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11","turn_id":"msg_1759000700000_21","text":"ohne id"}
+{"v":2,"type":"withdraw_steer","conversation_id":"5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11","turn_id":"msg_1759000700000_21"}
 {"v":2,"type":"user_message","conversation_id":"5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11","message_id":"m","text":"x","trigger":{"kind":"cron","event_id":"e"}}
 {"v":2,"type":"user_message","conversation_id":"5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11","message_id":"m","text":"x","focus_region":{"page":1,"points":[[0.1,0.1],[0.3,0.3]]}}
 {"v":2,"type":"user_message","conversation_id":"5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11","message_id":"m","text":"x","focus_region":{"page":1,"points":[[0.1,0.1],[1.2,0.1],[1.2,0.3]]}}

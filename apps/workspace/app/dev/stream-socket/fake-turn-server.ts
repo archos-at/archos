@@ -167,9 +167,19 @@ export const installFakeTurnServer = (
     send(turn, 'step', { ...head, type: 'CUSTOM', name, value }, performance.now())
   }
 
+  const settledNotes = new Set<string>()
+
+  const withdrawSteer = (turn: ServerTurn, steerId: string): void => {
+    if (settledNotes.has(steerId)) return
+    settledNotes.add(steerId)
+    note(turn, 'steer_withdrawn', { steer_id: steerId })
+  }
+
   const steer = (turn: ServerTurn, steerId: string, text: string): void => {
     note(turn, 'steer_received', { steer_id: steerId, text })
     window.setTimeout(() => {
+      if (settledNotes.has(steerId)) return
+      settledNotes.add(steerId)
       if (sentText(turn.log) === '') note(turn, 'steer_applied', { steer_id: steerId, round: 2 })
     }, NOTE_READ_AFTER_MS)
   }
@@ -243,7 +253,7 @@ export const installFakeTurnServer = (
             type: 'CUSTOM',
             name: 'hello',
             ts: Date.now(),
-            value: { build: 'dev', accepts: ['cancel_turn.shown', 'steer'] },
+            value: { build: 'dev', accepts: ['cancel_turn.shown', 'steer', 'withdraw_steer'] },
           })
         )
         sink.onOpen()
@@ -266,6 +276,11 @@ export const installFakeTurnServer = (
       if (message.type === 'steer') {
         const turn = turns.find((candidate) => candidate?.turnId === turnId)
         if (turn && message.steer_id && message.text) steer(turn, message.steer_id, message.text)
+        return
+      }
+      if (message.type === 'withdraw_steer') {
+        const turn = turns.find((candidate) => candidate?.turnId === turnId)
+        if (turn && message.steer_id) withdrawSteer(turn, message.steer_id)
         return
       }
       if (message.type === 'cancel_turn') {

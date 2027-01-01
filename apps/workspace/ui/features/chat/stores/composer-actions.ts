@@ -101,12 +101,12 @@ export const createComposerActions = (
       set({ composerMentions }, false, 'setComposerMentions')
     },
 
-    returnToComposer: (conversationId: string, text: string) => {
+    returnToComposer: (conversationId, text, asked) => {
       const { getComposerDraft, setComposerDraft, composerMentions, currentConversation } = get()
       const both = joinTexts(text, getComposerDraft(conversationId))
       setComposerDraft(conversationId, both)
       if (currentConversation?.id !== conversationId) return
-      const prefill = { text: both, mentions: composerMentions[conversationId], replace: true, returnedTo: conversationId }
+      const prefill = { text: both, mentions: composerMentions[conversationId], replace: true, returnedTo: conversationId, ...asked }
       set({ composerPrefill: prefill }, false, 'returnToComposer')
     },
 
