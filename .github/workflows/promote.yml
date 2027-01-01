@@ -141,7 +141,7 @@ jobs:
             | sed 's|.*/|- `|; s|$|`|' || true)"
           waiting="$(gh pr list --app dependabot --base develop --json number,title --jq '.[] | "- #\(.number) \(.title)"' || true)"
           {
-            echo "Promotes develop \`$SHA\` to prod. Merging deploys it (\`deploy-prod\`, behind the \`production\` reviewers)."
+            echo "Promotes develop \`$SHA\` to prod. Merging deploys it (\`deploy-prod\`)."
             echo
             echo "\`deploy/pulumi/Pulumi.prod.yaml\` pins \`sha-$SHA\` and keeps what prod changed on its own branch since the last promotion:"
             echo

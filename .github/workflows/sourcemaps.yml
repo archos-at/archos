@@ -31,6 +31,21 @@ jobs:
       name: posthog-upload
       deployment: false
     steps:
+      - name: Require the run's commit to be on develop
+        if: ${{ github.event.workflow_run.head_branch == 'develop' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # The branch's own commit: a bare `develop` would name a tag of that name first.
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$HEAD_SHA...$tip" --jq .status)"
+          case "$status" in
+            ahead | identical) ;;
+            *) echo "::error::$HEAD_SHA is not a commit of develop (compare: ${status:-nothing})"; exit 1 ;;
+          esac
+
       - name: Did the run export source maps
         id: maps
         env:

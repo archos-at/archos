@@ -27,8 +27,7 @@ Staging:
 gh workflow run deploy.yml --ref develop -f target=staging -f imageTag=sha-<40-hex>
 ```
 
-Production (the `production` environment's reviewers approve it, like any prod
-deploy):
+Production (it starts at once: a private repository on the Team plan has no approval step):
 
 ```bash
 gh workflow run deploy.yml --ref develop -f target=prod -f imageTag=sha-<40-hex>

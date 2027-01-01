@@ -83,25 +83,11 @@ request's image builds stay on GitHub either way.
 
 GitHub lets a workflow on any branch name `dev-release`, so the pool itself refuses a job that is
 not a trusted run, before its first step. What an unmerged branch cannot reach either way is an
-environment limited to other branches, so the secrets belong in these. Limit each to the branches
-named; a secret still on the repository is read as before.
-
-| Environment | Deployment branches | Secrets |
-|---|---|---|
-| `image-release` | `develop` | `IMAGE_BUILDER_CA`, `IMAGE_BUILDER_CERT`, `IMAGE_BUILDER_KEY` |
-| `release-translate` | `develop` | `OPENROUTER_API_KEY` |
-| `release-bot` | `develop` | `RELEASE_PAT` |
-| `posthog-upload` | `develop` | `POSTHOG_CLI_API_KEY` |
-| `claude` | `develop` | `CLAUDE_CODE_OAUTH_TOKEN` |
-| `staging` | `develop` | `PULUMI_ACCESS_TOKEN`, `INBOUND_MAIL_TEST_ADDRESS`, `POSTHOG_CLI_API_KEY`, `WORKOS_API_KEY_STAGING` |
-| `production` | `develop`, `prod` | `PULUMI_ACCESS_TOKEN`, `INBOUND_MAIL_TEST_ADDRESS`, `POSTHOG_CLI_API_KEY` |
-
-The preview of a pull request reads its Pulumi token from the repository. Set
-`PULUMI_PREVIEW_TOKEN` there before removing the repository's `PULUMI_ACCESS_TOKEN`.
-`DEPENDABOT_MERGE_TOKEN` stays a Dependabot secret.
+environment limited to other branches, so the secrets belong in these:
+[ci-environments.md](ci-environments.md).
 
 On the Team plan a private repository keeps environment secrets and branch limits, not required
-reviewers: `production` then deploys without an approval.
+reviewers or a merge queue: `production` then deploys without an approval.
 
 While the cluster is down, deploys and the runner image are sent to GitHub, which builds and
 deploys only while the plan's minutes last:
@@ -127,8 +113,9 @@ Its minutes are paid for, so what a public one does for every pull request happe
 The browser renderer's container suites still run there whenever a pull request changes the
 renderer: they test that container's hardening.
 
-A hand deploy of `develop` with no `imageTag` takes the commit's own images or nothing. Older
-images under the current program need `-f imageTag=sha-<40-hex>`.
+A hand deploy of `develop` with no `imageTag` takes the images of the newest commit CI ran on (a
+`[skip ci]` commit has none of its own), or nothing. Older images under the current program need
+`-f imageTag=sha-<40-hex>`.
 
 The staging and production deploys refuse a plan that replaces or deletes data, public or private
 (production: [rollback.md](rollback.md)). If that is meant on staging:

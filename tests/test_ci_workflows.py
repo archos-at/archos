@@ -1363,41 +1363,210 @@ def test_the_report_keeps_to_one_issue(tmp_path, open_issue, command):
     assert job["permissions"] == {"issues": "write"}
 
 
-def _resolve_step(tmp_path: Path, *, run_id: str, tag: str, published: bool) -> tuple[int, str]:
-    steps = DEPLOY["jobs"]["deploy"]["steps"]
-    step = next(s for s in steps if s.get("name") == "Resolve per-service image refs")
-    (tmp_path / "scripts").mkdir()
-    stubs = {
-        "scripts/verify-image-tag.sh": 'echo "$CMS_ENABLED $CODE_RUNNER_ENABLED $BROWSER_RENDERER_ENABLED" > asked\n'
-        + ("exit 0" if published else "exit 1"),
-        "scripts/resolve-image-refs.sh": "echo BACKEND_IMAGE_REF=x",
-        ".pulumi/bin/pulumi": "exit 0",
-    }
+def _stubs(root: Path, stubs: dict[str, str]) -> None:
     for name, body in stubs.items():
-        path = tmp_path / name
+        path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
         path.chmod(0o755)
-    env = os.environ | {"HOME": str(tmp_path), "RUN_ID": run_id, "EXPLICIT_TAG": tag, "IMAGE_TAG": tag or "sha-x"}
-    env |= {"GITHUB_REPOSITORY_OWNER": "acme", "GITHUB_ENV": str(tmp_path / "env")}
+
+
+def _history(root: Path, *messages: str) -> list[str]:
+    env = os.environ | dict.fromkeys(("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"), "t")
+    env |= dict.fromkeys(("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"), "t@t")
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull}
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=root, env=env, check=True, capture_output=True, text=True).stdout
+
+    git("init", "-q", "-b", "develop")
+    heads = []
+    for message in messages:
+        if message.startswith("merge:"):
+            git("checkout", "-q", "-b", f"branch-{len(heads)}")
+            git("commit", "-q", "--allow-empty", "-m", "on the branch")
+            git("checkout", "-q", "develop")
+            git("merge", "-q", "--no-ff", f"branch-{len(heads)}", "-m", message)
+        else:
+            git("commit", "-q", "--allow-empty", "-m", message)
+        heads.append(git("rev-parse", "HEAD").strip())
+    return heads
+
+
+def _resolve_step(
+    root: Path, *, head: str, published: list[str], run_id: str = "", tag: str = ""
+) -> tuple[int, list[str], str]:
+    steps = DEPLOY["jobs"]["deploy"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Resolve per-service image refs")
+    (root / "published").write_text("".join(f"{image}\n" for image in published), encoding="utf-8")
+    flags = "$CMS_ENABLED $CODE_RUNNER_ENABLED $BROWSER_RENDERER_ENABLED"
+    _stubs(
+        root,
+        {
+            "scripts/verify-image-tag.sh": f'echo "$2 {flags}" >> asked\ngrep -qx "$2" published',
+            "scripts/resolve-image-refs.sh": 'echo "BACKEND_IMAGE_REF=$DEPLOY_SHA"',
+            ".pulumi/bin/pulumi": "exit 0",
+        },
+    )
+    env = os.environ | {"HOME": str(root), "RUN_ID": run_id, "EXPLICIT_TAG": tag, "DEPLOY_SHA": head}
+    env |= {"IMAGE_TAG": tag or f"sha-{head}", "GITHUB_REPOSITORY_OWNER": "acme", "GITHUB_ENV": str(root / "env")}
+    code = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=root, env=env, check=False).returncode
+    asked, handed = (root / "asked"), (root / "env")
+    return (
+        code,
+        asked.read_text(encoding="utf-8").splitlines() if asked.exists() else [],
+        handed.read_text(encoding="utf-8") if handed.exists() else "",
+    )
+
+
+SKIPPED = ["[skip ci]", "[ci skip]", "[no ci]", "[skip actions]", "[actions skip]"]
+
+
+@pytest.mark.parametrize("marker", SKIPPED)
+def test_a_hand_deploy_steps_over_a_commit_ci_never_ran_on(tmp_path, marker):
+    built, skipped = _history(tmp_path, "feat: a change", f"docs: keep the German {marker}")
+
+    code, asked, handed = _resolve_step(tmp_path, head=skipped, published=[f"sha-{built}"])
+
+    assert code == 0 and asked == [f"sha-{built} true true true"]
+    assert handed == f"IMAGE_TAG=sha-{built}\nBACKEND_IMAGE_REF={built}\n"
+
+
+def test_a_hand_deploy_finds_the_merge_commit_and_not_the_branch_it_brought_in(tmp_path):
+    *_, merged, skipped = _history(tmp_path, "feat: a change", "merge: a branch", "docs: German [skip ci]")
+
+    code, asked, _ = _resolve_step(tmp_path, head=skipped, published=[f"sha-{merged}"])
+
+    assert code == 0 and asked == [f"sha-{merged} true true true"]
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [["feat: built", "feat: its build failed"], ["feat: built", "feat: its build failed", "docs: x [skip ci]"]],
+    ids=["the head", "under a skipped commit"],
+)
+def test_a_failed_build_is_not_stepped_over(tmp_path, messages):
+    commits = _history(tmp_path, *messages)
+
+    code, asked, handed = _resolve_step(tmp_path, head=commits[-1], published=[f"sha-{commits[0]}"])
+
+    assert code != 0 and handed == ""
+    assert asked == [f"sha-{commits[1]} true true true"]
+
+
+@pytest.mark.parametrize(("run_id", "tag"), [("", "sha-old"), ("5", "")], ids=["an explicit tag", "after CI"])
+def test_a_deploy_of_a_named_image_keeps_the_commit_and_the_tag_it_was_given(tmp_path, run_id, tag):
+    built, head = _history(tmp_path, "feat: a change", "docs: x [skip ci]")
+
+    code, _, handed = _resolve_step(tmp_path, head=head, published=[tag or f"sha-{head}"], run_id=run_id, tag=tag)
+
+    assert code == 0 and handed == f"BACKEND_IMAGE_REF={head}\n"
+
+
+FOLLOWERS = {
+    ("deploy.yml", "deploy"),
+    ("release-note-translations.yml", "keep"),
+    ("sourcemaps.yml", "upload"),
+}
+
+
+def _guard_step(workflow: str, job: str) -> tuple[int, dict]:
+    steps = load(workflow)["jobs"][job]["steps"]
+    index = _step_index(steps, "Require the run's commit to be on develop")
+    return index, steps[index]
+
+
+def test_every_follower_of_ci_checks_the_runs_commit_first():
+    run = {"head_branch": "develop", "conclusion": "success", "event": "push", "head_repository": {"full_name": "a/b"}}
+    claiming = {"event_name": "workflow_run", "repository": "a/b", "event": {"workflow_run": run}}
+    following = {
+        (path.name, name)
+        for path in WORKFLOWS.glob("*.yml")
+        if "develop" in (load(path.name)["on"].get("workflow_run") or {}).get("branches", [])
+        for name, job in load(path.name)["jobs"].items()
+        if evaluate(job.get("if", "true"), github=claiming)
+    }
+    assert following == FOLLOWERS
+    for workflow, job in FOLLOWERS:
+        index, step = _guard_step(workflow, job)
+        steps = load(workflow)["jobs"][job]["steps"]
+        fetching = [i for i, s in enumerate(steps) if "uses" in s]
+        assert index < min(fetching), f"{workflow}: nothing is fetched before the check"
+        assert "continue-on-error" not in step
+        assert evaluate(step["if"], github=claiming), workflow
+        assert step["run"] == _guard_step("deploy.yml", "deploy")[1]["run"], f"{workflow} checks something else"
+
+
+@pytest.mark.parametrize(
+    ("status", "api", "passes"),
+    [
+        ("ahead", 0, True),
+        ("identical", 0, True),
+        ("behind", 0, False),
+        ("diverged", 0, False),
+        ("", 0, False),
+        ("ahead", 1, False),
+    ],
+)
+def test_only_a_commit_of_the_develop_branch_passes(tmp_path, status, api, passes):
+    step = _guard_step("deploy.yml", "deploy")[1]
+    head, tip = "a" * 40, "b" * 40
+    gh = f"""case "$2" in
+  repos/acme/grid/git/ref/heads/develop) echo {tip} ;;
+  repos/acme/grid/compare/{head}...{tip}) printf '%s' '{status}'; exit {api} ;;
+  *) exit 2 ;;
+esac"""
+    _stubs(tmp_path, {"bin/gh": gh})
+    env = os.environ | {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "acme/grid"}
+
+    code = subprocess.run(["bash", "-e", "-c", step["run"]], env=env | {"HEAD_SHA": head}, check=False).returncode
+
+    assert (code == 0) is passes
+
+
+def _preview_token(*, private: bool, preview: str, deploy: str = "deploy-token") -> str:
+    step = JOBS["infra-preview"]["steps"][-1]
+    secrets = {"PULUMI_PREVIEW_TOKEN": preview, "PULUMI_ACCESS_TOKEN": deploy}
+    github = {"event": {"repository": {"private": private}}}
+    return evaluate(step["env"]["PULUMI_ACCESS_TOKEN"], secrets=secrets, github=github)
+
+
+def test_a_private_repositorys_preview_never_gets_the_deploy_token():
+    assert _preview_token(private=True, preview="") == ""
+    assert _preview_token(private=True, preview="preview-token") == "preview-token"
+    assert _preview_token(private=False, preview="preview-token") == "preview-token"
+    assert _preview_token(private=False, preview="") == "deploy-token"
+
+
+@pytest.mark.parametrize(
+    ("private", "token", "previews"), [("true", "", False), ("true", "t", True), ("false", "", True)]
+)
+def test_a_private_repositorys_preview_refuses_without_its_own_token(tmp_path, private, token, previews):
+    step = JOBS["infra-preview"]["steps"][-1]
+    _stubs(tmp_path, {"scripts/preview-pull-request.sh": "touch previewed"})
+    env = os.environ | {"HOME": str(tmp_path), "PRIVATE": private, "PULUMI_ACCESS_TOKEN": token}
+
     code = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=env, check=False).returncode
-    asked = tmp_path / "asked"
-    return code, asked.read_text(encoding="utf-8").strip() if asked.exists() else "nothing"
+
+    assert (code == 0) is previews and (tmp_path / "previewed").exists() is previews
 
 
-def test_a_hand_deploy_without_a_tag_takes_the_commits_own_images_or_nothing(tmp_path):
-    code, asked = _resolve_step(tmp_path, run_id="", tag="", published=False)
-
-    assert code != 0 and asked == "true true true"
-    assert not (tmp_path / "env").exists()
-
-
-@pytest.mark.parametrize(("run_id", "tag"), [("", ""), ("", "sha-old"), ("5", "")])
-def test_a_deploy_of_published_images_goes_on(tmp_path, run_id, tag):
-    code, asked = _resolve_step(tmp_path, run_id=run_id, tag=tag, published=True)
-
-    assert code == 0 and asked != "nothing"
-    assert (tmp_path / "env").read_text(encoding="utf-8") == "BACKEND_IMAGE_REF=x\n"
+def test_the_runbook_moves_every_secret_into_its_environment_and_limits_each_one():
+    runbook = (ROOT / "docs" / "deployment" / "ci-environments.md").read_text(encoding="utf-8")
+    moved = set(re.findall(r"\b([a-z-]+):([A-Z][A-Z0-9_]{3,})", runbook))
+    moved |= {("image-release", name) for name in re.findall(r"\.(?:crt|key):(IMAGE_BUILDER_\w+)", runbook)}
+    read = {
+        (environment, secret)
+        for (workflow, job), environment in ENVIRONMENTS.items()
+        for secret in re.findall(r"secrets\.(\w+)", json.dumps(load(workflow)["jobs"][job]))
+        if secret != "GITHUB_TOKEN"
+    }
+    assert read <= moved, f"no step moves {sorted(read - moved)}"
+    limited = re.search(r"for env in ([a-z\- ]+); do\n\s+gh api -X PUT", runbook)[1].split()
+    assert {environment for environment, _ in read} <= set(limited)
+    assert 'deployment-branch-policies" -f name=develop' in runbook
+    deleted = re.search(r"for name in ([A-Z_ ]+); do\n\s+gh secret delete", runbook)[1].split()
+    assert set(deleted) <= {secret for _, secret in moved}
 
 
 @pytest.mark.parametrize("result", ["failure", "cancelled"])

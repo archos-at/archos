@@ -838,9 +838,16 @@ jobs:
       - name: Preview against staging
         working-directory: deploy/pulumi
         env:
-          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_PREVIEW_TOKEN || secrets.PULUMI_ACCESS_TOKEN }}
+          PRIVATE: ${{ github.event.repository.private }}
+          PULUMI_ACCESS_TOKEN: >-
+            ${{ secrets.PULUMI_PREVIEW_TOKEN
+            || (!github.event.repository.private && secrets.PULUMI_ACCESS_TOKEN) || '' }}
           ALLOW_STATE_LOSS: ${{ contains(github.event.pull_request.labels.*.name, 'infra:destroys-state') && '1' || '' }}
         run: |
+          if [ "$PRIVATE" = true ] && [ -z "$PULUMI_ACCESS_TOKEN" ]; then
+            echo "::error::no preview: set the repository secret PULUMI_PREVIEW_TOKEN. A private repository does not hand a branch's program the deploy token."
+            exit 1
+          fi
           export PATH="$HOME/.pulumi/bin:$PATH"
           scripts/preview-pull-request.sh
 

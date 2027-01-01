@@ -40,6 +40,8 @@ What the guard does not hold:
 - **Whoever may push `develop` or `prod` makes a trusted run** of any workflow they like. Both need a ruleset that
   requires a pull request before the pool goes on. Requiring the check `CI OK` is not enough: a commit that edits
   `ci.yml` earns it. `release/*` is not trusted, since anyone can push such a branch.
+- A tag named `develop` starts runs whose branch reads `develop`. The ruleset `no-tags-named-like-branches`
+  refuses one, and the workflows that follow CI check the run's commit against the branch itself.
 - `workflow_run` runs with the default branch as its ref even when a pull request's run started it, a fork's
   included. The workflow has to check the run that started it: its `branches:` filter or
   `github.event.workflow_run.head_branch`, and in the job's `if` both
@@ -58,8 +60,9 @@ with seccomp and AppArmor off, which rootless BuildKit needs on these nodes, so 
 1. The repository is private. A runner group that refuses public repositories gives a public one no runner. The
    package `ghcr.io/archos-at/ci-runner` is public and its image holds a git copy of `develop`, the checkout seed:
    build it without the seed and delete the old versions, or the source stays public.
-   `develop` requires a pull request: the ruleset `protect-develop` does, with one approving review and a merge
-   queue, and is disabled on 1 January 2027. Without an approving review an author merges their own change.
+   `develop` and `prod` require a pull request with an approving review; without one an author merges their own
+   change. Turn on `protect-develop`, off on 1 January 2027, without its merge queue rule, which a private
+   repository on the Team plan does not have.
 2. In the IPAX console, order the node group `ci-release`: one machine, minimum and maximum 1, at least
    16 vCPU and 64 GB. [What fits on it](#what-fits-on-the-machine) is checked against
    `ciReleaseRunnersNodeMemoryGi` (60).
@@ -81,16 +84,7 @@ with seccomp and AppArmor off, which rootless BuildKit needs on these nodes, so 
 
 6. Commit `Pulumi.dev.yaml` and deploy from a laptop: this deploy creates the pool it would run on. The package
    `ci-buildkit` has to be public, as `ci-runner` is: the cluster pulls without credentials.
-7. Create the GitHub environment `image-release`, limit its deployment branches to `develop`, and
-   copy the builder's client certificate into it:
-
-   ```bash
-   for pair in ca.crt:IMAGE_BUILDER_CA tls.crt:IMAGE_BUILDER_CERT tls.key:IMAGE_BUILDER_KEY; do
-     kubectl -n ci-buildkit get secret buildkit-client-tls \
-       -o go-template="{{index .data \"${pair%:*}\" | base64decode}}" | gh secret set "${pair#*:}" --env image-release
-   done
-   ```
-
+7. Limit the environments and move every secret into its own: [ci-environments.md](ci-environments.md).
 8. Run the [live test](#live-test).
 9. Set the repository variables `IMAGE_BUILDER` to `tcp://buildkitd.ci-buildkit.svc.cluster.local:1234` and
    `RELEASE_RUNNER` to `dev-release`. `RELEASE_RUNNER` is the one switch for trusted jobs. Leave `DEPLOY_RUNNER`
@@ -275,10 +269,10 @@ and Pulumi sees no difference afterwards. From a laptop:
 **GitHub App.** Generate a second private key in the App's settings, set it as in step 5, deploy, then delete the
 old key on GitHub.
 
-**Builder certificate.** It is valid for two years and nothing copies a renewal to GitHub, so repeat step 7 each
-year. BuildKit has no revocation list; to revoke, replace the authority: delete the secrets `ci-buildkit-ca`,
+**Builder certificate.** It is valid for two years and nothing copies a renewal to GitHub, so repeat the
+[certificate loop](ci-environments.md#move-the-secrets) each year. BuildKit has no revocation list; to revoke, replace the authority: delete the secrets `ci-buildkit-ca`,
 `buildkit-client-tls` and `buildkitd-tls` in `ci-buildkit`, wait until all three are back, restart the StatefulSet
-`buildkitd`, and repeat step 7.
+`buildkitd`, and repeat that loop.
 
 ## The builder
 
