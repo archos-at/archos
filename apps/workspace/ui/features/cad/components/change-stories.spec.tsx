@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { drawn } from '@/app/dev/_fixtures/cad'
 import { STORIES_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
@@ -24,6 +24,42 @@ const said = () => tabs().map((tab) => tab.getAttribute('aria-label'))
 const shownTab = () => tabs().find((tab) => tab.getAttribute('aria-checked') === 'true')?.textContent
 const notDrawn = () => screen.queryByTestId('cad-stories-not-drawn')?.textContent ?? null
 const on = (story: number) => STORIES_SCENE.changes.filter((row) => row.story === story)
+
+describe('the turn to another story', () => {
+  const animate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    if (animate) Object.defineProperty(Element.prototype, 'animate', animate)
+    else Reflect.deleteProperty(Element.prototype, 'animate')
+  })
+  const turns = (id: string, { still = false } = {}) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: still && query.includes('reduce'), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    const from: unknown[] = []
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      value: ([first]: Keyframe[]) => {
+        if (first && 'translate' in first) from.push(first.translate)
+        return { finished: Promise.resolve(), cancel: () => {}, stop: () => {} }
+      },
+    })
+    show(drawn(STORIES_SCENE, 'previewed', { id }))
+    const atFirst = [...from]
+    fireEvent.click(tabs()[2])
+    fireEvent.click(tabs()[0])
+    return { atFirst, from }
+  }
+
+  it('brings a higher story from above and a lower one from below, and the first one without a turn', () => {
+    const { atFirst, from } = turns('turns')
+    expect(atFirst).toEqual([])
+    expect(from).toEqual(['0 -14px', '0 14px'])
+  })
+
+  it('stands still for a person who wants no motion', () => {
+    expect(turns('still', { still: true }).from).toEqual([])
+    expect(shownTab()).toBe('1. OG10')
+  })
+})
 
 describe('a change over several stories', () => {
   it('has one tab for each story it drew, from the lowest up, and opens the one with the most changes', () => {

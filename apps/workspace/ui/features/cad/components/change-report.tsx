@@ -43,20 +43,12 @@ export function AppliedReport({
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const { revertible, revertedBy, stays } = decisionOf(change)
-  const { followed, moreOfTheChangedElements: own, unexpected } = alsoChangedOf(change)
-  const missed = change.outcome?.missed ?? []
-  const unverified = (change.outcome?.unverified ?? 0) - missed.length
+  const { followed, moreOfTheChangedElements: own } = alsoChangedOf(change)
   const followedWords = useFollowedWords(followed)
   const takingBack = useTakingBack(change)
   if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays.map(words.field)} /> : null
   return (
     <div className="flex flex-col items-start gap-2">
-      <NotDone missed={missed} />
-      {unverified > 0 && (
-        <FactLine icon={AlertTriangle} tone="warning">
-          {t('change.unverified', { count: unverified })}
-        </FactLine>
-      )}
       {(change.outcome?.answered ?? 0) > 0 && (
         <FactLine icon={EyeOff} testId="cad-answered">
           {t('change.answered', { count: change.outcome?.answered ?? 0 })}
@@ -72,11 +64,6 @@ export function AppliedReport({
           {t('change.ownChanged', { fields: words.adjusted(readable(own), elementsIn(change.changes)) })}
         </FactLine>
       )}
-      {unexpected.length > 0 && (
-        <FactLine icon={AlertTriangle} tone="warning" testId="cad-also-changed">
-          {t('change.alsoChanged', { elements: words.kinds(unexpected) })}
-        </FactLine>
-      )}
       <AppliedZones change={change} />
       {(revertible || takingBack) && onChanged ? (
         <TakeBackButton change={change} working={takingBack} onChanged={onChanged} />
@@ -84,19 +71,6 @@ export function AppliedReport({
         <UndoStep change={change} />
       )}
     </div>
-  )
-}
-
-function NotDone({ missed }: { missed: readonly { guid: string | null; note?: string | null }[] }): JSX.Element | null {
-  const t = useTranslations(cadCopy)
-  if (missed.length === 0) return null
-  const notes = [...new Set(missed.map(({ note }) => note))]
-  return (
-    <FactLine icon={AlertTriangle} tone="warning" testId="cad-not-done">
-      {notes.length === 1 && notes[0]
-        ? t('change.notDone', { what: notes[0] })
-        : t('change.notDoneCount', { count: new Set(missed.map(({ guid }, at) => guid ?? at)).size })}
-    </FactLine>
   )
 }
 

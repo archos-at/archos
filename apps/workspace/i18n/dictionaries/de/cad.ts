@@ -234,7 +234,15 @@ export const cad: typeof en.cad = {
     withdrawn: 'Zurückgezogen. Das Modell bleibt, wie es ist.',
     superseded: 'Ein neuerer Vorschlag hat diesen ersetzt.',
     ownChanged: 'Archicad hat dabei an denselben Elementen angepasst: {fields}',
-    alsoChanged: 'Nicht angekündigt, aber auch geändert: {elements}',
+    notDoneHead: 'Nicht ausgeführt:',
+    readsHead: 'In Archicad steht etwas anderes:',
+    reads: '{which}, {field}: {found} statt {after}',
+    notConfirmedHead: 'Nicht bestätigt, bitte in Archicad ansehen:',
+    unannounced: {
+      head: 'Nicht angekündigt, aber auch geändert:',
+      create: '{which} angelegt',
+      delete: '{which} gelöscht',
+    },
     followed:
       '{count, plural, one {{elements} ist mitgegangen} other {{elements} sind mitgegangen}}',
     followedDepth:

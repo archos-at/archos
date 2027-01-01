@@ -9,12 +9,14 @@ import type { CadChangeRow } from '@/lib/cad/wire'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
+import { useStoryTurn } from '../hooks/use-story-turn'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { usePointAt, usePointed } from '../hooks/pointed-elements'
 import { canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard, type Which } from '../lib/change-decision'
 import { askedRows, readable, writtenFields } from '../lib/change-table'
 import { changedStories } from '../lib/changed-stories'
 import { layerChange } from '../lib/composites'
+import { takenOf } from '../lib/deviations'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
@@ -81,9 +83,9 @@ function ChangePlan({
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const { locale } = useLocale()
-  const { status, id, outcome } = change
+  const { status, id } = change
   const changes = useMemo(() => askedRows(change.changes), [change.changes])
-  const { revertedBy, unconfirmed, conflicts } = decisionOf(change)
+  const { revertedBy, conflicts } = decisionOf(change)
   const unlike = useMemo(() => new Set(unlikeOthers(change)), [change])
   const unlikeHere = useMemo(() => new Set([...unlike].map(sameElement)), [unlike])
   const [resting, setResting] = useState<string | null>(null)
@@ -110,17 +112,19 @@ function ChangePlan({
         : undefined,
     [atElements, changes, selection, t, words]
   )
-  const confirmed = useMemo(() => {
-    if (status !== 'applied' || revertedBy) return undefined
-    if (!unconfirmed && (outcome?.unverified ?? 0) > 0) return undefined
-    const missing = new Set(unconfirmed?.map(sameElement))
-    return new Set([...rowOf.keys()].filter((guid) => !missing.has(guid)))
-  }, [outcome, revertedBy, rowOf, status, unconfirmed])
+  const taken = useMemo(() => takenOf(change), [change])
+  const confirmed = useMemo(
+    () =>
+      status === 'applied' && !revertedBy && taken.known
+        ? new Set([...rowOf.keys()].filter((guid) => !taken.not.has(guid)))
+        : undefined,
+    [revertedBy, rowOf, status, taken]
+  )
 
   const conflicting = new Set(conflicts.flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
   const toLookAt = (): ReadonlySet<string> => {
     if (status === 'refused') return conflicting
-    return status === 'previewed' ? unlikeHere : new Set(revertedBy ? [] : unconfirmed?.map(sameElement))
+    return status === 'previewed' ? unlikeHere : revertedBy ? new Set() : taken.not
   }
   const stories = changedStories(change, selection?.kept, toLookAt())
   const drawnStories = stories.filter((one) => one.plan !== null)
@@ -130,6 +134,7 @@ function ChangePlan({
   const chosenStory = drawnStories.find(({ story }) => story === chosen?.story)
   const problemStory = settled ? drawnStories.find(({ needsALook }) => needsALook) : undefined
   const plan = (chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory))?.plan ?? busiest
+  const turn = useStoryTurn(plan.story)
   const toneOf = (shape: PlanShape): PlanTone | null => {
     if (shape.role === 'context') return null
     if (shape.role === 'left') return 'removed'
@@ -143,8 +148,9 @@ function ChangePlan({
     if (kind === 'changes' && status === 'previewed' && guid && unlikeHere.has(guid)) return 'unlike'
     if (kind !== 'changes') return kind
     if (status !== 'applied') return painted ? 'plain' : kind
-    if (confirmed && guid && !confirmed.has(guid)) return 'stays'
-    return painted ? 'plain' : 'done'
+    if (guid && taken.not.has(guid)) return 'stays'
+    if (painted) return 'plain'
+    return taken.known ? 'done' : 'changes'
   }
   const drawn = useMemo(() => {
     const goesNowhere = Boolean(revertedBy) || status === 'refused'
@@ -211,9 +217,11 @@ function ChangePlan({
             .join(' ')}
         </p>
       )}
+      <div ref={turn.frame} className="min-w-0">
       <StoryPicture
         key={plan.story}
         belongsTo={id}
+        drawing={turn.drawing}
         action={action}
         plan={drawn}
         label={words.plan(plan)}
@@ -273,6 +281,7 @@ function ChangePlan({
           </>
         )}
       </StoryPicture>
+      </div>
     </div>
   )
 }

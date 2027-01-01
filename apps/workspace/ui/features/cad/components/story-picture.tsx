@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useMemo, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
@@ -29,9 +29,11 @@ const chosenViews = new Map<string, StoryView>()
 export function StoryPicture({
   belongsTo,
   action,
+  drawing,
   ...picture
 }: StoryPlanProps & {
   belongsTo: string
+  drawing?: RefObject<HTMLDivElement | null>
   /** Beside the switch. A view in space takes a large model long, so it is only named once the person chose it. */
   action?: (view: StoryView) => ReactNode
 }): JSX.Element {
@@ -45,7 +47,9 @@ export function StoryPicture({
     return (
       <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
         {action?.('plan')}
-        <StoryPlan {...picture} />
+        <div ref={drawing} className="min-w-0">
+          <StoryPlan {...picture} />
+        </div>
       </div>
     )
   return (
@@ -73,11 +77,13 @@ export function StoryPicture({
         </ToggleGroupItem>
       </ToggleGroup>
       </div>
-      {view === 'plan' && risen.value === 0 ? (
-        <StoryPlan {...picture} />
-      ) : (
-        <StorySpace {...picture} yaw={yaw} risen={risen.value} />
-      )}
+      <div ref={drawing} className="min-w-0">
+        {view === 'plan' && risen.value === 0 ? (
+          <StoryPlan {...picture} />
+        ) : (
+          <StorySpace {...picture} yaw={yaw} risen={risen.value} />
+        )}
+      </div>
     </div>
   )
 }

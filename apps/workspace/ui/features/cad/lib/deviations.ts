@@ -1,0 +1,51 @@
+import { alsoChangedOf, type ChangeOnCard } from './change-decision'
+import type { CadChangeRow } from '@/lib/cad/wire'
+import { readable } from './change-table'
+import { sameElement } from './plan-labels'
+
+export type FoundRow = CadChangeRow & { found?: unknown }
+
+export interface Deviations {
+  notDone: readonly (string | null)[]
+  readsDifferently: readonly (readonly FoundRow[])[]
+  notConfirmed: readonly (readonly FoundRow[])[]
+  unnamed: number
+  unannounced: readonly (readonly FoundRow[])[]
+}
+
+const sameDeviation = ({ type, action, field, before, after, found }: FoundRow): string =>
+  JSON.stringify([type, action, field, action === 'set' ? null : before, after, found])
+
+function alike(rows: readonly FoundRow[]): FoundRow[][] {
+  const groups = new Map<string, FoundRow[]>()
+  for (const row of rows) groups.set(sameDeviation(row), [...(groups.get(sameDeviation(row)) ?? []), row])
+  return [...groups.values()].sort((a, b) => b.length - a.length)
+}
+
+const isReadDifferently = ({ found, after }: FoundRow): boolean =>
+  found !== null && found !== undefined && typeof found !== 'object' && JSON.stringify(found) !== JSON.stringify(after)
+
+/** Where the applied change went otherwise than the person agreed to. */
+export function deviationsOf(change: ChangeOnCard): Deviations {
+  const { missed = [], notConfirmed = [], unverified = 0 } = change.outcome ?? {}
+  return {
+    notDone: [...new Set(missed.map(({ note }) => note ?? null))],
+    readsDifferently: alike(notConfirmed.filter(isReadDifferently)),
+    notConfirmed: alike(notConfirmed.filter((row) => !isReadDifferently(row))),
+    unnamed: Math.max(0, unverified - missed.length - notConfirmed.length),
+    unannounced: alike(readable(alsoChangedOf(change).unexpected)),
+  }
+}
+
+export interface Taken {
+  not: ReadonlySet<string>
+  /** Whether everything that did not take hold is named, so that the rest is known to have. */
+  known: boolean
+}
+
+export function takenOf(change: ChangeOnCard): Taken {
+  const { missed = [], notConfirmed = [], confirmedElements } = change.outcome ?? {}
+  const not = new Set([...missed, ...notConfirmed].flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
+  const expected = new Set(change.changes.flatMap(({ guid }) => (guid && !not.has(sameElement(guid)) ? [sameElement(guid)] : []))).size
+  return { not, known: deviationsOf(change).unnamed === 0 && (confirmedElements === undefined || confirmedElements >= expected) }
+}

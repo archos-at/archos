@@ -222,7 +222,15 @@ export const cad = {
     withdrawn: 'Withdrawn. The model stays as it is.',
     superseded: 'A newer proposal has replaced this one.',
     ownChanged: 'Archicad also adjusted on the same elements: {fields}',
-    alsoChanged: 'Not announced, but also changed: {elements}',
+    notDoneHead: 'Not carried out:',
+    readsHead: 'Archicad shows something else:',
+    reads: '{which}, {field}: {found} instead of {after}',
+    notConfirmedHead: 'Not confirmed, please look at it in Archicad:',
+    unannounced: {
+      head: 'Not announced, but also changed:',
+      create: '{which} created',
+      delete: '{which} deleted',
+    },
     followed:
       '{count, plural, one {{elements} moved along} other {{elements} moved along}}',
     followedDepth:

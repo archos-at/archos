@@ -35,7 +35,9 @@ import {
   toldOneByOne,
   readable,
 } from '../lib/change-table'
+import { ChangeDeviations } from './change-deviations'
 import { ChangeGroups } from './change-groups'
+import { deviationsOf } from '../lib/deviations'
 import { ChangeKinds } from './change-kinds'
 import { ChangePicture, hasPicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
@@ -239,6 +241,7 @@ function ChangeHeadline({
             : t('change.done', { elements: words.counted(named, total) })
       : t(`change.states.${status}`)
   return (
+    <>
     <div className={cn(STATE_LINE, 'flex min-w-0 items-center gap-2')} role="status" data-card-state="">
       <GlyphSwap name={revertedBy ? 'reverted' : status}>
         {revertedBy ? (
@@ -254,6 +257,8 @@ function ChangeHeadline({
         {said}
       </p>
     </div>
+    {status === 'applied' && !revertedBy && <ChangeDeviations change={change} />}
+    </>
   )
 }
 
@@ -467,7 +472,7 @@ export function NextStep({
   const t = useTranslations(cadCopy)
   const { status, title, outcome, revertedBy } = change
   const turned = useTurnedSinceShown(status)
-  const next = status === 'applied' && outcome?.missed?.length && !revertedBy ? 'partly' : status
+  const next = status === 'applied' && !revertedBy && (outcome?.missed?.length || deviationsOf(change).readsDifferently.length) ? 'partly' : status
   if (!onAsk || !(next === 'partly' || next === 'refused' || next === 'unknown')) return null
   const { attr, label, ask } = NEXT_STEPS[next]
   return (

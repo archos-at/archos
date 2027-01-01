@@ -118,6 +118,28 @@ const SHOWN: (DecidedChange & { name: string })[] = [
     decided: 'applied',
   },
   {
+    name: 'doors-deviating',
+    change: drawn(DOOR_SCENE, 'applied', {
+      id: 'deviating',
+      outcome: {
+        verified: DOOR_SCENE.changes.length - 6,
+        unverified: 6,
+        undoName: 'Türen',
+        missed: [{ guid: null, field: null, message: '', note: 'Die Türliste auf Plan 204 wird neu gesetzt.' }],
+        notConfirmed: [
+          ...DOOR_SCENE.changes.slice(0, 4).map((row) => ({ ...row, field: 'Brandschutz/Feuerwiderstand', before: 'EI2 30-C', after: 'EI 90', found: 'EI2 30-C' })),
+          { ...DOOR_SCENE.changes[5], found: null },
+        ],
+        alsoChanged: [
+          { guid: 'new-wall', type: 'Wall', elementId: 'IW-31', story: 2, action: 'create', field: null, before: null, after: null },
+          { guid: 'moved-wall', type: 'Wall', elementId: 'IW-04', story: 2, action: 'modify', field: 'offset', before: 0, after: 0.1 },
+          { guid: 'gone-room', type: 'Zone', elementId: '2.06', story: 2, action: 'delete', field: null, before: null, after: null },
+        ],
+      },
+    }),
+    decided: 'applied',
+  },
+  {
     name: 'walls-also-changed',
     change: drawn(WALL_SCENE, 'applied', {
       id: 'also',
