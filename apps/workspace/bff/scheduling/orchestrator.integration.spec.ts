@@ -23,6 +23,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { HatchetClient, Worker } from '@hatchet-dev/typescript-sdk/v1'
 import type { TaskDefinition } from '@/lib/db/schema/task-model'
+import { fireScheduledJob } from '@/lib/jobs/service'
+import { takes } from '@/test-utils/scheduled-firing'
 
 
 const setScheduledRunId = vi.fn(async (_id: string, _org: string, _run: string | null) => undefined)
@@ -32,8 +34,7 @@ vi.mock('./repository', () => ({
   advanceDueDefinition: (...args: unknown[]) => advanceDueDefinition(...args),
   findDefinitionsToRepair: vi.fn(async () => []),
 }))
-const fireScheduledJob = vi.fn(async (_definition: TaskDefinition) => ({ fired: true }))
-vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: (definition: TaskDefinition) => fireScheduledJob(definition) }))
+vi.mock('@/lib/jobs/service', async () => (await import('@/test-utils/scheduled-firing')).firingJobsService())
 
 const configured = Boolean(process.env.HATCHET_CLIENT_TOKEN && process.env.HATCHET_CLIENT_HOST_PORT)
 const STAMP = Date.now()
@@ -126,18 +127,17 @@ describe.skipIf(!configured)('scheduling on a real Hatchet engine', () => {
     const due = new Date(Date.now() + 2000)
     const next = new Date(Date.now() + 7 * 24 * 60 * 60_000)
     const definition = { id: `def_fire_${STAMP}`, organizationId: ORG, enabled: true, nextRunAt: due, scheduledRunId: null }
-    advanceDueDefinition.mockImplementationOnce(async () => ({
-      definition: { ...definition, nextRunAt: next, scheduledRunId: lastScheduledRunId() },
-      fire: true,
-    }))
+    advanceDueDefinition.mockImplementationOnce((...args: Parameters<ReturnType<typeof takes>>) =>
+      takes({ ...definition, nextRunAt: next, scheduledRunId: lastScheduledRunId() } as TaskDefinition)(...args),
+    )
     advanceDueDefinition.mockResolvedValue(null)
 
     const warned = vi.spyOn(console, 'warn')
     await scheduling.syncScheduledRun(definition)
     const fired = String(lastScheduledRunId())
-    await eventually(() => fireScheduledJob.mock.calls.length > 0)
+    await eventually(() => vi.mocked(fireScheduledJob).mock.calls.length > 0)
 
-    expect(advanceDueDefinition).toHaveBeenCalledWith(definition.id, ORG, due, expect.any(Function))
+    expect(advanceDueDefinition).toHaveBeenCalledWith(definition.id, ORG, due, expect.any(Function), expect.any(Function))
     expect(fireScheduledJob).toHaveBeenCalledTimes(1)
     await eventually(() => lastScheduledRunId() !== fired)
     const rearmed = await hatchet.scheduled.get(String(lastScheduledRunId()))

@@ -4,7 +4,9 @@ import asyncio
 import contextlib
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from agent.knowledge.folder_cards import gate
 from agent.knowledge.folder_cards import queue
@@ -43,13 +45,13 @@ class ScriptedBuilder:
             self._log("end", folder, attempt)
 
 
-def script(events: Path) -> None:
-    queue.QUIET_SECONDS = 0
-    workflow.BACKOFF_FACTOR = BACKOFF_FACTOR
-    gate._fetch = lambda organization_id: True
-    worker.summary_llm = lambda: object()
-    worker._load = lambda collection, organization_id: worker._Collection(organization_id, [], {})
-    worker._build = ScriptedBuilder(events).build
+def script(events: Path, patch: Callable[[Any, str, Any], None] = setattr) -> None:
+    patch(queue, "QUIET_SECONDS", 0)
+    patch(workflow, "BACKOFF_FACTOR", BACKOFF_FACTOR)
+    patch(gate, "_fetch", lambda organization_id: True)
+    patch(worker, "summary_llm", lambda: object())
+    patch(worker.client, "read_collection", lambda organization_id, collection: ({}, {}, None))
+    patch(worker, "_build", ScriptedBuilder(events).build)
 
 
 def main(directory: str) -> None:
