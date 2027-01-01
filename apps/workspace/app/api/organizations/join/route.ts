@@ -4,7 +4,7 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import { UnauthorizedError } from '@/lib/api/errors'
 import { parseJsonBody, publicApiRoute } from '@/lib/api/handler'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { landInInvitedProject } from '@/lib/onboarding/land-in-invited-project'
+import { landInInvitedProject } from '../../auth/_land-in-invited-project'
 import { acceptOpenInvitation } from '@/lib/onboarding/open-invitations'
 
 const joinSchema = z.object({ invitationId: z.string().min(1).max(100) }).strict()

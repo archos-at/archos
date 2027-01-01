@@ -6,7 +6,7 @@ const seams = vi.hoisted(() => ({
 }))
 vi.mock('@workos-inc/authkit-nextjs', () => ({ refreshSession: seams.refreshSession }))
 vi.mock('@/lib/onboarding/open-invitations', () => ({ acceptOpenInvitation: seams.accept }))
-vi.mock('@/lib/onboarding/land-in-invited-project', () => ({ landInInvitedProject: seams.land }))
+vi.mock('../../auth/_land-in-invited-project', () => ({ landInInvitedProject: seams.land }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: seams.audit }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: seams.capture }))
 

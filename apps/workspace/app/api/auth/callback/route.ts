@@ -2,7 +2,7 @@ import { CallbackError, handleAuth } from '@workos-inc/authkit-nextjs'
 import { type NextRequest, NextResponse } from 'next/server'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { tenantSlotRoute } from '@/lib/db/tenant-context'
-import { landInInvitedProject } from '@/lib/onboarding/land-in-invited-project'
+import { landInInvitedProject } from '../_land-in-invited-project'
 
 const redirectUri = process.env.WORKOS_REDIRECT_URI ?? process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI
 const baseURL = redirectUri ? new URL(redirectUri).origin : undefined
