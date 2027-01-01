@@ -102,6 +102,12 @@
     @slot;
   }
 }
+/* A window hardly taller than its own bars, like the smallest panel inside a CAD program: they give their room to the thread. */
+@custom-variant short {
+  @media (height <= 20rem) {
+    @slot;
+  }
+}
 
 /* Tailwind v4's preflight defaults border color to currentColor (near-black text
    color) instead of v3's gray. Restore the theme hairline as the app-wide default

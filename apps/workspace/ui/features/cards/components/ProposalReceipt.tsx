@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { ApplyDecision } from '../hooks/proposal-transport'
 import type { ProposalOfKind, ServerProposal } from '../hooks/use-server-proposal'
-import { DECISION_BUTTON, DECISION_ROW, PINNED_DECISION, PINNED_DECISION_FILL } from './card-chrome'
+import { DECISION_BUTTON, DECISION_ROW, PINNED_DECISION, PINNED_DECISION_FILL, PINNED_DECISION_ROW } from './card-chrome'
 import { ProposalShell } from './ProposalShell'
 import { StackedLabel } from '@/components/ui/stacked-label'
 
@@ -38,6 +38,8 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   eyebrow?: ReactNode
   leadingIcon?: ReactNode
   title?: string
+  /** What stands above the pinned decision for good, so that nobody is asked before they could read it. */
+  lead?: ReactNode
   open: ReactNode
   headline: (proposal: ProposalOfKind<K>) => string
   decidedTone?: ProposalTone
@@ -85,6 +87,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   eyebrow,
   leadingIcon,
   title,
+  lead,
   open,
   headline,
   decidedTone,
@@ -110,7 +113,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   const [viaAlternative, setViaAlternative] = useState(false)
   const shell = bare ? 'bg-transparent p-0' : undefined
   const row = cn(DECISION_ROW, bare && 'sm:justify-start')
-  const buttonRow = oneButton ? 'flex flex-wrap items-center gap-2' : row
+  const buttonRow = pinnedDecision ? PINNED_DECISION_ROW : oneButton ? 'flex flex-wrap items-center gap-2' : row
   const reading = !proposal && !problem
 
   if (proposal && proposal.status !== 'proposed') {
@@ -153,7 +156,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       aria-disabled={pressed || undefined}
       aria-busy={busy?.action === 'dismiss' || undefined}
       className={cn(
-        oneButton ? cn(WRAPPING_LABEL.default, 'text-muted-foreground grow') : DECISION_BUTTON,
+        oneButton ? cn(WRAPPING_LABEL.default, 'text-muted-foreground grow', pinnedDecision && 'shrink-0 max-sm:px-3') : DECISION_BUTTON,
         'aria-disabled:cursor-default aria-disabled:opacity-50'
       )}
     >
@@ -168,6 +171,8 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
           <WithIcon icon={leadingIcon}>{title}</WithIcon>
         </p>
       )}
+      {lead}
+      <div className={pinnedDecision ? 'flex min-w-0 flex-col gap-3' : 'contents'}>
       {open}
 
       {/* Why there is nothing to press, stated where the buttons would be:
@@ -247,7 +252,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
                 }}
                 aria-disabled={applyWaits || undefined}
                 aria-busy={accepting || undefined}
-                className={cn(oneButton ? cn(WRAPPING_LABEL.lg, 'grow-[99]') : DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
+                className={cn(oneButton ? cn(WRAPPING_LABEL.lg, 'min-w-0 grow-[99]', pinnedDecision && 'max-sm:px-2') : DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
               >
                 <StackedLabel
                   busy={accepting}
@@ -282,6 +287,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
           </div>
         </Pinned>
       )}
+      </div>
       {proposal?.canOnlyDismiss && <div className={row}>{dismissButton}</div>}
       {proposal?.canDecide && footnote && (
         <p className="card-caption text-muted-foreground sm:text-right" data-testid="proposal-footnote">

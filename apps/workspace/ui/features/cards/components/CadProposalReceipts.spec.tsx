@@ -6,6 +6,7 @@ import { WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { FILINGS, filingProposal, refusedAs } from '@/app/dev/_fixtures/cad-proposals'
 import { CadClientProvider, type ChangeOnCard } from '@/features/cad'
 import { useTakenOutStore } from '@/features/cad/hooks/use-change-selection'
+import { useChatStore } from '@/features/chat/store'
 import { HtmlViewAskProvider, type HtmlViewAsk } from '@/features/html-views/view-host'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
@@ -134,6 +135,22 @@ describe('a proposed change to the open model', () => {
     expect(await screen.findByText('Kein Element ausgewählt.')).toBeTruthy()
     fireEvent.click(acceptButton() as HTMLElement)
     expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('says what the change runs into above the part its button stays inside', async () => {
+    draw(drawn(WALL_SCENE, 'previewed', { id: 'weighed', cautions: [{ text: 'Der Raum wird schmaler.', elements: [] }] }), 'proposed')
+    const button = await screen.findByRole('button', { name: '15 Wände ändern' })
+    const pinned = button.closest('[data-pinned]')
+    expect(pinned).toBeTruthy()
+    expect(pinned?.parentElement?.contains(screen.getByTestId('cad-story-picture'))).toBe(true)
+    expect(pinned?.parentElement?.contains(screen.getByTestId('cad-cautions'))).toBe(false)
+  })
+
+  it('offers to work out anew what never reached the model', async () => {
+    const ask = vi.spyOn(useChatStore.getState(), 'sendOrPrefill').mockImplementation(() => undefined)
+    draw(change('previewed', { id: 'never-reached' }), 'failed', {}, () => true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Neu ausrechnen' }))
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(1))
   })
 
   it('shrinks to one line without a button once a newer proposal has replaced it', async () => {

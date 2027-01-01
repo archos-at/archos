@@ -5,6 +5,7 @@ import { change, drawn, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_f
 import { DOOR_SCENE, NARROWER, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import { buildSessionRecordingOptions } from '@/lib/analytics/posthog'
+import { elementsIn } from '@/lib/cad/change-selection'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { CadClientProvider } from '../hooks/client-context'
@@ -28,6 +29,7 @@ const inOffice = (children: ReactNode, own: CadClient) => (
   </AppConfigProvider>
 )
 const draw = (children: ReactNode, own = client()) => ({ own, ...render(inOffice(children, own)) })
+const follows = (first: Node, then: Node) => Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING)
 const openDetails = () => fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
 
 beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: null, focus: null }))
@@ -83,19 +85,30 @@ describe('the card of a change', () => {
     expect(told('applied', { takeBack: 'partly', stays: [folder], revertedBy: 'back' })).toBe(`Geblieben ist:${folder}`)
   })
 
-  it('warns last before the button of what the change runs into, and keeps it under Details once it is decided', () => {
+  it('warns before the drawing of what the change runs into, and keeps it under Details once it is decided', () => {
     const said = [NARROWER, 'Zwei Beschriftungen nennen noch 45 cm.']
     const cautions = said.map((text) => ({ text, elements: [] }))
     const warned = () => within(screen.getByTestId('cad-cautions')).getAllByRole('listitem').map(({ textContent }) => textContent?.replaceAll('\u00A0', ' '))
     const { unmount } = draw(<ChangeBody change={drawn(WALL_SCENE, 'previewed', { id: 'warned', takeBack: 'not', stays: ['x'], cautions })} />)
     expect(warned()).toEqual(said)
-    expect(screen.getByTestId('cad-change').textContent?.replaceAll('\u00A0', ' ').endsWith(said.join(''))).toBe(true)
+    expect(follows(screen.getByTestId('cad-cautions'), screen.getByTestId('cad-story-picture'))).toBe(true)
     unmount()
     const applied = drawn(WALL_SCENE, 'applied', { id: 'warned-applied', cautions })
     draw(<><ChangeBody change={applied} /><ChangeDetails change={applied} /></>)
     expect(screen.queryByTestId('cad-cautions')).toBeNull()
     openDetails()
     expect(warned()).toEqual(said)
+  })
+
+  it('says above its drawing what a settled change was about, without a number the person has changed', () => {
+    const title = '15 Außenwände bekommen AW 38'
+    const { unmount } = draw(<ChangeBody change={drawn(WALL_SCENE, 'applied', { id: 'about', title })} />)
+    expect(follows(screen.getByText(title), screen.getByTestId('cad-story-picture'))).toBe(true)
+    unmount()
+    const applied = drawn(WALL_SCENE, 'applied', { id: 'about-fewer' })
+    const before = elementsIn(applied.changes) + 1
+    draw(<ChangeBody change={{ ...applied, title: `${before} Außenwände bekommen AW 38`, leftOutByPerson: ['x'] }} />)
+    expect(screen.getByText('Außenwände bekommen AW 38')).toBeTruthy()
   })
 
   it('offers no second way back while one is running', async () => {

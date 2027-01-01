@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type JSX } from 'react'
+import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import {
   ChevronRight,
   CircleCheck,
@@ -37,9 +37,9 @@ import {
 } from '../lib/change-table'
 import { ChangeGroups } from './change-groups'
 import { ChangeKinds } from './change-kinds'
-import { ChangePicture, TakeAllIn } from './change-picture'
+import { ChangePicture, hasPicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
-import { AppliedReport, BeforeApplying, Cautions, ConflictList, ConflictNames, Measured } from './change-report'
+import { AppliedReport, Cautions, ConflictList, ConflictNames, Measured, WhatItWrites, WhatToWeigh } from './change-report'
 import { ChangeRows } from './change-table'
 import { ShowInModel } from './show-in-model'
 import type { StoryView } from './story-picture'
@@ -84,39 +84,96 @@ export interface ChangeBodyProps {
   onChanged?: () => void | Promise<void>
 }
 
-/** The change at a glance: one sentence, its drawing, and how it went. */
+/** The change at a glance: one sentence, what speaks for a second look, and its drawing. */
 export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyProps): JSX.Element {
-  const t = useTranslations(cadCopy)
-  const { status, changes } = change
-  const pictured = isPictured(change)
+  return (
+    <ChangeFrame change={change}>
+      <Lead change={change} selection={selection} />
+      <Outcome change={change} onChanged={onChanged} />
+      <NextStep change={change} onAsk={onAsk} />
+      <Drawing change={change} selection={selection} />
+    </ChangeFrame>
+  )
+}
+
+/** What a person reads before any button: what changes, and what speaks against it. */
+export function ChangeLead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element {
+  return (
+    <ChangeFrame change={change}>
+      <Lead change={change} selection={selection} />
+    </ChangeFrame>
+  )
+}
+
+/** The drawing of a proposed change; null when there is none. */
+export function ChangeDrawing({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
   const told = useMemo(() => toldBy(change), [change])
+  if (!isDrawn(change)) return null
   return (
     <ToldFieldsProvider value={told}>
-      <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status} {...MODEL_CONTENT}>
-        <ChangeHeadline change={change} selection={selection} />
-        {titleTellsMore(change) && <p className="text-sm [overflow-wrap:anywhere] text-pretty">{change.title}</p>}
-        {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={selection?.kept ?? changes} />}
-        <WaitingForPerson change={change} />
-        {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
-        {pictured && (
-          <ChangePicture
-            change={change}
-            selection={selection}
-            action={(view) => <ShowChange change={change} selection={selection} view={view} />}
-          />
-        )}
-        {status === 'previewed' && (
-          <BeforeApplying change={change} rows={selection?.kept ?? changes} selection={selection} />
-        )}
-        <Outcome change={change} onChanged={onChanged} />
-        <NextStep change={change} onAsk={onAsk} />
+      <div className="flex min-w-0 flex-col gap-3" {...MODEL_CONTENT}>
+        <Drawing change={change} selection={selection} />
       </div>
     </ToldFieldsProvider>
   )
 }
 
-const titleTellsMore = ({ status, changes, outcome }: ChangeOnCard): boolean =>
-  status === 'applied' && ((outcome?.answered ?? 0) > 0 || elementsIn(changes) === 0)
+function ChangeFrame({ change, children }: { change: ChangeOnCard; children: ReactNode }): JSX.Element {
+  const told = useMemo(() => toldBy(change), [change])
+  return (
+    <ToldFieldsProvider value={told}>
+      <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={change.status} {...MODEL_CONTENT}>
+        {children}
+      </div>
+    </ToldFieldsProvider>
+  )
+}
+
+function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { status, changes } = change
+  const rows = selection?.kept ?? changes
+  return (
+    <>
+      <ChangeHeadline change={change} selection={selection} />
+      {status !== 'previewed' && <WhatItWas change={change} />}
+      {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={rows} />}
+      <WaitingForPerson change={change} />
+      {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
+      {status === 'previewed' && (
+        <div className="flex flex-col gap-1.5 empty:hidden">
+          {!isDrawn(change) && <WhatItWrites change={change} rows={rows} />}
+          <WhatToWeigh change={change} rows={rows} selection={selection} />
+        </div>
+      )}
+    </>
+  )
+}
+
+function Drawing({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
+  if (!isDrawn(change)) return null
+  return (
+    <>
+      <ChangePicture
+        change={change}
+        selection={selection}
+        action={(view) => <ShowChange change={change} selection={selection} view={view} />}
+      />
+      {change.status === 'previewed' && (
+        <div className="flex flex-col gap-1.5 empty:hidden">
+          <WhatItWrites change={change} rows={selection?.kept ?? change.changes} />
+        </div>
+      )}
+    </>
+  )
+}
+
+/** A settled card says what it was about, without the number once the person left some out. */
+function WhatItWas({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element {
+  const { title, changes, leftOutByPerson } = change
+  const said = leftOutByPerson.length > 0 ? withoutCount(title, elementsIn(changes) + leftOutByPerson.length) : title
+  return <p className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto">{said}</p>
+}
 
 function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
@@ -127,6 +184,8 @@ function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Elem
     </div>
   )
 }
+
+const isDrawn = (change: ChangeOnCard): boolean => isPictured(change) && hasPicture(change)
 
 const isPictured = (change: ChangeOnCard): boolean =>
   change.status === 'refused' ? decisionOf(change).conflicts.length > 0 : change.status !== 'unknown'
@@ -213,7 +272,7 @@ export function ChangeDetails({
   selection,
 }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { id, projectId, status, changes, title, outcome } = change
+  const { id, projectId, status, changes, outcome } = change
   const { leftOut, revertedBy, reason, conflicts, plan } = decisionOf(change)
   const planned = isPictured(change) && plan !== null
   const told = useMemo(() => toldBy(change), [change])
@@ -250,9 +309,6 @@ export function ChangeDetails({
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="flex min-w-0 flex-col gap-3 pt-2">
-            {status !== 'previewed' && !titleTellsMore(change) && (
-              <p className="text-sm [overflow-wrap:anywhere] text-pretty">{title}</p>
-            )}
             {reason && (
               <p className="text-muted-foreground text-sm [overflow-wrap:anywhere] text-pretty">
                 {reason}
@@ -404,7 +460,7 @@ const NEXT_STEPS = {
   unknown: { attr: 'cad-change-look-up', label: 'change.lookUp', ask: 'change.lookUpAsk' },
 } as const
 
-function NextStep({
+export function NextStep({
   change,
   onAsk,
 }: {

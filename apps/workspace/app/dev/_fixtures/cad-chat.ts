@@ -68,6 +68,7 @@ const answer = (over: Partial<ChatMessage>): ChatMessage => ({
   role: 'assistant',
   messageType: 'agent_response',
   content: '',
+  restsOnRecords: true,
   timestamp: new Date('2026-12-22T09:12:20+01:00'),
   ...over,
 })
