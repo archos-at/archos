@@ -6,6 +6,7 @@ import {
   READER_SCROLL_MS,
   UNSEEN_SLACK_PX,
   coveredAtFoot,
+  holdsDecisionAtFoot,
   layoutTop,
   visibleBottom,
 } from '../components/chat-area/chat-area-helpers'
@@ -29,6 +30,7 @@ export function useThreadScrollState() {
   const glideRef = useRef<GlideHandle | null>(null)
   const retryAtRef = useRef(-Infinity)
   const [showScrollButton, setShowScrollButton] = useState(false)
+  const [decisionAtFoot, setDecisionAtFoot] = useState(false)
   const [questionBelow, setQuestionBelow] = useState<string | null>(null)
   const questionBelowRef = useRef<string | null>(null)
   const anchorSpacerRef = useRef<HTMLDivElement>(null)
@@ -52,6 +54,8 @@ export function useThreadScrollState() {
     retryAtRef,
     showScrollButton,
     setShowScrollButton,
+    decisionAtFoot,
+    setDecisionAtFoot,
     questionBelow,
     setQuestionBelow,
     questionBelowRef,
@@ -104,6 +108,7 @@ export function useThreadFollow(
     shownConversationIdRef,
     positionRafRef,
     setShowScrollButton,
+    setDecisionAtFoot,
     setQuestionBelow,
     questionBelowRef,
   } = scroll
@@ -137,6 +142,7 @@ export function useThreadFollow(
     const asksToBeSeen = questionBelowRef.current !== null || !stepsPhaseRef.current
     const show = asksToBeSeen && !followRef.current && unseenBelow() > UNSEEN_SLACK_PX
     setShowScrollButton((prev) => (prev === show ? prev : show))
+    setDecisionAtFoot(container !== null && holdsDecisionAtFoot(container))
   }, [unseenBelow])
 
   const keepOpenedInView = useCallback(() => {

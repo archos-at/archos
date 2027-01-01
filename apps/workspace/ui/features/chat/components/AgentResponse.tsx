@@ -78,6 +78,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                 <div
                   ref={controller.frameRef}
                   {...nearestCitationTapFrame}
+                  data-answer-body=""
                   className={cn(
                     'bg-card flex flex-col gap-2 px-4 pt-[18px] pb-[17px] break-words sm:px-[22px]',
                     controller.dimmed

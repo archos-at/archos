@@ -16,6 +16,7 @@ import {
   STATE_LINE,
   commonAction,
   closedOf,
+  onlyRuns,
   problemOf,
   useCadChange,
   useCadWork,
@@ -43,11 +44,17 @@ import { ProposalReceipt } from './ProposalReceipt'
 import { OperationReceipt } from './ProposalReceipts'
 import { ProposalShell } from './ProposalShell'
 
-const CARD_WIDTH = 'max-w-[29rem]'
+const CARD_WIDTH =
+  'max-w-[29rem] max-sm:in-data-answer-body:-mx-4 max-sm:in-data-answer-body:max-w-none max-sm:in-data-answer-body:*:data-[slot=card]:rounded-none max-sm:in-data-answer-body:*:data-[slot=card]:bg-transparent max-sm:in-data-answer-body:*:data-[slot=card]:py-0'
 const ACCEPT_LABEL = {
   create: 'change.acceptCreate',
   modify: 'change.accept',
   delete: 'change.acceptDelete',
+} as const
+
+const RUN_LABEL = {
+  steps: { accept: 'change.acceptSteps', working: 'change.runningSteps' },
+  publish: { accept: 'change.acceptPublish', working: 'change.publishing' },
 } as const
 
 export function CadChangeReceipt(props: OperationReceiptProps): JSX.Element {
@@ -121,6 +128,7 @@ function ChangeProposal({
   const chosen =
     server.proposal?.canDecide && !applying && !empty ? selection : undefined
   const elements = words.counted(selection.counted, selection.elements)
+  const runs = change && onlyRuns(change)
   const action = commonAction(selection.kept.filter((row) => !row.follows))
   return (
     <div ref={card} className={CARD_WIDTH}>
@@ -147,11 +155,12 @@ function ChangeProposal({
           !change || empty
             ? null
             : {
-                label:
-                  selection.kept.length > 0 && (action === null || selection.elements === 0)
+                label: runs
+                  ? t(RUN_LABEL[runs].accept)
+                  : selection.kept.length > 0 && (action === null || selection.elements === 0)
                     ? t('change.acceptAll')
                     : t(ACCEPT_LABEL[action ?? 'modify'], { elements }),
-                working: t('change.accepting'),
+                working: t(runs ? RUN_LABEL[runs].working : 'change.accepting'),
                 body: selection.takenOut > 0 ? { without: [...selection.without] } : undefined,
               }
         }

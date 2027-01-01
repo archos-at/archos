@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { change, drawn, fakeCadClient, PROJECT_ID, SCENES } from '@/app/dev/_fixtures/cad'
+import { change, drawn, fakeCadClient, PROJECT_ID, REACHING_ROWS, REACHING_STEPS, SCENES } from '@/app/dev/_fixtures/cad'
 import { WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { FILINGS, filingProposal, refusedAs } from '@/app/dev/_fixtures/cad-proposals'
 import { CadClientProvider, type ChangeOnCard } from '@/features/cad'
@@ -126,6 +126,15 @@ describe('a proposed change to the open model', () => {
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
     const out = WALL_SCENE.changes.filter(({ elementId }) => elementId === 'AW-01')
     expect(apply.mock.calls[0][1]?.without).toEqual(out.map(({ guid }) => guid))
+  })
+
+  it('names its button after steps that only run, and after plans that are only published', async () => {
+    const steps = { changes: REACHING_ROWS, rehearsed: false, takeBack: 'not' as const }
+    draw(change('previewed', { id: 'runs', ...steps, unrehearsed: REACHING_STEPS }), 'proposed')
+    expect(await screen.findByRole('button', { name: 'Ausführen' })).toBeTruthy()
+    const published = REACHING_STEPS.filter(({ touches }) => touches?.some(({ does }) => does === 'publishes'))
+    draw(change('previewed', { id: 'publishes', ...steps, unrehearsed: published }), 'proposed')
+    expect(await screen.findByRole('button', { name: 'Ausgeben' })).toBeTruthy()
   })
 
   it('has nothing to apply once every element is taken out', async () => {

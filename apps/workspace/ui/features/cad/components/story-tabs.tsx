@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, type JSX } from 'react'
+import type { JSX } from 'react'
 import { ImageOff, TriangleAlert } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useLocale, useTranslations } from '@/i18n'
@@ -29,17 +29,11 @@ export function StoryTabs({
   const { locale } = useLocale()
   const words = useElementWords()
   const together = stories.reduce((sum, { elements }) => sum + elements, 0)
-  const row = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const on = row.current?.querySelector<HTMLElement>('[data-state="on"]')
-    if (row.current && on) row.current.scrollLeft = on.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2
-  }, [shown])
   return (
     <ToggleGroup
-      ref={row}
       type="single"
       segmented
-      className="relative"
+      className="relative flex-wrap overflow-visible"
       aria-label={t('plan.stories')}
       value={shown === null ? ALL : String(shown)}
       onValueChange={(next: string) => next && onShow(next === ALL ? null : Number(next))}
@@ -66,7 +60,6 @@ export function StoryTabs({
             value={String(one.story)}
             size="sm"
             className={TAB}
-            onFocus={({ currentTarget }) => currentTarget.matches(':focus-visible') && currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
             aria-label={[name, count, !one.plan && t('plan.noPicture'), one.needsALook && t('plan.needsALook')].filter(Boolean).join(', ')}
             data-attr="cad-change-story"
           >

@@ -6,6 +6,7 @@ import { I18nProvider } from '@/i18n'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { ChangePicture } from './change-picture'
 import { NotPictured } from './not-pictured'
+import { WhatItWrites } from './change-report'
 import { useChangeSelection, useTakenOutStore } from '../hooks/use-change-selection'
 
 function Picture({ change }: { change: ChangeOnCard }) {
@@ -82,7 +83,7 @@ describe('a change over several stories', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'named' }))
     expect(notDrawn()).toBeNull()
     fireEvent.click(tabs()[4])
-    expect(notDrawn()).toBe('Dachgeschoss: 5 Elemente ändern sich. Dieses Geschoss ist hier nicht gezeichnet.')
+    expect(notDrawn()).toBe('Dachgeschoss: 5 Elemente ändern sich. Dieses Geschoss ist hier nicht gezeichnet.AW-01, AW-02, AW-03, AW-04, AW-05')
     fireEvent.click(tabs()[1])
     expect(notDrawn()).toBeNull()
   })
@@ -98,6 +99,15 @@ describe('a change over several stories', () => {
     expect(screen.getByTestId('cad-not-pictured').textContent).toBe('5 davon ohne Bild: Dachgeschoss')
     rerender(at(change.changes.filter(({ story }) => story !== 4)))
     expect(screen.queryByTestId('cad-not-pictured')).toBeNull()
+  })
+
+  it('keeps what the colours mean in its place while an element is named, so nothing below it moves', () => {
+    show(drawn(WALL_SCENE, 'previewed', { id: 'legend' }))
+    const legend = within(screen.getAllByTestId('cad-plan-legend')[0])
+    expect(legend.getByText(/unterscheiden sich/)).toBeVisible()
+    fireEvent.focus(screen.getByRole('checkbox', { name: /^AW-01\b/ }))
+    expect(legend.getByText(/^AW-01/)).toBeTruthy()
+    expect(legend.getByText(/unterscheiden sich/).closest('.invisible')).toBeTruthy()
   })
 
   it('offers the way to the CAD program on a story without a picture too', () => {
@@ -182,5 +192,33 @@ describe('a change over several stories', () => {
     show(drawn(WALL_SCENE, 'previewed', { id: 'one' }))
     expect(screen.queryByTestId('cad-story-tabs')).toBeNull()
     expect(notDrawn()).toBeNull()
+  })
+})
+
+describe('the build-up a change gives', () => {
+  const words = (change: ChangeOnCard, rows = change.changes) => {
+    const { unmount } = render(
+      <I18nProvider initialLocale="de">
+        <WhatItWrites change={change} rows={rows} />
+      </I18nProvider>
+    )
+    const said = screen.queryByTestId('cad-written-fields')?.textContent ?? null
+    unmount()
+    return said
+  }
+
+  it('is named at the two cuts, old and new', () => {
+    show(drawn(STORIES_SCENE, 'previewed', { id: 'cuts' }))
+    expect(screen.getByText('Bisher AW 25 HLZ + 18 WDVS')).toBeTruthy()
+    expect(screen.getByText('Neu AW 38 HLZ + 14 WDVS')).toBeTruthy()
+  })
+
+  it('gets no line of its own where the cuts and the picture say it all, and gets one where they do not', () => {
+    const change = drawn(STORIES_SCENE, 'previewed', { id: 'line' })
+    expect(words(change)).toBeNull()
+    expect(words(change, change.changes.slice(1))).toContain('Aufbau')
+    expect(words({ ...change, picture: { ...STORIES_SCENE.picture, unlike: [] } as ChangeOnCard['picture'] })).toContain('Stahlbeton')
+    const [first, ...rest] = change.changes
+    expect(words({ ...change, changes: [first, { ...first, field: 'General_ElementID', before: 'A', after: 'B' }, ...rest] })).toContain('Aufbau')
   })
 })

@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2027-01-01
+improvements:
+  - >
+    A change card for steps Archicad cannot show beforehand, such as issuing plans, now tells each step together with the
+    files it reaches. Its button says "Run" or "Publish", and the steps stay readable once they are done.
+fixes:
+  - >
+    On the card of an Archicad change, the buttons no longer cut through text, storey tabs are shown in full, and a storey
+    without a drawing names its elements instead of leaving an empty area.

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { change, drawn, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_fixtures/cad'
+import { change, drawn, REACHING_ROWS, REACHING_STEPS, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_fixtures/cad'
 import { DOOR_SCENE, NARROWER, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import { buildSessionRecordingOptions } from '@/lib/analytics/posthog'
@@ -68,8 +68,24 @@ describe('the card of a change', () => {
     const file = 'C:\\Austausch\\Lindengasse 12.ifc'
     const unrehearsed = [{ step: 0, command: 'any', note: 'Der Stand für die Statik.', reason: '', touches: [{ does: 'replaces' as const, what: file }] }]
     draw(<ChangeBody change={change('previewed', { id: 'replacing', changes: UNREHEARSED_ROWS.slice(-1), rehearsed: false, unrehearsed, takeBack: 'not', stays: ['Die Datei'] })} />)
-    expect(screen.getByTestId('cad-reached').textContent).toBe(`Ersetzt diese Datei, falls es sie schon gibt:${file}`)
+    expect(screen.getByTestId('cad-steps').textContent).toBe(`Der Stand für die Statik.Ersetzt diese Datei, falls es sie schon gibt:${file}`)
     expect(screen.getByTestId('cad-stays').textContent).toBe('Lässt sich danach nicht zurücknehmen.')
+  })
+
+  it('tells each step with the places it reaches, once, and still after the steps ran, without those that did not', () => {
+    const steps = REACHING_STEPS.map((step) => ({ changes: REACHING_ROWS, rehearsed: false, unrehearsed: [step, ...REACHING_STEPS], takeBack: 'not' as const }))[2]
+    const told = () => within(screen.getByTestId('cad-steps')).getAllByRole('listitem').map(({ textContent }) => textContent ?? '')
+    const { unmount } = draw(<ChangeBody change={change('previewed', { id: 'steps', ...steps })} />)
+    expect(told()).toHaveLength(REACHING_STEPS.length)
+    for (const { note, touches = [] } of REACHING_STEPS)
+      expect(told().find((one) => one.includes(withUnitsBeside(note ?? '')))).toContain(touches[0].what)
+    unmount()
+    const [missed, ...ran] = REACHING_STEPS
+    const outcome = { verified: 0, unverified: 1, undoName: 'any', answered: 3, missed: [{ guid: null, field: null, message: '', note: missed.note }] }
+    draw(<ChangeBody change={change('applied', { id: 'steps-ran', ...steps, outcome })} />)
+    expect(told()).toHaveLength(ran.length)
+    expect(told().join()).not.toContain(missed.touches?.[0].what)
+    expect(screen.queryByText(/Rückgängig in Archicad/)).toBeNull()
   })
 
   it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {

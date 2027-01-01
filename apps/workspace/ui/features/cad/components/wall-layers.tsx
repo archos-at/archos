@@ -27,7 +27,17 @@ export function WallLayers({ change, proposed }: { change: LayerChange; proposed
   const differences = layerDifferences(change)
   return (
     <div className="mx-auto flex w-full max-w-[17.25rem] flex-col gap-2">
-      <WallCuts change={change} centimetres={centimetres} />
+      <div className="flex flex-col gap-1 text-xs">
+        {change.before && (
+          <p className="text-muted-foreground text-pretty [overflow-wrap:anywhere]" aria-hidden>
+            {t('plan.wall.was', { name: change.before.name })}
+          </p>
+        )}
+        <WallCuts change={change} centimetres={centimetres} />
+        <p className="font-medium text-pretty [overflow-wrap:anywhere]" aria-hidden>
+          {t('plan.wall.becomes', { name: change.after.name })}
+        </p>
+      </div>
       {differences.length > 0 && (
         <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-xs">
           {differences.map(({ name, before, after }) => (
