@@ -84,6 +84,8 @@ jobs:
           node build/build.mjs
           echo "FILE_SERVER_PROGRAM=$(ls "$PWD"/dist/file-server-linux-x64-*)" >> "$GITHUB_ENV"
       - name: Tests
+        env:
+          XDG_RUNTIME_DIR: ${{ runner.temp }}
         run: node node_modules/vitest/vitest.mjs run
 
   build:
