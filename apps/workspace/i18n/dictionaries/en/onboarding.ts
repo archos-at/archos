@@ -43,6 +43,11 @@ export const onboarding = {
     invitedHint:
       'Expecting to join an existing organization? Ask its admin for an invitation instead — invited members skip this step.',
   },
+  sheet: {
+    office: 'Office',
+    country: 'Country',
+    setUpBy: 'Set up by',
+  },
   next: {
     heading: 'What happens next',
     private: 'Documents, chats and research stay inside your organization.',
@@ -71,7 +76,7 @@ export const onboarding = {
   },
   success: {
     title: 'Organization created',
-    description: '{name} is ready, and you’re its admin.',
+    description: 'Ready to work in, and you’re its admin.',
     redirecting: 'Opening your workspace…',
   },
   tour: {

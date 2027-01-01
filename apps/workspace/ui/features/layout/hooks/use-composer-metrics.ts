@@ -19,8 +19,11 @@ export const RESTING_COMPOSER_TOP = `calc(100% - ${WELCOME_REST} + ${COMPOSER_GA
 /** The room a phone keeps under the greeting for where the project stands, filled or not. */
 export const PHONE_STANDING_ROOM = 'mt-6 min-h-11 w-full md:hidden'
 
+/** The height of the desktop's empty composer with the line under it, so what stands below does not jump once it is measured. */
+const DESKTOP_COMPOSER_FALLBACK = '183px'
+
 /** What the resting composer leaves free under it in an empty chat. */
-export const BELOW_COMPOSER = `calc(${WELCOME_REST} - ${COMPOSER_GAP_PX}px - var(--composer-h, 9.5rem))`
+export const BELOW_COMPOSER = `calc(${WELCOME_REST} - ${COMPOSER_GAP_PX}px - var(--composer-h, ${DESKTOP_COMPOSER_FALLBACK}))`
 
 /** The least an empty chat keeps free at its foot: the composer on the floor and the gap above it. */
 export const WELCOME_FLOOR = `calc(var(--composer-h, 9.5rem) + ${COMPOSER_GAP_PX}px)`

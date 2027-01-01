@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, type FormEvent, type JSX, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type CSSProperties, type FormEvent, type JSX, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowRight, ArrowUp, Check } from 'lucide-react'
+import { RisingWords } from '@/components/motion/rising-words'
 import { Button } from '@/components/ui/button'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { Textarea } from '@/components/ui/textarea'
@@ -32,9 +33,11 @@ export function DoneStep({ view, projectName, starters, onAsk }: DoneStepProps):
         <span aria-hidden className="bg-success-subtle text-success flex size-8 shrink-0 items-center justify-center rounded-full">
           <Check className="size-[18px]" strokeWidth={2.5} />
         </span>
-        {t('title')}
+        <span>
+          <RisingWords text={t('title')} />
+        </span>
       </h1>
-      <p role="status" className="text-muted-foreground mt-1.5 text-pretty text-sm">
+      <p role="status" className="arrives-after-words text-muted-foreground mt-1.5 text-pretty text-sm">
         {t('lead')}
       </p>
       <FirstQuestion starters={starters} onAsk={onAsk} />
@@ -53,7 +56,7 @@ export function DoneFooter({ view, onAnswer, onLeave }: { view: IntakeView; onAn
     >
       {open > 0 ? (
         <p className="text-muted-foreground min-w-0 text-[13px]">
-          <span aria-hidden className="bg-warning mr-2.5 inline-block size-[7px] rounded-full align-middle" />
+          <span aria-hidden className="text-warning mr-2.5 bg-current inline-block size-[7px] rounded-full align-middle" />
           {t('open', { count: open })}{' '}
           <Button type="button" variant="inline" className="touch-target text-[13px]" onClick={onAnswer} data-attr="setup-done-answer">
             {t('answer')}
@@ -114,10 +117,10 @@ function FirstQuestion({ starters, onAsk }: { starters: Starters; onAsk: (questi
       </form>
       {starters.length > 0 && (
         <ul aria-label={t('ask.starters')} className="mt-3 flex flex-col gap-1.5" data-testid="setup-done-questions">
-          {starters.map(({ kind, documentName }) => {
+          {starters.map(({ kind, documentName }, index) => {
             const text = tStarter(`questions.${kind}`, { document: documentName })
             return (
-              <li key={`${kind}-${documentName}`}>
+              <li key={`${kind}-${documentName}`} className="arrives-in-turn" style={{ '--turn': index } as CSSProperties}>
                 <Button
                   type="button"
                   variant="secondary"
@@ -184,11 +187,11 @@ function TitleBlock({ view, projectName }: { view: IntakeView; projectName?: str
         </div>
       )}
       <dl className="border-foreground/60 bg-foreground/60 grid grid-cols-2 content-stretch gap-px border">
-        {cells.flatMap(({ id, label, value, wide }) =>
+        {cells.flatMap(({ id, label, value, wide }, index) =>
           value === null
             ? []
             : [
-                <Cell key={id} label={label} wide={wide} large={id === 'project'}>
+                <Cell key={id} label={label} wide={wide} large={id === 'project'} turn={index}>
                   {value}
                 </Cell>,
               ]
@@ -198,11 +201,11 @@ function TitleBlock({ view, projectName }: { view: IntakeView; projectName?: str
   )
 }
 
-function Cell({ label, wide = false, large = false, children }: { label: string; wide?: boolean; large?: boolean; children: ReactNode }): JSX.Element {
+function Cell({ label, turn, wide = false, large = false, children }: { label: string; turn: number; wide?: boolean; large?: boolean; children: ReactNode }): JSX.Element {
   return (
     <div className={cn('bg-card min-w-0 px-3.5 py-2.5', wide && 'col-span-2')}>
       <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className={cn('mt-0.5 [overflow-wrap:anywhere]', large ? 'text-xl' : 'text-sm font-medium')}>{children}</dd>
+      <dd style={{ '--turn': turn } as CSSProperties} className={cn('arrives-in-turn mt-0.5 [overflow-wrap:anywhere]', large ? 'text-xl' : 'text-sm font-medium')}>{children}</dd>
     </div>
   )
 }

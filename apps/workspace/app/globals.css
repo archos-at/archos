@@ -19,6 +19,8 @@
 @import '../ui/styles/data-palette.css';
 /* The status screens' line drawing (not found, no access, an error): ui/components/brand/status-drawing.tsx. */
 @import '../ui/styles/status-drawing.css' layer(components);
+/* The onboarding's drawings and rising headline: ui/components/brand/house-drawing.tsx, sheet-drawing.tsx, ui/components/motion/rising-words.tsx. */
+@import '../ui/styles/line-drawing.css' layer(components);
 @import 'tw-animate-css';
 
 /* A bare `animate-in` / `animate-out` lands on the house clock instead of the package's `150ms ease`, as a bare

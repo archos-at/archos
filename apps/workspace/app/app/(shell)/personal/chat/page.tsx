@@ -7,6 +7,7 @@ import { newcomerStartFor } from '@/lib/onboarding/newcomer-start'
 import { firstStepsFor } from '@/lib/onboarding/first-steps'
 import { NewcomerStart } from '@/features/onboarding/components/newcomer-start'
 import { FirstSteps } from '@/features/onboarding/components/first-steps'
+import { SheetDrawing } from '@/components/brand/sheet-drawing'
 import { LookOfferOnArrival } from '@/features/chat/look-offers'
 import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
@@ -21,6 +22,12 @@ import { PersonalChatClient } from './personal-chat-client'
 
 interface PersonalChatPageProps {
   searchParams: Promise<{ session?: string; new?: string }>
+}
+
+const FIRST_STEP_DRAWINGS = {
+  project: <SheetDrawing kind="project" />,
+  documents: <SheetDrawing kind="documents" turn={1} />,
+  question: <SheetDrawing kind="question" turn={2} />,
 }
 
 const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promise<ReactNode> =>
@@ -52,8 +59,15 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       officeTimeZone: session?.organizationId ? await officeTimeZone(session.organizationId) : undefined,
       standing: (
         <div className="flex flex-col items-center gap-4">
-          {steps && <FirstSteps {...steps} />}
-          {newcomer && <NewcomerStart {...newcomer} />}
+          {steps && <FirstSteps {...steps} drawings={FIRST_STEP_DRAWINGS} />}
+          {newcomer && (
+            <NewcomerStart
+              {...newcomer}
+              drawings={newcomer.projects.map(({ id }, index) => (
+                <SheetDrawing key={id} kind="project" turn={index} />
+              ))}
+            />
+          )}
           {serverStep ? <StartOffer next={serverStep}>{lookOffer}</StartOffer> : lookOffer}
           <CadOffer place="chat" />
         </div>

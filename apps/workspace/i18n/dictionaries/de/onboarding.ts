@@ -45,6 +45,11 @@ export const onboarding: typeof en.onboarding = {
     invitedHint:
       'Sie möchten einer bestehenden Organisation beitreten? Bitten Sie deren Administrator um eine Einladung — eingeladene Mitglieder überspringen diesen Schritt.',
   },
+  sheet: {
+    office: 'Büro',
+    country: 'Land',
+    setUpBy: 'Angelegt von',
+  },
   next: {
     heading: 'Wie es weitergeht',
     private: 'Dokumente, Chats und Recherchen bleiben in Ihrer Organisation.',
@@ -73,7 +78,7 @@ export const onboarding: typeof en.onboarding = {
   },
   success: {
     title: 'Organisation erstellt',
-    description: '{name} ist bereit, und Sie sind ihr Administrator.',
+    description: 'Alles ist bereit, und Sie sind Administrator.',
     redirecting: 'Ihr Arbeitsbereich wird geöffnet …',
   },
   tour: {
