@@ -376,8 +376,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 the flow, positioned against this box. */}
             {/* One line in every state: the warning pill arrives at the
                 settle, and a row that wrapped for it grew the header under
-                the reader's eye. The label gives way (ellipsis) instead; the
-                trigger's `sr-only` name above carries it whole. */}
+                the reader's eye. The label gives way instead, whole in a narrow
+                panel; the trigger's `sr-only` name above carries it. */}
             <span
               className="relative flex min-w-0 flex-nowrap items-center gap-x-2 @max-xs:gap-x-1.5"
               aria-hidden="true"
@@ -390,7 +390,12 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               </AnimatePresence>
               {/* `popLayout` so the slot is never blank. Keyed by the words: a new
                   count rolls only its digits. */}
-              <span className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-clip @max-xs:max-w-[calc(100%-1.625rem)]">
+              <span
+                className={cn(
+                  'relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-clip @max-xs:max-w-[calc(100%-1.625rem)]',
+                  warning && '@max-sm:hidden'
+                )}
+              >
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
@@ -426,14 +431,18 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 <span
                   data-testid="derivation-warning"
                   title={warning.text}
-                  className="bg-card text-foreground inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-full @sm:max-w-[60%] border px-2 py-px text-[13px] font-medium"
+                  className="bg-card text-foreground inline-flex min-w-0 items-center gap-1.5 rounded-full @sm:max-w-[60%] @sm:shrink-0 border px-2 py-px text-[13px] font-medium"
                 >
                   {warning.kind !== 'open' ? (
-                    <TriangleAlert aria-hidden strokeWidth={2.4} className="size-3" />
+                    <TriangleAlert
+                      aria-hidden
+                      strokeWidth={2.4}
+                      className={cn('size-3 shrink-0', status === 'flagged' && '@max-sm:hidden')}
+                    />
                   ) : (
                     <Circle aria-hidden strokeWidth={2.4} className="size-3" />
                   )}
-                  <span className="@sm:hidden">{warning.short}</span>
+                  <span className="min-w-0 truncate @sm:hidden">{warning.short}</span>
                   <span className="hidden min-w-0 truncate @sm:block">{warning.text}</span>
                 </span>
               )}

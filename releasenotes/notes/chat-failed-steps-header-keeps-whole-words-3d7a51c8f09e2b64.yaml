@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2027-01-01
+fixes:
+  - >
+    When steps of an answer failed, the line above it no longer shows a cut-off "R..." in a narrow window. It shows what
+    failed instead, and the reasoning still opens from it.
