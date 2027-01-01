@@ -12,7 +12,7 @@ import { CadClientProvider } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
-import { withUnitsBeside } from '../lib/values'
+import { keptTogether } from '../lib/values'
 import { ChangeBody, ChangeDetails } from './change-body'
 import { hasPicture } from './change-picture'
 
@@ -48,7 +48,7 @@ describe('the card of a change', () => {
     draw(<ChangeBody change={change('previewed', { id: 'open', changes: UNREHEARSED_ROWS, rehearsed: false, unrehearsed: UNREHEARSED_STEPS })} />)
     const told = screen.getByTestId('cad-unrehearsed').textContent
     for (const { note, command } of UNREHEARSED_STEPS) {
-      expect(told).toContain(withUnitsBeside(note))
+      expect(told).toContain(keptTogether(note))
       expect(document.body.textContent).not.toContain(command)
     }
   })
@@ -78,7 +78,7 @@ describe('the card of a change', () => {
     const { unmount } = draw(<ChangeBody change={change('previewed', { id: 'steps', ...steps })} />)
     expect(told()).toHaveLength(REACHING_STEPS.length)
     for (const { note, touches = [] } of REACHING_STEPS)
-      expect(told().find((one) => one.includes(withUnitsBeside(note ?? '')))).toContain(touches[0].what)
+      expect(told().find((one) => one.includes(keptTogether(note ?? '')))).toContain(touches[0].what)
     unmount()
     const running = draw(<ChangeBody change={change('applying', { id: 'steps-run', ...steps })} />)
     expect(told()).toHaveLength(REACHING_STEPS.length)
@@ -100,7 +100,7 @@ describe('the card of a change', () => {
     for (const { touches } of many) expect(screen.getByTestId('cad-steps').textContent).toContain(touches[0].what)
     unmount()
     ran('fileless-ran', UNREHEARSED_STEPS)
-    for (const { note } of UNREHEARSED_STEPS) expect(screen.getByTestId('cad-steps').textContent).toContain(withUnitsBeside(note))
+    for (const { note } of UNREHEARSED_STEPS) expect(screen.getByTestId('cad-steps').textContent).toContain(keptTogether(note))
   })
 
   it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {

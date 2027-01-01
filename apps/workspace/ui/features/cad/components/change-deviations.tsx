@@ -7,7 +7,7 @@ import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { deviationsOf, namesNowOf, type FoundRow } from '../lib/deviations'
 import { sameElement } from '../lib/plan-labels'
-import { withUnitsBeside } from '../lib/values'
+import { keptTogether } from '../lib/values'
 
 const NAMED = 3
 
@@ -78,7 +78,7 @@ function Group({ lead, told, testId }: { lead: string; told: readonly string[]; 
       <ul className="flex flex-col gap-0.5 text-sm">
         {shown.map((one) => (
           <li key={one} className="text-pretty [overflow-wrap:anywhere]">
-            {withUnitsBeside(one)}
+            {keptTogether(one)}
           </li>
         ))}
         {more > 0 && <li className="text-muted-foreground">{t('plan.moreNamed', { count: more })}</li>}

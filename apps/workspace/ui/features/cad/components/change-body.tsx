@@ -38,6 +38,7 @@ import {
 import { ChangeDeviations } from './change-deviations'
 import { ChangeGroups } from './change-groups'
 import { deviationsOf, takenOf } from '../lib/deviations'
+import { keptTogether } from '../lib/values'
 import { ChangeKinds } from './change-kinds'
 import { ChangePicture, hasPicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
@@ -184,7 +185,7 @@ function WhatItWas({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element {
   const { title, changes, leftOutByPerson, status, revertedBy } = change
   const sentence = withoutCount(title, elementsIn(changes) + leftOutByPerson.length)
   const said = status === 'applied' && !revertedBy ? t('change.approved', { change: sentence }) : leftOutByPerson.length > 0 ? sentence : title
-  return <p data-card-part={`about ${status}`} className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto [hyphenate-limit-chars:8_4_4]">{said}</p>
+  return <p data-card-part={`about ${status}`} className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto [hyphenate-limit-chars:8_4_4]">{keptTogether(said)}</p>
 }
 
 function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
@@ -238,7 +239,7 @@ function ChangeHeadline({
             {formatCount(count, locale)}
           </span>
         )}
-        {sentence}
+        {keptTogether(sentence)}
       </div>
     )
   const named = countedRows(changes)
@@ -453,7 +454,7 @@ function Outcome({
       <div className={cn(turned && 'arrives', 'flex flex-col gap-1 text-sm')}>
         {drift && conflicts.length > 0 ? (
           <ConflictNames conflicts={conflicts} />
-        ) : (
+        ) : outcome?.error?.code !== 'unavailable' && (
           <p>{t(drift ? 'change.drift' : 'change.refusedOther')}</p>
         )}
         <p className="text-muted-foreground">

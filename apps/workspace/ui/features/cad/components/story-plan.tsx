@@ -28,6 +28,7 @@ export interface StoryPlanProps {
   onToggle?: (guid: string) => void
   onRest?: (guid: string | null) => void
   room?: number
+  framedBy?: readonly PlanShape[]
   /** One line under the plan. */
   children?: ReactNode
 }
@@ -50,17 +51,18 @@ export function StoryPlan({
   onToggle,
   onRest,
   room = 0,
+  framedBy = plan.shapes,
   children,
 }: StoryPlanProps): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const [closer, setCloser] = useState(false)
   const shapes = useMemo(() => joinCorners(plan.shapes), [plan.shapes])
-  const frame = useMemo(() => frameOf(plan.shapes, closer ? CLOSER : 1), [closer, plan.shapes])
+  const frame = useMemo(() => frameOf(framedBy, closer ? CLOSER : 1), [closer, framedBy])
   const rendered = useRenderedWidth()
   const unit = unitOf(rendered.width)
   const placed = useMemo(
-    () => (frame ? placeLabels(shapes, words, frame, unit) : { labels: [], dots: [] }),
-    [frame, shapes, unit, words]
+    () => (frame ? placeLabels(shapes, words, frame, unit, (guid) => confirmed?.has(sameElement(guid)) === false) : { labels: [], dots: [] }),
+    [confirmed, frame, shapes, unit, words]
   )
   const outlineOf = useCallback((shape: PlanShape) => (frame ? shape.points.map(frame.at) : []), [frame])
   if (!frame) return null
@@ -89,7 +91,7 @@ export function StoryPlan({
           role="group"
           aria-label={label}
           data-testid="cad-story-plan"
-        data-card-look="plan"
+          data-card-look="plan"
         >
           <g aria-hidden>
             <Outlines toned={toned} frame={frame} />

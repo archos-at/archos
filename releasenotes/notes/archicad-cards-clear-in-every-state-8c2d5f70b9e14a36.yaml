@@ -1,0 +1,10 @@
+---
+# area: bim
+# date: 2027-01-01
+fixes:
+  - >
+    In a small Archicad window, a proposed change now shows its drawing and its button together without scrolling.
+  - >
+    When Archicad refuses a change, the reason stands right above the button. It was hidden behind it before.
+  - >
+    Plans of a finished change no longer draw marks over door numbers, and a moved wall is shown only where it stands now.

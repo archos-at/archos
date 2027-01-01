@@ -55,6 +55,7 @@ export function StorySpace({
   risen,
   still = false,
   room = 0,
+  framedBy = plan.shapes,
   children,
 }: StorySpaceProps): JSX.Element | null {
   const t = useTranslations(cadCopy)
@@ -66,7 +67,7 @@ export function StorySpace({
       ),
     [plan.shapes, stage]
   )
-  const flat = useMemo(() => frameOf(plan.shapes), [plan.shapes])
+  const flat = useMemo(() => frameOf(framedBy), [framedBy])
   const first = useRef(yaw.value)
   const tall = useMemo(() => cameraAt(stage, first.current).height, [stage])
   const camera = useMemo(() => {
@@ -99,7 +100,7 @@ export function StorySpace({
       <svg
         ref={ref}
         viewBox={viewBoxIn(room, flat.width, page)}
-        className={cn('block h-auto w-full overflow-visible select-none', !still && 'cursor-grab touch-pan-y active:cursor-grabbing')}
+        className={cn('block h-auto w-full overflow-visible select-none max-sm:[@media(height<=42rem)]:max-h-[26dvh]', !still && 'cursor-grab touch-pan-y active:cursor-grabbing')}
         role="group"
         aria-label={label}
         data-testid="cad-story-space"

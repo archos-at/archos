@@ -178,8 +178,10 @@ function ChangePlan({
   const drawn = useMemo(() => {
     const goesNowhere = Boolean(revertedBy) || status === 'refused'
     const stays = (guid: string): boolean => goesNowhere || elements?.get(sameElement(guid))?.ticked === false
-    return { ...plan, shapes: onlyWhereItStays(plan.shapes, stays) }
-  }, [elements, plan, revertedBy, status])
+    const shapes = onlyWhereItStays(plan.shapes, stays)
+    const hasLeft = ({ role, leftBy }: PlanShape): boolean => role === 'left' && leftBy !== undefined && confirmed?.has(sameElement(leftBy)) === true
+    return { ...plan, shapes: shapes.filter((shape) => !hasLeft(shape)) }
+  }, [confirmed, elements, plan, revertedBy, status])
   const marks = new Set<PlanTone | 'left' | 'arrives' | null>(drawn.shapes.map((shape) => (shape.role === 'left' ? 'left' : toneOf(shape))))
   if (marks.has('left') && marks.has('changes')) marks.add('arrives')
   const unlikeWords = useMemo(() => {
@@ -247,11 +249,13 @@ function ChangePlan({
         key={plan.story}
         belongsTo={id}
         onlyInSpace={showsAll}
+        opensIn={firstView(plan, atElements)}
         seenFrom={busiest}
         drawing={turn.drawing}
         room={room}
         action={action}
         plan={drawn}
+        framedBy={plan.shapes}
         label={showsAll ? t('plan.allStories') : words.plan(plan)}
         toneOf={toneOf}
         words={revertedBy || status === 'refused' ? undefined : atElements}

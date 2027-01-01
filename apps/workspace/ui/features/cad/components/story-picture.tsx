@@ -31,19 +31,21 @@ export function StoryPicture({
   action,
   drawing,
   onlyInSpace = false,
+  opensIn,
   seenFrom,
   ...picture
 }: StoryPlanProps & {
   belongsTo: string
   drawing?: RefObject<HTMLDivElement | null>
   onlyInSpace?: boolean
+  opensIn?: StoryView
   seenFrom?: Plan
   /** Beside the switch. A view in space takes a large model long, so it is only named once the person chose it. */
   action?: (view: StoryView) => ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { plan } = picture
-  const [view, setView] = useState<StoryView>(() => onlyInSpace ? 'space' : chosenViews.get(belongsTo) ?? firstView(plan, picture.words))
+  const [view, setView] = useState<StoryView>(() => onlyInSpace ? 'space' : chosenViews.get(belongsTo) ?? opensIn ?? firstView(plan, picture.words))
   const rises = hasHeights(plan)
   const risen = useGlide(view === 'space' ? 1 : 0)
   const yaw = useGlide(useMemo(() => (rises ? bestYaw(seenFrom ?? plan, stageOf(seenFrom ?? plan)) : 0), [plan, rises, seenFrom]))

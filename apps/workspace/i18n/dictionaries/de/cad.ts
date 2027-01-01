@@ -205,7 +205,7 @@ export const cad: typeof en.cad = {
     },
     verified: '{verified} von {total} Werten nachgemessen.',
     unverified:
-      '{count, plural, one {# Wert ließ sich nicht bestätigen. Sehen Sie ihn in Archicad an.} other {# Werte ließen sich nicht bestätigen. Sehen Sie sie in Archicad an.}}',
+      '{count, plural, one {# Wert ließ sich nicht bestätigen.} other {# Werte ließen sich nicht bestätigen.}}',
     notDoneCount:
       '{count, plural, one {# Teil der Änderung wurde nicht ausgeführt.} other {# Teile der Änderung wurden nicht ausgeführt.}}',
     details: 'Details',
