@@ -5,12 +5,12 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, Unauthor
 import { resolveMemberSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { PRODUCT_NAME } from '@/lib/brand'
-import type { CadDevice, CadModel } from '@/lib/db/schema/cad'
+import type { CadDevice, CadModel, CadState } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
 import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { requireCadProject } from '../connection-service'
 import { IFC_CONTENT_TYPE } from '../connector-service'
-import { stillConnected } from '../device-repository'
+import { listLiveModels, stillConnected } from '../device-repository'
 import { ifcFileName } from '../file-name'
 import { tellPerson } from '../live'
 import { documentOf, fileModelVersion } from './model-document'
@@ -97,6 +97,12 @@ export async function ifcOf(model: CadModel, state: { frame: CadStateFrame; elem
   return stateIfc({ key: model.id, frame: state.frame, pieces: inOrder, at }, { name: fileName, by: PRODUCT_NAME })
 }
 
+async function wasSavedBeforeStateOpenElsewhere(device: CadDevice, model: CadModel, newest: CadState | null, fileAgeSeconds: number | null, now: Date): Promise<boolean> {
+  if (!newest || fileAgeSeconds === null || now.getTime() - fileAgeSeconds * 1000 >= newest.createdAt.getTime()) return false
+  const live = await listLiveModels(device, now)
+  return live.some(({ linkedModelId, instance }) => linkedModelId === model.id && instance.stateHash === newest.contentHash)
+}
+
 export const acceptState = forPerson(async (device: CadDevice, sent: CadStateSent, request: Request): Promise<CadStateAnswer> => {
   const { session, model } = await requireSharing(device, sent.projectKey)
   const place = placeOf(model)
@@ -113,7 +119,11 @@ export const acceptState = forPerson(async (device: CadDevice, sent: CadStateSen
 
   const { elements, occasion, message } = sent
   const contentHash = stateHash(sent.frame, elements)
-  if (occasion === 'opened' && document && (await newestState(place))?.versionId !== document.publishedVersionId) return { status: 'older', contentHash }
+  if (occasion === 'opened') {
+    const newest = await newestState(place)
+    if (document && newest?.versionId !== document.publishedVersionId) return { status: 'older', contentHash }
+    if (newest?.contentHash !== contentHash && (await wasSavedBeforeStateOpenElsewhere(device, model, newest, sent.fileAgeSeconds, now))) return { status: 'older', contentHash }
+  }
   const claimed = await claimState(place, session.userId, { contentHash, frame, elements, occasion, message }, now)
   if (typeof claimed === 'string') return { status: claimed, contentHash }
   try {
