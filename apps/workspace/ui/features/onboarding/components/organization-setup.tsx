@@ -31,6 +31,8 @@ export interface OrganizationSetupProps {
   error: string | null
   onCreate: (input: { name: string; homeCountry: HomeCountry }) => Promise<void>
   onSignOut: () => void
+  /** Stands in for the form, such as an invitation that waits for the person. */
+  children?: React.ReactNode
 }
 
 interface SetupDraft {
@@ -47,6 +49,7 @@ export function OrganizationSetup({
   error,
   onCreate,
   onSignOut,
+  children,
 }: OrganizationSetupProps): JSX.Element {
   const t = useTranslations(onboardingCopy)
   const tc = useTranslations(commonCopy)
@@ -80,8 +83,10 @@ export function OrganizationSetup({
               <DrawingSheet draft={drawn} email={email} className="mt-10 lg:hidden" />
             </FadeIn>
           ) : (
-            <FadeIn className="w-full max-w-md" key={selfServeDisabled ? 'invite-only' : 'form'}>
-              {selfServeDisabled ? (
+            <FadeIn className="w-full max-w-md" key={children ? 'instead' : selfServeDisabled ? 'invite-only' : 'form'}>
+              {children ? (
+                children
+              ) : selfServeDisabled ? (
                 <InviteOnly onSignOut={onSignOut} />
               ) : (
                 <SetupForm error={error} onCreate={onCreate} onDraft={setDraft} />
@@ -91,7 +96,7 @@ export function OrganizationSetup({
         </div>
       </div>
 
-      {(createdName || !selfServeDisabled) && (
+      {(createdName || (!selfServeDisabled && !children)) && (
         <aside className="bg-desk sticky top-0 hidden h-dvh min-w-0 flex-[1.15] items-center justify-center p-10 lg:flex xl:p-16">
           <DrawingSheet draft={drawn} email={email} className="max-w-3xl" />
         </aside>
@@ -151,7 +156,7 @@ function TitleCell({
 
 const SETUP_TITLE_CLASS = 'mt-3 text-balance text-[28px] font-medium leading-[1.2] md:text-[32px] [overflow-wrap:anywhere]'
 
-function SetupHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }): JSX.Element {
+export function SetupHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }): JSX.Element {
   return (
     <div>
       <SectionLabel as="p">{eyebrow}</SectionLabel>

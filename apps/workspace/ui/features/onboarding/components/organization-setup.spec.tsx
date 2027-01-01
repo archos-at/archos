@@ -33,6 +33,17 @@ describe('setting up an office', () => {
     expect(await screen.findByRole('heading', { name: 'Atelier Nord' })).toBeInTheDocument()
   })
 
+  test('what stands in for the form is shown without a sheet to fill in', () => {
+    render(
+      <OrganizationSetup email={null} selfServeDisabled={false} createdName={null} error={null} onCreate={async () => {}} onSignOut={() => {}}>
+        An invitation waits
+      </OrganizationSetup>
+    )
+    expect(screen.getByText('An invitation waits')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByTestId('setup-drawing')).toBeNull()
+  })
+
   test('nobody is shown an office of their own where new ones are not made', () => {
     render(<Setup invited />)
     expect(screen.queryByTestId('setup-drawing')).toBeNull()
