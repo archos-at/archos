@@ -23,11 +23,15 @@ on:
         type: string
       runner:
         description: >-
-          Where this run deploys from; `ubuntu-latest` overrules DEPLOY_RUNNER and
-          RELEASE_RUNNER while the cluster is down (docs/deployment/kubernetes.md)
+          Where this run deploys from; `ubuntu-latest` overrules RELEASE_RUNNER
+          while the cluster is down (docs/deployment/kubernetes.md)
         type: choice
         options: [as-configured, ubuntu-latest]
         default: as-configured
+      allowStateLoss:
+        description: Apply a staging plan that replaces or deletes a resource holding data
+        type: boolean
+        default: false
       target:
         description: 'Which stacks to deploy'
         type: choice
@@ -86,11 +90,12 @@ jobs:
       (github.event_name == 'workflow_run'
         && github.event.workflow_run.conclusion == 'success'
         && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_branch == 'develop'
         && github.event.workflow_run.head_repository.full_name == github.repository)
       || (github.event_name == 'workflow_dispatch' && (inputs.target == 'staging' || inputs.target == 'both'))
     runs-on: >-
-      ${{ inputs.runner != 'as-configured' && inputs.runner || vars.DEPLOY_RUNNER
-      || github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
+      ${{ inputs.runner != 'ubuntu-latest' && vars.DEPLOY_RUNNER != 'ubuntu-latest'
+      && github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     environment:
       name: staging
@@ -244,9 +249,14 @@ jobs:
           pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           pulumi preview --policy-pack ./policy --json > .plan.json || bash -ec "$EXPLAIN_FAILED_PREVIEW"
           node scripts/validate-crs.mjs .plan.json
+          node scripts/summarize-plan.mjs .plan.json "$GITHUB_STEP_SUMMARY" || {
+            echo "::error::not applied. If losing that data is meant: gh workflow run deploy.yml --ref develop -f target=staging -f allowStateLoss=true"
+            exit 1
+          }
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
           POSTHOG_RELEASE_ID: ${{ steps.posthog-release.outputs.release-id }}
+          ALLOW_STATE_LOSS: ${{ inputs.allowStateLoss && '1' || '' }}
 
       - name: Remember what is running
         if: ${{ env.ALREADY_DEPLOYED != 'true' }}
@@ -374,8 +384,8 @@ jobs:
     name: Pulumi up (prod)
     if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.target == 'prod' || inputs.target == 'both')) }}
     runs-on: >-
-      ${{ inputs.runner != 'as-configured' && inputs.runner || vars.DEPLOY_RUNNER
-      || (github.event_name == 'push' || github.ref == 'refs/heads/develop') && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
+      ${{ inputs.runner != 'ubuntu-latest' && vars.DEPLOY_RUNNER != 'ubuntu-latest'
+      && (github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/develop') && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     environment:
       name: production

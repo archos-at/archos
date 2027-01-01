@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -257,6 +258,30 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
     assert next(entry for entry in images if entry["name"] == "cms")["repository"] == "cms"
     assert next(entry for entry in images if entry["name"] == "code-runner")["repository"] == "code-runner"
     assert mod.plan_pull_request(base, week=WEEK)[0] == build
+
+
+def test_recipe_only_builds_an_image_whose_dockerfile_or_ignore_file_changed(mod, repo, tmp_path, monkeypatch):
+    base = git(repo, "rev-parse", "HEAD")
+
+    def built(*, recipe_only: bool) -> list[str]:
+        return [entry["name"] for entry in mod.plan_pull_request(base, week=WEEK, recipe_only=recipe_only)[0]]
+
+    git(repo, "checkout", "-q", "-b", "feature")
+    write(repo, {"apps/workspace/page.tsx": "export const x = 1\n", "pyproject.toml": "[project]\nname='x'\n"})
+    assert built(recipe_only=False) == ["backend", "frontend"]
+    assert built(recipe_only=True) == []
+
+    write(repo, {"apps/workspace/deploy/Dockerfile": "FROM node:23\nCOPY . .\n"})
+    assert built(recipe_only=True) == ["frontend"]
+
+    write(repo, {".dockerignore": "docs\n"})
+    assert built(recipe_only=True) == ["backend", "frontend"]
+
+    output = tmp_path.parent / f"{tmp_path.name}.out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    assert mod.main(["plan", "--base", base, "--recipe-only"]) == 0
+    planned = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert [entry["name"] for entry in json.loads(planned["build"])] == ["backend", "frontend"]
 
 
 def test_a_release_note_renames_the_app_and_website_images_on_push_only(mod, repo):

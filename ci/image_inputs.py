@@ -154,6 +154,10 @@ def inputs(image: Image, rev: str = "HEAD", *, data: bool = True) -> list[str]:
     return sorted(paths)
 
 
+def recipe(image: Image) -> list[str]:
+    return [image.dockerfile, _normalise(image.context, ".dockerignore")]
+
+
 PROD_STACK = "deploy/pulumi/Pulumi.prod.yaml"
 _BASE_DOMAIN = re.compile(r"^\s*[\w-]+:baseDomain:\s*[\"']?([^\s\"'#]+)", re.MULTILINE)
 
@@ -203,7 +207,7 @@ def _entry(image: Image, digest: str) -> dict[str, str]:
     return {**asdict(image), "repository": image.repository, "hash": digest}
 
 
-def plan_pull_request(base: str, *, week: str) -> tuple[list[dict], list[dict]]:
+def plan_pull_request(base: str, *, week: str, recipe_only: bool = False) -> tuple[list[dict], list[dict]]:
     merge_base = _git("merge-base", base, "HEAD").strip()
     head = hashes("HEAD", week=week, data=False)
     before = {
@@ -212,7 +216,11 @@ def plan_pull_request(base: str, *, week: str) -> tuple[list[dict], list[dict]]:
         if _tracks(merge_base, image.dockerfile)
     }
     images = [_entry(image, head[image.name]) for image in IMAGES]
-    return [entry for entry in images if head[entry["name"]] != before.get(entry["name"])], images
+    changed = [entry for entry in images if head[entry["name"]] != before.get(entry["name"])]
+    if recipe_only:
+        recipes = {image.name: recipe(image) for image in IMAGES}
+        changed = [e for e in changed if _git("diff", "--name-only", merge_base, "HEAD", "--", *recipes[e["name"]])]
+    return changed, images
 
 
 Published = Callable[[str, str], bool | None]
@@ -250,6 +258,9 @@ def main(argv: list[str]) -> int:
     side = plan.add_mutually_exclusive_group(required=True)
     side.add_argument("--base")
     side.add_argument("--registry", metavar="OWNER")
+    plan.add_argument(
+        "--recipe-only", action="store_true", help="with --base: only images whose Dockerfile or ignore file changed"
+    )
     args = parser.parse_args(argv)
 
     week = iso_week(datetime.datetime.now(datetime.UTC).date())
@@ -262,7 +273,7 @@ def main(argv: list[str]) -> int:
         return 0
 
     if args.base:
-        build, images = plan_pull_request(args.base, week=week)
+        build, images = plan_pull_request(args.base, week=week, recipe_only=args.recipe_only)
     else:
         build, images = plan_push(registry_lookup(args.registry), week=week)
     for entry in images:

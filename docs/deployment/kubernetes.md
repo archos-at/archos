@@ -65,24 +65,29 @@ queued), then **Re-run all jobs** or push. Not **Re-run failed jobs**: it keeps 
 ### The release runners
 
 Jobs that hold a secret or write go to a second pool on a machine that never runs a pull request's
-code: the repository variable `RELEASE_RUNNER` (`dev-release`). Unset, they run on GitHub's. Only a
-run of what a protected branch holds goes there: a push to `develop`, `release/*` or `prod`, the
-schedule, the run that follows such a push, a hand run of `develop`. `tests/test_ci_workflows.py`
-holds every job to it and names the ones that stay on GitHub, with the reason.
+code: the repository variable `RELEASE_RUNNER` (`dev-release`). Unset, they run on GitHub's. Only
+`develop` and `prod` go there: a push, the schedule, the run that follows a push to `develop`, a
+hand run of `develop`. `tests/test_ci_workflows.py` holds every job to it and names the ones that
+stay on GitHub, with the reason.
+
+Not `release/*`, which anyone who may write can push. A release branch's build, tags and release
+notes run on GitHub with the run's own token and no environment secret: it needs no builder there,
+and it gets no translation key, so it ships the translations `develop` committed. A note written on
+the release branch itself stays English.
 
 The image builds and the runner image also need `IMAGE_BUILDER` (`tcp://<host>:<port>`, a BuildKit
 in the cluster), since these runners have no Docker daemon. Without it they build on GitHub. A pull
 request's image builds stay on GitHub either way.
 
-**This does not stop somebody with write access**: a workflow on their own branch can name
-`dev-release`. What a branch cannot reach is an environment limited to other branches, so the
-secrets belong in these. Limit each to the branches named; a secret still on the repository is
-read as before.
+GitHub lets a workflow on any branch name `dev-release`, so the pool itself refuses a job that is
+not a trusted run, before its first step. What an unmerged branch cannot reach either way is an
+environment limited to other branches, so the secrets belong in these. Limit each to the branches
+named; a secret still on the repository is read as before.
 
 | Environment | Deployment branches | Secrets |
 |---|---|---|
-| `image-release` | `develop`, `release/*` | `IMAGE_BUILDER_CA`, `IMAGE_BUILDER_CERT`, `IMAGE_BUILDER_KEY` |
-| `release-translate` | `develop`, `release/*` | `OPENROUTER_API_KEY` |
+| `image-release` | `develop` | `IMAGE_BUILDER_CA`, `IMAGE_BUILDER_CERT`, `IMAGE_BUILDER_KEY` |
+| `release-translate` | `develop` | `OPENROUTER_API_KEY` |
 | `release-bot` | `develop` | `RELEASE_PAT` |
 | `posthog-upload` | `develop` | `POSTHOG_CLI_API_KEY` |
 | `claude` | `develop` | `CLAUDE_CODE_OAUTH_TOKEN` |
@@ -105,6 +110,25 @@ gh workflow run ci-runner-image.yml --ref develop -f runner=ubuntu-latest
 ```
 
 For the automatic runs, unset `RELEASE_RUNNER` (deploys alone: `DEPLOY_RUNNER=ubuntu-latest`).
+`DEPLOY_RUNNER` does nothing else.
+
+### What a private repository runs on GitHub
+
+Its minutes are paid for, so two things a public one does for every pull request happen on
+request:
+
+- **Image builds**: only when the image's `Dockerfile` or ignore file changed. Anything else that
+  breaks a build shows on `develop`, where no image of that commit is tagged and nothing deploys
+  it. GitHub tells whoever's push it was.
+- **The staging preview**: label the pull request `infra:preview` and push, or run
+  `gh workflow run ci.yml --ref <branch>`.
+
+The staging deploy refuses a plan that replaces or deletes data, public or private. If that is
+meant:
+
+```bash
+gh workflow run deploy.yml --ref develop -f target=staging -f allowStateLoss=true
+```
 
 ### The CI runners' cache
 

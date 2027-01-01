@@ -119,10 +119,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          RECIPE_ONLY: ${{ github.event.repository.private && '--recipe-only' || '' }}
         run: |
           . ci/git_auth.sh
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python3 ci/image_inputs.py plan --base "$BASE"
+            python3 ci/image_inputs.py plan --base "$BASE" $RECIPE_ONLY
           else
             python3 ci/image_inputs.py plan --registry "$GITHUB_REPOSITORY_OWNER"
           fi
@@ -805,9 +806,13 @@ jobs:
     name: Infra (pulumi preview against staging)
     needs: changes
     if: >-
-      needs.changes.outputs.infra == 'true' && github.event_name == 'pull_request'
+      github.actor != 'dependabot[bot]'
+      && (github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
-      && github.actor != 'dependabot[bot]'
+      && (github.event.repository.private && contains(github.event.pull_request.labels.*.name, 'infra:preview')
+      || !github.event.repository.private && needs.changes.outputs.infra == 'true')
+      || github.event_name == 'workflow_dispatch' && github.event.repository.private
+      && needs.changes.outputs.infra == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -1163,10 +1168,10 @@ jobs:
     if: >-
       (github.event_name == 'push' || github.event_name == 'merge_group')
       && (contains(fromJSON(needs.changes.outputs.build).*.name, 'frontend') || contains(fromJSON(needs.changes.outputs.build).*.name, 'web'))
-    runs-on: ${{ github.event_name == 'push' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     environment:
-      name: ${{ github.event_name == 'push' && 'release-translate' || 'merge-queue' }}
+      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'release-translate' || 'no-secrets' }}
       deployment: false
     permissions:
       contents: read
@@ -1198,10 +1203,10 @@ jobs:
     if: >-
       !cancelled() && needs.changes.result == 'success' && needs.release-notes-publish.result != 'failure'
       && (github.event_name == 'push' || github.event_name == 'merge_group') && needs.changes.outputs.build != '[]'
-    runs-on: ${{ github.event_name == 'push' && vars.IMAGE_BUILDER != '' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.IMAGE_BUILDER != '' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     environment:
-      name: ${{ github.event_name == 'push' && 'image-release' || 'merge-queue' }}
+      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'image-release' || 'no-secrets' }}
       deployment: false
     permissions:
       contents: read
@@ -1243,7 +1248,7 @@ jobs:
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: ${{ github.event_name == 'push' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     # One commit's sha- tag is written once: runs of the same commit on two branches publish in turn.
     concurrency:
