@@ -1,10 +1,12 @@
 import { startContainer } from "../../browser-renderer/test/container.mjs";
+import { startProcess } from "../../browser-renderer/test/process.mjs";
 
 export async function startBrowserRenderer({ sessions = 2 } = {}) {
-  const container = await startContainer({ sessions });
+  const start = process.env.BROWSER_RENDERER_CHROME ? startProcess : startContainer;
+  const renderer = await start({ sessions });
   return {
-    addr: container.addr,
-    logs: container.logs,
-    stop: container.stop,
+    addr: renderer.addr,
+    logs: renderer.logs,
+    stop: renderer.stop,
   };
 }

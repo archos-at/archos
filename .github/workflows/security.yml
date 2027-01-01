@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "0 6 * * 1" # Mondays 06:00 UTC
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where this run's jobs run; `as-configured` follows the CI_RUNNER variable
+        type: choice
+        options: [as-configured, ubuntu-latest, dev-cluster]
+        default: as-configured
 
 permissions:
   contents: read
@@ -15,10 +21,10 @@ concurrency:
 jobs:
   semgrep:
     name: SAST (Semgrep, full tree)
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     container:
-      image: ${{ !vars.CI_RUNNER && 'semgrep/semgrep:1.177.0' || '' }}
+      image: ${{ (inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest') == 'ubuntu-latest' && 'semgrep/semgrep:1.177.0' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,22 +52,35 @@ jobs:
 
   osv:
     name: Dependency vulns (OSV-Scanner)
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+        if: runner.environment == 'github-hosted'
         continue-on-error: true
         with:
           scan-args: |-
             -r
             ./
+      - name: The same scan, from the released binary
+        if: runner.environment == 'self-hosted'
+        continue-on-error: true
+        env:
+          OSV_SCANNER_VERSION: "2.8.1"
+          OSV_SCANNER_SHA256: "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          "$RUNNER_TEMP/osv-scanner" -r ./
 
   gitleaks:
     name: Secret scan (gitleaks, full history)
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +98,7 @@ jobs:
 
   expiring-boxes:
     name: Accepted image findings that expire before the next run
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,7 +108,7 @@ jobs:
 
   trivy:
     name: Image vulns (trivy, every pin)
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       TRIVY_VERSION: "0.61.1"

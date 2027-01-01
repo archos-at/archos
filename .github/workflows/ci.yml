@@ -51,6 +51,7 @@ jobs:
       cms: ${{ steps.owed.outputs.cms }}
       infra: ${{ steps.owed.outputs.infra }}
       packages: ${{ steps.owed.outputs.packages }}
+      browser_renderer: ${{ steps.owed.outputs.browser_renderer }}
       files: ${{ steps.owed.outputs.files }}
       files_memory: ${{ steps.owed.outputs.files_memory }}
       migrations: ${{ steps.owed.outputs.migrations }}
@@ -863,7 +864,7 @@ jobs:
     name: Runner packages (${{ matrix.packages }})
     needs: changes
     if: needs.changes.outputs.packages == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -886,14 +887,43 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - name: Install the code runner's own toolchain
         run: task runner:install
+      - name: The renderer's Chrome, out of its image, for a runner with no container runtime
+        if: runner.environment == 'self-hosted'
+        run: bash ci/browser_renderer_chrome.sh
       - name: browser-renderer (allowlist and hardened container suites)
-        if: matrix.shard == 'rest'
+        if: runner.environment == 'github-hosted' && matrix.shard == 'rest'
         run: task browser:test
+      - name: browser-renderer (allowlist; the container suites have a job of their own)
+        if: runner.environment == 'self-hosted' && matrix.shard == 'rest'
+        run: task browser:test:guard
       - name: code-runner (workerd isolate suite)
+        env:
+          NO_DOCKER: ${{ runner.environment == 'self-hosted' }}
         run: task runner:test SHARD=${{ matrix.shard }}
       - name: document-design (the compiler against the runner's libraries and Typst)
         if: matrix.shard == 'rest'
         run: task pkg:test:document-design
+
+  browser-renderer:
+    name: Browser renderer image (hardened container suites)
+    needs: changes
+    if: >-
+      needs.changes.outputs.browser_renderer == 'true' && needs.changes.outputs.runner != 'ubuntu-latest'
+      && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-task
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-bun
+      - run: task browser:install
+      - name: browser-renderer (allowlist and hardened container suites)
+        run: task browser:test
 
   files-lint:
     name: Files (rustfmt, clippy, cargo-deny)
@@ -1229,7 +1259,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, runners, browser-renderer, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -1290,7 +1320,7 @@ jobs:
   ci-ok:
     name: ${{ github.event_name == 'workflow_dispatch' && 'CI OK (by hand)' || 'CI OK' }}
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, browser-renderer, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
     runs-on: ${{ needs.changes.outputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:

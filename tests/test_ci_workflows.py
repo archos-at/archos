@@ -76,6 +76,7 @@ TIERS = [
     "packages",
     "files",
     "files_memory",
+    "browser_renderer",
     "sast",
     "skills",
     "runner_e2e",
@@ -321,14 +322,15 @@ def test_a_push_nothing_vouches_for_runs_every_check_the_filter_selects():
     outputs = plan(event="push", proven=())
     skipped = [job for job in CHECKS if not runs(job, event="push", outputs=outputs)]
 
-    assert skipped == ["semgrep", "backend-affected"]
+    assert skipped == ["semgrep", "backend-affected", "browser-renderer"]  # the last runs with CI on the cluster
 
 
 def test_a_pull_request_runs_every_check_the_filter_selects():
     outputs = plan(event="pull_request")
 
     assert outputs["backend_mode"] == "full"
-    assert [job for job in CHECKS if not runs(job, event="pull_request", outputs=outputs)] == ["backend-affected"]
+    skipped = [job for job in CHECKS if not runs(job, event="pull_request", outputs=outputs)]
+    assert skipped == ["backend-affected", "browser-renderer"]
     assert runs("image", event="pull_request", outputs=outputs)
     assert not runs("image-push", event="pull_request", outputs=outputs)
 
@@ -518,7 +520,12 @@ def test_the_engine_suites_run_by_hand_outside_ci():
 
     assert "hatchet" not in JOBS
     assert set(engine["on"]) == {"workflow_dispatch"}
-    assert engine["jobs"]["hatchet"]["runs-on"] == "ubuntu-latest"
+    assert lands_on(engine["jobs"]["hatchet"], {}) == "ubuntu-latest"
+    for step in engine["jobs"]["hatchet"]["steps"]:
+        run = step.get("run", "")
+        if "hatchet_engine.sh start" in run or "hatchet_engine.sh logs" in run:
+            assert resolve(step["env"]["NO_DOCKER"], **run_context(CLUSTER)) is True, run
+            assert resolve(step["env"]["NO_DOCKER"], **run_context({})) is False, run
 
 
 def test_a_report_with_a_skipped_test_fails_and_an_expected_failure_does_not(tmp_path):
@@ -1221,7 +1228,7 @@ CLUSTER_WORKFLOWS = sorted(path.name for path in WORKFLOWS.glob("*.yml") if path
 # A job holding one of these may move: the worst it can do is post on a pull request or an issue.
 POSTING = {"pull-requests", "issues"}
 DOCKER_ACTIONS = ("docker/", "google/osv-scanner-action/")
-ON_GITHUB_BY_CHOICE = {("files-proof.yml", "report"): "the alarm for a failing proof must not wait for our cluster"}
+ON_GITHUB_BY_CHOICE = {("ci.yml", "browser-renderer"): "the container's own hardening, on the cluster path alone"}
 ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts|apps/files)/[\w./-]+\.sh)\b")
 TASK = re.compile(r"\btask ([\w:-]+)")
@@ -1234,6 +1241,9 @@ CLUSTER_ONLY_STEPS = {
     "Start the test stores from their binaries beside the next step",
     "The day Turbopack's cache is kept under",
     "Restore what Turbopack compiled on our runners",
+    "The renderer's Chrome, out of its image, for a runner with no container runtime",
+    "browser-renderer (allowlist; the container suites have a job of their own)",
+    "The same scan, from the released binary",
 }
 
 
@@ -1255,6 +1265,7 @@ TASKS = _tasks()
 
 def _needs_docker(text: str, seen: frozenset = frozenset()) -> bool:
     text = text.replace("{{.FILE_SERVICE}}", "apps/files")
+    text = re.sub(r"\\`[^`]*\\`", "", text)  # a command a message names, which no shell runs
     for call in DOCKER_FREE_CALLS:
         text = text.replace(call, "")
     if DOCKER_OR_ROOT.search(text):
@@ -1288,10 +1299,15 @@ def lands_on(job: dict, variables: dict, inputs: dict | None = None) -> str:
 
 
 def _may_run(step: dict, variables: dict, inputs: dict | None = None) -> bool:
-    condition = str(step.get("if", ""))
-    if "runner.environment" not in condition or re.search(r"\b(github|needs|matrix|steps|env)\.", condition):
+    condition = str(step.get("if", "")).strip().removeprefix("${{").removesuffix("}}")
+    if "||" in condition:
         return True
-    return bool(evaluate(condition, **run_context(variables, inputs)))
+    of_the_runner = [
+        part
+        for part in condition.split("&&")
+        if "runner.environment" in part and not re.search(r"\b(github|needs|matrix|steps|env)\.", part)
+    ]
+    return all(evaluate(part, **run_context(variables, inputs)) for part in of_the_runner)
 
 
 def _runs_pull_request_code(job: dict) -> bool:
@@ -1339,9 +1355,8 @@ def _step_reasons(step: dict, variables: dict) -> list[str]:
 def test_a_job_runs_on_github_exactly_when_it_needs_what_the_cluster_lacks(workflow):
     loaded = load(workflow)
     for name, job in loaded["jobs"].items():
-        reasons = github_only(loaded, job) or (
-            [ON_GITHUB_BY_CHOICE.get((workflow, name))] if (workflow, name) in ON_GITHUB_BY_CHOICE else []
-        )
+        chosen = ON_GITHUB_BY_CHOICE.get((workflow, name))
+        reasons = github_only(loaded, job) or ([chosen] if chosen else [])
         if reasons:
             assert job["runs-on"] == "ubuntu-latest", f"{workflow} {name} could land on the cluster: {reasons}"
         else:
@@ -1361,7 +1376,7 @@ def test_with_ci_runner_unset_every_job_runs_on_github_as_before(workflow, input
     assert "pull_request_target" not in load(workflow)["on"]
 
 
-@pytest.mark.parametrize("workflow", ["ci.yml", "testmon.yml"])
+@pytest.mark.parametrize("workflow", ["ci.yml", "testmon.yml", "files-proof.yml", "hatchet-engine.yml", "security.yml"])
 def test_a_hand_run_takes_one_of_two_runners_and_may_overrule_the_variable(workflow):
     chosen = load(workflow)["on"]["workflow_dispatch"]["inputs"]["runner"]
     assert chosen["type"] == "choice"
@@ -1370,12 +1385,15 @@ def test_a_hand_run_takes_one_of_two_runners_and_may_overrule_the_variable(workf
 
     loaded = load(workflow)
     for name, job in loaded["jobs"].items():
-        if not github_only(loaded, job):
+        if not github_only(loaded, job) and (workflow, name) not in ON_GITHUB_BY_CHOICE:
             assert lands_on(job, {}, {"runner": "dev-cluster"}) == "dev-cluster", name
         assert lands_on(job, CLUSTER, {"runner": "ubuntu-latest"}) == "ubuntu-latest", name
         for service in (job.get("services") or {}).values():
             assert resolve(service["image"], **run_context({}, {"runner": "dev-cluster"})) == "", name
             assert resolve(service["image"], **run_context(CLUSTER, {"runner": "ubuntu-latest"})), name
+        if job.get("container"):
+            assert resolve(job["container"]["image"], **run_context({}, {"runner": "dev-cluster"})) == "", name
+            assert resolve(job["container"]["image"], **run_context(CLUSTER, {"runner": "ubuntu-latest"})), name
 
 
 def test_no_job_asks_the_variable_where_it_runs_once_the_plan_has_decided():
@@ -1444,7 +1462,14 @@ def test_no_step_that_may_run_on_the_cluster_names_a_command_only_github_has(wor
 def test_the_jobs_of_ci_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {"runners", "image", "image-push", "publish", "release-notes-publish", "infra-preview"}
+    assert hosted == {
+        "browser-renderer",
+        "image",
+        "image-push",
+        "publish",
+        "release-notes-publish",
+        "infra-preview",
+    }
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
 
 
@@ -1470,6 +1495,81 @@ def test_on_the_cluster_the_file_tests_need_no_daemon():
 
     assert resolve(files["env"]["FILES_TEST_STORES"], **run_context(CLUSTER)) == "binaries"
     assert resolve(files["env"]["FILES_TEST_STORES"], **run_context({})) == ""
+
+
+def _ran(job: dict, variables: dict, shard: str) -> list[str]:
+    matrix = {"matrix": {"shard": shard}}
+    return [
+        step["run"]
+        for step in job["steps"]
+        if "run" in step and ("if" not in step or evaluate(step["if"], **run_context(variables) | matrix))
+    ]
+
+
+@pytest.mark.parametrize("shard", ["skills", "looks", "rest"])
+def test_the_runner_packages_run_the_same_suites_on_either_runner(shard):
+    on_github, on_cluster = _ran(JOBS["runners"], {}, shard), _ran(JOBS["runners"], CLUSTER, shard)
+    suites = ["task runner:test SHARD=${{ matrix.shard }}"]
+    rest = ["task pkg:test:document-design"] if shard == "rest" else []
+
+    assert [run for run in on_github if "test" in run] == (["task browser:test"] if rest else []) + suites + rest
+    assert [run for run in on_cluster if "test" in run] == (["task browser:test:guard"] if rest else []) + suites + rest
+    assert "bash ci/browser_renderer_chrome.sh" in on_cluster
+
+
+def test_every_browser_renderer_suite_but_the_hardened_containers_runs_without_one():
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "code-runner.yml").read_text(encoding="utf-8"))["tasks"]
+    suites = {path.name for path in (ROOT / "apps" / "browser-renderer" / "test").glob("*.test.mjs")}
+    alone = {name for name in suites if f"test/{name}" in " ".join(tasks["browser:test:guard"]["cmds"])}
+
+    assert "'test/*.test.mjs'" in " ".join(str(cmd) for cmd in tasks["browser:test"]["cmds"])
+    assert suites - alone == {"renderer.test.mjs"}
+    assert all("container.mjs" not in (ROOT / "apps/browser-renderer/test" / name).read_text() for name in alone)
+
+
+def test_the_hardened_container_suites_leave_github_only_where_ci_runs_there_anyway():
+    job = JOBS["browser-renderer"]
+
+    def runs_them(*, variables: dict, event: str = "pull_request", changed: str = "true") -> bool:
+        outputs = {"browser_renderer": changed, "runner": chosen_runner(variables)}
+        return bool(evaluate(job["if"], github={"event_name": event}, needs={"changes": {"outputs": outputs}}))
+
+    assert "task browser:test" in [step.get("run") for step in job["steps"]]
+    assert runs_them(variables=CLUSTER)
+    assert not runs_them(variables=CLUSTER, changed="false")
+    assert not runs_them(variables=CLUSTER, event="schedule")
+    assert not runs_them(variables={}), "the runners job runs them then"
+
+
+def test_no_container_is_built_for_a_renderer_that_runs_as_a_process():
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "code-runner.yml").read_text(encoding="utf-8"))["tasks"]
+    built = tasks["browser:image"]["cmds"]
+    step = next(s for s in JOBS["runners"]["steps"] if "runner:test" in s.get("run", ""))
+
+    assert built == [cmd for cmd in built if cmd.startswith('[ "${NO_DOCKER:-}" = true ] ||')]
+    assert resolve(step["env"]["NO_DOCKER"], **run_context(CLUSTER)) is True
+    assert resolve(step["env"]["NO_DOCKER"], **run_context({})) is False
+
+
+def test_the_failure_proof_takes_its_stores_from_binaries_on_the_cluster():
+    step = next(s for s in load("files-proof.yml")["jobs"]["proof"]["steps"] if "proof" in s.get("run", ""))
+
+    assert resolve(step["env"]["NO_DOCKER"], **run_context(CLUSTER)) is True
+    assert resolve(step["env"]["NO_DOCKER"], **run_context({})) is False
+
+
+def test_the_dependency_scan_runs_once_on_either_runner():
+    job = load("security.yml")["jobs"]["osv"]
+
+    def scans(variables: dict) -> list[str]:
+        return [
+            step.get("uses", step.get("name"))
+            for step in job["steps"]
+            if "checkout" not in step.get("uses", "") and evaluate(step["if"], **run_context(variables))
+        ]
+
+    assert [found.partition("@")[0] for found in scans({})] == ["google/osv-scanner-action/osv-scanner-action"]
+    assert scans(CLUSTER) == ["The same scan, from the released binary"]
 
 
 def test_on_the_cluster_the_local_stack_builds_from_what_it_compiled_itself():
