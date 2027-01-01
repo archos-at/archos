@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
 const SETTLED_MS = 450
 const READER_EVENTS = ['wheel', 'touchmove', 'keydown'] as const
@@ -23,16 +23,23 @@ export function useStateInView<Element extends HTMLElement>(state: string | null
       ?.querySelector<HTMLElement>('[data-card-state]')
       ?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' })
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const before = last.current
     last.current = state
     if (before === null || state === null || before === state) return
     if (!wasSeen.current) return
+    bringBack()
     const frame = requestAnimationFrame(bringBack)
-    const settled = setTimeout(bringBack, SETTLED_MS)
+    const resized = typeof ResizeObserver === 'undefined' || !card.current ? null : new ResizeObserver(bringBack)
+    if (card.current) resized?.observe(card.current)
+    const settled = setTimeout(() => {
+      resized?.disconnect()
+      bringBack()
+    }, SETTLED_MS)
     const stop = (): void => {
       cancelAnimationFrame(frame)
       clearTimeout(settled)
+      resized?.disconnect()
       for (const type of READER_EVENTS) window.removeEventListener(type, stop)
     }
     for (const type of READER_EVENTS) window.addEventListener(type, stop, { passive: true })

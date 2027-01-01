@@ -77,7 +77,7 @@ function applyTo(changes: ChangeOnCard[], changeId: string, without: readonly st
     status: 'applied',
     changes: kept,
     leftOutByPerson: [...without],
-    revertible: true,
+    revertible: found.takeBack !== 'not',
     outcome: { verified: kept.length, unverified: 0, undoName: found.title },
   }
 }

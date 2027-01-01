@@ -1,13 +1,29 @@
 import type { ChatMessage } from '@/features/chat/types'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
-import { drawn, PROJECT_ID, ROOMS_ANSWER } from './cad'
-import { WALL_SCENE } from './cad-plan'
+import type { ChangeOnCard } from '@/features/cad'
+import { change, drawn, PROJECT_ID, REACHING_ROWS, REACHING_STEPS, ROOMS_ANSWER } from './cad'
+import { STORIES_SCENE, WALL_SCENE } from './cad-plan'
 import { proposalIdOf, type DecidedChange } from './cad-proposals'
 
-export const CHAT_CHANGE: DecidedChange = {
-  change: drawn(WALL_SCENE, 'previewed', { id: '7b1f0c52-3d0c-4a53-8a53-2f4d3f6c9b10' }),
-  decided: 'proposed',
+const inChat = (change: ChangeOnCard): DecidedChange => ({ change, decided: 'proposed' })
+
+const CHAT_CHANGES = {
+  change: inChat(drawn(WALL_SCENE, 'previewed', { id: '7b1f0c52-3d0c-4a53-8a53-2f4d3f6c9b10' })),
+  stories: inChat(drawn(STORIES_SCENE, 'previewed', { id: '7b1f0c52-3d0c-4a53-8a53-2f4d3f6c9b11' })),
+  issue: inChat(
+    change('previewed', {
+      id: '7b1f0c52-3d0c-4a53-8a53-2f4d3f6c9b12',
+      title: 'Geländer anpassen, Türfavoriten laden und die Einreichung ausgeben',
+      changes: REACHING_ROWS,
+      rehearsed: false,
+      unrehearsed: REACHING_STEPS,
+      takeBack: 'not',
+      stays: ['Geländer anpassen'],
+    })
+  ),
 }
+
+export const CHANGES_IN_CHAT: readonly DecidedChange[] = Object.values(CHAT_CHANGES)
 
 const CHECKED = `Ich habe **1.284 Elemente** im geöffneten Modell geprüft. **Zwei Vorgaben sind nicht erfüllt**, bei einer fehlt eine Angabe.
 
@@ -116,18 +132,18 @@ const CHANGE_ASKED = 'Gib den Außenwänden im 2. OG den neuen Aufbau.'
 const READ_FOR_CHANGE = [step('s1', { verb: 'workspace', status: 'ok', target: 'cad-read', query: 'Wall', counts: { items: 15 } })]
 const PROPOSED = 'Das würde ich ändern: Die Außenwände im 2. OG bekommen den neuen Aufbau, die Innenkante bleibt, wo sie ist.'
 
-const proposed = (content: string, isStreaming: boolean): ChatMessage[] => [
-  ask(CHANGE_ASKED, READ_FOR_CHANGE),
+const proposed = (content: string, isStreaming: boolean, { change: shown }: DecidedChange = CHAT_CHANGES.change, asked = CHANGE_ASKED): ChatMessage[] => [
+  ask(asked, READ_FOR_CHANGE),
   answer({
     content,
     isStreaming,
     cards: [
       {
         type: 'operation_proposal',
-        proposal_id: proposalIdOf(CHAT_CHANGE.change),
-        title: CHAT_CHANGE.change.title,
+        proposal_id: proposalIdOf(shown),
+        title: shown.title,
         operation: 'cad-change-apply',
-        input: { params: { id: PROJECT_ID, changeId: CHAT_CHANGE.change.id } },
+        input: { params: { id: PROJECT_ID, changeId: shown.id } },
       },
     ],
   }),
@@ -170,6 +186,8 @@ export const CAD_TURNS: Record<string, ChatMessage[]> = {
     }),
   ],
   change: proposed(`${PROPOSED} Am Modell geschieht nichts, bis Sie zustimmen.`, false),
+  stories: proposed('Das würde ich ändern: Alle Außenwände bekommen den neuen Aufbau, die Innenkante bleibt, wo sie ist.', false, CHAT_CHANGES.stories, 'Gib allen Außenwänden den neuen Aufbau.'),
+  issue: proposed('Das würde ich tun. Am Modell geschieht nichts, bis Sie zustimmen.', false, CHAT_CHANGES.issue, 'Pass das Geländer an, lade die Türfavoriten und gib die Einreichung aus.'),
   proposing: proposed(PROPOSED, true),
   rehearsing: [
     ask(CHANGE_ASKED, [...READ_FOR_CHANGE, { ...step('s2', { verb: 'workspace', status: 'running', target: 'cad-change-preview' }), isComplete: false }]),

@@ -80,10 +80,10 @@ export function StoryPicture({
           risen.to(next === 'space' ? 1 : 0)
         }}
       >
-        <ToggleGroupItem value="plan" size="sm" className="px-[10px] text-xs" data-attr="cad-view-plan">
+        <ToggleGroupItem value="plan" size="sm" className="px-[10px] text-xs max-sm:px-[7px]" data-attr="cad-view-plan">
           {t('plan.flat')}
         </ToggleGroupItem>
-        <ToggleGroupItem value="space" size="sm" className="px-[10px] text-xs" data-attr="cad-view-space">
+        <ToggleGroupItem value="space" size="sm" className="px-[10px] text-xs max-sm:px-[7px]" data-attr="cad-view-space">
           {t('plan.space')}
         </ToggleGroupItem>
       </ToggleGroup>}

@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2027-01-01
+improvements:
+  - >
+    The card of an Archicad change now names the old and the new build-up right at the drawn wall sections. A line that
+    only repeated them is gone.

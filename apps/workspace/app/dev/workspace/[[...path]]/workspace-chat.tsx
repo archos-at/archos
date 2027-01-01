@@ -17,7 +17,7 @@ import { ChatArrivalProvider } from '@/features/layout/hooks/use-thread-phase'
 import { fakeCadClient, isSceneName, PROJECT_ID, SCENES, sceneNamed } from '../../_fixtures/cad'
 import { sharedModel } from '../../_fixtures/cad-model'
 import { useSceneHost } from '../../_fixtures/cad-host'
-import { ANSWER_TO_CHOICE, answeredWith, CAD_TURNS, CHAT_CHANGE } from '../../_fixtures/cad-chat'
+import { ANSWER_TO_CHOICE, answeredWith, CAD_TURNS, CHANGES_IN_CHAT } from '../../_fixtures/cad-chat'
 import { transportFor } from '../../_fixtures/cad-proposals'
 import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 import { ViewerActionHost } from '@/features/documents/components/viewer-action-host'
@@ -94,8 +94,8 @@ const SIDES = { [serverSideKey('project', PROJECT_ID)]: { ids: [EARLIER.id], sin
 
 const SETTLES_AFTER_MS = 6_000
 
-const CHANGES = [CHAT_CHANGE.change]
-const PROPOSALS = transportFor([CHAT_CHANGE], CHANGES)
+const CHANGES = CHANGES_IN_CHAT.map(({ change }) => change)
+const PROPOSALS = transportFor(CHANGES_IN_CHAT, CHANGES)
 
 const PIECE_MS = 60
 const THINKS_MS = 1_500

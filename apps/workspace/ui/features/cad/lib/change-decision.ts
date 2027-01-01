@@ -6,6 +6,7 @@ import {
   type CadConflict,
   type CadOutdatedZone,
   type CadTouched,
+  type CadUnrehearsed,
 } from '@/lib/cad/wire'
 import type { Composites } from './composites'
 import type { StoryPlan } from './plan-shapes'
@@ -73,13 +74,19 @@ function elementsIn(rows: readonly { guid: string | null }[]): string[] | null {
   return [...new Set(rows.flatMap(({ guid }) => (guid ? [guid] : [])))]
 }
 
-export function reachedBy({ unrehearsed }: Pick<ChangeOnCard, 'unrehearsed'>): Map<CadTouched['does'], string[]> {
+export function reachedBy({ unrehearsed }: { unrehearsed: readonly Pick<CadUnrehearsed, 'touches'>[] }): Map<CadTouched['does'], string[]> {
   const found = new Map<CadTouched['does'], string[]>()
   for (const { does, what } of unrehearsed.flatMap(({ touches }) => touches ?? [])) {
     const there = found.get(does) ?? []
     if (!there.includes(what)) found.set(does, [...there, what])
   }
   return found
+}
+
+export function onlyRuns({ changes, unrehearsed }: Pick<ChangeOnCard, 'changes' | 'unrehearsed'>): 'steps' | 'publish' | null {
+  if (unrehearsed.length === 0 || changes.some(({ guid, type }) => guid !== null || type !== null)) return null
+  const touches = unrehearsed.map((step) => step.touches ?? [])
+  return touches.every((each) => each.length > 0 && each.every(({ does }) => does === 'publishes')) ? 'publish' : 'steps'
 }
 
 export const replacesFormula = (row: CadChangeRow): boolean =>
