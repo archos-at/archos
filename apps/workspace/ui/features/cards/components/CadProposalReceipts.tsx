@@ -8,7 +8,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   ChangeBody,
   ChangeDetails,
+  ChangeDrawing,
+  ChangeLead,
   FiledCoverage,
+  NextStep,
   STATE_LINE,
   commonAction,
   closedOf,
@@ -18,6 +21,8 @@ import {
   useChangeSelection,
   useElementWords,
   useHighlightEndsWithCard,
+  type AskAgent,
+  type ChangeOnCard,
 } from '@/features/cad'
 import { useChatStore } from '@/features/chat/store'
 import { useHtmlViewAsk } from '@/features/html-views/view-host'
@@ -91,7 +96,7 @@ function ChangeProposal({
       <div ref={card} className={CARD_WIDTH}>
         <ProposalShell tone="pending">
           {status === 'failed' && change.status === 'previewed' ? (
-            <NotStarted title={change.title} />
+            <NotStarted change={change} onAsk={inChat ? sendInChat : undefined} />
           ) : (
             <>
               <ChangeBody change={told} onAsk={inChat ? sendInChat : undefined} onChanged={reload} />
@@ -120,9 +125,10 @@ function ChangeProposal({
         oneButton
         pinnedDecision
         refusal={refusal}
+        lead={change && <ChangeLead change={change} selection={applying ? selection : chosen} />}
         open={
           change ? (
-            <ChangeBody change={change} selection={applying ? selection : chosen} />
+            <ChangeDrawing change={change} selection={applying ? selection : chosen} />
           ) : unreadable ? (
             <p className="text-sm">{t(`problems.${problem}`)}</p>
           ) : (
@@ -163,13 +169,14 @@ const ClosedLine = ({ children }: { children: string }): JSX.Element => (
   </p>
 )
 
-function NotStarted({ title }: { title: string }): JSX.Element {
+function NotStarted({ change, onAsk }: { change: ChangeOnCard; onAsk?: AskAgent }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
     <div role="status" className="flex flex-col gap-1 text-sm">
       <p className="font-medium">{t('change.states.refused')}</p>
-      <p className="text-muted-foreground">{title}</p>
+      <p className="text-muted-foreground">{change.title}</p>
       <p>{t('change.untouched')}</p>
+      <NextStep change={{ ...change, status: 'refused' }} onAsk={onAsk} />
     </div>
   )
 }

@@ -9,6 +9,8 @@ export const DECISION_BUTTON = 'max-sm:grow max-sm:pointer-coarse:h-11 max-sm:po
 
 /** A decision that stays in sight above the message field while the card it decides runs on below the screen, on the card's own colour. */
 export const PINNED_DECISION =
-  'sticky bottom-[calc(var(--composer-h,11rem)+3rem)] z-[1] -mx-[16px] bg-card sm:-mx-[20px]'
+  'sticky bottom-[calc(var(--composer-h,11rem)+3rem)] max-sm:bottom-[calc(var(--composer-h,11rem)+0.75rem)] short:static z-[1] -mx-[16px] bg-card sm:-mx-[20px]'
 
 export const PINNED_DECISION_FILL = 'border-border/60 bg-muted/40 border-t px-[16px] py-2 sm:px-[20px]'
+
+export const PINNED_DECISION_ROW = 'flex items-center gap-2 max-sm:gap-1'

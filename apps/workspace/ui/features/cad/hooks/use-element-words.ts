@@ -86,7 +86,8 @@ export function useElementWords(): ElementWords {
   const whereItWent = (steps: readonly Step[]): string => {
     const said = ({ before, after }: Pair): string => (before ? `${before} → ${after}` : after)
     if (steps.length <= 1) return steps.length === 1 ? `(${said(steps[0])})` : ''
-    const shown = steps.slice(0, STEPS_SHOWN).map((step) => t('change.valueStep', { shown: formatCount(step.elements, locale), step: said(step) }))
+    const each = steps.every(({ elements }) => elements === 1)
+    const shown = steps.slice(0, STEPS_SHOWN).map((step) => (each ? said(step) : t('change.valueStep', { shown: formatCount(step.elements, locale), step: said(step) })))
     const rest = steps.slice(STEPS_SHOWN).reduce((sum, step) => sum + step.elements, 0)
     return `(${[...shown, ...(rest > 0 ? [t('change.otherValues', { shown: formatCount(rest, locale) })] : [])].join('; ')})`
   }

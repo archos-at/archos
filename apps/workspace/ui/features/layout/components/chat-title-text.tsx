@@ -25,7 +25,7 @@ export function ChatTitleText({ title, conversationId }: { title: string; conver
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={motionQuick}
-            className="line-clamp-2 hyphens-auto break-words [grid-area:1/1] sm:line-clamp-1"
+            className="line-clamp-2 short:line-clamp-1 hyphens-auto short:hyphens-none break-words short:break-all [grid-area:1/1] sm:line-clamp-1"
           >
             {title}
           </motion.span>

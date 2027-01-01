@@ -15,12 +15,14 @@ export function ShowInModel({
   changeId,
   guids,
   view,
+  label,
 }: {
   projectId: string
   changeId: string
   guids: readonly string[]
   /** The picture the person looks at: the CAD program opens the same view. */
   view?: StoryView
+  label?: string
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { key, state, problem } = useShownStore()
@@ -45,6 +47,7 @@ export function ShowInModel({
       onShow={() => show({ key: all, guids }, { zoom: true, window: view && WINDOWS[view] })}
       dataAttr="cad-change-show-all"
       state={mine ? state : 'rest'}
+      label={label}
     />
   )
 }
