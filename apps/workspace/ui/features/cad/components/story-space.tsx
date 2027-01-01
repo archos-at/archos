@@ -17,6 +17,7 @@ import {
   cameraBetween,
   carries,
   facesOf,
+  hiddenOnes,
   isCeiling,
   isOpening,
   isUpright,
@@ -75,6 +76,7 @@ export function StorySpace({
   const page = flat ? flat.height + (tall - flat.height) * risen : tall
   const outlineOf = useCallback((shape: PlanShape) => outlineIn(shape, camera), [camera])
   const solids = useSolids(shapes, toneOf, camera)
+  const hidden = useMemo(() => hiddenOnes(solids.map((one) => ({ ...one, pale: one.tone === 'unlike' })), camera), [camera, solids])
   const { ref, turned, ...turning } = useTurning(yaw)
   const settled = useDeferredValue(useMemo(() => ({ camera, solids }), [camera, solids]))
   const pressedAt = useCallback((shape: PlanShape) => outlineIn(shape, settled.camera), [settled])
@@ -129,6 +131,16 @@ export function StorySpace({
               <Solid key={index} faces={facesOf(block, camera)} tone={tone} shape={shape} />
             )
           )}
+          <path
+            d={drawnBy(hidden.flatMap(({ block }) => facesOf(block, camera)).filter(({ towards }) => towards))}
+            className="text-background"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeDasharray="4 2.5"
+            strokeLinejoin="round"
+            data-testid="cad-hidden-ones"
+          />
           <Ticks ticks={ticks} />
           {pointed && <Pointed shapes={shapes} outlineOf={outlineOf} pointed={pointed} />}
         </g>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PlanShape, Point } from './plan-shapes'
+import { joinCorners, type PlanShape, type Point } from './plan-shapes'
 import { allStoriesOf, blockOf, blocksOf, cameraAt, project, stageOf } from './space'
 
 const box = (left: number, bottom: number, right: number, top: number): Point[] => [
@@ -36,6 +36,13 @@ describe('a story in space', () => {
     const together = allStoriesOf([story(6, 'top'), story(0, 'ground'), story(3, 'first')], isTold)
     expect(together?.shapes.map(({ guid, base }) => [guid, base])).toEqual([['ground', -6], ['first', -3], ['top', 0]])
     expect(allStoriesOf([story(6, 'top'), story(undefined, 'older connector')], isTold)).toBeNull()
+  })
+
+  it('joins the corner of two walls of one story, and never with a wall of another', () => {
+    const [front, side] = [wall(box(0, 0, 10, 0.4)), wall(box(10, 0.4, 10.4, 8))]
+    const reach = (other: PlanShape) => Math.max(...joinCorners([front, other])[0].points.map(([x]) => x))
+    expect(reach(side)).toBeCloseTo(10.4)
+    expect(reach({ ...side, base: 3 })).toBe(10)
   })
 
   it('keeps the whole story and the storeys below on the page, however it is turned', () => {
