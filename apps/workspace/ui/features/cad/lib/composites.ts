@@ -55,9 +55,9 @@ export function layerChange(
   }
 }
 
-export function isToldByCuts(rows: readonly CadChangeRow[], { before }: LayerChange, toldApart: ReadonlySet<string | null>): boolean {
+export function isToldByCuts(rows: readonly CadChangeRow[], { before, after }: LayerChange, toldApart: ReadonlySet<string | null>): boolean {
   const written = writtenRows(rows)
-  return before !== null && writtenFields(rows).length === 1 && written.every((row) => row.before === before.name || toldApart.has(row.guid))
+  return before !== null && writtenFields(rows).length === 1 && written.every((row) => row.after === after.name && (row.before === before.name || toldApart.has(row.guid)))
 }
 
 export interface LayerDifference {

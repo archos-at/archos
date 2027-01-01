@@ -30,20 +30,19 @@ export function StepNotes({ notes }: { notes: readonly string[] }): JSX.Element 
   )
 }
 
-/** What a person could not see tried out: each step with the files it reaches, or all files by kind where the steps are many. */
+/** What a person could not see tried out, and what it reaches. */
 export function UnrehearsedSteps({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { rehearsed, unrehearsed } = decisionOf(change)
   const steps = stepsOf(unrehearsed)
-  const reachesAnything = steps.some(({ touches }) => touches.length > 0)
-  if (reachesAnything && steps.length <= TOLD_STEP_BY_STEP)
+  if (isToldStepByStep(steps))
     return (
       <div className="flex flex-col gap-2.5">
         <StepList steps={steps} />
         {!rehearsed && <FactLine icon={EyeOff}>{t('change.notRehearsedAbove')}</FactLine>}
       </div>
     )
-  const notes = steps.flatMap(({ note }) => note ?? [])
+  const notes = notesOf(steps)
   return (
     <>
       {!rehearsed && (
@@ -52,18 +51,32 @@ export function UnrehearsedSteps({ change }: { change: ChangeOnCard }): JSX.Elem
           <StepNotes notes={notes} />
         </div>
       )}
-      {reachesAnything && <EveryPlaceReached change={change} />}
+      <EveryPlaceReached steps={steps} />
     </>
   )
 }
 
 /** The same steps while and after they run. What was not carried out is told above. */
 export function StepsThatRan({ change }: { change: ChangeOnCard }): JSX.Element | null {
-  const missed = new Set(change.outcome?.missed?.flatMap(({ note }) => note ?? []))
-  const steps = stepsOf(decisionOf(change).unrehearsed).filter(({ note, touches }) => touches.length > 0 && !(note && missed.has(note)))
-  const isUnsure = change.outcome?.missed?.some(({ note }) => !note) ?? false
-  return steps.length === 0 || isUnsure || steps.length > TOLD_STEP_BY_STEP ? null : <StepList steps={steps} ran={change.status === 'applied'} />
+  const missed = change.outcome?.missed ?? []
+  if (missed.some(({ note }) => !note)) return null
+  const notDone = new Set(missed.map(({ note }) => note))
+  const steps = stepsOf(decisionOf(change).unrehearsed).filter(({ note, touches }) => (note ? !notDone.has(note) : touches.length > 0))
+  const ran = change.status === 'applied'
+  if (steps.length === 0) return null
+  if (steps.length <= TOLD_STEP_BY_STEP) return <StepList steps={steps} ran={ran} />
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="cad-steps">
+      <StepNotes notes={notesOf(steps)} />
+      <EveryPlaceReached steps={steps} ran={ran} />
+    </div>
+  )
 }
+
+const notesOf = (steps: readonly Step[]): string[] => steps.flatMap(({ note }) => note ?? [])
+
+const isToldStepByStep = (steps: readonly Step[]): boolean =>
+  steps.length <= TOLD_STEP_BY_STEP && steps.some(({ touches }) => touches.length > 0)
 
 interface Step {
   note: string | null
@@ -100,14 +113,15 @@ function StepList({ steps, ran = false }: { steps: readonly Step[]; ran?: boolea
   )
 }
 
-function EveryPlaceReached({ change }: { change: ChangeOnCard }): JSX.Element {
+function EveryPlaceReached({ steps, ran = false }: { steps: readonly Step[]; ran?: boolean }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const reached = reachedBy(change)
+  const reached = reachedBy({ unrehearsed: steps })
+  if (reached.size === 0) return null
   return (
     <div className="flex flex-col gap-1.5" data-testid="cad-reached">
       {CAD_REACHES.filter((does) => reached.has(does)).map((does) => (
         <div key={does} className="flex flex-col gap-0.5">
-          <FactLine icon={Files}>{t(`change.touches.${does}`)}</FactLine>
+          <FactLine icon={Files}>{t(`change.${ran ? 'touched' : 'touches'}.${does}`)}</FactLine>
           <ul className="flex flex-col gap-0.5 pl-5 text-sm">
             {reached.get(does)?.map((what) => (
               <li key={what}>

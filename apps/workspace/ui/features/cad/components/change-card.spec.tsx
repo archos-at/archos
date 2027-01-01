@@ -92,6 +92,17 @@ describe('the card of a change', () => {
     expect(screen.queryByText(/Rückgängig in Archicad/)).toBeNull()
   })
 
+  it('keeps every step and place readable after the change ran, however many they are, and steps that reach no file', () => {
+    const many = Array.from({ length: 9 }, (_, step) => ({ step, command: 'any', note: `Schritt ${step}.`, reason: '', touches: [{ does: 'writes' as const, what: `C:\\Ausgang\\${step}.pdf` }] }))
+    const ran = (id: string, unrehearsed: ChangeOnCard['unrehearsed']) =>
+      draw(<ChangeBody change={change('applied', { id, changes: UNREHEARSED_ROWS.slice(-1), rehearsed: false, unrehearsed, outcome: { verified: 0, unverified: 0, undoName: '' } })} />)
+    const { unmount } = ran('many-ran', many)
+    for (const { touches } of many) expect(screen.getByTestId('cad-steps').textContent).toContain(touches[0].what)
+    unmount()
+    ran('fileless-ran', UNREHEARSED_STEPS)
+    for (const { note } of UNREHEARSED_STEPS) expect(screen.getByTestId('cad-steps').textContent).toContain(withUnitsBeside(note))
+  })
+
   it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {
     const [folder] = UNREHEARSED_STEPS.slice(-1).map(({ note }) => note)
     const told = (status: 'previewed' | 'applied', over: Partial<ChangeOnCard>) => {

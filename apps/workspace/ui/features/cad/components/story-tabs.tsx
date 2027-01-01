@@ -10,7 +10,7 @@ import { useElementWords } from '../hooks/use-element-words'
 import type { ChangedStory } from '../lib/changed-stories'
 
 const ALL = 'all'
-const TAB = 'shrink-0 gap-1.5 px-[10px] text-xs whitespace-nowrap'
+const TAB = 'max-w-full min-w-0 shrink-0 gap-1.5 px-[10px] text-xs whitespace-nowrap'
 
 /** One tab for each story a change reaches, with how many elements change there. */
 export function StoryTabs({
@@ -63,7 +63,7 @@ export function StoryTabs({
             aria-label={[name, count, !one.plan && t('plan.noPicture'), one.needsALook && t('plan.needsALook')].filter(Boolean).join(', ')}
             data-attr="cad-change-story"
           >
-            {name}
+            <span className="min-w-0 truncate">{name}</span>
             <span className="text-muted-foreground tabular-nums">{formatCount(one.elements, locale)}</span>
             {!one.plan && <ImageOff className="text-muted-foreground size-3.5" aria-hidden />}
             {one.needsALook && <TriangleAlert className="text-warning size-3.5" aria-hidden />}
