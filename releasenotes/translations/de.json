@@ -6972,6 +6972,14 @@
     "de": "In der Karte Rechtsgrundlage steht eine lange Fundstelle jetzt in der Zeile neben der Richtlinie statt in der schmalen Randspalte, wo sie auf sieben Zeilen umbrach."
   },
   {
+    "en": "In the Windows installer for ARCHOS in Archicad, the button itself now fills as the installation moves on.",
+    "de": "Im Windows-Installer für ARCHOS in Archicad füllt sich der Button jetzt mit fortschreitender Installation."
+  },
+  {
+    "en": "In the Windows installer for ARCHOS in Archicad, the heading no longer runs into the ARCHOS name when several versions of Archicad are found.",
+    "de": "Im Windows-Installer für ARCHOS in Archicad überlappt die Überschrift nicht mehr den ARCHOS-Namen, wenn mehrere Archicad-Versionen gefunden werden."
+  },
+  {
     "en": "In the app installed on an iPhone, the chat no longer drifts down after you tap into the input: the top row stays in view and the input stands right above the keyboard.",
     "de": "In der auf einem iPhone installierten App rutscht der Chat nicht mehr nach unten, wenn Sie das Eingabefeld antippen: Die oberste Zeile bleibt sichtbar und das Eingabefeld befindet sich direkt über der Tastatur."
   },
@@ -9908,6 +9916,10 @@
     "de": "Die Inbox, das Archiv und der Chat-Verlauf öffnen sich jetzt als Panels, die Sie zum Schließen nach unten ziehen: am Griff oben, auf dem Telefon oder mit der Maus. Das Schließen läuft sanft ab, statt abrupt zu verschwinden."
   },
   {
+    "en": "The Mac installer for ARCHOS in Archicad now says before it starts what it adds and how to remove it, and ends with the three steps to your first sign-in.",
+    "de": "Der Mac-Installer für ARCHOS in Archicad informiert Sie jetzt vor dem Start darüber, was hinzugefügt wird und wie Sie es entfernen können, und schließt mit den drei Schritten für Ihren ersten Login ab."
+  },
+  {
     "en": "The Massenermittlung of an IFC model can now be downloaded as a CSV that opens straight in Excel, like the Raumbuch.",
     "de": "Die Massenermittlung eines IFC-Modells kann jetzt wie das Raumbuch als CSV-Datei heruntergeladen werden, die sich direkt in Excel öffnen lässt."
   },
@@ -10010,6 +10022,18 @@
   {
     "en": "The U-value and sound insulation checks no longer treat a wall or slab without a readable IsExternal value as internal. The Prüfbuch now shows it as not decidable, and Was dem Modell fehlt lists the missing value.",
     "de": "Die Prüfung von U-Wert und Schalldämmung behandelt eine Wand oder Decke ohne auswertbaren IsExternal-Wert nicht mehr als innenliegend. Im Prüfbuch erscheint sie jetzt als nicht entscheidbar, und „Was dem Modell fehlt“ nennt den fehlenden Wert."
+  },
+  {
+    "en": "The Windows installer for ARCHOS in Archicad has a new picture: a house in the evening, in which one light after another goes on as the installation moves on. Behind every window somebody is at home, such as a family at dinner.",
+    "de": "Der Windows-Installer für ARCHOS in Archicad hat ein neues Bild: ein Haus am Abend, in dem während der Installation ein Licht nach dem anderen angeht. Hinter jedem Fenster ist jemand zu Hause, zum Beispiel eine Familie beim Abendessen."
+  },
+  {
+    "en": "The Windows installer for ARCHOS in Archicad no longer shows a running bar while it waits for you: it says what it is waiting for, such as your \"Yes\" to Windows or Archicad being closed.",
+    "de": "Der Windows-Installer für ARCHOS in Archicad zeigt während des Wartens keinen Fortschrittsbalken mehr an, sondern gibt an, worauf er wartet – etwa auf Ihre Bestätigung mit „Ja“ in Windows oder darauf, dass Archicad geschlossen wird."
+  },
+  {
+    "en": "The Windows installer for ARCHOS in Archicad now opens with one short text and one button. What it adds, how updates arrive and how to remove it stand under \"Details\".",
+    "de": "Der Windows-Installer für ARCHOS in Archicad öffnet sich jetzt mit einem kurzen Text und einer Schaltfläche. Was er hinzufügt, wie Updates bereitgestellt werden und wie Sie ihn entfernen, steht unter „Details“."
   },
   {
     "en": "The Word, Excel, PowerPoint and PDF files ARCHOS makes for you are now set in one consistent look: the same typeface in every format, embedded in a Word file so it reads the same on any computer, with the conclusion first and one accent on the finding. Before handing a file over, ARCHOS looks at its first page once and fixes what it sees.",
