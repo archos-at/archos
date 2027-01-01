@@ -44,7 +44,7 @@ export const PERSON = {
   },
   'person.onboarding': {
     opens: null,
-    uses: ['product_tour_completed', 'product_tour_skipped'],
+    uses: ['product_tour_completed', 'product_tour_skipped', 'invitation_accepted_in_app'],
     visits: ['/app/onboarding/organization'],
     clicks: ['first-steps-project-create', 'first-steps-colleague-invite'],
     proof: 'ui/features/onboarding/components/first-steps.spec.tsx',

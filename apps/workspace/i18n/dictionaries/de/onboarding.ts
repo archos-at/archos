@@ -14,6 +14,19 @@ export const onboarding: typeof en.onboarding = {
     wrongAccount:
       'Mit dem falschen Konto angemeldet? Melden Sie sich ab und mit dem Konto an, das die Einladung erhalten hat.',
   },
+  invited: {
+    eyebrow: 'Einladung',
+    title: 'Ihr Büro wartet auf Sie',
+    titleSeveral: 'Diese Büros warten auf Sie',
+    description: 'Sie wurden mit dieser Adresse eingeladen. Treten Sie bei, und Sie arbeiten am selben Ort wie Ihre Kolleginnen und Kollegen.',
+    join: 'Beitreten',
+    joining: 'Wird geöffnet …',
+    createOwn: 'Stattdessen eine neue Organisation anlegen',
+    errorTitle: 'Sie sind noch nicht beigetreten',
+    joinFailed: 'Das Beitreten hat nicht geklappt. Bitte versuchen Sie es erneut.',
+    noLongerOpen: 'Diese Einladung ist nicht mehr offen. Bitten Sie Ihr Büro um eine neue.',
+    unreachable: 'Keine Verbindung. Versuchen Sie es erneut, sobald Sie wieder online sind.',
+  },
   account: {
     signedInAs: 'Angemeldet als {email}',
     signedIn: 'Sie sind angemeldet.',

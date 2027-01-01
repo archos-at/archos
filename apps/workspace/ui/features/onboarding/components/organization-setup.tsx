@@ -30,6 +30,8 @@ export interface OrganizationSetupProps {
   error: string | null
   onCreate: (input: { name: string; homeCountry: HomeCountry }) => Promise<void>
   onSignOut: () => void
+  /** Stands in for the form, such as an invitation that waits for the person. */
+  children?: React.ReactNode
 }
 
 export function OrganizationSetup({
@@ -39,6 +41,7 @@ export function OrganizationSetup({
   error,
   onCreate,
   onSignOut,
+  children,
 }: OrganizationSetupProps): JSX.Element {
   const t = useTranslations(onboardingCopy)
   const tc = useTranslations(commonCopy)
@@ -63,9 +66,11 @@ export function OrganizationSetup({
       </header>
 
       <div className="flex flex-1 justify-center px-4 pb-[max(4rem,env(safe-area-inset-bottom))] pt-[min(14svh,8rem)]">
-        <FadeIn className="w-full max-w-sm" key={createdName ? 'done' : 'form'}>
+        <FadeIn className="w-full max-w-sm" key={createdName ? 'done' : children ? 'instead' : 'form'}>
           {createdName ? (
             <SetupDone name={createdName} />
+          ) : children ? (
+            children
           ) : selfServeDisabled ? (
             <InviteOnly onSignOut={onSignOut} />
           ) : (
@@ -77,7 +82,7 @@ export function OrganizationSetup({
   )
 }
 
-function SetupHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }): JSX.Element {
+export function SetupHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }): JSX.Element {
   return (
     <div>
       <SectionLabel as="p">{eyebrow}</SectionLabel>

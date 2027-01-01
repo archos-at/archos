@@ -220,7 +220,7 @@ describe('API authorization coverage', () => {
     const { config } = await import('../../proxy')
     const open = authkitMiddleware.mock.calls[0]![0].middlewareAuth.unauthenticatedPaths.map((path) => new RegExp(`^${path}$`))
     const guarded = new RegExp(`^${config.matcher[0]}$`)
-    const needsASignInWithoutAnOffice = ['/api/organizations']
+    const needsASignInWithoutAnOffice = ['/api/organizations', '/api/organizations/join']
 
     const paths = ROUTES.filter((route) => route.factory === 'publicApiRoute').map((route) =>
       `/api/${route.file.replace('/route.ts', '')}`.replaceAll(/\[[^\]]+\]/g, 'x')

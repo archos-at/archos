@@ -12,6 +12,19 @@ export const onboarding = {
     wrongAccount:
       'Signed in with the wrong account? Sign out and sign in with the one that received the invitation.',
   },
+  invited: {
+    eyebrow: 'Invitation',
+    title: 'Your office is waiting for you',
+    titleSeveral: 'These offices are waiting for you',
+    description: 'You were invited with this address. Join and you work in the same place as your colleagues.',
+    join: 'Join',
+    joining: 'Opening…',
+    createOwn: 'Create a new organization instead',
+    errorTitle: 'You have not joined yet',
+    joinFailed: 'Joining did not work. Please try again.',
+    noLongerOpen: 'This invitation is no longer open. Ask your office for a new one.',
+    unreachable: 'No connection. Try again once you are back online.',
+  },
   account: {
     signedInAs: 'Signed in as {email}',
     signedIn: 'You are signed in.',
