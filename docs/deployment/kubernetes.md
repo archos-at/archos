@@ -63,9 +63,66 @@ and `testmon.yml` that way with `--ref develop`.
 While the cluster is down nothing merges, because jobs wait for a runner that never comes, `Plan`
 first. Unset the variable, cancel the waiting runs (`gh run cancel <id> --force` if `CI OK` stays
 queued), then **Re-run all jobs** or push. Not **Re-run failed jobs**: it keeps what `Plan` decided.
-Deploys, image builds and the runner image's own build never leave GitHub, so the cluster can be
-repaired from there. So do the browser renderer's container suites, which test that container's
-hardening and run only when the renderer changes.
+
+### The release runners
+
+Jobs that hold a secret or write go to a second pool on a machine that never runs a pull request's
+code: the repository variable `RELEASE_RUNNER` (`dev-release`). Unset, they run on GitHub's. Only
+`develop` and `prod` go there: a push, the schedule, the run that follows a push to `develop`, a
+hand run of `develop`. `tests/test_ci_workflows.py` holds every job to it and names the ones that
+stay on GitHub, with the reason.
+
+Not `release/*`, which anyone who may write can push. A release branch's build, tags and release
+notes run on GitHub with the run's own token and no environment secret: it needs no builder there,
+and it gets no translation key, so it ships the translations `develop` committed. A note written on
+the release branch itself stays English.
+
+The image builds and the runner image also need `IMAGE_BUILDER` (`tcp://<host>:<port>`, a BuildKit
+in the cluster), since these runners have no Docker daemon. Without it they build on GitHub. A pull
+request's image builds stay on GitHub either way.
+
+GitHub lets a workflow on any branch name `dev-release`, so the pool itself refuses a job that is
+not a trusted run, before its first step. What an unmerged branch cannot reach either way is an
+environment limited to other branches, so the secrets belong in these:
+[ci-environments.md](ci-environments.md).
+
+On the Team plan a private repository keeps environment secrets and branch limits, not required
+reviewers or a merge queue: `production` then deploys without an approval.
+
+While the cluster is down, deploys and the runner image are sent to GitHub, which builds and
+deploys only while the plan's minutes last:
+
+```bash
+gh workflow run deploy.yml --ref develop -f target=staging -f runner=ubuntu-latest
+gh workflow run ci-runner-image.yml --ref develop -f runner=ubuntu-latest
+```
+
+For the automatic runs, unset `RELEASE_RUNNER` (deploys alone: `DEPLOY_RUNNER=ubuntu-latest`).
+`DEPLOY_RUNNER` does nothing else.
+
+### What a private repository runs on GitHub
+
+Its minutes are paid for, so what a public one does for every pull request happens on request:
+
+- **Image builds**, the CI runner and BuildKit images' too: label the pull request `ci:full` and push. A broken
+  build otherwise shows on `develop`, where no image of that commit is tagged, nothing deploys it,
+  and CI opens or updates the issue "Images of develop are not published".
+- **The staging preview**: label the pull request `infra:preview` and push, or run
+  `gh workflow run ci.yml --ref <branch>`.
+
+The browser renderer's container suites still run there whenever a pull request changes the
+renderer: they test that container's hardening.
+
+A hand deploy of `develop` with no `imageTag` takes the images of the newest commit CI ran on (a
+`[skip ci]` commit has none of its own), or nothing. Older images under the current program need
+`-f imageTag=sha-<40-hex>`.
+
+The staging and production deploys refuse a plan that replaces or deletes data, public or private
+(production: [rollback.md](rollback.md)). If that is meant on staging:
+
+```bash
+gh workflow run deploy.yml --ref develop -f target=staging -f allowStateLoss=true
+```
 
 ### The CI runners' cache
 
@@ -76,7 +133,7 @@ GitHub (2026-12-31). Artifacts pass through it to GitHub.
 
 - It reads the branch from the token GitHub signs for each job and keeps GitHub's
   scoping: a branch or pull request writes its own entries only, and may read
-  develop's. Images are built on GitHub's runners, which use GitHub's cache.
+  develop's. The release runners' jobs restore no cache a pull request's pool can write.
 - Its entries do not show in GitHub's cache API.
 - A runner asks for the server once, as it starts, and uses GitHub's cache if
   there is no answer. A server that stops later fails the `upload-artifact` steps

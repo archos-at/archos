@@ -23,8 +23,12 @@ jobs:
     if: |
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    # Not a release runner: on a pull request's comment the action works in that branch.
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment:
+      name: claude
+      deployment: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

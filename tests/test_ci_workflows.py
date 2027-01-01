@@ -47,6 +47,7 @@ def evaluate(expression: str, **context) -> object:
     text = re.sub(r"!(?!=)", " not ", text)
     text = re.sub(r"\.(\w+(?:-\w+)+)", r"['\1']", text)
     text = text.replace("needs.*.result", "[job.result for job in needs.values()]")
+    text = re.sub(r"([\w.]+)\.labels\.\*\.name", r"[label['name'] for label in \1.labels]", text)
     text = re.sub(r"fromJSON\(([\w.]+)\)\.\*\.(\w+)", r"[item['\2'] for item in fromJSON(\1)]", text)
     names = {key: Ctx(value) if isinstance(value, dict) else value for key, value in context.items()}
     names["vars"] = Vars(context.get("vars", {}))
@@ -133,7 +134,7 @@ def runs(job: str, *, event: str, outputs: dict) -> bool:
 
 
 PULL_REQUEST_ONLY = ("infra-preview",)
-PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
+PUBLISHING = ("publish", "image", "image-push", "release-notes-publish", "report-unpublished")
 CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
 FULL_ONLY = ["agent-engine", "image"]
@@ -859,14 +860,23 @@ def test_staging_deploys_follow_ci_and_nothing_else():
     assert "gate" not in DEPLOY["jobs"]
 
 
+GREEN_PUSH = {
+    "conclusion": "success",
+    "event": "push",
+    "head_repository": {"full_name": "acme/grid"},
+    "head_branch": "develop",
+}
+
+
 @pytest.mark.parametrize(
     ("run", "deploys"),
     [
-        ({"conclusion": "success", "event": "push", "head_repository": {"full_name": "acme/grid"}}, True),
-        ({"conclusion": "cancelled", "event": "push", "head_repository": {"full_name": "acme/grid"}}, False),
-        ({"conclusion": "failure", "event": "push", "head_repository": {"full_name": "acme/grid"}}, False),
-        ({"conclusion": "success", "event": "pull_request", "head_repository": {"full_name": "acme/grid"}}, False),
-        ({"conclusion": "success", "event": "push", "head_repository": {"full_name": "fork/grid"}}, False),
+        (GREEN_PUSH, True),
+        (GREEN_PUSH | {"conclusion": "cancelled"}, False),
+        (GREEN_PUSH | {"conclusion": "failure"}, False),
+        (GREEN_PUSH | {"event": "pull_request"}, False),
+        (GREEN_PUSH | {"head_repository": {"full_name": "fork/grid"}}, False),
+        (GREEN_PUSH | {"head_branch": "release/x"}, False),
     ],
 )
 def test_staging_deploys_only_a_green_push_run_of_this_repository(run, deploys):
@@ -1196,6 +1206,7 @@ def test_dependabot_auto_merge_waits_for_ci_ok_and_starts_the_push_run():
     job = workflow["jobs"]["enable"]
     assert "dependabot[bot]" in job["if"]
     assert workflow["permissions"] == {}
+    assert job["steps"][0]["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
     steps = {step.get("name"): step for step in job["steps"]}
     enable = steps["Turn on auto-merge"]
     lines = [line.strip() for line in enable["run"].splitlines()]
@@ -1256,12 +1267,374 @@ def test_the_named_test_files_reach_every_path_their_suite_runs():
                 assert re.match(roots[suite], path.rstrip("/") + "/"), (suite, path)
 
 
-def test_the_staging_preview_runs_on_a_pull_request_from_this_repository_only():
-    condition = CI["jobs"]["infra-preview"]["if"]
+def _previews(
+    event: str = "pull_request",
+    *,
+    private: bool,
+    labels: tuple = (),
+    infra: str = "true",
+    head: str = "acme/grid",
+    actor: str = "someone",
+) -> bool:
+    pull_request = {"head": {"repo": {"full_name": head}}, "labels": [{"name": name} for name in labels]}
+    payload = {"repository": {"private": private}, "pull_request": pull_request if event == "pull_request" else {}}
+    github = {"event_name": event, "actor": actor, "repository": "acme/grid", "event": payload}
+    needs = {"changes": {"outputs": {"infra": infra}}}
+    return bool(evaluate(CI["jobs"]["infra-preview"]["if"], github=github, needs=needs))
 
-    assert "github.event_name == 'pull_request'" in condition
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in condition
+
+def test_a_public_repository_previews_every_infra_change_of_its_own_branches():
+    assert _previews(private=False)
+    assert not _previews(private=False, infra="false", labels=("infra:preview",))
+    assert not _previews("workflow_dispatch", private=False)
+    assert not _previews("push", private=False)
     assert "infra-preview" in CI["jobs"]["ci-ok"]["needs"]
+
+
+def test_a_private_repository_previews_only_when_asked():
+    labels = yaml.safe_load((WORKFLOWS.parent / "labels.yml").read_text(encoding="utf-8"))
+
+    assert "infra:preview" in {label["name"] for label in labels}
+    assert not _previews(private=True)
+    assert _previews(private=True, labels=("infra:preview",))
+    assert _previews(private=True, labels=("infra:preview",), infra="false"), "a tier that passed before is no excuse"
+    assert _previews("workflow_dispatch", private=True)
+    assert not _previews("push", private=True)
+
+
+@pytest.mark.parametrize("private", [True, False])
+def test_no_preview_runs_a_forks_or_dependabots_program(private):
+    asked = {"private": private, "labels": ("infra:preview",)}
+
+    assert not _previews(head="fork/grid", **asked)
+    assert not _previews(actor="dependabot[bot]", **asked)
+
+
+def _builds(workflow: str, job: str, *, private: bool, labels: tuple = (), event: str = "pull_request") -> bool:
+    payload = {"repository": {"private": private}, "pull_request": {"labels": [{"name": name} for name in labels]}}
+    github = {"event_name": event, "ref": "refs/heads/develop", "event": payload}
+    needs = {"changes": {"outputs": {"depth": "full", "build": BUILD}}}
+    return bool(evaluate(load(workflow)["jobs"][job]["if"], github=github, needs=needs))
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job"), [("ci.yml", "image"), ("ci-runner-image.yml", "build"), ("ci-buildkit-image.yml", "build")]
+)
+def test_a_private_repositorys_pull_request_builds_an_image_only_when_labelled(workflow, job):
+    assert _builds(workflow, job, private=False)
+    assert not _builds(workflow, job, private=True)
+    assert not _builds(workflow, job, private=True, labels=("dependencies",))
+    assert _builds(workflow, job, private=True, labels=("ci:full",))
+    assert not _builds(workflow, job, private=True, labels=("ci:full",), event="push")
+
+
+def _reports(results: dict, *, event: str = "push", ref: str = "refs/heads/develop") -> bool:
+    job = JOBS["report-unpublished"]
+    needs = {name: Ctx(result=results.get(name, "success"), outputs={}) for name in job["needs"]}
+    return bool(evaluate(job["if"], github={"event_name": event, "ref": ref}, needs=needs))
+
+
+@pytest.mark.parametrize("red", ["image-push", "publish", "release-notes-publish"])
+@pytest.mark.parametrize("result", ["failure", "cancelled"])
+def test_develop_left_without_images_is_reported(red, result):
+    assert _reports({red: result, "publish": "skipped"} if red != "publish" else {red: result})
+
+
+def test_nothing_else_is_reported_as_unpublished_images():
+    assert not _reports({})
+    assert not _reports({"publish": "skipped", "image-push": "skipped"})
+    assert not _reports({"image-push": "failure"}, event="pull_request")
+    assert not _reports({"image-push": "failure"}, ref="refs/heads/release/x")
+
+
+@pytest.mark.parametrize(("open_issue", "command"), [("", "issue create"), ("7", "issue comment 7")])
+def test_the_report_keeps_to_one_issue(tmp_path, open_issue, command):
+    job = JOBS["report-unpublished"]
+    gh = tmp_path / "gh"
+    listed = json.dumps([{"number": int(open_issue), "title": job["env"]["TITLE"]}] if open_issue else [])
+    gh.write_text(f'#!/bin/sh\n[ "$2" = list ] && {{ echo \'{listed}\'; exit; }}\necho "$*" >> calls\n', "utf-8")
+    gh.chmod(0o755)
+    env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "TITLE": job["env"]["TITLE"]}
+    env |= {"GITHUB_SHA": "a" * 40, "RUN": "https://example.test/run"}
+
+    subprocess.run(["bash", "-c", job["steps"][0]["run"]], cwd=tmp_path, env=env, check=True)
+
+    assert (tmp_path / "calls").read_text(encoding="utf-8").startswith(command)
+    assert job["permissions"] == {"issues": "write"}
+
+
+def _stubs(root: Path, stubs: dict[str, str]) -> None:
+    for name, body in stubs.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        path.chmod(0o755)
+
+
+def _history(root: Path, *messages: str) -> list[str]:
+    env = os.environ | dict.fromkeys(("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"), "t")
+    env |= dict.fromkeys(("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"), "t@t")
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull}
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=root, env=env, check=True, capture_output=True, text=True).stdout
+
+    git("init", "-q", "-b", "develop")
+    heads = []
+    for message in messages:
+        if message.startswith("merge:"):
+            git("checkout", "-q", "-b", f"branch-{len(heads)}")
+            git("commit", "-q", "--allow-empty", "-m", "on the branch")
+            git("checkout", "-q", "develop")
+            git("merge", "-q", "--no-ff", f"branch-{len(heads)}", "-m", message)
+        else:
+            git("commit", "-q", "--allow-empty", "-m", message)
+        heads.append(git("rev-parse", "HEAD").strip())
+    return heads
+
+
+def _resolve_step(
+    root: Path, *, head: str, published: list[str], run_id: str = "", tag: str = ""
+) -> tuple[int, list[str], str]:
+    steps = DEPLOY["jobs"]["deploy"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Resolve per-service image refs")
+    (root / "published").write_text("".join(f"{image}\n" for image in published), encoding="utf-8")
+    flags = "$CMS_ENABLED $CODE_RUNNER_ENABLED $BROWSER_RENDERER_ENABLED"
+    _stubs(
+        root,
+        {
+            "scripts/verify-image-tag.sh": f'echo "$2 {flags}" >> asked\ngrep -qx "$2" published',
+            "scripts/resolve-image-refs.sh": 'echo "BACKEND_IMAGE_REF=$DEPLOY_SHA"',
+            ".pulumi/bin/pulumi": "exit 0",
+        },
+    )
+    env = os.environ | {"HOME": str(root), "RUN_ID": run_id, "EXPLICIT_TAG": tag, "DEPLOY_SHA": head}
+    env |= {"IMAGE_TAG": tag or f"sha-{head}", "GITHUB_REPOSITORY_OWNER": "acme", "GITHUB_ENV": str(root / "env")}
+    code = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=root, env=env, check=False).returncode
+    asked, handed = (root / "asked"), (root / "env")
+    return (
+        code,
+        asked.read_text(encoding="utf-8").splitlines() if asked.exists() else [],
+        handed.read_text(encoding="utf-8") if handed.exists() else "",
+    )
+
+
+SKIPPED = ["[skip ci]", "[ci skip]", "[no ci]", "[skip actions]", "[actions skip]"]
+
+
+@pytest.mark.parametrize("marker", SKIPPED)
+def test_a_hand_deploy_steps_over_a_commit_ci_never_ran_on(tmp_path, marker):
+    built, skipped = _history(tmp_path, "feat: a change", f"docs: keep the German {marker}")
+
+    code, asked, handed = _resolve_step(tmp_path, head=skipped, published=[f"sha-{built}"])
+
+    assert code == 0 and asked == [f"sha-{built} true true true"]
+    assert handed == f"IMAGE_TAG=sha-{built}\nBACKEND_IMAGE_REF={built}\n"
+
+
+def test_a_hand_deploy_finds_the_merge_commit_and_not_the_branch_it_brought_in(tmp_path):
+    *_, merged, skipped = _history(tmp_path, "feat: a change", "merge: a branch", "docs: German [skip ci]")
+
+    code, asked, _ = _resolve_step(tmp_path, head=skipped, published=[f"sha-{merged}"])
+
+    assert code == 0 and asked == [f"sha-{merged} true true true"]
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [["feat: built", "feat: its build failed"], ["feat: built", "feat: its build failed", "docs: x [skip ci]"]],
+    ids=["the head", "under a skipped commit"],
+)
+def test_a_failed_build_is_not_stepped_over(tmp_path, messages):
+    commits = _history(tmp_path, *messages)
+
+    code, asked, handed = _resolve_step(tmp_path, head=commits[-1], published=[f"sha-{commits[0]}"])
+
+    assert code != 0 and handed == ""
+    assert asked == [f"sha-{commits[1]} true true true"]
+
+
+@pytest.mark.parametrize(("run_id", "tag"), [("", "sha-old"), ("5", "")], ids=["an explicit tag", "after CI"])
+def test_a_deploy_of_a_named_image_keeps_the_commit_and_the_tag_it_was_given(tmp_path, run_id, tag):
+    built, head = _history(tmp_path, "feat: a change", "docs: x [skip ci]")
+
+    code, _, handed = _resolve_step(tmp_path, head=head, published=[tag or f"sha-{head}"], run_id=run_id, tag=tag)
+
+    assert code == 0 and handed == f"BACKEND_IMAGE_REF={head}\n"
+
+
+FOLLOWERS = {
+    ("deploy.yml", "deploy"),
+    ("release-note-translations.yml", "keep"),
+    ("sourcemaps.yml", "upload"),
+}
+
+
+def _guard_step(workflow: str, job: str) -> tuple[int, dict]:
+    steps = load(workflow)["jobs"][job]["steps"]
+    index = _step_index(steps, "Require the run's commit to be on develop")
+    return index, steps[index]
+
+
+def test_every_follower_of_ci_checks_the_runs_commit_first():
+    run = {"head_branch": "develop", "conclusion": "success", "event": "push", "head_repository": {"full_name": "a/b"}}
+    claiming = {"event_name": "workflow_run", "repository": "a/b", "event": {"workflow_run": run}}
+    following = {
+        (path.name, name)
+        for path in WORKFLOWS.glob("*.yml")
+        if "develop" in (load(path.name)["on"].get("workflow_run") or {}).get("branches", [])
+        for name, job in load(path.name)["jobs"].items()
+        if evaluate(job.get("if", "true"), github=claiming)
+    }
+    assert following == FOLLOWERS
+    for workflow, job in FOLLOWERS:
+        index, step = _guard_step(workflow, job)
+        steps = load(workflow)["jobs"][job]["steps"]
+        fetching = [i for i, s in enumerate(steps) if "uses" in s]
+        assert index < min(fetching), f"{workflow}: nothing is fetched before the check"
+        assert "continue-on-error" not in step
+        assert evaluate(step["if"], github=claiming), workflow
+        assert step["run"] == _guard_step("deploy.yml", "deploy")[1]["run"], f"{workflow} checks something else"
+
+
+@pytest.mark.parametrize(
+    ("status", "api", "passes"),
+    [
+        ("ahead", 0, True),
+        ("identical", 0, True),
+        ("behind", 0, False),
+        ("diverged", 0, False),
+        ("", 0, False),
+        ("ahead", 1, False),
+    ],
+)
+def test_only_a_commit_of_the_develop_branch_passes(tmp_path, status, api, passes):
+    step = _guard_step("deploy.yml", "deploy")[1]
+    head, tip = "a" * 40, "b" * 40
+    gh = f"""case "$2" in
+  repos/acme/grid/git/ref/heads/develop) echo {tip} ;;
+  repos/acme/grid/compare/{head}...{tip}) printf '%s' '{status}'; exit {api} ;;
+  *) exit 2 ;;
+esac"""
+    _stubs(tmp_path, {"bin/gh": gh})
+    env = os.environ | {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "acme/grid"}
+
+    code = subprocess.run(["bash", "-e", "-c", step["run"]], env=env | {"HEAD_SHA": head}, check=False).returncode
+
+    assert (code == 0) is passes
+
+
+def _preview_token(*, private: bool, preview: str, deploy: str = "deploy-token") -> str:
+    step = JOBS["infra-preview"]["steps"][-1]
+    secrets = {"PULUMI_PREVIEW_TOKEN": preview, "PULUMI_ACCESS_TOKEN": deploy}
+    github = {"event": {"repository": {"private": private}}}
+    return evaluate(step["env"]["PULUMI_ACCESS_TOKEN"], secrets=secrets, github=github)
+
+
+def test_a_private_repositorys_preview_never_gets_the_deploy_token():
+    assert _preview_token(private=True, preview="") == ""
+    assert _preview_token(private=True, preview="preview-token") == "preview-token"
+    assert _preview_token(private=False, preview="preview-token") == "preview-token"
+    assert _preview_token(private=False, preview="") == "deploy-token"
+
+
+@pytest.mark.parametrize(
+    ("private", "token", "previews"), [("true", "", False), ("true", "t", True), ("false", "", True)]
+)
+def test_a_private_repositorys_preview_refuses_without_its_own_token(tmp_path, private, token, previews):
+    step = JOBS["infra-preview"]["steps"][-1]
+    _stubs(tmp_path, {"scripts/preview-pull-request.sh": "touch previewed"})
+    env = os.environ | {"HOME": str(tmp_path), "PRIVATE": private, "PULUMI_ACCESS_TOKEN": token}
+
+    code = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=env, check=False).returncode
+
+    assert (code == 0) is previews and (tmp_path / "previewed").exists() is previews
+
+
+def test_the_runbook_moves_every_secret_into_its_environment_and_limits_each_one():
+    runbook = (ROOT / "docs" / "deployment" / "ci-environments.md").read_text(encoding="utf-8")
+    moved = set(re.findall(r"\b([a-z-]+):([A-Z][A-Z0-9_]{3,})", runbook))
+    moved |= {("image-release", name) for name in re.findall(r"\.(?:crt|key):(IMAGE_BUILDER_\w+)", runbook)}
+    read = {
+        (environment, secret)
+        for (workflow, job), environment in ENVIRONMENTS.items()
+        for secret in re.findall(r"secrets\.(\w+)", json.dumps(load(workflow)["jobs"][job]))
+        if secret != "GITHUB_TOKEN"
+    }
+    assert read <= moved, f"no step moves {sorted(read - moved)}"
+    limited = re.search(r"for env in ([a-z\- ]+); do\n\s+gh api -X PUT", runbook)[1].split()
+    assert {environment for environment, _ in read} <= set(limited)
+    assert 'deployment-branch-policies" -f name=develop' in runbook
+    deleted = re.search(r"for name in ([A-Z_ ]+); do\n\s+gh secret delete", runbook)[1].split()
+    assert set(deleted) <= {secret for _, secret in moved}
+
+
+@pytest.mark.parametrize("result", ["failure", "cancelled"])
+def test_a_commit_whose_image_build_fails_is_never_tagged_or_deployed_by_itself(result):
+    publish = JOBS["publish"]
+    needs = {name: Ctx(result="success") for name in publish["needs"]}
+    push = {"event_name": "push"}
+
+    assert evaluate(publish["if"], github=push, needs=needs)
+    assert not evaluate(publish["if"], github=push, needs=needs | {"image-push": Ctx(result=result)})
+    assert "image-push" in JOBS["ci-ok"]["needs"]
+    gate = JOBS["ci-ok"]["steps"][0]["run"]
+    failed = os.environ | {"NEEDS": json.dumps({"image-push": {"result": result}})}
+    red = subprocess.run(["bash", "-c", gate], env=failed, check=False)
+    assert red.returncode != 0
+    run = GREEN_PUSH | {"conclusion": "failure"}
+    assert not evaluate(DEPLOY["jobs"]["deploy"]["if"], github=_event("workflow_run", workflow_run=run))
+
+
+def test_only_the_job_that_waits_for_every_build_writes_a_commits_tag():
+    action = (ROOT / ".github/actions/build-image/action.yml").read_text(encoding="utf-8")
+    writes = [name for name, job in JOBS.items() if any("imagetools" in step.get("run", "") for step in job["steps"])]
+
+    assert writes == ["publish"]
+    assert "type=raw,value=sha-" not in action and ":sha-$" not in action
+
+
+def _plan_step(tmp_path: Path, plan_json: dict, allow: str) -> int:
+    step = next(s for s in DEPLOY["jobs"]["deploy"]["steps"] if s.get("name", "").startswith("Validate plan"))
+    (tmp_path / "scripts").mkdir()
+    real = ROOT / "deploy/pulumi/scripts/summarize-plan.mjs"
+    (tmp_path / "scripts/summarize-plan.mjs").write_text(real.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "scripts/validate-crs.mjs").write_text("", encoding="utf-8")
+    (tmp_path / "plan.json").write_text(json.dumps(plan_json), encoding="utf-8")
+    pulumi = tmp_path / ".pulumi/bin/pulumi"
+    pulumi.parent.mkdir(parents=True)
+    pulumi.write_text('#!/bin/sh\n[ "$1" != preview ] || cat plan.json\n', encoding="utf-8")
+    pulumi.chmod(0o755)
+    images = ("BACKEND", "FRONTEND", "WEB", "CMS", "CODE_RUNNER", "BROWSER_RENDERER", "FILES", "GOTENBERG")
+    env = os.environ | {f"{name}_IMAGE_REF": "x" for name in images}
+    env |= {"HOME": str(tmp_path), "IMAGE_TAG": "x", "IMAGE_COMMITS": "{}", "POSTHOG_RELEASE_ID": ""}
+    env |= {"ALLOW_STATE_LOSS": allow, "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md")}
+    return subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=env, check=False).returncode
+
+
+@pytest.mark.parametrize(
+    ("op", "allow", "refused"),
+    [("delete", "", True), ("replace", "", True), ("update", "", False), ("delete", "1", False)],
+)
+def test_the_staging_deploy_refuses_to_lose_data_before_it_applies(tmp_path, op, allow, refused):
+    urn = "urn:pulumi:dev::grid-oib::kubernetes:core/v1:PersistentVolumeClaim::data"
+
+    assert (_plan_step(tmp_path, {"steps": [{"op": op, "urn": urn}]}, allow) != 0) is refused
+
+
+def test_the_staging_deploy_plans_under_the_same_policy_pack_before_it_applies():
+    steps = DEPLOY["jobs"]["deploy"]["steps"]
+    names = [step.get("name", "") for step in steps]
+    planned = next(s for s in steps if s.get("name", "").startswith("Validate plan"))
+    applied = steps[names.index("Pulumi up")]
+    preview = (ROOT / "deploy/pulumi/scripts/preview-pull-request.sh").read_text(encoding="utf-8")
+
+    for command in ("pulumi preview --policy-pack ./policy", "scripts/validate-crs.mjs", "scripts/summarize-plan.mjs"):
+        assert command in planned["run"] and command in preview, command
+    assert names.index(planned["name"]) < names.index("Pulumi up")
+    assert applied["if"] == planned["if"]
+    assert evaluate(planned["env"]["ALLOW_STATE_LOSS"], inputs={"allowStateLoss": True}) == "1"
+    assert evaluate(planned["env"]["ALLOW_STATE_LOSS"]) == ""
 
 
 # --- Where a job runs: GitHub's runners, or the dev cluster's (ADR-0184) ---
@@ -1277,6 +1650,7 @@ CONTAINER_ACTIONS = ("docker://", "google/osv-scanner-action/")
 ON_GITHUB_BY_CHOICE = {
     ("files-proof.yml", "report"): "the alarm for a failing proof must not wait for our cluster",
     ("ci.yml", "browser-renderer"): "the container's own hardening, on the cluster path alone",
+    ("ci.yml", "report-unpublished"): "the alarm for missing images must not wait for our cluster",
 }
 ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts|apps/files)/[\w./-]+\.sh)\b")
@@ -1342,8 +1716,8 @@ def run_context(variables: dict, inputs: dict | None = None) -> dict:
     }
 
 
-def lands_on(job: dict, variables: dict, inputs: dict | None = None) -> str:
-    return resolve(job["runs-on"], **run_context(variables, inputs))
+def lands_on(job: dict, variables: dict, inputs: dict | None = None, github: dict | None = None) -> str:
+    return resolve(job["runs-on"], **run_context(variables, inputs), github=github or {})
 
 
 def _may_run(step: dict, variables: dict, inputs: dict | None = None) -> bool:
@@ -1374,6 +1748,8 @@ def github_only(workflow: dict, job: dict, variables: dict = CLUSTER) -> list[st
         reasons.append("can write, beside the pull request's code")
     if "secrets." in json.dumps(job):
         reasons.append("reads a secret")
+    if job.get("environment"):
+        reasons.append("may read an environment's secrets")
     context = run_context(variables)
     if any(resolve(service.get("image", ""), **context) for service in (job.get("services") or {}).values()):
         reasons.append("a service container")
@@ -1409,7 +1785,9 @@ def test_a_job_runs_on_github_exactly_when_it_needs_what_the_cluster_lacks(workf
         chosen = ON_GITHUB_BY_CHOICE.get((workflow, name))
         reasons = github_only(loaded, job) or ([chosen] if chosen else [])
         if reasons:
-            assert job["runs-on"] == "ubuntu-latest", f"{workflow} {name} could land on the cluster: {reasons}"
+            for event, github in EVENTS.items():
+                landed = lands_on(job, CLUSTER, github=github)
+                assert landed == "ubuntu-latest", f"{workflow} {name} on {event} could land on {landed}: {reasons}"
         else:
             assert lands_on(job, CLUSTER) == "dev-cluster", f"{workflow} {name} needs nothing the cluster lacks"
         assert lands_on(job, {}) == "ubuntu-latest", name
@@ -1513,15 +1891,7 @@ def test_no_step_that_may_run_on_the_cluster_names_a_command_only_github_has(wor
 def test_the_jobs_of_ci_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {
-        "browser-renderer",
-        "image",
-        "image-push",
-        "publish",
-        "release-notes-publish",
-        "infra-preview",
-    }
-    assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
+    assert hosted == {"browser-renderer", "image", "infra-preview", "report-unpublished"}
 
 
 def test_the_plan_and_the_gate_go_where_the_run_goes_and_a_lost_plan_still_turns_the_gate_red():
@@ -1737,7 +2107,7 @@ def test_the_file_service_image_is_scanned_before_any_job_can_push_it():
     steps = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())["runs"]["steps"]
     scan = next(i for i, s in enumerate(steps) if "trivy_scan.sh --archive" in s.get("run", ""))
     assert steps[scan]["if"] == steps[scan - 1]["if"] == "inputs.scan == 'true'"
-    assert steps[scan - 1]["with"]["load"] is True and "push" not in steps[scan - 1]["with"]
+    assert "push" not in steps[scan - 1]["with"]
     assert [i for i, s in enumerate(steps) if s.get("with", {}).get("push")] == [scan + 1]
 
 
@@ -1819,3 +2189,331 @@ def test_no_job_of_a_release_restores_a_cache_before_it_uploads_its_build(workfl
     uploading = [steps for steps in uses if any(one.startswith("actions/upload-artifact") for one in steps)]
     assert uploading, "a cache restored beside a build could change it before it is signed"
     assert [steps for steps in uploading if any(one.startswith("actions/cache") for one in steps)] == []
+
+
+RELEASE = CLUSTER | {"RELEASE_RUNNER": "dev-release", "IMAGE_BUILDER": "tcp://builder:1234"}
+THIS_REPOSITORY = {"full_name": "acme/grid"}
+
+
+def _event(name: str, ref: str = "refs/heads/develop", **event) -> dict:
+    return {"event_name": name, "ref": ref, "repository": "acme/grid", "event": event}
+
+
+def _followed(event: str, head: str = "acme/grid", branch: str = "develop") -> dict:
+    run = {"event": event, "conclusion": "success", "head_repository": {"full_name": head}, "head_branch": branch}
+    return _event("workflow_run", workflow_run=run)
+
+
+TRUSTED_EVENTS = {
+    "a push to develop": _event("push"),
+    "a push to prod": _event("push", "refs/heads/prod"),
+    "the schedule": _event("schedule"),
+    "the run after a push": _followed("push"),
+    "a hand run of develop": _event("workflow_dispatch"),
+}
+UNTRUSTED_EVENTS = {
+    "a push to a release branch": _event("push", "refs/heads/release/x"),
+    "a hand run of a release branch": _event("workflow_dispatch", "refs/heads/release/x"),
+    "the run after a release branch's push": _followed("push", branch="release/x"),
+    "the run after a fork's push of its develop": _followed("push", "fork/grid"),
+    "a pull request": _event("pull_request", "refs/pull/1/merge", pull_request={"head": {"repo": THIS_REPOSITORY}}),
+    "a fork's pull request": _event(
+        "pull_request", "refs/pull/1/merge", pull_request={"head": {"repo": {"full_name": "fork/grid"}}}
+    ),
+    "the merge queue": _event("merge_group", "refs/heads/gh-readonly-queue/develop/pr-1"),
+    "a hand run of a branch": _event("workflow_dispatch", "refs/heads/feat/x"),
+    "the run after a pull request's run": _followed("pull_request"),
+    "the run after a fork's run": _followed("pull_request", "fork/grid"),
+    "the run after a merge queue's run": _followed("merge_group"),
+    "a comment": _event("issue_comment"),
+    "an issue": _event("issues"),
+}
+EVENTS = TRUSTED_EVENTS | UNTRUSTED_EVENTS
+
+RELEASE_JOBS = {
+    ("ci.yml", "release-notes-publish"): "a push to develop",
+    ("ci.yml", "image-push"): "a push to develop",
+    ("ci.yml", "publish"): "a push to develop",
+    ("sourcemaps.yml", "upload"): "the run after a push",
+    ("release-note-translations.yml", "keep"): "the run after a push",
+    ("promote.yml", "promote"): "a hand run of develop",
+    ("workos-drift.yml", "drift"): "the schedule",
+    ("ci-runner-image.yml", "push"): "a push to develop",
+    ("deploy.yml", "deploy"): "the run after a push",
+    ("deploy.yml", "deploy-prod"): "a push to prod",
+}
+PRIVILEGED_ON_GITHUB = {
+    ("ci-buildkit-image.yml", "push"): "builds the image builder itself, which a pool without Docker cannot",
+    ("ci.yml", "infra-preview"): "runs the pull request's code with a Pulumi token",
+    ("claude.yml", "claude"): "works in the branch of the pull request it is asked on",
+    ("dependabot-auto-merge.yml", "enable"): "the update brings the workflow file, and the merge token must not "
+    "reach a machine that runs a pull request's code",
+    ("dependabot-auto-merge.yml", "broken"): "waits up to 90 minutes, which would hold one of three release runners",
+    ("files-proof.yml", "report"): "the alarm must not wait for our cluster",
+    ("security.yml", "osv"): "a Docker action",
+}
+OTHER_PLATFORMS = {"archicad-addon.yml", "file-server.yml"}
+ALL_WORKFLOWS = sorted(path.name for path in WORKFLOWS.glob("*.yml"))
+EVERY_JOB = [(name, job) for name in ALL_WORKFLOWS for job in load(name)["jobs"]]
+
+
+def _runs_on_release(
+    workflow: str, job: str, event: str, variables: dict = RELEASE, inputs: dict | None = None
+) -> bool:
+    loaded = load(workflow)["jobs"][job]
+    github = EVENTS[event]
+    if "RELEASE_RUNNER" not in str(loaded["runs-on"]) and "dev-release" not in json.dumps(loaded):
+        return False
+    if lands_on(loaded, variables, inputs, github=github) != "dev-release":
+        return False
+    trigger = github["event_name"]
+    if trigger not in load(workflow)["on"]:
+        return False
+    condition = str(loaded.get("if", ""))
+    if not condition or "needs." in condition:
+        return True
+    return bool(evaluate(condition, github=github, inputs=inputs or {}))
+
+
+BOTH_STACKS = {"target": "both"}
+
+
+@pytest.mark.parametrize(("workflow", "job"), EVERY_JOB)
+def test_no_unmerged_code_reaches_the_release_runners(workflow, job):
+    reached = [event for event in UNTRUSTED_EVENTS if _runs_on_release(workflow, job, event, inputs=BOTH_STACKS)]
+
+    assert not reached, f"{workflow} {job} would run on the release runners for {reached}"
+
+
+@pytest.mark.parametrize(("workflow", "job"), sorted(RELEASE_JOBS))
+def test_a_release_job_moves_to_the_release_runners_and_back_with_the_variable(workflow, job):
+    event = RELEASE_JOBS[workflow, job]
+    loaded = load(workflow)["jobs"][job]
+
+    assert _runs_on_release(workflow, job, event)
+    for name, github in EVENTS.items():
+        assert lands_on(loaded, {}, github=github) == "ubuntu-latest", name
+        assert lands_on(loaded, CLUSTER, github=github) == "ubuntu-latest", name
+
+
+@pytest.mark.parametrize(("workflow", "job"), EVERY_JOB)
+def test_a_privileged_job_runs_on_the_release_runners_or_says_why_not(workflow, job):
+    if workflow in OTHER_PLATFORMS:
+        return
+    loaded = load(workflow)
+    permissions = loaded["jobs"][job].get("permissions", loaded.get("permissions")) or {}
+    writes = {scope for scope, level in permissions.items() if level == "write"}
+    privileged = "secrets." in json.dumps(loaded["jobs"][job]) or writes - POSTING
+
+    if privileged and (workflow, job) not in PRIVILEGED_ON_GITHUB:
+        assert (workflow, job) in RELEASE_JOBS, f"{workflow} {job}: give it a runner in RELEASE_JOBS or a reason"
+
+
+ENVIRONMENTS = {
+    ("ci.yml", "release-notes-publish"): "release-translate",
+    ("ci.yml", "image-push"): "image-release",
+    ("ci-runner-image.yml", "push"): "image-release",
+    ("sourcemaps.yml", "upload"): "posthog-upload",
+    ("release-note-translations.yml", "keep"): "release-bot",
+    ("promote.yml", "promote"): "release-bot",
+    ("workos-drift.yml", "drift"): "staging",
+    ("claude.yml", "claude"): "claude",
+    ("deploy.yml", "deploy"): "staging",
+    ("deploy.yml", "deploy-prod"): "production",
+}
+
+
+@pytest.mark.parametrize(("workflow", "job"), EVERY_JOB)
+def test_a_job_with_secrets_reads_them_from_an_environment(workflow, job):
+    loaded = load(workflow)["jobs"][job]
+    if workflow in OTHER_PLATFORMS or "secrets." not in json.dumps(loaded):
+        return
+    if (workflow, job) in {("ci.yml", "infra-preview"), ("dependabot-auto-merge.yml", "enable")} or workflow in {
+        "files-proof.yml",
+        "security.yml",
+    }:
+        return
+    environment = loaded["environment"]
+    name = resolve(environment["name"], github=EVENTS["a push to develop"])
+
+    assert name == ENVIRONMENTS[workflow, job]
+    if not job.startswith("deploy"):
+        assert environment["deployment"] is False, "an environment for its secrets records no deployment"
+    if "merge_group" in load(workflow)["on"]:
+        for event in ("the merge queue", "a push to a release branch"):
+            assert resolve(environment["name"], github=EVENTS[event]) == "no-secrets", event
+
+
+def _upload_source_maps(tmp_path: Path, version: str) -> tuple[int, str]:
+    steps = load("sourcemaps.yml")["jobs"]["upload"]["steps"]
+    upload = next(step for step in steps if step.get("name") == "Upload to PostHog")
+    calls = tmp_path / "npm.log"
+    stubs = {
+        "gh": 'printf "%s" "$PACKAGE_JSON"',
+        "npm": f'echo "$*" >> "{calls}"; mkdir -p "$3/node_modules/.bin"; '
+        'printf "#!/bin/sh\\n" > "$3/node_modules/.bin/posthog-cli"; chmod +x "$3/node_modules/.bin/posthog-cli"',
+    }
+    for name, body in stubs.items():
+        (tmp_path / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        (tmp_path / name).chmod(0o755)
+    env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "RUNNER_TEMP": str(tmp_path)}
+    env |= {"POSTHOG_CLI_API_KEY": "k", "POSTHOG_CLI_PROJECT_ID": "1", "RELEASE_VERSION": "f" * 40}
+    env |= {"PACKAGE_JSON": json.dumps({"devDependencies": {"@posthog/cli": version}}), "GITHUB_REPOSITORY": "a/b"}
+    done = subprocess.run(["bash", "-eo", "pipefail", "-c", upload["run"]], cwd=tmp_path, env=env, check=False)
+    return done.returncode, calls.read_text(encoding="utf-8") if calls.exists() else ""
+
+
+@pytest.mark.parametrize("version", ["0.20.3", "1.0.0-rc.1"])
+def test_source_maps_upload_with_the_exact_cli_version_the_commit_pins(tmp_path, version):
+    status, installed = _upload_source_maps(tmp_path, version)
+
+    assert status == 0 and f"@posthog/cli@{version}" in installed
+
+
+@pytest.mark.parametrize(
+    "version",
+    [
+        "^0.20.3",
+        "latest",
+        "1.0",
+        "file:../cli",
+        "npm:other@1.0.0",
+        "https://x.example/c.tgz",
+        "1.0.0 --foreground-scripts",
+    ],
+)
+def test_nothing_is_installed_for_a_version_that_is_not_exact(tmp_path, version):
+    status, installed = _upload_source_maps(tmp_path, version)
+
+    assert status != 0 and installed == ""
+
+
+def test_the_workspace_pins_an_exact_posthog_cli():
+    package = json.loads((ROOT / "apps/workspace/package.json").read_text(encoding="utf-8"))
+
+    assert re.fullmatch(r"\d+\.\d+\.\d+", package["devDependencies"]["@posthog/cli"])
+
+
+@pytest.mark.parametrize(("workflow", "job"), sorted(RELEASE_JOBS))
+def test_a_release_job_restores_no_cache_a_pull_requests_pool_can_write(workflow, job):
+    for step in load(workflow)["jobs"][job]["steps"]:
+        assert not step.get("uses", "").startswith("actions/cache"), step
+        if "setup-uv@" in step.get("uses", ""):
+            assert step["with"]["enable-cache"] is False
+
+
+DAEMON = re.compile(r"^(?!\s*#).*(\bsudo\b|\bdocker (run|build|save|load|compose|exec|pull|push)\b)", re.M)
+BUILD_IMAGE = yaml.safe_load((ROOT / ".github/actions/build-image/action.yml").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(("workflow", "job"), sorted(RELEASE_JOBS))
+def test_a_release_job_needs_no_docker_daemon_and_no_root(workflow, job):
+    loaded = load(workflow)["jobs"][job]
+    assert "services" not in loaded and "container" not in loaded
+    for step in loaded["steps"]:
+        scripts = [
+            ROOT / step.get("working-directory", ".") / name
+            for name in re.findall(r"[\w./-]+\.sh\b", step.get("run", ""))
+        ]
+        for text in [step.get("run", ""), *(path.read_text(encoding="utf-8") for path in scripts if path.is_file())]:
+            assert not DAEMON.search(text), f"{step.get('name')}: {DAEMON.search(text)[0].strip()}"
+
+
+def _builds_with(builder: str) -> dict[str, dict]:
+    context = {"inputs": {"builder": builder}}
+    steps = {step["name"]: step for step in BUILD_IMAGE["runs"]["steps"]}
+    asked = {"Set up Docker Buildx": ("driver", "cache-binary"), "Build for the scan": ("load", "outputs")}
+    return {name: {key: resolve(steps[name]["with"][key], **context) for key in keys} for name, keys in asked.items()}
+
+
+def test_with_a_builder_the_build_needs_no_daemon_and_without_one_it_is_as_before():
+    remote, local = _builds_with("tcp://builder:1234"), _builds_with("")
+
+    assert remote["Set up Docker Buildx"]["driver"] == "remote"
+    assert remote["Set up Docker Buildx"]["cache-binary"] is False
+    assert remote["Build for the scan"]["load"] is False
+    assert remote["Build for the scan"]["outputs"] == "type=docker,dest=scanned-image.tar"
+    assert local["Set up Docker Buildx"]["driver"] == "docker-container"
+    assert local["Build for the scan"]["load"] is True and local["Build for the scan"]["outputs"] == ""
+
+
+def test_the_scan_of_a_built_image_reads_the_builders_archive_without_a_daemon(tmp_path):
+    scan = next(s for s in BUILD_IMAGE["runs"]["steps"] if s.get("name", "").startswith("Vulnerabilities"))
+    assert resolve(scan["env"]["NO_DOCKER"], inputs={"builder": "tcp://builder:1234"}) is True
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in ("trivy", "docker"):
+        (bin_dir / tool).write_text(f'#!/bin/sh\necho "{tool} $*" >> "$CALLS"\n', encoding="utf-8")
+        (bin_dir / tool).chmod(0o755)
+    (tmp_path / "ci").mkdir()
+    (tmp_path / "ci" / "trivy_scan.sh").write_text((ROOT / "ci" / "trivy_scan.sh").read_text(), encoding="utf-8")
+    (tmp_path / "scanned-image.tar").write_bytes(b"layers")
+    calls = tmp_path / "calls.log"
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "TRIVY_VERSION": "0.0.0", "NO_DOCKER": "true", "CALLS": str(calls)}
+
+    subprocess.run(["bash", "-e", "-c", scan["run"]], cwd=tmp_path, env=env | {"IMAGE": "x"}, check=True)
+
+    log = calls.read_text(encoding="utf-8").splitlines()
+    assert log and all(line.startswith("trivy ") for line in log)
+    assert log[-1].endswith(f"--input {tmp_path}/scanned-image.tar")
+
+
+def test_only_a_push_on_a_self_hosted_runner_gets_the_builder_and_its_key():
+    push = next(s for s in JOBS["image-push"]["steps"] if s.get("uses") == "./.github/actions/build-image")
+    pull_request = next(s for s in JOBS["image"]["steps"] if s.get("uses") == "./.github/actions/build-image")
+
+    assert not [key for key in pull_request["with"] if key.startswith("builder")]
+    for environment, sent in (("self-hosted", "set"), ("github-hosted", "")):
+        context = {"runner": {"environment": environment}, "vars": {"IMAGE_BUILDER": "set"}}
+        secrets = {f"IMAGE_BUILDER_{part}": "set" for part in ("CA", "CERT", "KEY")}
+        for key in ("builder", "builder-ca", "builder-cert", "builder-key"):
+            assert resolve(push["with"][key], secrets=secrets, **context) == sent, key
+
+
+def test_the_images_stay_on_github_until_there_is_a_builder():
+    without = {key: value for key, value in RELEASE.items() if key != "IMAGE_BUILDER"}
+    for workflow, job in (("ci.yml", "image-push"), ("ci-runner-image.yml", "push")):
+        loaded = load(workflow)["jobs"][job]
+        assert lands_on(loaded, without, github=EVENTS["a push to develop"]) == "ubuntu-latest", job
+
+
+@pytest.mark.parametrize("job", ["deploy", "deploy-prod"])
+def test_a_deploy_can_be_sent_to_github_while_the_cluster_is_down(job):
+    loaded = DEPLOY["jobs"][job]
+    github = EVENTS["a hand run of develop"]
+    chosen = DEPLOY["on"]["workflow_dispatch"]["inputs"]["runner"]
+
+    assert chosen["options"] == ["as-configured", "ubuntu-latest"] and chosen["default"] == "as-configured"
+    assert lands_on(loaded, RELEASE, {"runner": "ubuntu-latest"}, github=github) == "ubuntu-latest"
+    assert lands_on(loaded, RELEASE, {"runner": "as-configured"}, github=github) == "dev-release"
+    overruled = RELEASE | {"DEPLOY_RUNNER": "ubuntu-latest"}
+    assert lands_on(loaded, overruled, {"runner": "as-configured"}, github=github) == "ubuntu-latest"
+    for elsewhere in ("dev-release", "dev-cluster"):
+        named = RELEASE | {"DEPLOY_RUNNER": elsewhere}
+        assert lands_on(loaded, named, github=github) == "dev-release"
+        assert lands_on(loaded, CLUSTER | {"DEPLOY_RUNNER": elsewhere}, github=github) == "ubuntu-latest"
+
+
+def _the_runners_own_guard_admits(github: dict) -> bool:
+    trusted = github["ref"] in ("refs/heads/develop", "refs/heads/prod")
+    return trusted and github["event_name"] in ("push", "schedule", "workflow_run", "workflow_dispatch")
+
+
+@pytest.mark.parametrize(("workflow", "job"), EVERY_JOB)
+def test_the_release_runners_would_refuse_no_job_sent_to_them(workflow, job):
+    for variables in (RELEASE, RELEASE | {"DEPLOY_RUNNER": "dev-release"}):
+        refused = [
+            name
+            for name, github in EVENTS.items()
+            if _runs_on_release(workflow, job, name, variables, BOTH_STACKS)
+            and not _the_runners_own_guard_admits(github)
+        ]
+        assert not refused, f"{workflow} {job}: {refused}"
+
+
+def test_the_runner_image_can_be_built_on_github_while_the_cluster_is_down():
+    job = load("ci-runner-image.yml")["jobs"]["push"]
+    github = EVENTS["a hand run of develop"]
+
+    assert lands_on(job, RELEASE, {"runner": "as-configured"}, github=github) == "dev-release"
+    assert lands_on(job, RELEASE, {"runner": "ubuntu-latest"}, github=github) == "ubuntu-latest"

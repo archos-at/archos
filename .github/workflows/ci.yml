@@ -806,9 +806,13 @@ jobs:
     name: Infra (pulumi preview against staging)
     needs: changes
     if: >-
-      needs.changes.outputs.infra == 'true' && github.event_name == 'pull_request'
+      github.actor != 'dependabot[bot]'
+      && (github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
-      && github.actor != 'dependabot[bot]'
+      && (github.event.repository.private && contains(github.event.pull_request.labels.*.name, 'infra:preview')
+      || !github.event.repository.private && needs.changes.outputs.infra == 'true')
+      || github.event_name == 'workflow_dispatch' && github.event.repository.private
+      && needs.changes.outputs.infra == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -834,9 +838,16 @@ jobs:
       - name: Preview against staging
         working-directory: deploy/pulumi
         env:
-          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          PRIVATE: ${{ github.event.repository.private }}
+          PULUMI_ACCESS_TOKEN: >-
+            ${{ secrets.PULUMI_PREVIEW_TOKEN
+            || (!github.event.repository.private && secrets.PULUMI_ACCESS_TOKEN) || '' }}
           ALLOW_STATE_LOSS: ${{ contains(github.event.pull_request.labels.*.name, 'infra:destroys-state') && '1' || '' }}
         run: |
+          if [ "$PRIVATE" = true ] && [ -z "$PULUMI_ACCESS_TOKEN" ]; then
+            echo "::error::no preview: set the repository secret PULUMI_PREVIEW_TOKEN. A private repository does not hand a branch's program the deploy token."
+            exit 1
+          fi
           export PATH="$HOME/.pulumi/bin:$PATH"
           scripts/preview-pull-request.sh
 
@@ -1154,7 +1165,9 @@ jobs:
   image:
     name: Image build (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.depth == 'full' && github.event_name == 'pull_request' && needs.changes.outputs.build != '[]'
+    if: >-
+      needs.changes.outputs.depth == 'full' && github.event_name == 'pull_request' && needs.changes.outputs.build != '[]'
+      && (!github.event.repository.private || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -1193,8 +1206,11 @@ jobs:
     if: >-
       (github.event_name == 'push' || github.event_name == 'merge_group')
       && (contains(fromJSON(needs.changes.outputs.build).*.name, 'frontend') || contains(fromJSON(needs.changes.outputs.build).*.name, 'web'))
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
+    environment:
+      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'release-translate' || 'no-secrets' }}
+      deployment: false
     permissions:
       contents: read
     steps:
@@ -1225,8 +1241,11 @@ jobs:
     if: >-
       !cancelled() && needs.changes.result == 'success' && needs.release-notes-publish.result != 'failure'
       && (github.event_name == 'push' || github.event_name == 'merge_group') && needs.changes.outputs.build != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.IMAGE_BUILDER != '' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
+    environment:
+      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'image-release' || 'no-secrets' }}
+      deployment: false
     permissions:
       contents: read
       packages: write
@@ -1256,6 +1275,10 @@ jobs:
           export-sourcemaps: ${{ matrix.name == 'frontend' }}
           next-cache: ${{ matrix.name == 'frontend' }}
           scan: ${{ matrix.name == 'files' }}
+          builder: ${{ runner.environment == 'self-hosted' && vars.IMAGE_BUILDER || '' }}
+          builder-ca: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_CA || '' }}
+          builder-cert: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_CERT || '' }}
+          builder-key: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_KEY || '' }}
 
   publish:
     name: Tag images for this commit
@@ -1263,7 +1286,7 @@ jobs:
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     # One commit's sha- tag is written once: runs of the same commit on two branches publish in turn.
     concurrency:
@@ -1274,6 +1297,7 @@ jobs:
       packages: write
     steps:
       - name: Set up Docker Buildx
+        if: runner.environment == 'github-hosted'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           cleanup: false # the runner is discarded; see build-image/action.yml
@@ -1317,10 +1341,37 @@ jobs:
               list(pool.map(tag, json.loads(os.environ["IMAGES"])))
           PY
 
+  report-unpublished:
+    name: Open or update the issue of unpublished images
+    needs: [changes, release-notes-publish, image-push, publish]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Images of develop are not published
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Comment on the open issue, or open one
+        run: |
+          set -euo pipefail
+          said="The images of ${GITHUB_SHA} were not tagged, so nothing of it deploys: ${RUN}. Fix it, or re-run the failed jobs if it was the runner."
+          open="$(gh issue list --state open --limit 200 --json number,title | jq -r --arg title "$TITLE" 'map(select(.title == $title)) | first | .number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$said"
+          else
+            gh issue create --title "$TITLE" --body "$said"
+          fi
+
   ci-ok:
     name: ${{ github.event_name == 'workflow_dispatch' && 'CI OK (by hand)' || 'CI OK' }}
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, browser-renderer, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, browser-renderer, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish, report-unpublished]
     runs-on: ${{ needs.changes.outputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
