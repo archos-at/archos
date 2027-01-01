@@ -4,4 +4,7 @@
 improvements:
   - >
     When an Archicad change reaches several stories, its card can now show all of them in one picture of the building.
-    Each story still has its own tab. Walls that stand out from the rest are readable in the dark look too.
+    Each story still has its own tab.
+fixes:
+  - >
+    In the dark look, walls that stand out from the rest of a change no longer look like holes in the picture.
