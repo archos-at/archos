@@ -8,6 +8,7 @@ import { PresentRows } from '@/components/motion/presence-list'
 import { TextSwap } from '@/components/motion/text-swap'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { steerStepId } from '@/lib/turns/turn-fold'
 import { useConnectionRestoring } from '../connection-restoring'
 import { runningTurnIn } from '../lib/turn-selectors'
 import { waitingNotesOf, type WaitingNote, type WaitingNoteState } from '../lib/steer-notes'
@@ -45,7 +46,7 @@ export function WaitingNotes({ notes }: { notes: readonly WaitingNote[] }) {
               <li key={id} data-note-state={state} className="flex min-h-7 items-start gap-2 py-1 text-sm">
                 <CornerDownRight className="text-muted-foreground mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 <span className="flex min-w-0 flex-1 flex-col gap-x-3 @sm:flex-row @sm:items-baseline">
-                  <span className="min-w-0 flex-1 truncate" title={text}>
+                  <span data-waiting-note={steerStepId(id)} className="min-w-0 flex-1 truncate" title={text}>
                     {text}
                   </span>
                   {notes[index - 1]?.state !== state && (

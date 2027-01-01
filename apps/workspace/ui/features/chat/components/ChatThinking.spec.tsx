@@ -45,6 +45,15 @@ describe('ChatThinking', () => {
       }
     })
 
+    test('the running step stands right of all that stays, so its changing words move nothing', () => {
+      render(<ChatThinking steps={[createStep()]} isThinking />)
+      const trigger = document.querySelector('[data-derivation-trigger]')!
+      const step = trigger.querySelector('[data-derivation-activity]')!
+      for (const stays of ['[data-derivation-label]', '.lucide-chevron-down']) {
+        expect(trigger.querySelector(stays)!.compareDocumentPosition(step)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      }
+    })
+
     test('a stopped turn shows „Stopped", never the green check', () => {
       render(<ChatThinking steps={[createStep()]} isThinking={false} isStopped />)
 
