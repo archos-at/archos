@@ -1,0 +1,18 @@
+---
+# area: bim
+# date: 2027-01-01
+improvements:
+  - >
+    The Windows installer for ARCHOS in Archicad now opens with one short sentence and one button. What it adds, how
+    updates arrive and how to remove it stand under "Details". The button itself fills as the installation moves on,
+    and daylight crosses the picture with it.
+  - >
+    The Windows installer for ARCHOS in Archicad no longer shows a running bar while it waits for you: it says what it
+    is waiting for, such as your "Yes" to Windows or Archicad being closed.
+  - >
+    The Mac installer for ARCHOS in Archicad now says before it starts what it adds and how to remove it, and ends with
+    the three steps to your first sign-in.
+fixes:
+  - >
+    In the Windows installer for ARCHOS in Archicad, the heading no longer runs into the ARCHOS name when several
+    versions of Archicad are found.

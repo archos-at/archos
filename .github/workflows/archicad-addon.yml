@@ -304,9 +304,12 @@ jobs:
           $setup = (Get-ChildItem build/installer -Recurse -Filter *.exe).FullName
           $older = (Get-ChildItem build/older -Recurse -Filter *.exe).FullName
           ./tests/windows_installer/updater_test.ps1 -Setup $setup -Older $older -Keys "$env:RUNNER_TEMP/release"
-      - name: Draw every screen
+      - name: Draw every screen and refuse one that does not fit
         if: ${{ !cancelled() }}
-        run: Start-Process build/pictures.exe -ArgumentList build/pictures/drawn -Wait
+        run: |
+          $drawn = Start-Process build/pictures.exe -ArgumentList build/pictures/drawn -Wait -PassThru
+          Get-Content build/pictures/drawn/misfits.txt
+          if ($drawn.ExitCode -ne 0) { throw 'A screen does not fit its window' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

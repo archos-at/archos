@@ -73,10 +73,12 @@ Assert (@(Windows).Count -eq 1) 'started twice, there is one window'
 New-Item -ItemType Directory (Join-Path $archicad 'Add-Ons') | Out-Null
 Copy-Item "$env:SystemRoot\System32\PING.EXE" (Join-Path $archicad 'Archicad.exe')
 See 'Found Archicad 30'
-Assert ([bool] (Mentions "New in Archicad 30: $product and, for the connection, the free add-on Tapir.")) 'it names what goes into which Archicad, Tapir too'
-Assert ([bool] (Mentions "To remove: Settings*Installed apps*$product in Archicad*, Tapir goes with it.")) 'and where both are removed again'
+Assert ([bool] (Mentions 'Includes the free add-on Tapir')) 'it says without being asked that Tapir comes along'
+Press 'Details'
+See "$product and, for the connection, the free add-on Tapir"
+Assert ([bool] (Mentions "Settings*Installed apps*$product in Archicad*, Tapir goes with it")) 'its details say where both are removed again'
 $entry = [IO.Path]::GetFileNameWithoutExtension($shortcut)
-$namesEntry = [bool] (Mentions "start it from the new start menu entry*$entry*in demo mode")
+$namesEntry = [bool] (Mentions "In the start menu with*$entry*")
 
 $running = Start-Process (Join-Path $archicad 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
 Press 'Install'
@@ -100,9 +102,9 @@ Assert (Test-Path (Join-Path $panel "$product.apx")) 'it went on by itself and t
 $demo = [bool] (Says 'Open Archicad 30 in demo mode')
 Assert ($demo -or (Says 'Open Archicad 30')) 'and it offers to open Archicad'
 Assert ((Test-Path $shortcut) -eq $demo) 'only a preview has an entry for the demo mode in the start menu'
-Assert ($namesEntry -eq $demo) 'a preview names that entry on its first screen, as the start menu shows it'
+Assert ($namesEntry -eq $demo) 'the details of a preview name that entry as the start menu shows it'
 if ($demo) {
-    Assert ([bool] (Mentions "in the start menu, under*$entry*")) 'and by the same name on the last'
+    Assert ([bool] (Mentions "In the start menu:*$entry*")) 'and by the same name on the last'
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
     Assert ($link.TargetPath -eq (Join-Path $archicad 'Archicad.exe') -and $link.Arguments -eq '-DEMO') 'and it opens this Archicad like that'
 }
@@ -113,7 +115,7 @@ Start-Process $Setup
 See "$product is installed"
 if ($demo) {
     Assert ([bool] (Says 'Open Archicad 30 in demo mode')) 'a preview opened again leads to the demo mode'
-    Assert ([bool] (Mentions "in the start menu, under*$entry*")) 'and names its entry as the start menu shows it'
+    Assert ([bool] (Mentions "In the start menu:*$entry*")) 'and names its entry as the start menu shows it'
 }
 else {
     Press 'Repair'
@@ -240,7 +242,9 @@ Remove-Item $second -Recurse
 Installed 30 'AUT'
 Start-Process $Setup
 See 'Archicad 30 gefunden'
-Assert ([bool] (Mentions "Installierte Apps*$product in Archicad*, Tapir geht mit.")) 'it says in German where both are removed again'
+Press 'Details'
+See "$product und, f$([char] 0xFC)r die Verbindung, das freie Add-on Tapir"
+Assert ([bool] (Mentions "Installierte Apps*$product in Archicad*, Tapir geht mit")) 'it says in German where both are removed again'
 Press 'Installieren'
 See 'Fertig' 60
 Press $closing

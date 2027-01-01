@@ -7,22 +7,26 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
+using System.Windows.Shell;
 
 namespace PanelSetup
 {
     internal partial class SetupWindow : Window
     {
         private const double WordmarkSize = 0.26;
-        private readonly bool moves;
+        private readonly Motion motion;
         private Screen? current;
+        private bool unfolded;
+        private Texts texts;
 
         public SetupWindow(Texts texts, Look look, bool still = false)
         {
-            moves = !still && SystemParameters.ClientAreaAnimation;
+            motion = new Motion(!still && SystemParameters.ClientAreaAnimation);
+            this.texts = texts;
             InitializeComponent();
             look.Dress(this);
             Title = Facts.Title;
@@ -32,9 +36,13 @@ namespace PanelSetup
             {
                 if (press.ButtonState == MouseButtonState.Pressed) DragMove();
             };
+            PreviewKeyDown += (_, _) => Action.FocusVisualStyle = (Style)Resources["Focus"];
             FitSmallDisplay();
             Night.Opacity = 1;
-            if (moves) Drifting();
+            motion.Uncover(Frame);
+            Action.PreviewMouseLeftButtonDown += (_, _) => motion.Press(Give, true);
+            Action.PreviewMouseLeftButtonUp += (_, _) => motion.Press(Give, false);
+            Action.MouseLeave += (_, _) => motion.Press(Give, false);
         }
 
         public event Action? Chosen;
@@ -54,51 +62,137 @@ namespace PanelSetup
             return conversation.ExitCode;
         }
 
-        public void Speak(Texts texts)
+        public void Speak(Texts spoken)
         {
-            Named(Leave, texts.Close);
-            Named(ToTaskbar, texts.Minimize);
-            Line.SetValue(AutomationProperties.NameProperty, texts.Progress);
+            texts = spoken;
+            Named(Leave, spoken.Close);
+            Named(ToTaskbar, spoken.Minimize);
+            AutomationProperties.SetName(Way, spoken.Progress);
         }
 
         public static void LetOtherComeForward() => AllowSetForegroundWindow(-1);
 
         public void Show(Screen screen, double share = 0)
         {
-            bool sameWords = current != null && current.Title == screen.Title && current.Body == screen.Body && current.Note == screen.Note;
-            bool sameButton = current != null && current.Button == screen.Button;
+            Screen? before = current;
             current = screen;
-            if (!sameWords)
+            Say(before, screen);
+            Answer(before, screen, share);
+            Illuminate(screen, share);
+            TellTaskbar(screen, share);
+        }
+
+        /// <summary>Opens the facts in the place of the sentence, or closes them again.</summary>
+        public void Unfold(bool open)
+        {
+            if (current == null || current.Rows.Count == 0) return;
+            double stood = RestingTop(Heading);
+            unfolded = open;
+            Body.Visibility = open ? Visibility.Hidden : Visibility.Visible;
+            Rows.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            More.Content = open ? texts.Less : texts.Details;
+            motion.Settle(open ? Rows : Body, 0);
+            motion.Follow(Heading, stood - RestingTop(Heading));
+        }
+
+        /// <summary>What reaches out of its place or over something else, for the pictures to refuse.</summary>
+        public string? Misfit()
+        {
+            if (RestingTop(Heading) < Wordmark.ActualHeight + 24) return "the words reach the wordmark";
+            if (Note.Text.Length > 0 && Note.DesiredSize.Width > Note.ActualWidth + 0.5) return "the line at the foot is cut";
+            if (Body.ActualHeight > 78 && !unfolded) return "the sentence is longer than three lines";
+            return null;
+        }
+
+        private void Say(Screen? before, Screen screen)
+        {
+            bool sameTitle = before?.Title == screen.Title;
+            if (sameTitle && before!.Body == screen.Body && before.Note == screen.Note) return;
+            unfolded = false;
+            Heading.Text = screen.Title;
+            Body.Text = screen.Body;
+            Body.Visibility = Visibility.Visible;
+            Note.Text = screen.Note;
+            More.Content = texts.Details;
+            More.Visibility = screen.Rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Rows.Visibility = Visibility.Collapsed;
+            List(screen);
+            if (!sameTitle) motion.Arrive(Heading);
+            motion.Arrive(Body, sameTitle ? 0 : 1);
+            motion.Settle(Foot, 0);
+        }
+
+        private void List(Screen screen)
+        {
+            Rows.Children.Clear();
+            Rows.RowDefinitions.Clear();
+            foreach (Fact fact in screen.Rows)
             {
-                Heading.Text = screen.Title;
-                Body.Text = screen.Body;
-                Note.Text = screen.Note;
-                Note.Visibility = screen.Note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                Enter(Words, 10);
+                int row = Rows.RowDefinitions.Count;
+                Rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Place(fact.Name, "Muted", row, 0);
+                Place(fact.Text, "Ink", row, 1);
             }
-            if (!sameButton)
+        }
+
+        private void Place(string text, string colour, int row, int column)
+        {
+            var block = new TextBlock { Text = text, FontSize = 14, LineHeight = 20, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, row == 0 ? 0 : 10, 0, 0) };
+            block.SetResourceReference(TextBlock.ForegroundProperty, colour);
+            Grid.SetRow(block, row);
+            Grid.SetColumn(block, column);
+            Rows.Children.Add(block);
+        }
+
+        /// <summary>The button and the track are one shape: pressed, it empties into the track; full, the track is the next button.</summary>
+        private void Answer(Screen? before, Screen screen, double share)
+        {
+            bool offers = screen.Button.Length > 0, offered = before?.Button.Length > 0;
+            bool full = before?.Track == Track.Measured && !screen.Failed;
+            Way.Tag = screen.Track == Track.Measured ? string.Format(texts.Percent, Math.Round(share * 100)) : offers && full ? "" : screen.Label;
+            Way.IsIndeterminate = !offers && screen.Track != Track.Measured;
+            bool runs = !offers && screen.Track == Track.Running;
+            Runner.Visibility = runs && motion.Moves ? Visibility.Visible : Visibility.Collapsed;
+            motion.Cross(RunnerShift, -Runner.Width, 388, runs);
+            if (screen.Track == Track.Measured) motion.Progress(Way, RangeBase.ValueProperty, share, before?.Track == Track.Measured);
+            else if (offers && full) motion.Progress(Way, RangeBase.ValueProperty, 1);
+            else motion.Progress(Way, RangeBase.ValueProperty, 0, false);
+            // Under the button the filled track stays, so the last of it runs into the button that covers it.
+            Slot.Visibility = !offers || (full && motion.Moves) ? Visibility.Visible : Visibility.Collapsed;
+            if (before?.Button == screen.Button) return;
+            Action.Content = screen.Button;
+            Action.Visibility = offers ? Visibility.Visible : Visibility.Collapsed;
+            if (offers)
             {
-                Action.Content = screen.Button;
-                Action.Visibility = screen.Button.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (screen.Button.Length > 0)
-                {
-                    Enter(Action, 0);
-                    Action.Focus();
-                }
+                AutomationProperties.SetHelpText(Action, (screen.Title + ". " + screen.Body).Trim());
+                motion.Settle(Action, offered ? 0.35 : 0);
+                Action.Focus();
             }
-            // The button takes the line's place; while Archicad is open both matter, so the line moves above it.
-            bool both = screen.Button.Length > 0 && screen.Track != Track.None;
-            Line.Visibility = screen.Track == Track.None ? Visibility.Collapsed : Visibility.Visible;
-            Line.VerticalAlignment = both ? VerticalAlignment.Top : VerticalAlignment.Center;
-            Line.Margin = both ? new Thickness(0, -18, 0, 0) : new Thickness();
-            Running(screen.Track == Track.Running);
-            Move(Reached, WidthProperty, screen.Track == Track.Measured ? share * Column : 0, screen.Track == Track.Measured ? 350 : 0);
-            Move(Night, OpacityProperty, 0.68 * (1 - screen.Light), 900);
-            TaskbarItemInfo ??= new System.Windows.Shell.TaskbarItemInfo();
-            TaskbarItemInfo.ProgressState = screen.Track == Track.Measured ? System.Windows.Shell.TaskbarItemProgressState.Normal
-                : screen.Track == Track.Running ? System.Windows.Shell.TaskbarItemProgressState.Indeterminate
-                : System.Windows.Shell.TaskbarItemProgressState.None;
-            TaskbarItemInfo.ProgressValue = share;
+            else if (offered)
+            {
+                motion.Leave(Pressed);
+            }
+        }
+
+        private void Illuminate(Screen screen, double share)
+        {
+            double day = screen.Dawns ? share : screen.Light >= 1 ? 1 : 0;
+            System.Action<DependencyObject, DependencyProperty, double> cross = screen.Dawns ? (stop, offset, to) => motion.Progress(stop, offset, to) : motion.Light;
+            cross(Day, GradientStop.OffsetProperty, 1.5 * day - 0.5);
+            cross(Dusk, GradientStop.OffsetProperty, 1.5 * day);
+            motion.Light(Night, OpacityProperty, screen.Light >= 1 ? 0 : 0.68 * (1 - screen.Light));
+        }
+
+        /// <summary>Green while it works, yellow while it waits for the person, red when it could not.</summary>
+        private void TellTaskbar(Screen screen, double share)
+        {
+            TaskbarItemInfo ??= new TaskbarItemInfo();
+            TaskbarItemInfo.ProgressState = screen.Failed ? TaskbarItemProgressState.Error
+                : screen.Track == Track.Measured ? TaskbarItemProgressState.Normal
+                : screen.Track == Track.Running ? TaskbarItemProgressState.Indeterminate
+                : screen.Track == Track.Waiting ? TaskbarItemProgressState.Paused
+                : TaskbarItemProgressState.None;
+            TaskbarItemInfo.ProgressValue = screen.Track == Track.Measured ? share : 1;
         }
 
         public void ComeForward()
@@ -122,9 +216,9 @@ namespace PanelSetup
             }
         }
 
-        private double Column => Stage.Width - 420 - 112;
+        private void Press(object sender, RoutedEventArgs e) => Chosen?.Invoke();
 
-        private void Pressed(object sender, RoutedEventArgs e) => Chosen?.Invoke();
+        private void Unfold(object sender, RoutedEventArgs e) => Unfold(!unfolded);
 
         private void Minimized(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
@@ -136,53 +230,12 @@ namespace PanelSetup
             AutomationProperties.SetName(button, name);
         }
 
-        private void Enter(FrameworkElement element, double rise)
+        /// <summary>Where it will rest, without the movement it is in.</summary>
+        private double RestingTop(FrameworkElement element)
         {
-            if (!moves) return;
-            var settle = new CubicEase { EasingMode = EasingMode.EaseOut };
-            element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)) { EasingFunction = settle });
-            if (rise == 0) return;
-            var shift = new TranslateTransform();
-            element.RenderTransform = shift;
-            shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(rise, 0, TimeSpan.FromMilliseconds(480)) { EasingFunction = settle });
-        }
-
-        private void Move(FrameworkElement element, DependencyProperty property, double to, int milliseconds)
-        {
-            if (moves && milliseconds > 0)
-            {
-                element.BeginAnimation(property, new DoubleAnimation(to, TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-                return;
-            }
-            element.BeginAnimation(property, null);
-            element.SetValue(property, to);
-        }
-
-        private void Running(bool runs)
-        {
-            Runner.Visibility = runs ? Visibility.Visible : Visibility.Collapsed;
-            if (!runs || !moves)
-            {
-                RunnerShift.BeginAnimation(TranslateTransform.XProperty, null);
-                RunnerShift.X = moves ? -Runner.Width : 0;
-                Runner.Width = moves ? 110 : Column;
-                Runner.Opacity = moves ? 1 : 0.4;
-            }
-            else if (!RunnerShift.HasAnimatedProperties)
-            {
-                RunnerShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-Runner.Width, Column, TimeSpan.FromSeconds(1.8))
-                {
-                    RepeatBehavior = RepeatBehavior.Forever,
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
-                });
-            }
-        }
-
-        private void Drifting()
-        {
-            var closer = new DoubleAnimation(1, 1.06, TimeSpan.FromSeconds(40)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-            Drift.BeginAnimation(ScaleTransform.ScaleXProperty, closer);
-            Drift.BeginAnimation(ScaleTransform.ScaleYProperty, closer);
+            Stage.UpdateLayout();
+            double moved = element.RenderTransform is TranslateTransform shift ? shift.Y : 0;
+            return element.TransformToAncestor(Column).Transform(new Point()).Y - moved;
         }
 
         private void FitSmallDisplay()
