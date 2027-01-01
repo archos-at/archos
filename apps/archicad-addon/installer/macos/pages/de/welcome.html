@@ -5,8 +5,17 @@
   body { font: 14px/1.5 -apple-system, sans-serif; margin: 28px 24px }
   h1 { font-size: 24px; line-height: 1.2; font-weight: 600; margin: 0 0 12px }
   p { margin: 0 0 10px }
+  table { border-collapse: collapse; margin-top: 20px; font-size: 12px; line-height: 1.45 }
+  th, td { text-align: left; vertical-align: top; padding: 0 0 8px }
+  th { font-weight: 400; opacity: 0.65; padding-right: 20px }
+  code { font: 11px/1.45 ui-monospace, Menlo, monospace }
 </style>
 <h1>{productName} in Archicad</h1>
 <p>{productName} erscheint danach als eigenes Fenster in Archicad. Ihre Projekte bleiben, wie sie sind.</p>
 <p class="preview">Diese Vorabversion zeigt sich nur im Demo-Modus von Archicad. Wie Ihr Archicad speichert, ändert sie nicht.</p>
 <p>Ist Archicad noch offen, wartet die Installation, bis Sie es schließen.</p>
+<table>
+<tr><th>Neu</th><td>{productName} und, für die Verbindung, das freie Add-on Tapir, falls es fehlt</td></tr>
+<tr class="updates"><th>Updates</th><td>Kommen nach der Anmeldung von selbst. Wann, entscheidet Ihr Büro; Ihre IT kann sie zurückhalten.</td></tr>
+<tr><th>Entfernen</th><td>Im Terminal mit <code>sudo "/Library/Application Support/WorkspacePanel/uninstall.sh"</code></td></tr>
+</table>

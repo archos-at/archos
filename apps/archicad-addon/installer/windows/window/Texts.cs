@@ -8,6 +8,9 @@ namespace PanelSetup
         public string And = "";
         public string Close = "", Minimize = "", Progress = "";
         public string Found = "", FoundBody = "", FoundDemoBody = "", FoundOldTapir = "", Install = "";
+        public string Details = "", Less = "", WithTapir = "", InStartMenu = "";
+        public string NewFact = "", StartFact = "", UpdatesFact = "", RemoveFact = "", StartsInDemo = "";
+        public string LookingLabel = "", AskingLabel = "", OpenLabel = "", StartingLabel = "", Percent = "";
         public string Brings = "", BringsWithTapir = "", WhereToRemove = "", WhereToRemoveWithTapir = "";
         public string UpdateBody = "", Update = "";
         public string Interrupted = "", InterruptedBody = "", Continue = "";
@@ -27,7 +30,7 @@ namespace PanelSetup
         public string BadAddress = "", BadAddressBody = "";
         public string Failed = "", FailedBody = "";
         public string NewTapir = "", NewTapirBody = "";
-        public string Done = "", DoneBody = "", DoneDemoBody = "", OpenArchicad = "", OpenArchicadDemo = "";
+        public string Done = "", DoneBody = "", OpenArchicad = "", OpenArchicadDemo = "";
         public string Starting = "", StartingBody = "";
         public string AskRemove = "", AskRemoveBody = "", Remove = "";
         public string Removing = "", RemovingBody = "", Removed = "", RemovedBody = "";
@@ -52,12 +55,26 @@ namespace PanelSetup
             Looking = "Einen Moment",
             Found = "{0} gefunden",
             FoundBody = "{productName} erscheint danach als eigenes Fenster in Archicad. Ihre Projekte bleiben, wie sie sind.",
-            FoundDemoBody = "Diese Vorabversion von {productName} ist bei Graphisoft noch nicht angemeldet. Darum zeigt Archicad sie nur, wenn Sie es über den neuen Eintrag „{0}“ im Startmenü starten, im Demo-Modus. Wie gewohnt gestartet, bleibt Ihr Archicad, wie es war.",
+            FoundDemoBody = "Diese Vorabversion öffnen Sie im Demo-Modus, über einen neuen Eintrag im Startmenü. Ihr gewohntes Archicad bleibt, wie es war.",
             FoundOldTapir = "Ihr älteres Tapir wird miterneuert. Entfernen Sie {productName} wieder, kommt es zurück.",
-            Brings = "Neu in {0}: {productName}.",
-            BringsWithTapir = "Neu in {0}: {productName} und, für die Verbindung, das freie Add-on Tapir.",
-            WhereToRemove = "Entfernen: Einstellungen › Apps › Installierte Apps › „{title}“.",
-            WhereToRemoveWithTapir = "Entfernen: Einstellungen › Apps › Installierte Apps › „{title}“, Tapir geht mit.",
+            Details = "Details",
+            Less = "Weniger",
+            WithTapir = "Bringt das freie Add-on Tapir mit",
+            InStartMenu = "Im Startmenü: „{0}“",
+            NewFact = "Neu",
+            StartFact = "Öffnen",
+            UpdatesFact = "Updates",
+            RemoveFact = "Entfernen",
+            StartsInDemo = "Im Startmenü über „{0}“, bis {productName} bei Graphisoft angemeldet ist",
+            LookingLabel = "Archicad wird gesucht",
+            AskingLabel = "Wartet auf Ihr Ja",
+            OpenLabel = "Wartet, bis Archicad geschlossen ist",
+            StartingLabel = "Wird geöffnet",
+            Percent = "{0}\u00A0%",
+            Brings = "{productName}",
+            BringsWithTapir = "{productName} und, für die Verbindung, das freie Add-on Tapir",
+            WhereToRemove = "Einstellungen › Apps › Installierte Apps\u00A0› „{title}“",
+            WhereToRemoveWithTapir = "Einstellungen › Apps › Installierte Apps\u00A0› „{title}“, Tapir geht mit",
             Install = "Installieren",
             UpdateBody = "{productName} wird auf den neuesten Stand gebracht. Ihre Anmeldung bleibt.",
             Update = "Aktualisieren",
@@ -67,10 +84,10 @@ namespace PanelSetup
             RepairTitle = "{productName} ist installiert",
             RepairBody = "Fehlt es in Archicad, richten wir es neu ein.",
             Repair = "Reparieren",
-            InstalledDemoBody = "Diese Vorabversion läuft nur im Demo-Modus. Den finden Sie auch im Startmenü, unter „{0}“.",
+            InstalledDemoBody = "Diese Vorabversion läuft nur im Demo-Modus von Archicad.",
             NewerTitle = "{productName} ist aktuell",
             NewerBody = "Hier ist schon eine neuere Version installiert.",
-            AskingTitle = "Windows fragt kurz nach",
+            AskingTitle = "Windows fragt nach",
             AskingBody = "Wählen Sie „Ja“, damit es losgeht.",
             Working = "Wird installiert",
             WorkingBody = "{productName} zieht in Ihr Archicad ein. Das dauert nur einen Moment.",
@@ -104,7 +121,6 @@ namespace PanelSetup
             NewTapirBody = "Damit es mit {productName} spricht, laden Sie das neueste {productName} herunter.",
             Done = "Fertig",
             DoneBody = "Öffnen Sie in Archicad ein Projekt. {productName} erscheint darin von selbst, dort melden Sie sich einmal an.",
-            DoneDemoBody = "Öffnen Sie im Demo-Modus ein Projekt, {productName} erscheint darin von selbst. Später finden Sie den Demo-Modus im Startmenü, unter „{0}“.",
             OpenArchicad = "{0} öffnen",
             OpenArchicadDemo = "{0} im Demo-Modus öffnen",
             Starting = "{0} startet",
@@ -117,7 +133,7 @@ namespace PanelSetup
             Removed = "{productName} ist entfernt",
             RemovedBody = "Ihr Archicad ist wieder, wie es vorher war.",
             RemoveOpenBody = "Speichern Sie in Ruhe und schließen Sie Archicad. Danach wird {productName} von selbst entfernt.",
-            UpdatesByThemselves = "Neue Versionen kommen nach der Anmeldung von selbst. Ab wann, entscheidet Ihr Büro in {productName}; Ihre IT kann sie zurückhalten.",
+            UpdatesByThemselves = "Kommen nach der Anmeldung von selbst. Wann, entscheidet Ihr Büro; Ihre IT kann sie zurückhalten.",
         }.WithName();
 
         public static readonly Texts English = new Texts
@@ -129,12 +145,26 @@ namespace PanelSetup
             Looking = "One moment",
             Found = "Found {0}",
             FoundBody = "{productName} will appear as its own window in Archicad. Your projects stay as they are.",
-            FoundDemoBody = "This preview of {productName} is not registered with Graphisoft yet. So Archicad shows it only when you start it from the new start menu entry “{0}”, in demo mode. Started as usual, your Archicad stays as it was.",
+            FoundDemoBody = "You open this preview in demo mode, from a new entry in the start menu. Your usual Archicad stays as it was.",
             FoundOldTapir = "Your older Tapir is renewed too. Remove {productName}, and the old one comes back.",
-            Brings = "New in {0}: {productName}.",
-            BringsWithTapir = "New in {0}: {productName} and, for the connection, the free add-on Tapir.",
-            WhereToRemove = "To remove: Settings › Apps › Installed apps › “{title}”.",
-            WhereToRemoveWithTapir = "To remove: Settings › Apps › Installed apps › “{title}”, Tapir goes with it.",
+            Details = "Details",
+            Less = "Less",
+            WithTapir = "Includes the free add-on Tapir",
+            InStartMenu = "In the start menu: “{0}”",
+            NewFact = "New",
+            StartFact = "Open",
+            UpdatesFact = "Updates",
+            RemoveFact = "Remove",
+            StartsInDemo = "In the start menu with “{0}”, until {productName} is registered with Graphisoft",
+            LookingLabel = "Looking for Archicad",
+            AskingLabel = "Waiting for your yes",
+            OpenLabel = "Waiting for Archicad to close",
+            StartingLabel = "Opening",
+            Percent = "{0}%",
+            Brings = "{productName}",
+            BringsWithTapir = "{productName} and, for the connection, the free add-on Tapir",
+            WhereToRemove = "Settings › Apps › Installed apps\u00A0› “{title}”",
+            WhereToRemoveWithTapir = "Settings › Apps › Installed apps\u00A0› “{title}”, Tapir goes with it",
             Install = "Install",
             UpdateBody = "{productName} will be brought up to date. You stay signed in.",
             Update = "Update",
@@ -144,7 +174,7 @@ namespace PanelSetup
             RepairTitle = "{productName} is installed",
             RepairBody = "If it is missing in Archicad, we will set it up again.",
             Repair = "Repair",
-            InstalledDemoBody = "This preview only runs in demo mode. You also find it in the start menu, under “{0}”.",
+            InstalledDemoBody = "This preview only runs in Archicad’s demo mode.",
             NewerTitle = "{productName} is up to date",
             NewerBody = "A newer version is already installed here.",
             AskingTitle = "Windows has a question",
@@ -181,7 +211,6 @@ namespace PanelSetup
             NewTapirBody = "To make it work with {productName}, download the latest {productName}.",
             Done = "Done",
             DoneBody = "Open a project in Archicad. {productName} appears there by itself, and you sign in once.",
-            DoneDemoBody = "Open a project in demo mode, and {productName} appears by itself. Later you find the demo mode in the start menu, under “{0}”.",
             OpenArchicad = "Open {0}",
             OpenArchicadDemo = "Open {0} in demo mode",
             Starting = "{0} is starting",
@@ -194,7 +223,7 @@ namespace PanelSetup
             Removed = "{productName} is removed",
             RemovedBody = "Your Archicad is back to how it was.",
             RemoveOpenBody = "Take your time to save, then close Archicad. {productName} is then removed by itself.",
-            UpdatesByThemselves = "Once you sign in, new versions arrive by themselves. Your office chooses when in {productName}; your IT can hold them back.",
+            UpdatesByThemselves = "Arrive by themselves once you sign in. Your office chooses when; your IT can hold them back.",
         }.WithName();
 
         private Texts WithName()
