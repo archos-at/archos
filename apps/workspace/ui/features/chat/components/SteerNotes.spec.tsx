@@ -3,10 +3,12 @@ import { expect, test, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { SteerNotes } from './SteerNotes'
 
-test('says once under notes read one after the other that they were added while the answer ran', () => {
+test('tells only a screen reader, once, that notes were added while the answer ran', () => {
   render(<SteerNotes notes={[{ id: 'a', text: 'die Treppe', read: true }, { id: 'b', text: 'das Podest', read: true }]} />)
   expect(screen.getByText('die Treppe')).toBeInTheDocument()
-  expect(screen.getAllByText('Added while the answer was running')).toHaveLength(1)
+  const [told, ...more] = screen.getAllByText('Added while the answer was running')
+  expect(told).toHaveClass('sr-only')
+  expect(more).toEqual([])
 })
 
 test('a note nobody read can be put back into the message box by the one who wrote it', async () => {
