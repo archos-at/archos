@@ -1229,7 +1229,10 @@ CLUSTER_WORKFLOWS = sorted(path.name for path in WORKFLOWS.glob("*.yml") if path
 POSTING = {"pull-requests", "issues"}
 DOCKER_ACTIONS = ("docker/",)
 CONTAINER_ACTIONS = ("docker://", "google/osv-scanner-action/")
-ON_GITHUB_BY_CHOICE = {("ci.yml", "browser-renderer"): "the container's own hardening, on the cluster path alone"}
+ON_GITHUB_BY_CHOICE = {
+    ("files-proof.yml", "report"): "the alarm for a failing proof must not wait for our cluster",
+    ("ci.yml", "browser-renderer"): "the container's own hardening, on the cluster path alone",
+}
 ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts|apps/files)/[\w./-]+\.sh)\b")
 TASK = re.compile(r"\btask ([\w:-]+)")
