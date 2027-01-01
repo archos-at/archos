@@ -49,11 +49,11 @@ function frame({ words, language, nonce }: Look, title: string, main: Markup, he
   return html`<!doctype html>
 <html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>${title.replace(/\.$/, '')} · ${words.windowTitle}</title><link rel="icon" href="${WINDOW_ICON}"><link rel="preload" href="/font.woff2" as="font" type="font/woff2" crossorigin><style nonce="${nonce}">${new Markup(STYLE)}</style></head>
-<body><div class="page">${header}${main}</div>${HALVES_MEETING_WHILE_CONNECTING}<script type="module" nonce="${nonce}">${new Markup(PAGE_SCRIPT)}</script></body></html>`.text
+<body><div class="page">${header}${main}</div><script type="module" nonce="${nonce}">${new Markup(PAGE_SCRIPT)}</script></body></html>`.text
 }
 
 const page = (look: Look, { first, title, lead, problem, body }: PageParts): string =>
-  frame(look, title, html`<main>${first && officeLine(look)}<h1>${title}</h1>${lead && html`<p class="lead">${lead}</p>`}${problem && faultNotice(wordsFor(problem, look.language))}${body}</main>`)
+  frame(look, title, html`<main>${first && officeLine(look)}<h1>${title}</h1>${lead && html`<p class="lead">${lead}</p>`}${problem && faultNotice(wordsFor(problem, look.language))}${body}</main>${HALVES_MEETING_WHILE_CONNECTING}`)
 
 const faultNotice = ({ title, hint }: Words): Markup => html`<div class="notice fault" role="alert"><p class="name">${title}</p><p class="small">${hint}</p></div>`
 

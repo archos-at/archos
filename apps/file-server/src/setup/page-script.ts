@@ -4,7 +4,7 @@ const all = (what, within = document) => [...within.querySelectorAll(what)]
 const meet = () => {
   const meeting = document.querySelector('.meeting')
   meeting.hidden = false
-  document.querySelector('.page').inert = true
+  document.querySelector('main').inert = true
   meeting.focus()
   return meeting.querySelector('p')
 }
