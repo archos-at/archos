@@ -58,9 +58,11 @@ gh workflow run ci.yml --ref <branch> -f runner=dev-cluster
 Before setting the variable, fill the cache: a branch reads `develop`'s entries, so run `ci.yml`
 and `testmon.yml` that way with `--ref develop`.
 
-While the cluster is down nothing merges, because jobs wait for a runner that never comes. Unset the
-variable, cancel the waiting runs, then **Re-run all jobs** or push. Not **Re-run failed jobs**: it
-keeps what `Plan` decided.
+While the cluster is down nothing merges, because jobs wait for a runner that never comes, `Plan`
+first. Unset the variable, cancel the waiting runs (`gh run cancel <id> --force` if `CI OK` stays
+queued), then **Re-run all jobs** or push. Not **Re-run failed jobs**: it keeps what `Plan` decided.
+Deploys, image builds and the runner image's own build never leave GitHub, so the cluster can be
+repaired from there.
 
 ### The CI runners' cache
 

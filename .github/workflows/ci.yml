@@ -31,7 +31,7 @@ env:
 jobs:
   changes:
     name: Plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -869,12 +869,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - packages: browser-renderer
           - packages: code-runner skills
             shard: skills
           - packages: code-runner looks
             shard: looks
-          - packages: code-runner, document-design
+          - packages: code-runner, document-design, browser-renderer
             shard: rest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -888,10 +887,9 @@ jobs:
       - name: Install the code runner's own toolchain
         run: task runner:install
       - name: browser-renderer (allowlist and hardened container suites)
-        if: matrix.packages == 'browser-renderer'
+        if: matrix.shard == 'rest'
         run: task browser:test
       - name: code-runner (workerd isolate suite)
-        if: matrix.shard
         run: task runner:test SHARD=${{ matrix.shard }}
       - name: document-design (the compiler against the runner's libraries and Typst)
         if: matrix.shard == 'rest'
@@ -1293,7 +1291,7 @@ jobs:
     name: ${{ github.event_name == 'workflow_dispatch' && 'CI OK (by hand)' || 'CI OK' }}
     if: always()
     needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.changes.outputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Require needed jobs to have passed (skipped is fine)
