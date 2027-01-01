@@ -4,6 +4,7 @@ import { CI_IMAGE_MIRROR_NODE_PORT, type CiRunnersConfig, type RunnerSetConfig }
 import { NODE_GROUP_LABEL, HELM_RELEASE_TIMEOUT_SECONDS } from "../constants";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { cpuMillicores } from "../config/resources";
+import { onNodeGroup } from "./scheduling";
 
 export const ARC_CHART_VERSION = "0.15.0";
 const ARC_CHARTS = "oci://ghcr.io/actions/actions-runner-controller-charts";
@@ -72,9 +73,15 @@ export const PULL_REQUEST_SET: RunnerSet = {
   priorityClass: { name: RUNNER_PRIORITY_CLASS, value: -100 },
 };
 
-export function installArcController(provider: k8s.Provider, protect: boolean): k8s.helm.v3.Release {
+export interface ArcController {
+  release: pulumi.Resource;
+  nodeGroup?: string;
+}
+
+// The controller and its listeners hold the GitHub App key, so they stay off the nodes that run pull request code.
+export function installArcController(provider: k8s.Provider, protect: boolean, nodeGroup?: string): ArcController {
   const systemNs = namespace(ARC_SYSTEM_NAMESPACE, provider, protect);
-  return new k8s.helm.v3.Release(
+  const release = new k8s.helm.v3.Release(
     "arc-controller",
     {
       name: CONTROLLER_RELEASE,
@@ -85,17 +92,19 @@ export function installArcController(provider: k8s.Provider, protect: boolean): 
       values: {
         resources: scaledCpuRequest({ requests: { cpu: "50m", memory: "128Mi" }, limits: { cpu: "2", memory: "512Mi" } }),
         flags: { ephemeralRunnerMaxConcurrentReconciles: 16, k8sClientRateLimiterQPS: 50, k8sClientRateLimiterBurst: 100 },
+        ...onNodeGroup(nodeGroup),
       },
     },
     { provider, dependsOn: [systemNs], protect },
   );
+  return { release, nodeGroup };
 }
 
 export function installRunnerSet(
   set: RunnerSet,
   runners: RunnerSetConfig,
   provider: k8s.Provider,
-  controller: pulumi.Resource,
+  controller: ArcController,
   services: RunnerService[] = [],
 ): void {
   const { namespace: name, resourceNames, protect } = set;
@@ -133,11 +142,11 @@ export function installRunnerSet(
       version: ARC_CHART_VERSION,
       timeout: HELM_RELEASE_TIMEOUT_SECONDS,
       namespace: name,
-      values: scaleSetValues(runners, githubApp.metadata.name, services, set),
+      values: scaleSetValues(runners, githubApp.metadata.name, services, set, controller.nodeGroup),
     },
     {
       provider,
-      dependsOn: [controller, githubApp, priorityClass, ...(files ? [files] : []), ...services.flatMap((s) => s.resources)],
+      dependsOn: [controller.release, githubApp, priorityClass, ...(files ? [files] : []), ...services.flatMap((s) => s.resources)],
       protect,
     },
   );
@@ -148,6 +157,7 @@ export function scaleSetValues(
   githubAppSecret: pulumi.Input<string>,
   services: RunnerService[] = [],
   set: RunnerSet = PULL_REQUEST_SET,
+  listenerNodeGroup?: string,
 ): Record<string, unknown> {
   return {
     githubConfigUrl: runners.githubConfigUrl,
@@ -161,6 +171,16 @@ export function scaleSetValues(
       ...(set.podAnnotations ? { metadata: { annotations: set.podAnnotations } } : {}),
       spec: runnerPodSpec(runners, services, set),
     },
+    ...listenerPlacement(listenerNodeGroup),
+  };
+}
+
+// A template replaces the listener pod's node selector and grace period, so both are repeated here.
+function listenerPlacement(nodeGroup: string | undefined): Record<string, unknown> {
+  if (!nodeGroup) return {};
+  const nodeSelector = { "kubernetes.io/os": "linux", ...onNodeGroup(nodeGroup).nodeSelector };
+  return {
+    listenerTemplate: { spec: { nodeSelector, terminationGracePeriodSeconds: 60, containers: [{ name: "listener" }] } },
   };
 }
 

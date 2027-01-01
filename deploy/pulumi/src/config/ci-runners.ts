@@ -157,6 +157,12 @@ function refuseUnsafeCiRunners(cfg: pulumi.Config, runners: CiRunnersConfig): vo
         "group, so pods without one of their own move onto the runners' nodes.",
     );
   }
+  if (runners.nodeGroup && runners.nodeGroup === nodeGroup(cfg, "nodeGroupApp")) {
+    throw new Error(
+      `grid-oib:ciRunnersNodeGroup must not be grid-oib:nodeGroupApp ("${runners.nodeGroup}"): the ARC controller ` +
+        "and listeners hold the GitHub App key and run there.",
+    );
+  }
   if (runners.cache.imageMirror && !runners.image.startsWith("ghcr.io/")) {
     throw new Error(`grid-oib:ciCacheImageMirror mirrors ghcr.io, and grid-oib:ciRunnersImage is "${runners.image}".`);
   }
@@ -167,6 +173,12 @@ function refuseUnsafeCiReleaseRunners(cfg: pulumi.Config, release: RunnerSetConf
   requireNetworkPolicies(cfg, "ciReleaseRunnersEnabled", "a release runner holds secrets, and its policy is what limits them.");
   requireGithubAppAndPinnedImage(cfg, "ciReleaseRunners", release);
   requireOwnMachine(cfg, release, runners);
+  if (!release.image.startsWith("ghcr.io/")) {
+    throw new Error(
+      `grid-oib:ciReleaseRunnersImage must be pulled from ghcr.io itself, got "${release.image}": the cluster's image ` +
+        "mirror runs on the nodes that run pull request code.",
+    );
+  }
   if (!release.runnerGroup || release.runnerGroup.toLowerCase() === "default") {
     throw new Error(
       "grid-oib:ciReleaseRunnersRunnerGroup must name a runner group other than the default one: every repository of " +

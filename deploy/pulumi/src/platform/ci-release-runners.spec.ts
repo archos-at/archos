@@ -65,10 +65,12 @@ describe("release runner config", () => {
     [{ ...ON, "grid-oib:networkPolicies": "false" }, /ciReleaseRunnersEnabled requires grid-oib:networkPolicies/],
     [without("ciReleaseRunnersGithubAppPrivateKey"), /needs the GitHub App/],
     [{ ...ON, "grid-oib:ciReleaseRunnersImage": "ghcr.io/archos-at/ci-runner:latest" }, /by digest/],
+    [{ ...ON, "grid-oib:ciReleaseRunnersImage": `localhost:30500/archos-at/ci-runner@sha256:${"a".repeat(64)}` }, /from ghcr.io itself/],
     [without("ciReleaseRunnersNodeGroup"), /requires grid-oib:ciReleaseRunnersNodeGroup/],
     [{ ...BESIDE_PULL_REQUEST_RUNNERS, "grid-oib:ciReleaseRunnersNodeGroup": "ci" }, /is also grid-oib:ciRunnersNodeGroup/],
     [{ ...ON, "grid-oib:ciReleaseRunnersNodeGroup": "staging" }, /is also grid-oib:nodeGroupApp/],
     [{ ...ON, "grid-oib:nodeGroupData": "" }, /requires grid-oib:nodeGroupData: a pod without/],
+    [{ ...BESIDE_PULL_REQUEST_RUNNERS, "grid-oib:ciRunnersNodeGroup": "staging" }, /must not be grid-oib:nodeGroupApp/],
     [{ ...ciRunnersStackConfig(), ...ON }, /requires grid-oib:ciRunnersNodeGroup: a pod without/],
     [without("ciReleaseRunnersRunnerGroup"), /runner group other than the default/],
     [{ ...ON, "grid-oib:ciReleaseRunnersRunnerGroup": "Default" }, /runner group other than the default/],
@@ -96,7 +98,12 @@ describe("release runners, rendered", () => {
   const policy = () => named("kubernetes:networking.k8s.io/v1:NetworkPolicy", "arc-release-isolation").spec;
 
   beforeAll(async () => {
-    const cfg = await loadWith({ ...ON, "grid-oib:ciReleaseRunnersBuildkitEnabled": "true" });
+    const cfg = await loadWith({
+      ...BESIDE_PULL_REQUEST_RUNNERS,
+      "grid-oib:ciCacheEnabled": "true",
+      "grid-oib:ciCacheImageMirror": "true",
+      "grid-oib:ciReleaseRunnersBuildkitEnabled": "true",
+    });
     protectedByName = new Map();
     const { installArcController } = await import("./ci-runners");
     const { installCiReleaseRunners } = await import("./ci-release-runners");
@@ -150,7 +157,7 @@ describe("release runners, rendered", () => {
     expect(data[debuggerMount.subPath]).toBe("");
   });
 
-  it("never reads or writes what a pull request's job can write", () => {
+  it("never reads or writes what a pull request's job can write, and pulls past their mirror", () => {
     expect(RESOURCES.filter((r) => JSON.stringify(r.inputs).includes("ci-cache"))).toEqual([]);
     expect(values.template.spec.containers[0].command).toEqual(["eatmydata", "/home/runner/run.sh"]);
   });

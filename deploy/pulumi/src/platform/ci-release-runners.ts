@@ -5,7 +5,14 @@ import { join } from "node:path";
 import type { CiBuildkitConfig } from "../config/ci-buildkit";
 import type { RunnerSetConfig } from "../config/ci-runners";
 import { installCiBuildkit } from "./ci-buildkit";
-import { ARC_RELEASE_NAMESPACE, installRunnerSet, type RunnerFiles, type RunnerService, type RunnerSet } from "./ci-runners";
+import {
+  ARC_RELEASE_NAMESPACE,
+  installRunnerSet,
+  type ArcController,
+  type RunnerFiles,
+  type RunnerService,
+  type RunnerSet,
+} from "./ci-runners";
 import { GATEWAY_NAME } from "./gateway";
 
 export const CI_RELEASE_PRIORITY_CLASS = "ci-release";
@@ -52,7 +59,7 @@ export function installCiReleaseRunners(
   release: RunnerSetConfig,
   buildkit: CiBuildkitConfig,
   provider: k8s.Provider,
-  controller: pulumi.Resource,
+  controller: ArcController,
   certManager: pulumi.Resource[],
 ): void {
   installRunnerSet(RELEASE_SET, release, provider, controller, [

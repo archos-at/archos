@@ -35,6 +35,16 @@ const pullRequestRunners = (resources: Rendered[]) =>
     .filter((r) => PULL_REQUEST_NAMESPACES.includes(namespaceOf(r)) || r.name === "ci-runner")
     .sort((a, b) => `${a.type}/${a.name}`.localeCompare(`${b.type}/${b.name}`));
 
+let withBoth: Promise<Rendered[]> | undefined;
+async function renderBoth(): Promise<Rendered[]> {
+  const { ciReleaseRunnersStackConfig } = await import("./src/test-support/stack-config");
+  return (withBoth ??= render({
+    ...ciReleaseRunnersStackConfig(),
+    ...PULL_REQUEST_RUNNERS,
+    "grid-oib:ciReleaseRunnersBuildkitEnabled": "true",
+  }));
+}
+
 describe("the pull-request runners", () => {
   // A resource's type and name are its URN: a change to either replaces it in the cluster.
   it("render under the same names and with the same values", async () => {
@@ -47,16 +57,23 @@ describe("the pull-request runners", () => {
   }, 120_000);
 
   it("are untouched by the release runners beside them", async () => {
-    const { ciReleaseRunnersStackConfig } = await import("./src/test-support/stack-config");
     const alone = pullRequestRunners(await render(PULL_REQUEST_RUNNERS));
-    const beside = await render({
-      ...ciReleaseRunnersStackConfig(),
-      ...PULL_REQUEST_RUNNERS,
-      "grid-oib:ciReleaseRunnersBuildkitEnabled": "true",
-    });
+    const beside = await renderBoth();
     expect(beside.map(namespaceOf)).toContain("arc-release");
     expect(pullRequestRunners(beside)).toEqual(alone);
   }, 240_000);
+
+  it("never run the controller or a listener, which hold the App key, beside their jobs", async () => {
+    const releases = (await renderBoth()).filter((r) => r.type === "kubernetes:helm.sh/v3:Release");
+    const values = (name: string) => releases.find((r) => r.name === name)!.inputs.values;
+    expect(values("arc-controller").nodeSelector).toEqual({ "k8s.at/node-group": "staging" });
+    for (const name of ["arc-scale-set", "arc-release-scale-set"]) {
+      expect(values(name).listenerTemplate.spec.nodeSelector, name).toEqual({
+        "kubernetes.io/os": "linux",
+        "k8s.at/node-group": "staging",
+      });
+    }
+  }, 120_000);
 
   it("are all there is until a stack switches the release runners on", async () => {
     const off = await render(PULL_REQUEST_RUNNERS);

@@ -78,7 +78,7 @@ if (cfg.ingress.installMetricsServer) {
   installMetricsServer(provider);
 }
 if (cfg.ciRunners.enabled || cfg.ciReleaseRunners.enabled) {
-  const arc = installArcController(provider, cfg.ciReleaseRunners.enabled);
+  const arc = installArcController(provider, cfg.ciReleaseRunners.enabled, cfg.nodeGroups.app);
   if (cfg.ciRunners.enabled) {
     installRunnerSet(PULL_REQUEST_SET, cfg.ciRunners, provider, arc, installCiCache(cfg.ciRunners, provider));
   }
