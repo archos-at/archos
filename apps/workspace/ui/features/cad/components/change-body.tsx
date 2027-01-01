@@ -37,7 +37,7 @@ import {
 } from '../lib/change-table'
 import { ChangeDeviations } from './change-deviations'
 import { ChangeGroups } from './change-groups'
-import { deviationsOf } from '../lib/deviations'
+import { deviationsOf, takenOf } from '../lib/deviations'
 import { ChangeKinds } from './change-kinds'
 import { ChangePicture, hasPicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
@@ -91,8 +91,8 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   return (
     <ChangeFrame change={change}>
       <Lead change={change} selection={selection} />
-      <Outcome change={change} onChanged={onChanged} />
-      <NextStep change={change} onAsk={onAsk} />
+      <Outcome change={change} onChanged={onChanged} onAsk={onAsk} />
+      {change.status !== 'applied' && <NextStep change={change} onAsk={onAsk} />}
       <Drawing change={change} selection={selection} />
     </ChangeFrame>
   )
@@ -137,6 +137,7 @@ function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection
     <>
       <ChangeHeadline change={change} selection={selection} />
       {status !== 'previewed' && <WhatItWas change={change} />}
+      {status === 'applied' && !change.revertedBy && <ChangeDeviations change={change} />}
       {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={rows} />}
       <WaitingForPerson change={change} />
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
@@ -212,7 +213,7 @@ function ChangeHeadline({
   const words = useElementWords()
   const { locale } = useLocale()
   const { status, title, changes, outcome } = change
-  const { revertedBy, missing } = decisionOf(change)
+  const { revertedBy } = decisionOf(change)
   const total = elementsIn(changes)
   const count = selection?.elements ?? total
   const sentence = withoutCount(title, total)
@@ -229,26 +230,29 @@ function ChangeHeadline({
       </div>
     )
   const named = countedRows(changes)
-  const said = revertedBy
+  const unannounced = status === 'applied' && !revertedBy ? elementsIn(alsoChangedOf(change).unexpected) : 0
+  const taken = status === 'applied' ? takenOf(change).elements : null
+  const planned = revertedBy
     ? t('change.takenBack')
     : status === 'applied'
-      ? outcome?.missed?.length
-        ? t('change.donePartly')
-        : total === 0
-          ? t('change.doneAll')
-          : missing > 0
-            ? t('change.done', { elements: words.countedPart(named, total - missing, total) })
+      ? taken !== null && taken < total
+        ? t('change.donePart', { elements: words.countedPart(named, taken, total) })
+        : outcome?.missed?.length
+          ? t('change.donePartly')
+          : total === 0
+            ? t('change.doneAll')
             : t('change.done', { elements: words.counted(named, total) })
       : t(`change.states.${status}`)
+  const said = unannounced > 0 ? t('change.andUnannounced', { planned, count: unannounced }) : planned
   return (
     <>
-    <div className={cn(STATE_LINE, 'flex min-w-0 items-center gap-2')} role="status" data-card-state="">
-      <GlyphSwap name={revertedBy ? 'reverted' : status}>
+    <div className={cn(STATE_LINE, 'flex min-w-0 items-start gap-2')} role="status" data-card-state="">
+      <GlyphSwap name={revertedBy ? 'reverted' : status} className="h-[1lh] items-center text-section">
         {revertedBy ? (
           <Undo2 className="text-muted-foreground size-5 shrink-0" aria-hidden />
         ) : (
           <ChangeStateGlyph
-            state={status === 'applied' && (outcome?.unverified ?? 0) > 0 ? 'unknown' : status}
+            state={status === 'applied' && ((outcome?.unverified ?? 0) > 0 || unannounced > 0) ? 'unknown' : status}
             className="size-5"
           />
         )}
@@ -257,7 +261,6 @@ function ChangeHeadline({
         {said}
       </p>
     </div>
-    {status === 'applied' && !revertedBy && <ChangeDeviations change={change} />}
     </>
   )
 }
@@ -419,14 +422,15 @@ function TakenOut({ selection }: { selection: ChangeSelection }): JSX.Element {
 function Outcome({
   change,
   onChanged,
-}: Pick<ChangeBodyProps, 'change' | 'onChanged'>): JSX.Element | null {
+  onAsk,
+}: Pick<ChangeBodyProps, 'change' | 'onChanged' | 'onAsk'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { status, outcome } = change
   const turned = useTurnedSinceShown(status)
   if (status === 'applied')
     return (
       <div className={cn(turned && 'arrives', 'empty:hidden')}>
-        <AppliedReport change={change} onChanged={onChanged} />
+        <AppliedReport change={change} onChanged={onChanged} nextStep={<NextStep change={change} onAsk={onAsk} />} />
       </div>
     )
   if (status === 'refused') {

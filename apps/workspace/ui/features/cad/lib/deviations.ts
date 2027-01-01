@@ -3,6 +3,8 @@ import type { CadChangeRow } from '@/lib/cad/wire'
 import { readable } from './change-table'
 import { sameElement } from './plan-labels'
 
+const ELEMENT_NAME = 'General_ElementID'
+
 export type FoundRow = CadChangeRow & { found?: unknown }
 
 export interface Deviations {
@@ -25,7 +27,6 @@ function alike(rows: readonly FoundRow[]): FoundRow[][] {
 const isReadDifferently = ({ found, after }: FoundRow): boolean =>
   found !== null && found !== undefined && typeof found !== 'object' && JSON.stringify(found) !== JSON.stringify(after)
 
-/** Where the applied change went otherwise than the person agreed to. */
 export function deviationsOf(change: ChangeOnCard): Deviations {
   const { missed = [], notConfirmed = [], unverified = 0 } = change.outcome ?? {}
   return {
@@ -37,9 +38,32 @@ export function deviationsOf(change: ChangeOnCard): Deviations {
   }
 }
 
+const valueAt = ({ guid, field }: CadChangeRow): string => `${guid ? sameElement(guid) : ''} ${field ?? ''}`
+
+/** What each value reads now: the new one where it took hold, else what was found or stood before. */
+export function valueNowOf(change: ChangeOnCard): (row: CadChangeRow) => unknown {
+  const failed = new Map((change.status === 'applied' ? (change.outcome?.notConfirmed ?? []) : []).map((row: FoundRow) => [valueAt(row), row]))
+  return (row) => {
+    const other = failed.get(valueAt(row))
+    return other ? (other.found ?? row.before) : row.after
+  }
+}
+
+/** The name an element carries in the model now, where the change gave it another. */
+export function namesNowOf(change: ChangeOnCard): ReadonlyMap<string, string> {
+  const now = valueNowOf(change)
+  return new Map(
+    change.changes.flatMap((row) => {
+      const name = row.guid && row.field === ELEMENT_NAME ? now(row) : null
+      return row.guid && typeof name === 'string' && name ? [[sameElement(row.guid), name] as const] : []
+    })
+  )
+}
+
 export interface Taken {
   not: ReadonlySet<string>
-  /** Whether everything that did not take hold is named, so that the rest is known to have. */
+  /** How many elements of the change took it; null where nobody can say. */
+  elements: number | null
   known: boolean
 }
 
@@ -47,5 +71,6 @@ export function takenOf(change: ChangeOnCard): Taken {
   const { missed = [], notConfirmed = [], confirmedElements } = change.outcome ?? {}
   const not = new Set([...missed, ...notConfirmed].flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
   const expected = new Set(change.changes.flatMap(({ guid }) => (guid && !not.has(sameElement(guid)) ? [sameElement(guid)] : []))).size
-  return { not, known: deviationsOf(change).unnamed === 0 && (confirmedElements === undefined || confirmedElements >= expected) }
+  const known = deviationsOf(change).unnamed === 0 && (confirmedElements === undefined || confirmedElements >= expected)
+  return { not, known, elements: known ? expected : (confirmedElements ?? null) }
 }

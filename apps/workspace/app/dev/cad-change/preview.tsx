@@ -132,7 +132,7 @@ const SHOWN: (DecidedChange & { name: string })[] = [
         ],
         alsoChanged: [
           { guid: 'new-wall', type: 'Wall', elementId: 'IW-31', story: 2, action: 'create', field: null, before: null, after: null },
-          { guid: 'moved-wall', type: 'Wall', elementId: 'IW-04', story: 2, action: 'modify', field: 'offset', before: 0, after: 0.1 },
+          { guid: DOOR_SCENE.picture?.plan?.shapes.find(({ type, role }) => type === 'Wall' && role === 'context')?.guid ?? null, type: 'Wall', elementId: 'IW-04', story: 2, action: 'modify', field: 'offset', before: 0, after: 0.1 },
           { guid: 'gone-room', type: 'Zone', elementId: '2.06', story: 2, action: 'delete', field: null, before: null, after: null },
         ],
       },

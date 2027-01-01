@@ -184,11 +184,14 @@ export const cad = {
     verified: '{verified} of {total} values measured again.',
     unverified:
       '{count, plural, one {# value could not be confirmed. Look at it in Archicad.} other {# values could not be confirmed. Look at them in Archicad.}}',
-    notDone: 'Not carried out: {what}',
     notDoneCount:
       '{count, plural, one {# part of the change was not carried out.} other {# parts of the change were not carried out.}}',
     details: 'Details',
     donePartly: 'Only partly applied',
+    donePart: '{elements} applied',
+    quoted: '“{what}”',
+    shouldRead: '{which}: {field} should be {after}',
+    andUnannounced: '{planned}, {count, plural, one {# element} other {# elements}} changed unannounced',
     done: 'Done, {elements}',
     doneAll: 'Done',
     undo: 'Undo in Archicad with {keys}',
@@ -225,9 +228,9 @@ export const cad = {
     notDoneHead: 'Not carried out:',
     readsHead: 'Archicad shows something else:',
     reads: '{which}, {field}: {found} instead of {after}',
-    notConfirmedHead: 'Not confirmed, please look at it in Archicad:',
+    notConfirmedHead: 'Please look at in Archicad:',
     unannounced: {
-      head: 'Not announced, but also changed:',
+      head: 'Changed unannounced:',
       create: '{which} created',
       delete: '{which} deleted',
     },

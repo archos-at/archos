@@ -12,11 +12,11 @@ import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useStoryTurn } from '../hooks/use-story-turn'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { usePointAt, usePointed } from '../hooks/pointed-elements'
-import { canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard, type Which } from '../lib/change-decision'
+import { alsoChangedOf, canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard, type Which } from '../lib/change-decision'
 import { askedRows, readable, writtenFields } from '../lib/change-table'
 import { changedStories } from '../lib/changed-stories'
 import { layerChange } from '../lib/composites'
-import { takenOf } from '../lib/deviations'
+import { takenOf, valueNowOf } from '../lib/deviations'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
@@ -97,13 +97,14 @@ function ChangePlan({
     () => new Map(changes.flatMap((row) => (row.guid ? [[sameElement(row.guid), row] as const] : []))),
     [changes]
   )
+  const now = useMemo(() => valueNowOf(change), [change])
   const atElements = useMemo(
     () =>
       wordsAtElements(
         readable(changes),
-        (row) => words.pair(row.before, row.after, row.field).after
+        (row) => words.pair(row.before, now(row), row.field).after
       ),
-    [changes, words]
+    [changes, now, words]
   )
   const elements = useMemo(
     () =>
@@ -135,7 +136,12 @@ function ChangePlan({
   const problemStory = settled ? drawnStories.find(({ needsALook }) => needsALook) : undefined
   const plan = (chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory))?.plan ?? busiest
   const turn = useStoryTurn(plan.story)
+  const unannounced = useMemo(
+    () => new Set(settled && !revertedBy ? alsoChangedOf(change).unexpected.flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])) : []),
+    [change, revertedBy, settled]
+  )
   const toneOf = (shape: PlanShape): PlanTone | null => {
+    if (shape.guid && unannounced.has(sameElement(shape.guid))) return 'conflict'
     if (shape.role === 'context') return null
     if (shape.role === 'left') return 'removed'
     const guid = shape.guid ? sameElement(shape.guid) : null

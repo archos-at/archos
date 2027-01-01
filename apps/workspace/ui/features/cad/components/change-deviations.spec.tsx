@@ -6,6 +6,7 @@ import { I18nProvider } from '@/i18n'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { takenOf } from '../lib/deviations'
+import { ChangeBody } from './change-body'
 import { ChangeDeviations } from './change-deviations'
 
 const show = (outcome: Partial<NonNullable<ChangeOnCard['outcome']>>) =>
@@ -30,7 +31,7 @@ describe('where an applied change went otherwise than agreed', () => {
   it('says of a value nobody could read back that it is not confirmed, never that it is something else', () => {
     show({ unverified: 1, notConfirmed: [door(21, null)] })
     expect(screen.queryByTestId('cad-reads-differently')).toBeNull()
-    expect(items('cad-not-confirmed')).toEqual(['Tür T-21, Brandschutz/Feuerwiderstand: EI 90'])
+    expect(items('cad-not-confirmed')).toEqual(['Tür T-21: Brandschutz/Feuerwiderstand sollte EI 90 sein'])
   })
 
   it('tells what is alike in one line, with three names and how many more', () => {
@@ -48,8 +49,58 @@ describe('where an applied change went otherwise than agreed', () => {
 
   it('counts the values that were not confirmed and not named, and never says them twice', () => {
     show({ unverified: 4, notConfirmed: [door(1, 'x')], missed: [{ guid: null, field: null, message: 'no', note: 'Ein Ordner.' }] })
-    expect(plain(screen.getByTestId('cad-not-done').textContent)).toBe('Nicht ausgeführt: Ein Ordner.')
+    expect(plain(screen.getByTestId('cad-not-done').textContent)).toBe('Nicht ausgeführt:„Ein Ordner.“')
     expect(screen.getByText(/^2 Werte ließen sich nicht bestätigen/)).toBeTruthy()
+  })
+
+  it('calls a door in the list what the plan calls it: by its number now', () => {
+    const [renamed, kept] = DOOR_SCENE.changes
+    const outcome = { verified: 11, unverified: 2, undoName: '', notConfirmed: [{ ...renamed, field: 'Feuerwiderstand', before: 'EI 30', after: 'EI 90', found: 'EI 30' }, { ...kept, found: null }] }
+    render(
+      <I18nProvider initialLocale="de">
+        <ChangeBody change={drawn(DOOR_SCENE, 'applied', { outcome })} />
+      </I18nProvider>
+    )
+    expect(items('cad-reads-differently')).toEqual([`Tür ${renamed.after}, Feuerwiderstand: EI 30 statt EI 90`])
+    expect(items('cad-not-confirmed')).toEqual([`Tür ${kept.before}: Element-ID sollte ${kept.after} sein`])
+    const written = [...screen.getByTestId('cad-story-plan').querySelectorAll('tspan')].map(({ textContent }) => textContent)
+    expect(written).toContain(renamed.after)
+    expect(written).toContain(kept.before)
+    expect(written).not.toContain(kept.after)
+    expect(screen.getAllByRole('status')[0].textContent).toBe('10 von 12 Türen übernommen')
+  })
+
+  it('tells two lengths apart that would look the same once rounded', () => {
+    show({ unverified: 1, notConfirmed: [{ ...door(3, 0.38004), field: 'thickness', before: 0.25, after: 0.38 }] })
+    const [line] = items('cad-reads-differently')
+    const [, found, after] = /: (.+) statt (.+)$/.exec(line ?? '') ?? []
+    expect(found).toBeTruthy()
+    expect(found).not.toBe(after)
+  })
+
+  it('puts what nobody announced before everything else, and into the headline', () => {
+    const outcome = { verified: 12, unverified: 1, undoName: '', notConfirmed: [door(1, 'x')], alsoChanged: [other('modify', 'Wall', 'W-25', 'offset', 0, 0.1)] }
+    render(
+      <I18nProvider initialLocale="de">
+        <ChangeBody change={drawn(DOOR_SCENE, 'applied', { outcome })} />
+      </I18nProvider>
+    )
+    expect(screen.getByTestId('cad-deviations').firstElementChild?.getAttribute('data-testid')).toBe('cad-also-changed')
+    expect(screen.getAllByRole('status')[0].textContent).toMatch(/, 1 Element unangekündigt geändert$/)
+  })
+
+  it('marks a wall nobody announced where it stands in the plan', () => {
+    const wall = DOOR_SCENE.picture?.plan?.shapes.find(({ type, role, guid }) => type === 'Wall' && role === 'context' && guid)
+    const scene = (alsoChanged: CadChangeRow[]) => (
+      <I18nProvider initialLocale="de">
+        <ChangeBody change={drawn(DOOR_SCENE, 'applied', { outcome: { verified: 12, unverified: 0, undoName: '', alsoChanged } })} />
+      </I18nProvider>
+    )
+    const marked = () => document.querySelectorAll('[data-testid="cad-story-plan"] .text-warning').length
+    const { rerender } = render(scene([]))
+    expect(marked()).toBe(0)
+    rerender(scene([other('modify', 'Wall', wall?.guid ?? '', 'offset', 0, 0.1)]))
+    expect(marked()).toBeGreaterThan(0)
   })
 
   it('is empty where everything went as agreed', () => {

@@ -1,13 +1,12 @@
 'use client'
 
 import type { JSX } from 'react'
-import { AlertTriangle } from 'lucide-react'
-import { FactLine } from '@/components/ui/fact-line'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import type { ChangeOnCard } from '../lib/change-decision'
-import { deviationsOf, type FoundRow } from '../lib/deviations'
+import { deviationsOf, namesNowOf, type FoundRow } from '../lib/deviations'
+import { sameElement } from '../lib/plan-labels'
 import { withUnitsBeside } from '../lib/values'
 
 const NAMED = 3
@@ -16,15 +15,18 @@ const NAMED = 3
 export function ChangeDeviations({ change }: { change: ChangeOnCard }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
+  const namesNow = namesNowOf(change)
   const { notDone, readsDifferently, notConfirmed, unnamed, unannounced } = deviationsOf(change)
   const named = notDone.flatMap((note) => note ?? [])
   const missed = change.outcome?.missed ?? []
-  const which = (rows: readonly FoundRow[]): string => whichOf(rows, words, (count) => t('plan.moreNamed', { count }))
+  const which = (rows: readonly FoundRow[]): string => whichOf(rows, namesNow, words, (count) => t('plan.moreNamed', { count }))
   const told = (rows: readonly FoundRow[]): string => {
     const [{ field, before, after, found }] = rows
     const value = words.pair(found ?? before, after, field)
     return found === null || found === undefined
-      ? [which(rows), [field && words.field(field), value.after].filter(Boolean).join(': ')].filter(Boolean).join(', ')
+      ? field && value.after
+        ? t('change.shouldRead', { which: which(rows), field: words.field(field), after: value.after })
+        : which(rows)
       : t('change.reads', { which: which(rows), field: words.field(field ?? ''), found: value.before || String(found), after: value.after })
   }
   const unplanned = (rows: readonly FoundRow[]): string => {
@@ -35,37 +37,29 @@ export function ChangeDeviations({ change }: { change: ChangeOnCard }): JSX.Elem
     const went = value.before ? `${value.before} → ${value.after}` : value.after
     return `${which(rows)}, ${[words.field(field), went].filter(Boolean).join(': ')}`
   }
+  const notDoneWords =
+    named.length < notDone.length
+      ? [t('change.notDoneCount', { count: new Set(missed.map(({ guid }, at) => guid ?? at)).size })]
+      : named.map((what) => t('change.quoted', { what }))
   return (
     <div className="flex flex-col gap-2 empty:hidden" data-testid="cad-deviations">
-      {missed.length > 0 && (
-        named.length < notDone.length ? (
-          <FactLine icon={AlertTriangle} tone="warning" testId="cad-not-done">
-            {t('change.notDoneCount', { count: new Set(missed.map(({ guid }, at) => guid ?? at)).size })}
-          </FactLine>
-        ) : named.length === 1 ? (
-          <FactLine icon={AlertTriangle} tone="warning" testId="cad-not-done">
-            {t('change.notDone', { what: named[0] })}
-          </FactLine>
-        ) : (
-          <Group lead={t('change.notDoneHead')} told={named} testId="cad-not-done" />
-        )
-      )}
-      <Group lead={t('change.readsHead')} told={readsDifferently.map(told)} testId="cad-reads-differently" />
-      <Group lead={t('change.notConfirmedHead')} told={notConfirmed.map(told)} testId="cad-not-confirmed" />
-      {unnamed > 0 && (
-        <FactLine icon={AlertTriangle} tone="warning">
-          {t('change.unverified', { count: unnamed })}
-        </FactLine>
-      )}
       <Group lead={t('change.unannounced.head')} told={unannounced.map(unplanned)} testId="cad-also-changed" />
+      <Group lead={t('change.notDoneHead')} told={notDoneWords} testId="cad-not-done" />
+      <Group lead={t('change.readsHead')} told={readsDifferently.map(told)} testId="cad-reads-differently" />
+      <Group
+        lead={t('change.notConfirmedHead')}
+        told={[...notConfirmed.map(told), ...(unnamed > 0 ? [t('change.unverified', { count: unnamed })] : [])]}
+        testId="cad-not-confirmed"
+      />
     </div>
   )
 }
 
-function whichOf(rows: readonly FoundRow[], words: ElementWords, more: (count: number) => string): string {
-  const [{ type, elementId }] = rows
-  const of = new Map(rows.map((row) => [row.guid ?? row, row.elementId]))
-  if (of.size === 1) return [words.place(type, null), elementId].filter(Boolean).join(' ')
+function whichOf(rows: readonly FoundRow[], namesNow: ReadonlyMap<string, string>, words: ElementWords, more: (count: number) => string): string {
+  const [{ type }] = rows
+  const nameOf = ({ guid, elementId }: FoundRow): string | null => (guid && namesNow.get(sameElement(guid))) ?? elementId
+  const of = new Map(rows.map((row) => [row.guid ?? row, nameOf(row)]))
+  if (of.size === 1) return [words.place(type, null), nameOf(rows[0])].filter(Boolean).join(' ')
   const names = [...of.values()].flatMap((name) => name ?? [])
   const shown = names.length === NAMED + 1 ? names : names.slice(0, NAMED)
   const rest = of.size - shown.length
@@ -79,11 +73,9 @@ function Group({ lead, told, testId }: { lead: string; told: readonly string[]; 
   const shown = told.length === NAMED + 1 ? told : told.slice(0, NAMED)
   const more = told.length - shown.length
   return (
-    <div className="flex flex-col gap-1" data-testid={testId}>
-      <FactLine icon={AlertTriangle} tone="warning">
-        {lead}
-      </FactLine>
-      <ul className="flex flex-col gap-0.5 pl-5 text-sm">
+    <div className="flex flex-col gap-0.5" data-testid={testId}>
+      <p className="text-sm font-medium text-pretty">{lead}</p>
+      <ul className="flex flex-col gap-0.5 text-sm">
         {shown.map((one) => (
           <li key={one} className="text-pretty [overflow-wrap:anywhere]">
             {withUnitsBeside(one)}

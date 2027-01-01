@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { AlertTriangle, Calculator, EyeOff, Files, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
@@ -36,9 +36,11 @@ const REVEAL = 'revealDepthFromSide'
 export function AppliedReport({
   change,
   onChanged,
+  nextStep,
 }: {
   change: ChangeOnCard
   onChanged?: () => void | Promise<void>
+  nextStep?: ReactNode
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
@@ -66,9 +68,15 @@ export function AppliedReport({
       )}
       <AppliedZones change={change} />
       {(revertible || takingBack) && onChanged ? (
-        <TakeBackButton change={change} working={takingBack} onChanged={onChanged} />
+        <div className="flex flex-wrap items-start gap-2">
+          <TakeBackButton change={change} working={takingBack} onChanged={onChanged} />
+          {nextStep}
+        </div>
       ) : (
-        <UndoStep change={change} />
+        <>
+          <UndoStep change={change} />
+          {nextStep}
+        </>
       )}
     </div>
   )

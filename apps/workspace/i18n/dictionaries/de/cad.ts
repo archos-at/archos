@@ -193,11 +193,14 @@ export const cad: typeof en.cad = {
     verified: '{verified} von {total} Werten nachgemessen.',
     unverified:
       '{count, plural, one {# Wert ließ sich nicht bestätigen. Sehen Sie ihn in Archicad an.} other {# Werte ließen sich nicht bestätigen. Sehen Sie sie in Archicad an.}}',
-    notDone: 'Nicht ausgeführt: {what}',
     notDoneCount:
       '{count, plural, one {# Teil der Änderung wurde nicht ausgeführt.} other {# Teile der Änderung wurden nicht ausgeführt.}}',
     details: 'Details',
     donePartly: 'Nur teilweise übernommen',
+    donePart: '{elements} übernommen',
+    quoted: '„{what}“',
+    shouldRead: '{which}: {field} sollte {after} sein',
+    andUnannounced: '{planned}, {count, plural, one {# Element} other {# Elemente}} unangekündigt geändert',
     done: 'Fertig, {elements}',
     doneAll: 'Fertig',
     undo: 'Rückgängig in Archicad mit {keys}',
@@ -237,9 +240,9 @@ export const cad: typeof en.cad = {
     notDoneHead: 'Nicht ausgeführt:',
     readsHead: 'In Archicad steht etwas anderes:',
     reads: '{which}, {field}: {found} statt {after}',
-    notConfirmedHead: 'Nicht bestätigt, bitte in Archicad ansehen:',
+    notConfirmedHead: 'Bitte in Archicad ansehen:',
     unannounced: {
-      head: 'Nicht angekündigt, aber auch geändert:',
+      head: 'Unangekündigt geändert:',
       create: '{which} angelegt',
       delete: '{which} gelöscht',
     },

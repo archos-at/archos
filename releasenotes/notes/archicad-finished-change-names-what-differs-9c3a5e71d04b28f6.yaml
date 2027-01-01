@@ -3,8 +3,9 @@
 # date: 2027-01-01
 improvements:
   - >
-    When a change in Archicad did not go as agreed, its card now says so first: which elements show another value and
-    which one, what was not carried out, and what else changed without being announced.
+    When a change in Archicad did not go as agreed, its card now says so first: what else changed without being
+    announced, what was not carried out, and which elements show another value. Elements that changed unannounced are
+    marked in the plan.
 fixes:
   - >
     The drawing on a finished card no longer shows elements in green whose new value Archicad did not confirm.
