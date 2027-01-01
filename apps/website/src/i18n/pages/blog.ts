@@ -10,6 +10,7 @@ const de = {
   filterLabel: 'Beiträge filtern',
   filterAll: 'Alle',
   backToBlog: 'Zurück zum Blog',
+  further: 'Weitere Beiträge',
   pageLinks: {
     firms: 'KI für Architekturbüros',
     buildingLaw: 'Baurecht durchsuchen',
@@ -35,6 +36,7 @@ const en: typeof de = {
   filterLabel: 'Filter posts',
   filterAll: 'All',
   backToBlog: 'Back to the blog',
+  further: 'More articles',
   pageLinks: {
     firms: 'AI for architecture firms',
     buildingLaw: 'Searching building law',
