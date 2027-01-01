@@ -1,0 +1,6 @@
+---
+# area: agents
+# date: 2027-01-01
+fixes:
+  - >
+    In your profile, the link beside connecting your own assistant now opens a public page that anyone can read.

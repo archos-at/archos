@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { profileCopy } from '@/i18n/namespaces/profile'
 import { OFFICE_SERVER_NAME } from '@/lib/agent-api/server-name'
 import { CodeBlock } from '@/shared/components/CodeBlock'
+import { usePublicSiteUrl } from '@/shared/context/AppConfigContext'
+import { publicSiteLink } from '@/shared/public-site'
 import type { AgentConnectState } from '../lib/connect-state'
 
 type ClientId = 'claude' | 'claudeCode' | 'cursor' | 'chatgpt' | 'other'
@@ -52,7 +54,6 @@ const STAYS_KEYS = ['confirm', 'sensitive', 'rights'] as const
 
 export interface ConnectAgentCardProps {
   state: AgentConnectState
-  guideHref: string
 }
 
 function Notice({ state }: { state: AgentConnectState }): JSX.Element {
@@ -104,8 +105,10 @@ function Bullets({ group, keys }: { group: 'can' | 'stays'; keys: readonly strin
   )
 }
 
-export function ConnectAgentCard({ state, guideHref }: ConnectAgentCardProps): JSX.Element {
+export function ConnectAgentCard({ state }: ConnectAgentCardProps): JSX.Element {
   const t = useTranslations(profileCopy, 'connectAgent')
+  const { locale } = useLocale()
+  const guideUrl = publicSiteLink(usePublicSiteUrl(), 'assistants', locale)
   const url = state.availability === 'ready' ? state.url : null
   const [client, setClient] = useState<string>(CLIENTS[0].id)
   const steps = useRef<HTMLDivElement>(null)
@@ -162,15 +165,17 @@ export function ConnectAgentCard({ state, guideHref }: ConnectAgentCardProps): J
               </section>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Button asChild variant="secondary" size="sm">
-                <a href={guideHref} target="_blank" rel="noreferrer">
-                  <BookOpen aria-hidden />
-                  {t('guide')}
-                </a>
-              </Button>
-              <span className="text-muted-foreground text-xs">{t('guideHint')}</span>
-            </div>
+            {guideUrl && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button asChild variant="secondary" size="sm">
+                  <a href={guideUrl} target="_blank" rel="noreferrer">
+                    <BookOpen aria-hidden />
+                    {t('guide')}
+                  </a>
+                </Button>
+                <span className="text-muted-foreground text-xs">{t('guideHint')}</span>
+              </div>
+            )}
           </>
         )}
       </CardContent>
