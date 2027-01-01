@@ -16,8 +16,8 @@ from agent.common.steering import SteerTransport
 from agent.common.steering import ThreadAppendTransport
 from agent.common.steering import current_steer_inbox
 from agent.common.turn_status import emit
-from agent.common.wire_v2 import SteerAppliedBody
-from agent.common.wire_v2 import SteerAppliedValue
+from agent.common.wire_steer import SteerAppliedBody
+from agent.common.wire_steer import SteerAppliedValue
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.stack import BuildContext
 from agent.observability.langfuse_trace_attributes import add_trace_tag

@@ -30,9 +30,8 @@ export interface ComposerPrefill {
   mentions?: DraftMention[]
   subject?: ComposerSubject
   replace?: boolean
-  /** Came back by itself: it takes its place in this chat's message box and leaves the focus where it is. */
+  /** Came back by itself: it takes its place in this chat's message box and leaves the focus where it is, unless `byPress`. */
   returnedTo?: string
-  /** The person pressed for its return, so the focus goes with it. */
   byPress?: true
   /** Submitted by the composer itself, under its own rules; a text it may not send stays in it. */
   send?: boolean

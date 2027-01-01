@@ -37,8 +37,12 @@ from agent.common.wire_answer_gaps import CitationsRemoved
 from agent.common.wire_answer_gaps import FileNotRead
 from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
+from agent.common.wire_model import CustomBody as _CustomBody
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
+from agent.common.wire_steer import SteerAppliedBody
+from agent.common.wire_steer import SteerReceivedBody
+from agent.common.wire_steer import SteerWithdrawnBody
 from agent.common.wire_steps import Step
 
 WIRE_VERSION: Literal[2] = 2
@@ -213,20 +217,6 @@ class RejectedValue(_Model):
     message: str | None = None
 
 
-class SteerReceivedValue(_Model):
-    steer_id: str = Field(min_length=1, max_length=128)
-    text: str = Field(min_length=1)
-
-
-class SteerAppliedValue(_Model):
-    steer_id: str = Field(min_length=1, max_length=128)
-    round: int = Field(ge=1)
-
-
-class SteerWithdrawnValue(_Model):
-    steer_id: str = Field(min_length=1, max_length=128)
-
-
 ViewerActionName = Literal[
     "open_document",
     "highlight_passage",
@@ -289,10 +279,6 @@ class ViewerActionValue(_Model):
         return self
 
 
-class _CustomBody(_Model):
-    type: Literal["CUSTOM"] = "CUSTOM"
-
-
 class MastheadBody(_CustomBody):
     name: Literal["masthead"] = "masthead"
     value: MastheadValue
@@ -326,21 +312,6 @@ class StageBody(_CustomBody):
 class RejectedBody(_CustomBody):
     name: Literal["rejected"] = "rejected"
     value: RejectedValue
-
-
-class SteerReceivedBody(_CustomBody):
-    name: Literal["steer_received"] = "steer_received"
-    value: SteerReceivedValue
-
-
-class SteerAppliedBody(_CustomBody):
-    name: Literal["steer_applied"] = "steer_applied"
-    value: SteerAppliedValue
-
-
-class SteerWithdrawnBody(_CustomBody):
-    name: Literal["steer_withdrawn"] = "steer_withdrawn"
-    value: SteerWithdrawnValue
 
 
 class ViewerActionBody(_CustomBody):

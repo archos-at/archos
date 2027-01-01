@@ -34,7 +34,6 @@ export type UserMessage = Extract<ClientMessage, { message_id: string }>
 
 export type ConnectionFailure = 'network' | 'other' | 'unwatched'
 
-/** What this server does with notes to a running turn. */
 export interface NoteOffers {
   steer: boolean
   withdraw: boolean
@@ -62,7 +61,6 @@ export interface TurnDriver {
   deliver: (message: ClientMessage) => void
   cancel: (turnId: string, shown?: ShownAnswer) => void
   steer: (turnId: string, text: string, options?: SteerOptions) => boolean
-  /** Asks for an unread note back. It returns to the message box once the server has let go of it. */
   withdrawSteer: (turnId: string, steerId: string) => void
 }
 

@@ -18,8 +18,8 @@ from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
 from agent.common.steering import bind_steer_inbox
 from agent.common.steering import unbind_steer_inbox
+from agent.common.wire_steer import SteerAppliedBody
 from agent.common.wire_v2 import FocusRegion
-from agent.common.wire_v2 import SteerAppliedBody
 from agent.core.answer_pipeline import this_turn
 
 QUESTION = "Markier die Tür im Erdgeschoss."
