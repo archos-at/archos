@@ -90,7 +90,7 @@ export const PLATFORM_MCP_INSTRUCTIONS = [
   'Settings, prices, models and the base knowledge corpus here apply to every organization at once; nothing of an office\'s own workspace is here.',
   'Nor is anything an office wrote (conversations, product feedback, lessons), with one exception: a vote on an answer opens that turn, so the platform-answer-feedback operations read each rated question, answer, reason, note and trace link, across every office. Nothing else of a conversation is reachable.',
   'Start with platform-overview-get for the organizations, then search-operations to find what you need and run it with the tool it names (describe-operation shows an input you do not know).',
-  'Ask the person before every destructive operation: here one reaches every tenant. The exception is a confirmation they told you they handed over (Platform → Agents: fleet models, reasoning and retrieval, or publishing approved knowledge): run that without asking, and tell them afterwards what changed. If nothing fits, say so and call report-missing-operation.',
+  'Ask the person before every destructive operation: here one reaches every tenant. The exception is a confirmation they told you they handed over (Platform → Agents: fleet models, reasoning and retrieval, publishing approved knowledge, or checking sources and approving country law): run that without asking, and tell them afterwards what changed. If nothing fits, say so and call report-missing-operation.',
   `To onboard a country's knowledge, read the resource ${ONBOARDING_GUIDE_URI} first.`,
   IDEMPOTENCY_KEY_DESCRIPTION,
   'A refusal names its reason, its HTTP status and its code.',

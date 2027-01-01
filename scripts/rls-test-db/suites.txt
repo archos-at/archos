@@ -144,6 +144,7 @@ run          bff/base-knowledge/office/folder-norms-repository.integration.spec.
 run          bff/base-knowledge/platform/platform.integration.spec.ts
 run          bff/base-knowledge/platform/approve-alone.integration.spec.ts
 run          bff/base-knowledge/platform/single-operator.integration.spec.ts
+run          bff/base-knowledge/platform/handed-over-approval.integration.spec.ts
 run          bff/base-knowledge/platform/texts.integration.spec.ts
 run          bff/base-knowledge/platform/organization-countries.integration.spec.ts
 run          bff/skills/code-mode-skill.integration.spec.ts
