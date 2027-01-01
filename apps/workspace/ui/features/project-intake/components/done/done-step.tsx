@@ -1,8 +1,7 @@
 'use client'
 
-import { useState, type CSSProperties, type FormEvent, type JSX, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type JSX, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowRight, ArrowUp, Check } from 'lucide-react'
-import { RisingWords } from '@/components/motion/rising-words'
 import { Button } from '@/components/ui/button'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { Textarea } from '@/components/ui/textarea'
@@ -33,11 +32,9 @@ export function DoneStep({ view, projectName, starters, onAsk }: DoneStepProps):
         <span aria-hidden className="bg-success-subtle text-success flex size-8 shrink-0 items-center justify-center rounded-full">
           <Check className="size-[18px]" strokeWidth={2.5} />
         </span>
-        <span>
-          <RisingWords text={t('title')} />
-        </span>
+        {t('title')}
       </h1>
-      <p role="status" className="arrives-after-words text-muted-foreground mt-1.5 text-pretty text-sm">
+      <p role="status" className="text-muted-foreground mt-1.5 text-pretty text-sm">
         {t('lead')}
       </p>
       <FirstQuestion starters={starters} onAsk={onAsk} />
@@ -117,10 +114,10 @@ function FirstQuestion({ starters, onAsk }: { starters: Starters; onAsk: (questi
       </form>
       {starters.length > 0 && (
         <ul aria-label={t('ask.starters')} className="mt-3 flex flex-col gap-1.5" data-testid="setup-done-questions">
-          {starters.map(({ kind, documentName }, index) => {
+          {starters.map(({ kind, documentName }) => {
             const text = tStarter(`questions.${kind}`, { document: documentName })
             return (
-              <li key={`${kind}-${documentName}`} className="arrives-in-turn" style={{ '--turn': index } as CSSProperties}>
+              <li key={`${kind}-${documentName}`}>
                 <Button
                   type="button"
                   variant="secondary"
@@ -187,11 +184,11 @@ function TitleBlock({ view, projectName }: { view: IntakeView; projectName?: str
         </div>
       )}
       <dl className="border-foreground/60 bg-foreground/60 grid grid-cols-2 content-stretch gap-px border">
-        {cells.flatMap(({ id, label, value, wide }, index) =>
+        {cells.flatMap(({ id, label, value, wide }) =>
           value === null
             ? []
             : [
-                <Cell key={id} label={label} wide={wide} large={id === 'project'} turn={index}>
+                <Cell key={id} label={label} wide={wide} large={id === 'project'}>
                   {value}
                 </Cell>,
               ]
@@ -201,11 +198,11 @@ function TitleBlock({ view, projectName }: { view: IntakeView; projectName?: str
   )
 }
 
-function Cell({ label, turn, wide = false, large = false, children }: { label: string; turn: number; wide?: boolean; large?: boolean; children: ReactNode }): JSX.Element {
+function Cell({ label, wide = false, large = false, children }: { label: string; wide?: boolean; large?: boolean; children: ReactNode }): JSX.Element {
   return (
     <div className={cn('bg-card min-w-0 px-3.5 py-2.5', wide && 'col-span-2')}>
       <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd style={{ '--turn': turn } as CSSProperties} className={cn('arrives-in-turn mt-0.5 [overflow-wrap:anywhere]', large ? 'text-xl' : 'text-sm font-medium')}>{children}</dd>
+      <dd className={cn('mt-0.5 [overflow-wrap:anywhere]', large ? 'text-xl' : 'text-sm font-medium')}>{children}</dd>
     </div>
   )
 }

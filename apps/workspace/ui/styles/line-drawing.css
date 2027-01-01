@@ -1,8 +1,8 @@
-/* The onboarding's line drawings (house-drawing.tsx, sheet-drawing.tsx) and its rising headline
-   (rising-words.tsx), in the website's pens and the website's motion (`--ds-*`, packages/brand).
+/* The onboarding's line drawings (house-drawing.tsx, sheet-drawing.tsx, section-drawing.tsx), in the
+   website's pens and the website's motion (`--ds-*`, packages/brand).
 
-   These are the slow, one-time entrances of a first visit. The everyday scale (--motion-*) stays
-   what a control answers with.
+   The house and the section are drawn once, slowly, as they come to stand for what was entered. The
+   everyday scale (--motion-*) stays what a control answers with.
 
    Each line is drawn along its own path, `--at` (0 to 1) of the way through its drawing's time. A
    part that is no longer wanted (a name that is cleared again) goes at once, without that wait. */
@@ -20,43 +20,24 @@
 .line-drawing .paper { fill: var(--sheet); }
 .line-drawing .shade { fill: var(--foreground); }
 .line-drawing .face { opacity: 0; }
+.line-drawing.is-still .pen { stroke-dasharray: none; }
 .line-drawing .is-drawn .pen { stroke-dashoffset: 0; }
 .line-drawing .is-drawn .face { opacity: 1; }
-
-.rising-word { display: inline-block; max-width: 100%; clip-path: inset(calc(-1 * var(--ds-rise-bleed))); }
-.rising-word > span { display: inline-block; max-width: 100%; }
 
 @media (prefers-reduced-motion: no-preference) {
   .line-drawing .pen { transition: stroke-dashoffset var(--ds-duration-quick) var(--ds-ease-settle); }
   .line-drawing .face { transition: opacity var(--ds-duration-quick) var(--ds-ease-settle); }
   .line-drawing .is-drawn :is(.pen, .face) {
-    transition-delay: calc(var(--at) * var(--ds-duration-reveal) + var(--turn, 0) * var(--ds-duration-base));
+    transition-delay: calc(var(--at) * var(--ds-duration-reveal));
   }
   .line-drawing .is-drawn .pen { transition-duration: var(--ds-duration-slow); transition-timing-function: var(--ds-ease-draft); }
   /* A face covers what stands behind it, so it waits until its own lines say what it is. */
   .line-drawing .is-drawn .face {
     transition-duration: var(--ds-duration-slow);
-    transition-delay: calc(var(--at) * var(--ds-duration-reveal) + (var(--turn, 0) + 1) * var(--ds-duration-base));
+    transition-delay: calc(var(--at) * var(--ds-duration-reveal) + var(--ds-duration-base));
   }
   @starting-style {
     .line-drawing .is-drawn .pen { stroke-dashoffset: 1.02; }
     .line-drawing .is-drawn .face { opacity: 0; }
   }
-
-  .rising-word > span {
-    animation: word-rises var(--ds-duration-reveal) var(--ds-ease-settle) backwards;
-    animation-delay: min(calc(var(--word) * var(--ds-stagger-word)), var(--ds-stagger-max));
-  }
-  .arrives-in-turn {
-    animation: after-words var(--ds-duration-slow) var(--ds-ease-settle) backwards;
-    animation-delay: calc(var(--ds-stagger-max) + var(--turn) * var(--ds-stagger-row));
-  }
-  .arrives-after-words { animation: after-words var(--ds-duration-slow) var(--ds-ease-settle) var(--ds-stagger-max) backwards; }
-}
-
-@keyframes word-rises {
-  from { transform: translateY(calc(100% + var(--ds-rise-bleed))); }
-}
-@keyframes after-words {
-  from { opacity: 0; transform: translateY(var(--ds-travel-sm)); }
 }

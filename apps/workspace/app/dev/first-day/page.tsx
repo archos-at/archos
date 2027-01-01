@@ -18,8 +18,8 @@ export default function FirstDayPreview(): JSX.Element {
   return (
     <main className="grid min-h-dvh content-center gap-16 px-4 py-10">
       <FirstSteps canCreate canInvite addedBy={null} drawings={drawings} />
-      <FirstSteps canCreate={false} canInvite={false} addedBy={['Anna Erste']} drawings={drawings} />
-      <NewcomerStart projects={PROJECTS} drawings={PROJECTS.map(({ id }) => <SheetDrawing key={id} kind="project" />)} />
+      <FirstSteps canCreate={false} canInvite={false} addedBy={['Anna Erste']} />
+      <NewcomerStart projects={PROJECTS} />
     </main>
   )
 }

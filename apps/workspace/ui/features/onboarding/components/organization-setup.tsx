@@ -6,7 +6,6 @@ import { useStore } from '@tanstack/react-form'
 import { Compass, Lock, LogOut, UserPlus, type LucideIcon } from 'lucide-react'
 
 import { HouseDrawing, type HouseStage } from '@/components/brand/house-drawing'
-import { RisingWords } from '@/components/motion/rising-words'
 import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { FadeIn } from '@/components/motion'
@@ -45,7 +44,7 @@ const EMPTY_DRAFT: SetupDraft = { name: '', homeCountry: '' }
 const NAMED_LENGTH = 4
 
 function stageOf({ name, homeCountry }: SetupDraft, created: boolean): HouseStage {
-  if (created) return 'livedIn'
+  if (created) return 'finished'
   const typed = name.trim().length
   if (typed === 0) return 'plot'
   return homeCountry && typed >= NAMED_LENGTH ? 'upperFloor' : 'groundFloor'
@@ -86,10 +85,10 @@ export function OrganizationSetup({
 
         <div className="flex flex-1 justify-center px-4 pb-[max(4rem,env(safe-area-inset-bottom))] pt-[min(9svh,6rem)]">
           {createdName ? (
-            <div className="w-full max-w-md">
+            <FadeIn className="w-full max-w-md" key="done">
               <SetupDone name={createdName} />
-              <DrawingSheet draft={drawn} email={email} stage="livedIn" className="mt-10 lg:hidden" />
-            </div>
+              <DrawingSheet draft={drawn} email={email} stage="finished" className="mt-10 lg:hidden" />
+            </FadeIn>
           ) : (
             <FadeIn className="w-full max-w-md" key={selfServeDisabled ? 'invite-only' : 'form'}>
               {selfServeDisabled ? (
@@ -304,16 +303,12 @@ function SetupDone({ name }: { name: string }): JSX.Element {
   return (
     <div role="status" aria-live="polite">
       <SectionLabel as="p">{t('success.title')}</SectionLabel>
-      <h1 className={SETUP_TITLE_CLASS}>
-        <RisingWords text={name} />
-      </h1>
-      <div className="arrives-after-words">
-        <p className="text-muted-foreground mt-3 text-sm leading-relaxed">{t('success.description')}</p>
-        <p className="text-muted-foreground mt-6 flex items-center gap-2 text-sm">
-          <Spinner size="sm" />
-          {t('success.redirecting')}
-        </p>
-      </div>
+      <h1 className={SETUP_TITLE_CLASS}>{name}</h1>
+      <p className="text-muted-foreground mt-3 text-sm leading-relaxed">{t('success.description')}</p>
+      <p className="text-muted-foreground mt-6 flex items-center gap-2 text-sm">
+        <Spinner size="sm" />
+        {t('success.redirecting')}
+      </p>
     </div>
   )
 }

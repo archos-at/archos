@@ -24,7 +24,6 @@ export function FirstSteps({ canCreate, canInvite, addedBy, drawings }: FirstSte
     const names = new Intl.ListFormat(locale, { type: 'disjunction' }).format(addedBy ?? [])
     return (
       <section className="mx-auto w-full max-w-xl text-center" aria-labelledby={titleId} data-testid="first-steps">
-        {drawings && <div className="mx-auto mb-3 w-28">{drawings.project}</div>}
         <h2 id={titleId} className="text-sm font-medium">{t('waiting.title')}</h2>
         {addedBy && (
           <p className="mt-1 text-pretty text-[13px]">{names ? t('waiting.askNamed', { names }) : t('waiting.ask')}</p>
@@ -64,7 +63,7 @@ export function FirstSteps({ canCreate, canInvite, addedBy, drawings }: FirstSte
           </Link>
         </Button>
       </div>
-      <ol className="grid w-full gap-4 md:grid-cols-3 md:gap-6">
+      <ol className="grid w-full grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
         {STEPS.map((step, index) => (
           <li key={step} className="flex items-center gap-4 text-[13px] md:items-start">
             {drawings && <div className="w-24 shrink-0">{drawings[step]}</div>}

@@ -37,7 +37,7 @@ describe('setting up an office', () => {
     expect(screen.getByTestId('setup-drawing')).toHaveTextContent('Austria')
     await userEvent.click(screen.getByRole('button', { name: 'Create organization' }))
     expect(await screen.findByRole('heading', { name: 'Atelier Nord' })).toBeInTheDocument()
-    expect(stage()).toBe('livedIn')
+    expect(stage()).toBe('finished')
   })
 
   test('nobody is shown an office of their own where new ones are not made', () => {

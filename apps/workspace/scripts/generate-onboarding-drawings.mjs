@@ -46,6 +46,9 @@ function flatten(project) {
   }
 }
 
+/** Where the website's house has somebody standing in it: a form is filled in beside an empty one. */
+const PEOPLE = [7, 10]
+
 function houseDrawing() {
   const frame = { wide: 800, high: 520, unit: 28.5, eye: 62 }
   const turn = seenFrom(37, 21)
@@ -59,7 +62,7 @@ function houseDrawing() {
   return {
     viewBox: `0 0 ${frame.wide} ${frame.high}`,
     site: edges([[west, 0, north], [east, 0, north], [east, 0, south], [west, 0, south]], LINE).map(line),
-    parts: house.map(({ faces, strokes }) => ({
+    parts: house.filter((_, i) => !PEOPLE.includes(i)).map(({ faces, strokes }) => ({
       faces: faces.map(({ corners: at, shade }) => ({ d: face(at), shade })),
       lines: strokes.map(line),
     })),

@@ -26,8 +26,8 @@ interface PersonalChatPageProps {
 
 const FIRST_STEP_DRAWINGS = {
   project: <SheetDrawing kind="project" />,
-  documents: <SheetDrawing kind="documents" turn={1} />,
-  question: <SheetDrawing kind="question" turn={2} />,
+  documents: <SheetDrawing kind="documents" />,
+  question: <SheetDrawing kind="question" />,
 }
 
 const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promise<ReactNode> =>
@@ -60,14 +60,7 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       standing: (
         <div className="flex flex-col items-center gap-4">
           {steps && <FirstSteps {...steps} drawings={FIRST_STEP_DRAWINGS} />}
-          {newcomer && (
-            <NewcomerStart
-              {...newcomer}
-              drawings={newcomer.projects.map(({ id }, index) => (
-                <SheetDrawing key={id} kind="project" turn={index} />
-              ))}
-            />
-          )}
+          {newcomer && <NewcomerStart {...newcomer} />}
           {serverStep ? <StartOffer next={serverStep}>{lookOffer}</StartOffer> : lookOffer}
           <CadOffer place="chat" />
         </div>

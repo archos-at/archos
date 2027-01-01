@@ -3,23 +3,21 @@ import type { CSSProperties, JSX } from 'react'
 import { cn } from '@/lib/utils'
 import drawing from './house-drawing.generated.json'
 
-/** How far the house is built: the plot, its ground floor, its upper floor, and lived in. */
-export const HOUSE_STAGES = ['plot', 'groundFloor', 'upperFloor', 'livedIn'] as const
+/** How far the house is built: the plot, its ground floor, its upper floor, and finished. */
+export const HOUSE_STAGES = ['plot', 'groundFloor', 'upperFloor', 'finished'] as const
 export type HouseStage = (typeof HOUSE_STAGES)[number]
 
 /** When each part of the drawing is drawn, in the order the parts lie over each other. */
 const PART_STAGES: readonly HouseStage[] = [
-  'livedIn', // the shadow
+  'finished', // the shadow
   'plot', // trees behind the house
   'plot',
   'groundFloor',
   'upperFloor', // the columns that carry it
   'upperFloor',
   'groundFloor', // the terrace
-  'livedIn', // somebody under the upper floor
   'upperFloor',
-  'livedIn', // the railing
-  'livedIn', // somebody on the terrace
+  'finished', // the railing
   'plot', // trees in front
   'plot',
 ]
@@ -37,7 +35,7 @@ interface TimedPart {
 }
 
 function timed(): TimedPart[] {
-  const parts = [{ stage: 'plot' as HouseStage, faces: [], lines: drawing.site }, ...drawing.parts.map((part, i) => ({ ...part, stage: PART_STAGES[i] ?? 'livedIn' }))]
+  const parts = [{ stage: 'plot' as HouseStage, faces: [], lines: drawing.site }, ...drawing.parts.map((part, i) => ({ ...part, stage: PART_STAGES[i] ?? 'finished' }))]
   const total = (stage: HouseStage): number => parts.reduce((sum, part) => sum + (part.stage === stage ? part.lines.length : 0), 0)
   const drawn = new Map<HouseStage, number>()
   return parts.map(({ stage, faces, lines }) => {

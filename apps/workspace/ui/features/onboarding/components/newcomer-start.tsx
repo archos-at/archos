@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -10,7 +10,7 @@ import type { NewcomerStart as Start } from '@/lib/onboarding/newcomer-start'
 import { cn } from '@/lib/utils'
 
 /** The projects a person was added to, one press away on their first day. */
-export function NewcomerStart({ projects, drawings = [] }: Start & { drawings?: readonly ReactNode[] }): JSX.Element {
+export function NewcomerStart({ projects }: Start): JSX.Element {
   const t = useTranslations(onboardingCopy, 'newcomer')
   return (
     <section aria-labelledby="newcomer-start" className="mx-auto mt-1 w-full max-w-2xl" data-testid="newcomer-start">
@@ -18,17 +18,16 @@ export function NewcomerStart({ projects, drawings = [] }: Start & { drawings?: 
         {t('title')}
       </h2>
       <ul className={cn('mt-3 grid gap-2', projects.length > 1 && 'md:grid-cols-2')}>
-        {projects.map(({ id, name }, index) => (
+        {projects.map(({ id, name }) => (
           <li key={id}>
             <Link
               href={`/app/projects/${encodeURIComponent(id)}/chat`}
               className={cn(
-                'bg-card hover:bg-sheet-hover rounded-surface duration-snap flex min-h-16 items-center gap-3 py-2 pl-3 pr-4 text-sm font-medium shadow-xs transition-colors ease-out motion-reduce:transition-none',
+                'bg-card hover:bg-sheet-hover rounded-surface duration-snap flex min-h-12 items-center gap-3 px-4 py-2 text-sm font-medium shadow-xs transition-colors ease-out motion-reduce:transition-none',
                 FOCUS_RING
               )}
               data-attr="newcomer-project-open"
             >
-              {drawings[index] && <span className="w-16 shrink-0">{drawings[index]}</span>}
               <span className="min-w-0 flex-1 truncate" title={name}>
                 {name}
               </span>
