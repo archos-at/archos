@@ -1,4 +1,5 @@
 import { alsoChangedOf, type ChangeOnCard } from './change-decision'
+import { countedRows, elementsIn } from '@/lib/cad/change-selection'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { readable } from './change-table'
 import { sameElement } from './plan-labels'
@@ -68,9 +69,14 @@ export interface Taken {
 }
 
 export function takenOf(change: ChangeOnCard): Taken {
-  const { missed = [], notConfirmed = [], confirmedElements } = change.outcome ?? {}
+  const { missed = [], notConfirmed = [], elements, confirmedElements } = change.outcome ?? {}
   const not = new Set([...missed, ...notConfirmed].flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
   const expected = new Set(change.changes.flatMap(({ guid }) => (guid && !not.has(sameElement(guid)) ? [sameElement(guid)] : []))).size
   const known = deviationsOf(change).unnamed === 0 && (confirmedElements === undefined || confirmedElements >= expected)
-  return { not, known, elements: known ? expected : (confirmedElements ?? null) }
+  const total = elementsIn(change.changes)
+  const named = elementsIn(change.changes.filter(({ guid }) => guid !== null && not.has(sameElement(guid))))
+  const withoutGuid = (rows: readonly CadChangeRow[]): number => rows.filter(({ guid }) => guid === null).length
+  const nameless = Math.min(withoutGuid(notConfirmed), withoutGuid(countedRows(change.changes)))
+  if (elements !== undefined && confirmedElements !== undefined) return { not, known, elements: total - (elements - confirmedElements) }
+  return { not, known, elements: known ? total - named - nameless : null }
 }

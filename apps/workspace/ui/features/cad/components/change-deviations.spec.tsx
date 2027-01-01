@@ -49,7 +49,7 @@ describe('where an applied change went otherwise than agreed', () => {
 
   it('counts the values that were not confirmed and not named, and never says them twice', () => {
     show({ unverified: 4, notConfirmed: [door(1, 'x')], missed: [{ guid: null, field: null, message: 'no', note: 'Ein Ordner.' }] })
-    expect(plain(screen.getByTestId('cad-not-done').textContent)).toBe('Nicht ausgeführt:„Ein Ordner.“')
+    expect(plain(screen.getByTestId('cad-not-done').textContent)).toBe('Nicht ausgeführt:Ein Ordner.')
     expect(screen.getByText(/^2 Werte ließen sich nicht bestätigen/)).toBeTruthy()
   })
 
@@ -106,6 +106,32 @@ describe('where an applied change went otherwise than agreed', () => {
   it('is empty where everything went as agreed', () => {
     show({})
     expect(screen.getByTestId('cad-deviations').childElementCount).toBe(0)
+  })
+})
+
+describe('a change that makes an entry of the project, which has no guid', () => {
+  const made = { guid: null, type: 'Composite', elementId: 'AW 38', story: null, action: 'create', field: null, before: null, after: null, kept: true } as CadChangeRow
+  const headline = (outcome: Partial<NonNullable<ChangeOnCard['outcome']>>, changes = [made]) => {
+    const change = { ...drawn(DOOR_SCENE, 'applied', { outcome: { verified: 1, unverified: 0, undoName: '', ...outcome } }), title: 'Aufbau anlegen', changes }
+    render(
+      <I18nProvider initialLocale="de">
+        <ChangeBody change={change} />
+      </I18nProvider>
+    )
+    return screen.getAllByRole('status')[0].textContent
+  }
+
+  it('is done once it is made, whether the connector counts or not', () => {
+    expect(headline({ elements: 1, confirmedElements: 1 })).toBe('Fertig, 1 Element')
+  })
+  it('is done without a count from an older connector', () => {
+    expect(headline({})).toBe('Fertig, 1 Element')
+  })
+  it('is not done where it could not be made', () => {
+    expect(headline({ verified: 0, unverified: 1, elements: 1, confirmedElements: 0, notConfirmed: [{ ...made, found: null }] })).toBe('0 von 1 Element übernommen')
+  })
+  it('takes nothing from the count of the doors it stands beside', () => {
+    expect(headline({ unverified: 1, notConfirmed: [{ ...made, found: null }] }, [made, ...DOOR_SCENE.changes])).toBe('Fertig, 12 Türen')
   })
 })
 

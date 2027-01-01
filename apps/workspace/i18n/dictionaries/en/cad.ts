@@ -189,7 +189,6 @@ export const cad = {
     details: 'Details',
     donePartly: 'Only partly applied',
     donePart: '{elements} applied',
-    quoted: '“{what}”',
     shouldRead: '{which}: {field} should be {after}',
     andUnannounced: '{planned}, {count, plural, one {# element} other {# elements}} changed unannounced',
     done: 'Done, {elements}',

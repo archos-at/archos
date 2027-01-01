@@ -40,7 +40,7 @@ export function ChangeDeviations({ change }: { change: ChangeOnCard }): JSX.Elem
   const notDoneWords =
     named.length < notDone.length
       ? [t('change.notDoneCount', { count: new Set(missed.map(({ guid }, at) => guid ?? at)).size })]
-      : named.map((what) => t('change.quoted', { what }))
+      : named
   return (
     <div className="flex flex-col gap-2 empty:hidden" data-testid="cad-deviations">
       <Group lead={t('change.unannounced.head')} told={unannounced.map(unplanned)} testId="cad-also-changed" />

@@ -198,7 +198,6 @@ export const cad: typeof en.cad = {
     details: 'Details',
     donePartly: 'Nur teilweise übernommen',
     donePart: '{elements} übernommen',
-    quoted: '„{what}“',
     shouldRead: '{which}: {field} sollte {after} sein',
     andUnannounced: '{planned}, {count, plural, one {# Element} other {# Elemente}} unangekündigt geändert',
     done: 'Fertig, {elements}',
