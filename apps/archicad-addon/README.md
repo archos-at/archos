@@ -52,17 +52,32 @@ the connector and the installers, and installs the results silently beside a
 stand-in Archicad. No job opens a real Archicad. On macOS the add-on for 25 is for Intel only, as its DevKit is; the
 others hold both processors. The core is C++14 because the DevKits of 25 and 26 are.
 
-Mac and Windows minutes cost several times a Linux one, so not every run does all of it
-([`ci/native_builds.py`](../../ci/native_builds.py) decides):
+Once the repository is private, Mac and Windows minutes are billed and Linux jobs run on our own runners (`CI_RUNNER`,
+`RELEASE_RUNNER` for what publishes or holds a secret), so what runs depends on
+`github.event.repository.private` ([`ci/native_builds.py`](../../ci/native_builds.py) decides, for this workflow and
+[`file-server.yml`](../../.github/workflows/file-server.yml)):
 
-- A pull request runs the Linux tests, one Windows job (every version of the add-on, the frozen connector) and, when
-  the change can differ on a Mac, one Mac job (the newest version only). The Windows installer is built and tried
-  when it changed; nothing is installed on a Mac.
-- Once a night on develop, if a file that feeds the build changed since the last run that passed, everything runs:
-  every version, both Mac processors, both installers, their installation tests, signing and the release. A failure
-  opens or updates an issue.
-- Starting the workflow by hand runs everything. On develop it publishes as the night does; on a branch it never
-  does, so use it before merging a change to an installer.
+| | Public | Private |
+|---|---|---|
+| Pull request | Linux, one Windows job, one Mac job (newest version) when the change can differ on a Mac | Linux only |
+| Nightly on develop | Everything, when an input changed, and publishes | Nothing |
+| Started by hand on develop | Everything, and publishes | Everything, and publishes: this is a release |
+| Started by hand on a branch | Everything, never publishes | Linux only |
+
+A private release is `gh workflow run archicad-addon.yml --ref develop`. If a job fails, use "Re-run failed jobs"
+within three days: it keeps the Mac and Windows jobs that passed.
+
+On Linux a pull request tests the core with the macOS installer's scripts on a stand-in disk, freezes the connector
+and runs it, compiles the Windows installer around stand-ins for the add-ons and runs the Windows updater's checks.
+It does not compile the add-on for any Archicad version, run any PowerShell script or install anything.
+
+## Our own Mac and Windows later
+
+Register the machine in a runner group that only these two workflows at `develop` may use, on the private repository
+only, and name its label in `runs-on` of the jobs it takes over. It needs a fresh system for every job (the
+installation tests install and remove for the whole computer) and administrator rights without a password; Windows
+also Visual Studio 2022 with the 14.29 and 14.4 toolsets where `VCVARSALL` points, a Mac Xcode. A Mac mini is arm64:
+the Intel jobs stay on GitHub's runners.
 
 ## Identity and signing
 
@@ -79,7 +94,7 @@ the version on offer from the file's name, so keep the name the build gives it. 
 ## Updates that arrive by themselves
 
 Every run of everything signs a `release.json` (`tools/release.py`, the formats in `contracts/cad-release.json`) and
-uploads it with the installers and connector archives as the artifact `release`; the nightly run, or one started by
+uploads it with the installers and connector archives as the artifact `release`; a nightly run, or one started by
 hand on develop, signs it with the `cad-release` environment's `CAD_RELEASE_SIGNING_KEY`, any other with a key of its
 own that no workspace trusts. With the repository variable `CAD_RELEASE_PUBLISH` set to `true`, such a develop run
 also publishes it in the public repository `archos-at/downloads`, with the `DOWNLOADS_TOKEN` of that environment, as the prerelease `cad-<version>` and as the rolling `cad-develop`. A workspace whose `CAD_RELEASE_URL` names

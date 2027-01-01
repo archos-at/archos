@@ -16,7 +16,8 @@ from pathlib import Path
 HELPER = Path(__file__).resolve().parent.parent / "release_for_test.py"
 KEY_ID = "ci-test-1"
 PORT = 8443
-NUDGE_SECONDS = 90
+NUDGE_SECONDS = 15
+THROTTLE_SECONDS = 1
 
 
 class UpdaterSteps:
@@ -78,6 +79,20 @@ class UpdaterSteps:
         subprocess.run(["sudo", "mkdir", "-p", "-m", "700", kept.parent], check=True)
         subprocess.run(["sudo", "cp", package, kept], check=True)
 
+    def reload_without_launchd_throttle(self) -> None:
+        daemon = self.scenario.daemon()
+        said = plistlib.loads(daemon.read_bytes()) | {"ThrottleInterval": THROTTLE_SECONDS}
+        changed = self.scratch / "daemon.plist"
+        changed.write_bytes(plistlib.dumps(said))
+        subprocess.run(["sudo", "cp", changed, daemon], check=True)
+        subprocess.run(["sudo", "launchctl", "bootout", self.label], check=True)
+        again = ["sudo", "launchctl", "bootstrap", "system", str(daemon)]
+        for _ in range(50):
+            if subprocess.run(again, check=False).returncode == 0:
+                return
+            time.sleep(0.2)
+        subprocess.run(again, check=True)
+
     def run_until(self, done, what: str, minutes: float = 6) -> None:
         """Starts the daemon as launchd would on an offer, again past its throttle while nothing came of it."""
         until, started = time.monotonic() + minutes * 60, None
@@ -121,6 +136,7 @@ class UpdaterSteps:
             self.scenario.check(self.answers(certificate), "the test server serves the newer build")
             daemon = subprocess.run(["sudo", "launchctl", "print", self.label], capture_output=True, check=False)
             self.scenario.check(daemon.returncode == 0, "the computer's updater is loaded as a LaunchDaemon")
+            self.reload_without_launchd_throttle()
             self.refusals(older, newer)
             self.update(older, newer)
         finally:
@@ -128,24 +144,25 @@ class UpdaterSteps:
             self.offer_file.unlink(missing_ok=True)
 
     def refusals(self, older: str, newer: str) -> None:
-        self.offer(newer)
         for setting in ("off", "notify"):
             self.scratch.joinpath("managed.plist").write_bytes(plistlib.dumps({"Updates": setting}))
             subprocess.run(["sudo", "mkdir", "-p", self.managed.parent], check=True)
             subprocess.run(["sudo", "cp", self.scratch / "managed.plist", self.managed], check=True)
+            self.offer(newer)
             self.run_until(
                 lambda: f"updates are {setting} here" in self.said(), f"with Updates={setting} nothing is installed"
             )
-        subprocess.run(["sudo", "rm", "-f", self.managed], check=True)
         stranger = self.scratch / "stranger"
         self.helper("key", "--out", stranger)
         self.offer(newer, key=stranger / "release.key")
+        subprocess.run(["sudo", "rm", "-f", self.managed], check=True)
         self.run_until(
             lambda: "A release was refused: signature" in self.said(), "a release signed with another key is refused"
         )
+        seen = self.said().count("no later release is offered")
         self.offer(older)
         self.run_until(
-            lambda: self.said().count("no later release is offered") >= 2, "the installed version is no update"
+            lambda: self.said().count("no later release is offered") > seen, "the installed version is no update"
         )
         untrusted = f"{newer}.900"
         self.offer(untrusted)

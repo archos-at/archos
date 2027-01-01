@@ -72,4 +72,4 @@ writeFileSync(contractPath, contract.replace(NO_KEYS, `"keys": {\n    ${JSON.str
 writeFileSync(pinsPath, `${pins.slice(0, -NO_PINS.length)}= {\n  '${keyId}':\n${lines.map((line, at) => `    '${line}\\n'${at < lines.length - 1 ? ' +' : ','}`).join('\n')}\n}\n`)
 
 console.log(`The private key is in GitHub (environment ${ENVIRONMENT}) and in ${backup}. Move that file to the office's password safe.
-Its public half is pinned in two files. Commit both and merge them into ${RELEASED_FROM}: the next nightly run, or one started by hand there, builds, signs and publishes the first release.`)
+Its public half is pinned in two files. Commit both and merge them into ${RELEASED_FROM}: a run of the file server workflow started by hand there builds, signs and publishes the first release.`)

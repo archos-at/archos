@@ -54,6 +54,6 @@ def test_every_build_of_one_run_carries_that_run_s_number():
     assert workflow["env"]["BUILD_NUMBER"] == "${{ github.run_number }}", "a later run builds a later version"
     steps = [step for job in workflow["jobs"].values() for step in job["steps"]]
     building = [step["run"] for step in steps if any(one in step.get("run", "") for one in BUILDS)]
-    assert len(building) == 4, "the connector on Windows and on macOS, and both installers"
+    assert len(building) == 6, "the connector on three systems, both installers, and the Windows one on Linux"
     for script in building:
         assert "--build" in script and "BUILD_NUMBER" in script, script
