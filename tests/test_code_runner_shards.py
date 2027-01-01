@@ -51,6 +51,9 @@ def test_the_split_file_is_divided_by_one_pattern_and_its_complement(tmp_path):
 def test_the_workflow_runs_the_task_once_per_shard():
     [run] = [step for step in JOB["steps"] if step.get("run", "").startswith("task runner:test")]
     [design] = [step for step in JOB["steps"] if step.get("run") == "task pkg:test:document-design"]
+    [renderer] = [step for step in JOB["steps"] if step.get("run") == "task browser:test"]
 
-    assert (run["if"], run["run"]) == ("matrix.shard", "task runner:test SHARD=${{ matrix.shard }}")
+    assert len(SHARDS) == len(JOB["strategy"]["matrix"]["include"])
+    assert (run.get("if"), run["run"]) == (None, "task runner:test SHARD=${{ matrix.shard }}")
     assert design["if"] == "matrix.shard == 'rest'"
+    assert renderer["if"] == "runner.environment == 'github-hosted' && matrix.shard == 'rest'"

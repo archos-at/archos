@@ -3,16 +3,19 @@ import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { UserSession } from '@/lib/auth/types'
 import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
 import type {
+  ApprovalDecisionSource,
   ApprovalRole,
   ChangeRequestApproval,
   ChangeRequestStatus,
-  PersonDecisionSource,
   ReleaseDecisionSource,
   SecondReviewState,
 } from '@/lib/base-knowledge/wire/vocab'
+import { PersonDecisionRequiredError } from '@/lib/agent-api/person-decision'
 import type { Tx } from '../store/repository'
 import { retractPreview } from './release'
 import { singleOperator } from './single-operator'
+import { requireAllRead } from './second-read'
+import { requireAllCompared } from './source-comparison'
 import {
   awaitedApprovalRoles,
   insertApproval,
@@ -43,7 +46,8 @@ export type Decided = DecisionOutcome & {
   secondReviewGiven?: 'confirmed' | 'disputed'
 }
 
-type Actor = { by: string; decisionSource: ReleaseDecisionSource }
+type Actor = { by: string; decisionSource: ApprovalDecisionSource }
+type OwnActor = { by: string; decisionSource: ReleaseDecisionSource }
 type Input = Omit<ApprovalBody, 'role'> & { role: ApprovalRole }
 
 const notAccepted = (revisions: Awaited<ReturnType<typeof reviewedRevisions>>, blocks: (decision: string | null) => boolean) =>
@@ -52,17 +56,22 @@ const notAccepted = (revisions: Awaited<ReturnType<typeof reviewedRevisions>>, b
 export async function decideInTransaction(tx: Tx, requestId: string, input: Input, actor: Actor): Promise<Decided> {
   const request = await lockChangeRequest(tx, requestId)
   if (!request) throw new NotFoundError('No change request with this id; list them first.')
-  const decided =
-    request.secondReview === 'due' && SECOND_REVIEW_STATUSES.includes(request.status)
-      ? await giveSecondReview(tx, request, input, actor)
-      : input.decision === 'reject'
-        ? await rejectRequest(tx, request, actor)
-        : await approveSubmitted(tx, request, input, actor)
+  const secondReview = request.secondReview === 'due' && SECOND_REVIEW_STATUSES.includes(request.status)
+  const decided = secondReview
+    ? await giveSecondReview(tx, request, input, notHandedOver(actor, 'Giving the second review of a change request'))
+    : input.decision === 'reject'
+      ? await rejectRequest(tx, request, notHandedOver(actor, 'Rejecting a change request'))
+      : await approveSubmitted(tx, request, input, actor)
   const due = decided.approval === 'single' ? (await secondReviewRoles(tx, requestId)).filter((role) => role.state === 'due') : []
   return { ...decided, secondReviewDue: decided.secondReview === 'due' ? due.map((role) => role.role) : [] }
 }
 
-async function rejectRequest(tx: Tx, request: ChangeRequestRow, actor: Actor): Promise<Decided> {
+function notHandedOver({ by, decisionSource }: Actor, what: string): OwnActor {
+  if (decisionSource === 'handed_over') throw new PersonDecisionRequiredError(what)
+  return { by, decisionSource }
+}
+
+async function rejectRequest(tx: Tx, request: ChangeRequestRow, actor: OwnActor): Promise<Decided> {
   const disputed = request.status === 'approved' && request.secondReview === 'disputed'
   if (!['draft', 'submitted'].includes(request.status) && !disputed) {
     throw new ConflictError(`The change request is ${request.status}; only a draft, a submitted one, or an approved one whose second review disputed it is rejected.`)
@@ -79,12 +88,17 @@ async function approveSubmitted(tx: Tx, request: ChangeRequestRow, input: Input,
   const revisions = await reviewedRevisions(tx, request.id)
   const authored = (await requestAuthors(tx, request.id)).has(actor.by)
   if (authored && !input.override) throw new ConflictError('You wrote a revision in this change request, so another person approves it (four eyes).')
-  if (!authored && input.override) {
+  const handedOver = actor.decisionSource === 'handed_over'
+  if (!authored && input.override && !handedOver) {
     throw new ConflictError('You wrote no revision in this change request, so there is nothing to override; approve it without the override.')
   }
-  const waivesUnreviewed = Boolean(input.override) && !singleOperator()
+  const waivesUnreviewed = Boolean(input.override) && authored && !singleOperator()
   const open = notAccepted(revisions, (decision) => (waivesUnreviewed ? decision !== null && decision !== 'accepted' : decision !== 'accepted'))
   if (open.length > 0) throw new ConflictError(`${open.length} claim(s) are not accepted (${open.slice(0, 5).join(', ')}); review them first.`)
+  if (handedOver) {
+    await requireAllCompared(tx, request.id, actor.by)
+    await requireAllRead(tx, request.id)
+  }
   await insertApproval(tx, {
     changeRequestId: request.id,
     approver: actor.by,
@@ -100,7 +114,7 @@ async function approveSubmitted(tx: Tx, request: ChangeRequestRow, input: Input,
   return { status: awaiting.length > 0 ? 'submitted' : 'approved', awaiting, ...marks, secondReviewDue: [], alone, withdrawn: 0 }
 }
 
-async function giveSecondReview(tx: Tx, request: ChangeRequestRow, input: Input, actor: Actor): Promise<Decided> {
+async function giveSecondReview(tx: Tx, request: ChangeRequestRow, input: Input, actor: OwnActor): Promise<Decided> {
   if (actor.decisionSource === 'carried') throw new ConflictError('A second review is given by a person on this deployment; it is never carried.')
   const decisionSource = actor.decisionSource
   if (input.override) throw new ConflictError('The second review of this change request is due; another person gives it, without an override.')
@@ -148,7 +162,7 @@ export function auditOfDecision(
   requestId: string,
   body: ApprovalBody,
   role: ApprovalRole,
-  decisionSource: PersonDecisionSource,
+  decisionSource: ApprovalDecisionSource,
   outcome: Decided,
 ): { action: KnowledgeAuditAction; targetId: string; metadata: Record<string, string | number | boolean> } {
   if (outcome.secondReviewGiven) {

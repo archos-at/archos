@@ -22,6 +22,7 @@ export const cadStateSchema = z.strictObject({
   elements: cadStateList,
   occasion: z.enum(CAD_STATE_OCCASIONS),
   message: z.string().trim().max(MESSAGE_LENGTH).nullable().default(null),
+  fileAgeSeconds: z.number().nullable().default(null),
 })
 export type CadStateSent = z.output<typeof cadStateSchema>
 

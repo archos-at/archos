@@ -19,7 +19,7 @@ import type {
 import type { CadTelemetry } from '@/lib/cad/machine-telemetry'
 import type { CadShowInput } from '@/lib/cad/show-wire'
 import type { CadMachineUpdates } from '@/lib/cad/update-wire'
-import type { CadTrail } from '@/lib/cad/take-back-wire'
+import type { StoredTrail } from '@/lib/cad/take-back-wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
 import type { CadStateFrame, CadStateList, CadStateOccasion } from '@/lib/cad/states/piece'
 import { projects } from './projects'
@@ -83,6 +83,7 @@ export const cadInstances = pgTable(
     highlighted: boolean('highlighted').notNull().default(false),
     stateHash: text('state_hash'),
     lastSeenAt: at('last_seen_at').notNull().defaultNow(),
+    usedAt: at('used_at').notNull().defaultNow(),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.deviceId, table.id] }),
@@ -217,7 +218,7 @@ export const cadChanges = pgTable(
     unrehearsed: jsonb('unrehearsed').$type<CadUnrehearsed[]>().notNull().default([]),
     takeBack: text('take_back').$type<CadTakeBack>().notNull().default('not'),
     stays: jsonb('stays').$type<string[]>().notNull().default([]),
-    trail: jsonb('trail').$type<CadTrail>(),
+    trail: jsonb('trail').$type<StoredTrail>(),
     outdatedZones: jsonb('outdated_zones').$type<CadOutdatedZone[]>().notNull().default([]),
     reason: text('reason'),
     cautions: jsonb('cautions').$type<(string | { text: string; elements: string[] })[]>().notNull().default([]),

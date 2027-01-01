@@ -246,7 +246,7 @@ def _plain(value: Any) -> Any:
 
 
 def _property_rows(plan: Plan) -> list[AnnouncedRow]:
-    number = plan.run[-1].number if plan.changing else 0
+    number = plan.values.number if plan.values else 0
     return [
         AnnouncedRow(
             element_row(

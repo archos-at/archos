@@ -16,7 +16,7 @@ from cad_connector.machine_files import place_of
 from cad_connector.model_copy import Moment
 from cad_connector.model_frame import read_frame, read_surfaces
 from cad_connector.state_wire import HASHES_PER_REQUEST, ModelState, Pieces, PiecesWanted, hash_of
-from cad_connector.wire import TAKES_CLASSIFICATIONS, CallFailed
+from cad_connector.wire import TAKES_CLASSIFICATIONS, TAKES_FILE_AGE, CallFailed
 from cad_connector.workspace import Rejected, Unauthorized, Unreachable, backoff_seconds
 
 if TYPE_CHECKING:
@@ -140,6 +140,7 @@ class ModelSharing:
             await self._read_slice(one)
         elif (
             one.framed != copy.version
+            or copy.awaits_frame
             or one.look_again_unprompted_at is None
             or time.monotonic() >= one.look_again_unprompted_at
         ):
@@ -175,7 +176,7 @@ class ModelSharing:
 
     async def _read_frame(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
-        version, started = copy.version, time.monotonic()
+        version, applied, started = copy.version, copy.applied, time.monotonic()
         surfaces = await read_surfaces(instance.archicad, copy.surfaces)
         frame = await read_frame(instance, copy, surfaces)
         await instance.confirm_project()
@@ -183,7 +184,7 @@ class ModelSharing:
             return
         now = time.monotonic()
         one.look_again_unprompted_at = now + max(FRAME_SECONDS, FRAME_SHARE * (now - started))
-        copy.stands_on(frame, noticed_at=now if one.framed == version else None)
+        copy.stands_on(frame, noticed_at=now if one.framed == version else None, after=applied)
         one.framed = copy.version
         self.session.watch.news.set()
 
@@ -209,6 +210,7 @@ class ModelSharing:
             elements=copy.elements,
             occasion=moment.occasion,
             message=moment.message,
+            file_age_seconds=_age(copy.saved_at) if TAKES_FILE_AGE in one.takes else None,
         )
         now = copy.hash
         answer = await self.session.workspace.send_state(self._token(), state)
@@ -238,6 +240,10 @@ def _next_slice(size: int, blocked: float) -> int:
     """As many as Archicad answers for before the person at it notices, by the slowest answer to the last ones."""
     fits = int(size * BLOCKED_SECONDS / max(blocked, 0.001))
     return max(1, min(MOST_AT_ONCE, max(size // 2, min(fits, size * GROWTH))))
+
+
+def _age(saved_at: float | None) -> int | None:
+    return None if saved_at is None else round(time.time() - saved_at)
 
 
 def _saved_at(location: str | None) -> float | None:

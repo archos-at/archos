@@ -10,6 +10,7 @@ import { proxyFor } from '../link/system-proxy.ts'
 import { sharedHere } from '../setup/disks.ts'
 import { openAddress } from '../setup/window.ts'
 import { privateFolder } from './private-file.ts'
+import { mappedDrives } from './mapped-drives.ts'
 import { powershellCall } from './windows-system.ts'
 
 vi.mock('node:child_process', () => {
@@ -40,6 +41,7 @@ describe('what this program starts on Windows', () => {
   test.each<[string, () => unknown]>([
     ['closing a folder', () => privateFolder(join(root, 'data'))],
     ['looking for shares', () => sharedHere()],
+    ['looking for network drives', () => mappedDrives()],
     ['looking for the proxy', () => proxyFor('https://app.example.com')],
     ['opening an address', () => openAddress('https://app.example.com')],
     ['showing the version', () => showVersionInApps('1.2.3')],

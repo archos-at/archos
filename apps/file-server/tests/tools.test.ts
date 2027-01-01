@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -8,7 +8,10 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { HelperPool } from '../src/helpers/pool.ts'
 import type { FileServer, Transfer } from '../src/server.ts'
 import contract from '../../../contracts/file-server.json' with { type: 'json' }
-import { TextsToRead, textsPath } from '../src/text/store.ts'
+import { identityOf } from '../src/folders/anchored.ts'
+import { TextReader } from '../src/text/reader.ts'
+import { Texts, TextsToRead, textsPath } from '../src/text/store.ts'
+import type { Located } from '../src/tools/look.ts'
 import { inputSchemas, outputSchemas, type ToolName } from '../src/tools/schemas.ts'
 import { madePdf, madeWord, wordParagraph } from './made-files.ts'
 import { failsWith, office, put, temporaryFolder } from './office.ts'
@@ -330,6 +333,26 @@ describe('reading ahead', () => {
     await expect.poll(() => again.server.reading(), { timeout: 20_000 }).toEqual({ files: 3, read: 2, withoutText: 1, waiting: 0 })
     expect(call).toBeTypeOf('function')
   })
+})
+
+it('holds nothing against files whose disk went away before they were read', async () => {
+  const root = temporaryFolder()
+  put(root, { 'Projekte/Protokoll.txt': 'Tür T04' })
+  const real = path.join(root, 'Projekte', 'Protokoll.txt')
+  const { size, mtimeMs } = lstatSync(real)
+  const file: Located = { path: real, shown: 'Protokoll.txt', size, modified: Math.round(mtimeMs), identity: identityOf(lstatSync(real)), kind: 'plain' }
+  const [texts, look] = [new Texts(path.join(root, 'data')), new HelperPool('look', { most: 1 })]
+  const reader = new TextReader({ texts, folders: [], hidden: [], look, log: () => {} })
+  const { signal } = new AbortController()
+  try {
+    renameSync(path.join(root, 'Projekte'), path.join(root, 'away'))
+    await expect(reader.textOf(file, signal)).resolves.toBeNull()
+    renameSync(path.join(root, 'away'), path.join(root, 'Projekte'))
+    await expect(reader.textOf(file, signal)).resolves.toMatchObject({ state: 'text' })
+  } finally {
+    await Promise.all([reader.stop(), look.stop()])
+    texts.close()
+  }
 })
 
 it('looks through the folders once for all that is to be read', async () => {

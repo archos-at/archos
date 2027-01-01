@@ -21,6 +21,10 @@ def undo_name(title: str) -> str:
     return f"{PRODUCT_NAME}: {title} · {time.strftime('%H:%M:%S')}"
 
 
+def title_in(name: str) -> str:
+    return name.removeprefix(f"{PRODUCT_NAME}: ").rpartition(" · ")[0]
+
+
 async def menu_text(instance: Instance, command: str = UNDO) -> str | None:
     """The step Archicad would undo or redo, as its menu says it. Asked with a name no step has, so nothing runs."""
     try:
@@ -45,6 +49,13 @@ class History:
     async def watched(cls, instance: Instance, name: str, steps: Sequence[str] = ()) -> "History":
         top = await menu_text(instance) or ""
         return cls(instance, name, top, top, [*steps])
+
+    @classmethod
+    async def begun(cls, instance: Instance, name: str) -> "History":
+        history = await cls.watched(instance, name)
+        while history.name in history.top:
+            history.name += "+"
+        return history
 
     async def after(self, command: str | None = None, refused: bool = False) -> None:
         now = await menu_text(self.instance) or ""

@@ -15,8 +15,11 @@ concurrency:
 jobs:
   drift:
     name: Authz, audit schema + flag drift (staging)
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
+    environment:
+      name: staging
+      deployment: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

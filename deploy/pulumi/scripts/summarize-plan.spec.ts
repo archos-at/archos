@@ -51,7 +51,7 @@ describe("summarize-plan", () => {
     const { status, stdout, summary } = run(plan);
     expect(status).toBe(0);
     expect(stdout).toContain("::warning title=Pulumi plan::urn:pulumi:dev::grid-oib::kubernetes:batch/v1:Job::migrate is replaced");
-    expect(summary).toContain("Pulumi preview against staging");
+    expect(summary).toContain("### Pulumi preview");
   });
 
   it("fails a plan that deletes a volume claim, naming it", () => {

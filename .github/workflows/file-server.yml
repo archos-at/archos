@@ -1,17 +1,22 @@
 name: File server
 
+# ci/native_builds.py: a pull request runs the short proof, a night or a manual start everything.
 on:
   pull_request:
     branches: [develop, "claude/**"]
-    paths: &paths
+    paths:
       - .github/workflows/file-server.yml
+      - .github/actions/setup-bun/**
+      - ci/native_builds.py
+      - ci/github_api.py
       - apps/file-server/**
       - contracts/file-server.json
       - contracts/file-server-release.json
       - taskfiles/file-server.yml
-  push:
-    branches: [develop]
-    paths: *paths
+      - packages/brand/tokens.json
+      - packages/knowledge-layer/tests/fixtures/torn_words.json
+  schedule:
+    - cron: "43 2 * * *" # nightly, on develop
   workflow_dispatch:
 
 permissions:
@@ -19,7 +24,7 @@ permissions:
 
 concurrency:
   group: file-server-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -31,17 +36,36 @@ env:
   BUILD_NUMBER: ${{ github.run_number }}
 
 jobs:
+  plan:
+    name: What to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      linux: ${{ steps.plan.outputs.linux }}
+      windows: ${{ steps.plan.outputs.windows }}
+      mac: ${{ steps.plan.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+          filter: blob:none
+      - id: plan
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ci/native_builds.py file-server
+
   test:
-    name: Tests (${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
+    name: Tests (Linux)
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: ubuntu-latest, tests: "" }
-          - { runner: windows-2022, tests: "tests/tools tests/glob tests/readers tests/boundary src/config src/install src/update" }
-          - { runner: macos-15, tests: "tests/tools tests/glob tests/readers tests/boundary src/config src/install src/update" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,18 +76,18 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - name: Types
-        if: runner.os == 'Linux'
         run: node_modules/.bin/tsc -p tsconfig.json
       - name: Build this system's program for the tests that start the real one
-        if: runner.os == 'Linux'
         run: |
           node build/build.mjs
           echo "FILE_SERVER_PROGRAM=$(ls "$PWD"/dist/file-server-linux-x64-*)" >> "$GITHUB_ENV"
       - name: Tests
-        run: node node_modules/vitest/vitest.mjs run ${{ matrix.tests }}
+        run: node node_modules/vitest/vitest.mjs run
 
   build:
     name: Programs for every system
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -105,13 +129,14 @@ jobs:
 
   installed-windows:
     name: Installed on ${{ matrix.runner }}
-    needs: build
+    needs: [plan, build]
+    if: needs.plan.outputs.windows == 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest, windows-2022]
+        runner: ${{ fromJSON(needs.plan.outputs.full == 'true' && '["windows-latest", "windows-2022"]' || '["windows-2022"]') }}
     defaults:
       run:
         shell: powershell
@@ -125,6 +150,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
+      - name: Tests
+        if: matrix.runner == 'windows-2022'
+        shell: pwsh
+        run: node node_modules/vitest/vitest.mjs run tests/tools tests/glob tests/readers tests/boundary src/config src/install src/update
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: test-releases-windows-x64
@@ -156,16 +185,27 @@ jobs:
           $env:FILE_SERVER_TEST_PASSWORD = $password
           node tests/e2e/installed.ts --releases dist/test-releases --account file-server-test
           exit $LASTEXITCODE
+      - name: Folders on a share only that account may open
+        if: ${{ !cancelled() }}
+        run: |
+          $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
+          Write-Host "::add-mask::$password"
+          New-LocalUser -Name file-server-share -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          $env:FILE_SERVER_TEST_PASSWORD = $password
+          node tests/e2e/share.ts --releases dist/test-releases --account file-server-share
+          exit $LASTEXITCODE
 
   installed-macos:
     name: Installed on ${{ matrix.runner }}
-    needs: build
+    needs: [plan, build]
+    if: needs.plan.outputs.mac == 'true'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: ${{ fromJSON(needs.plan.outputs.full == 'true' && '["macos-15", "macos-15-intel"]' || '["macos-15"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,19 +215,28 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
+      - name: Tests
+        if: matrix.runner == 'macos-15'
+        run: node node_modules/vitest/vitest.mjs run tests/tools tests/glob tests/readers tests/boundary src/config src/install src/update
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.plan.outputs.full == 'true' }}
         with:
           name: test-releases-macos
           path: apps/file-server/dist/test-releases
       - name: A data folder somebody without administrator rights prepared is not trusted
+        if: needs.plan.outputs.full == 'true'
         run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
       - name: A double-click on the app asks for an administrator, and opens the setup without one
+        if: needs.plan.outputs.full == 'true'
         run: node tests/e2e/window.ts --release dist/test-releases/1
       - name: Install it for the computer, kill it, update it, let it go back and remove it
+        if: needs.plan.outputs.full == 'true'
         run: sudo env "PATH=$PATH" node tests/e2e/installed.ts --releases dist/test-releases
 
   installed-linux:
     name: Installed on Linux
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -255,10 +304,11 @@ jobs:
 
   windows-program:
     name: Sign the Windows program
-    needs: build
+    needs: [plan, build]
+    if: needs.plan.outputs.full == 'true'
     runs-on: windows-2022
     timeout-minutes: 15
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
+    environment: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
     permissions:
       contents: read
       id-token: write
@@ -304,10 +354,11 @@ jobs:
 
   mac-programs:
     name: Sign the Mac programs
-    needs: build
+    needs: [plan, build]
+    if: needs.plan.outputs.full == 'true'
     runs-on: macos-15
     timeout-minutes: 45
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
+    environment: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -384,7 +435,7 @@ jobs:
     needs: [test, build, windows-program, mac-programs, installed-windows, installed-macos, installed-linux, container]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
+    environment: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -437,7 +488,7 @@ jobs:
   publish-release:
     name: Publish the release
     needs: release
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -512,3 +563,31 @@ jobs:
               gh release delete-asset file-server-develop "$name" --repo "$REPOSITORY" --yes
             fi
           done
+
+  report:
+    name: Open or update the issue of a failing build
+    needs: [plan, test, build, installed-windows, installed-macos, installed-linux, container, windows-program, mac-programs, release, publish-release]
+    if: ${{ always() && contains(needs.*.result, 'failure') && github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The nightly file server build fails
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Comment on the open issue, or open one
+        run: |
+          set -euo pipefail
+          said="The build failed on ${GITHUB_SHA} in ${RUN}. Nothing of it is published; the next night tries again."
+          open="$(gh issue list --state open --limit 200 --json number,title | jq -r --arg title "$TITLE" 'map(select(.title == $title)) | first | .number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$said"
+          else
+            gh issue create --title "$TITLE" --body "$said"
+          fi

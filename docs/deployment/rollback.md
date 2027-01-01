@@ -27,8 +27,7 @@ Staging:
 gh workflow run deploy.yml --ref develop -f target=staging -f imageTag=sha-<40-hex>
 ```
 
-Production (the `production` environment's reviewers approve it, like any prod
-deploy):
+Production (it starts at once: a private repository on the Team plan has no approval step):
 
 ```bash
 gh workflow run deploy.yml --ref develop -f target=prod -f imageTag=sha-<40-hex>
@@ -40,6 +39,14 @@ Or in the browser: Actions, **Deploy (staging)**, *Run workflow*, branch
 What happens: GHCR is checked for every image the stack runs at that tag, the vector-store
 floor is checked, the plan is validated (CRD schemas, policy pack), the rollout
 runs with the usual surge and readiness soak, and the smoke check runs again.
+
+A deploy whose plan replaces or deletes data is refused before it applies, a
+rollback too, since it applies the program `prod` holds. Reverting that program
+on `prod` is the safe way out. Only if losing the data is meant:
+
+```bash
+gh workflow run deploy.yml --ref develop -f target=prod -f allowStateLoss=true
+```
 
 ## After a production rollback
 

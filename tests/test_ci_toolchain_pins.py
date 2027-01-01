@@ -47,6 +47,14 @@ def test_the_runner_image_carries_the_binary_the_script_would_download():
     assert runner_arg("QDRANT_SHA256") == linux
 
 
+def test_the_release_runners_job_guard_was_proven_on_the_runner_the_image_carries():
+    proof = "deploy/pulumi/scripts/prove_release_job_guard.py"
+    carried = one(r"^FROM ghcr\.io/actions/actions-runner:([0-9.]+)@", DOCKERFILE)
+    proven = one(r'^PROVEN_ON = "([0-9.]+)"$', proof)
+
+    assert carried == proven, f"run {proof} on the new runner, then move PROVEN_ON"
+
+
 def test_the_runner_image_runs_productions_postgres_major():
     production = one(r'imageName: "ghcr\.io/cloudnative-pg/postgresql:(\d+)"', "deploy/pulumi/src/data/cnpg.ts")
 
@@ -55,8 +63,11 @@ def test_the_runner_image_runs_productions_postgres_major():
 
 def test_the_runner_image_scanners_are_the_versions_ci_runs():
     trivy = one(r'^\s+TRIVY_VERSION: "([0-9.]+)"$', ".github/workflows/ci.yml")
-    gitleaks = set(re.findall(r"zricethezav/gitleaks:v([0-9.]+)", read(".github/workflows/ci.yml")))
-    semgrep = set(re.findall(r"semgrep/semgrep:([0-9.]+)", read(".github/workflows/ci.yml")))
+    workflows = ("ci.yml", "security.yml", "ci-buildkit-image.yml")
+    scanning = "".join(read(f".github/workflows/{name}") for name in workflows)
+    gitleaks = set(re.findall(r"zricethezav/gitleaks:v([0-9.]+)", scanning))
+    semgrep = set(re.findall(r"semgrep/semgrep:([0-9.]+)", scanning))
+    assert set(re.findall(r'TRIVY_VERSION: "([0-9.]+)"', scanning)) == {trivy}
 
     assert one(r"^FROM aquasec/trivy:([0-9.]+)@sha256:[a-f0-9]{64} AS trivy$", DOCKERFILE) == trivy
     assert {one(r"^FROM zricethezav/gitleaks:v([0-9.]+)@sha256:[a-f0-9]{64} AS gitleaks$", DOCKERFILE)} == gitleaks
@@ -96,6 +107,15 @@ def test_the_setup_actions_ask_for_the_uv_the_runner_image_carries():
         assert asked == runner_arg("UV_VERSION"), f"{action} would download uv on every job"
 
 
+def test_the_dependency_scan_is_one_version_on_either_runner():
+    workflow = ".github/workflows/security.yml"
+    action = one(r"osv-scanner-action/osv-scanner-action@[a-f0-9]{40} # v([0-9.]+)$", workflow)
+
+    assert one(r'^\s+OSV_SCANNER_VERSION: "([0-9.]+)"$', workflow) == action, (
+        "move OSV_SCANNER_VERSION and OSV_SCANNER_SHA256 with the action, for runners with no container runtime"
+    )
+
+
 def test_the_runner_image_carries_the_object_store_the_local_stack_runs():
     stores = "scripts/local-stack/stores.sh"
 
@@ -109,7 +129,9 @@ def test_the_test_stores_started_from_binaries_are_the_ones_the_compose_file_nam
     script = "scripts/local-stack/files-test-stores.sh"
     stores = "apps/files/test-stores.yaml"
 
-    assert one(r'^DRAGONFLY_VERSION="([0-9.]+)"$', script) == one(r"dragonfly:v([0-9.]+)$", stores)
+    assert one(r'^DRAGONFLY_VERSION="([0-9.]+)"$', "scripts/local-stack/stores.sh") == one(
+        r"dragonfly:v([0-9.]+)$", stores
+    )
     assert one(r'^SEAWEED_VERSION="([0-9.]+)"$', "scripts/local-stack/stores.sh") == one(
         r"seaweedfs:([0-9.]+)$", stores
     )

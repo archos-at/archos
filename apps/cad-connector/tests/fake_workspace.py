@@ -11,7 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from cad_connector.state_wire import ModelState, Pieces, PiecesWanted, hash_of, state_hash
-from cad_connector.wire import TAKES_CLASSIFICATIONS, EnrollRequest, ReportRequest, SyncRequest
+from cad_connector.wire import TAKES_CLASSIFICATIONS, TAKES_FILE_AGE, EnrollRequest, ReportRequest, SyncRequest
 
 CODE, TOKEN = "one-time-code", "token-" + "x" * 58
 PERSON, OFFICE = "Anna Berger", "Berger Architekten"
@@ -58,7 +58,7 @@ class FakeWorkspace:
         self.before_delivery: Callable[[], None] = lambda: None
         self.before_file: Callable[[], object] = lambda: None
         self.update: dict | None = None
-        self.takes: list[str] | None = [TAKES_CLASSIFICATIONS]
+        self.takes: list[str] | None = [TAKES_CLASSIFICATIONS, TAKES_FILE_AGE]
         self.downloads: dict[str, bytes] = {}
         self.fetched: list[tuple[str, str | None]] = []
         self.failing_downloads = 0

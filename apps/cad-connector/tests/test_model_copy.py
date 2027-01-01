@@ -1,4 +1,4 @@
-from cad_connector.model_copy import CALM_SECONDS, ModelCopy, Moment
+from cad_connector.model_copy import CALM_SECONDS, AppliedChange, ModelCopy, Moment
 from cad_connector.wire import ElementRow
 
 LONG_CALM = 10_000.0
@@ -45,6 +45,53 @@ def test_a_change_waits_for_a_calm_while_and_one_taken_back_is_none():
     copy.touch(["A"], now=300)
     read(copy, A=piece("A"))
     assert copy.moment(LONG_CALM) is None
+
+
+def test_a_change_names_the_state_it_leads_to_and_taken_back_no_later_one():
+    copy = settled(piece("A"))
+    copy.note_applied("Türen EG", ["A"], now=0)
+    assert copy.moment(1) is None
+    read(copy, A=piece("A", name="new"))
+    assert copy.moment(2) == Moment("change", "Türen EG")
+    read_back = piece("A")
+    copy.touch(["A"], now=3)
+    read(copy, A=read_back)
+    assert copy.moment(4) is None
+    copy.stands_on("frame", after=copy.applied)
+    assert copy.moment(4) is None
+    copy.touch(["A"], now=5)
+    read(copy, A=piece("A", name="the person's own"))
+    assert copy.moment(6) is None
+    assert copy.moment(5 + CALM_SECONDS) == Moment("calm")
+
+
+def test_a_change_no_element_shows_yet_keeps_its_name_until_the_colours_were_read():
+    copy = settled(piece("A"))
+    copy.note_applied("Neue Oberfläche", [], now=0)
+    assert copy.moment(1) is None
+    copy.stands_on("another colour", noticed_at=2)
+    assert copy.moment(3) == Moment("change", "Neue Oberfläche")
+
+
+def test_a_change_refused_in_its_elements_keeps_its_name_for_what_only_the_frame_shows():
+    copy = settled(piece("A"))
+    copy.note_applied("Norden", ["A"], now=0)
+    read(copy, A=piece("A"))
+    assert (copy.moment(1), copy.awaits_frame) == (None, True)
+    copy.stands_on("another north", noticed_at=2, after=copy.applied)
+    assert copy.moment(3) == Moment("change", "Norden")
+
+
+def test_a_change_neither_elements_nor_frame_show_lends_its_name_to_nothing_later():
+    copy = settled(piece("A"))
+    copy.note_applied("Klassifikation", [], now=0)
+    copy.stands_on("frame", after=AppliedChange("read before it", 0))
+    assert copy.awaits_frame
+    copy.stands_on("frame", after=copy.applied)
+    assert copy.moment(1) is None
+    copy.touch(["A"], now=2)
+    read(copy, A=piece("A", name="the person's own"))
+    assert copy.moment(3) is None
 
 
 def test_after_losing_track_everything_is_read_again_and_the_same_model_is_no_news():

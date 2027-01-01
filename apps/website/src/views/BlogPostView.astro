@@ -4,14 +4,16 @@ import BrandSymbol from '../components/BrandSymbol.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import LivePreview from '../components/LivePreview.astro';
 import RichText from '../components/RichText.astro';
+import PostCard from '../components/PostCard.astro';
 import PostCover from '../components/PostCover.astro';
+import SectionIntro from '../components/SectionIntro.astro';
 import TextLink from '../components/TextLink.astro';
 import copy from '../i18n/pages/blog';
 import type { Locale } from '../i18n/paths';
 import { CATEGORIES, blogPath } from '../lib/categories';
 import { assetUrl, cmsSettings } from '../lib/cms';
 import type { Draft, DraftPart, Post } from '../lib/post-model';
-import { formatDate, postPath } from '../lib/posts';
+import { formatDate, getFurtherPosts, postPath } from '../lib/posts';
 import identity from '../lib/identity';
 import { coverImagePath } from '../lib/covers';
 import { blogPosting, dataset } from '../lib/structured-data';
@@ -57,6 +59,7 @@ const posting = blogPosting(site, {
   author: post.author,
 });
 const page = pageOfPost(post);
+const further = preview ? [] : await getFurtherPosts(locale, post);
 const data = datasetOfPost(post);
 const graph = data
   ? [posting, dataset(site, { ...data.copy[locale], path: postPath(locale, post), files: [{ path: data.publicPath, type: 'application/zip' }], language: data.textLanguage, published: pubDate })]
@@ -102,4 +105,23 @@ const feed = locale === 'en' ? '/en/rss.xml' : '/rss.xml';
       <TextLink href={blogPath(locale)}>{c.backToBlog}</TextLink>
     </p>
   </article>
+
+  {further.length > 0 && (
+    <section class="ui-container page-section">
+      <SectionIntro title={c.further} />
+      <ul class="ui-posts page-gap">
+        {further.map((next) => (
+          <PostCard
+            title={next.heading}
+            text={next.description}
+            date={formatDate(next.pubDate, locale)}
+            label={CATEGORIES[locale][next.category].label}
+            href={postPath(locale, next)}
+            cover={next.cover}
+            locale={locale}
+          />
+        ))}
+      </ul>
+    </section>
+  )}
 </BaseLayout>

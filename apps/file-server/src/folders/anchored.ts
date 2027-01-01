@@ -35,9 +35,13 @@ const withoutDataVolume = (directory: string): string => (directory.startsWith(`
 export const isSameDirectory = (cwd: string, directory: string, platform: string = process.platform): boolean =>
   platform === 'darwin' ? withoutDataVolume(cwd) === withoutDataVolume(directory) : cwd === directory
 
+export const isSameOnWindows = (one: string, other: string): boolean => path.win32.join(one, '\\') === path.win32.join(other, '\\')
+
+export const isTop = (real: string, { dirname }: Pick<path.PlatformPath, 'dirname'> = path): boolean => dirname(real) === real
+
 function provenOnWindows(directory: string): { dev: number; ino: number } {
   const found = fs.lstatSync(directory)
-  if (!found.isDirectory() || fs.realpathSync.native(directory) !== directory) throw new DirectoryChanged(directory)
+  if (!found.isDirectory() || !isSameOnWindows(fs.realpathSync.native(directory), directory)) throw new DirectoryChanged(directory)
   return found
 }
 
@@ -80,8 +84,8 @@ function whereItStands(): string {
 export const readDirectoryInPlace = (at: (name: string) => string): fs.Dirent[] => fs.readdirSync(at('.'), { withFileTypes: true })
 
 export function statInPlace(real: string): fs.Stats {
+  if (isTop(real)) return fs.lstatSync(real)
   const name = path.basename(real)
-  if (name === '') return fs.lstatSync(real)
   return inDirectory(path.dirname(real), (at) => fs.lstatSync(at(name)))
 }
 
@@ -90,8 +94,8 @@ export function folderIdOf(real: string): string | null {
   const lasting = (stats: fs.BigIntStats): string | null =>
     stats.isDirectory() && stats.ino > 0n && stats.birthtimeNs > 0n ? createHash('sha256').update(`${stats.ino}:${stats.birthtimeNs}`).digest('hex').slice(0, 32) : null
   try {
+    if (isTop(real)) return lasting(fs.lstatSync(real, { bigint: true }))
     const name = path.basename(real)
-    if (name === '') return lasting(fs.lstatSync(real, { bigint: true }))
     return inDirectory(path.dirname(real), (at) => lasting(fs.lstatSync(at(name), { bigint: true })))
   } catch {
     return null

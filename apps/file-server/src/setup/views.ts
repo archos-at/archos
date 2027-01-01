@@ -149,6 +149,7 @@ export interface Doing {
   status: Status | null
   service: Service | null
   overdue: boolean
+  needsOther: boolean
 }
 
 const reported = ({ language }: Look, status: Status | null): Words | null => (status?.problem ? wordsForReported(status.problem, language) : null)
@@ -158,7 +159,7 @@ const AGAIN = html`<span data-again hidden></span>`
 /** How the program is doing. The page asks for this part again and again, as long as something may still change. */
 export const doing = (look: Look, now: Doing): Markup => (now.service ? arrived(look, { ...now, service: now.service }) : managed(look, now))
 
-function arrived(look: Look, { connection, status, service, overdue }: Doing & { service: Service }): Markup {
+function arrived(look: Look, { connection, status, service, overdue, needsOther }: Doing & { service: Service }): Markup {
   const words = look.words.done
   const running = status !== null && status.state !== 'not_connected' && status.state !== 'config'
   const away = status?.state === 'away' ? look.words.manage.states.away() : null
@@ -166,14 +167,17 @@ function arrived(look: Look, { connection, status, service, overdue }: Doing & {
   const settled = running && !away && status.reading?.waiting === 0
   const { wholeMachine, onMac } = service
   return html`<h1>${words.title(connection.organizationName)}</h1><p class="lead">${!running ? (overdue ? words.silent : words.starting) : wholeMachine ? words.service : words.servicePerson}</p>
-${running && !wholeMachine && onMac && html`<p class="small gap">${words.inTerminal} <kbd>${onMac.forEverybody}</kbd></p>`}${fault && faultNotice(fault)}${closedFolders(look, status, onMac)}
+${running && !wholeMachine && onMac && html`<p class="small gap">${words.inTerminal} <kbd>${onMac.forEverybody}</kbd></p>`}${fault && faultNotice(fault)}${closedFolders(look, status, { onMac, needsOther })}
 ${running && !away && progress(look, status)}${!settled && AGAIN}`
 }
 
-function closedFolders({ words: { done: words }, language }: Look, status: Status | null, onMac?: OnMac): Markup | null {
-  const closed = status?.folders.filter(({ problem }) => problem !== null).map(({ name }) => name) ?? []
+const closedNames = (status: Status | null): string[] => status?.folders.filter(({ problem }) => problem !== null).map(({ name }) => name) ?? []
+
+function closedFolders({ words: { done: words }, language }: Look, status: Status | null, { onMac, needsOther }: { onMac?: OnMac; needsOther: boolean }): Markup | null {
+  const closed = closedNames(status)
   if (closed.length === 0) return null
-  return faultNotice({ title: words.unreachable(closed), hint: onMac ? wordsFor(new Problem('volume_closed', { program: onMac.program }), language).hint : words.unreachableHint })
+  const notice = faultNotice({ title: words.unreachable(closed), hint: onMac ? wordsFor(new Problem('volume_closed', { program: onMac.program }), language).hint : words.unreachableHint })
+  return html`${notice}${needsOther && html`<p class="small gap"><a class="text" href="/account">${words.otherAccount}</a></p>`}`
 }
 
 function progress({ words: { done: words } }: Look, { reading }: Status): Markup {
@@ -202,14 +206,15 @@ export function donePage(look: Look, { opens, ...now }: DonePage): string {
 
 export const matchingPage = ({ workspace }: Connection): string => `${workspace}/app/organization/file-server`
 
-function managed(look: Look, { connection, status }: Doing): Markup {
+function managed(look: Look, { connection, status, needsOther }: Doing): Markup {
   const words = look.words.manage
   const state = status?.state === 'connected' || status?.state === 'away' || status?.state === 'revoked' || status?.state === 'connecting' ? status.state : 'still'
   const fault = reported(look, status)
   const usual = words.states[state](connection.organizationName)
   const { title, lead } = fault ? { title: fault.title, lead: fault.hint } : usual
-  return html`<h1>${title}</h1><p class="lead">${lead}</p>${fault && state === 'away' && html`<p class="small gap muted">${words.keepsTrying}</p>`}
-${state === 'connected' && status && html`${closedFolders(look, status)}${progress(look, status)}`}${state === 'still' && html`<div class="gap">${form('service', html`<button class="button" data-busy="${words.starting}">${words.start}</button>`)}</div>`}
+  const somethingToDo = !fault && state === 'connected' && closedNames(status).length > 0
+  return html`<h1>${title}</h1>${!somethingToDo && html`<p class="lead">${lead}</p>`}${fault && state === 'away' && html`<p class="small gap muted">${words.keepsTrying}</p>`}
+${state === 'connected' && status && html`${closedFolders(look, status, { needsOther })}${progress(look, status)}`}${state === 'still' && html`<div class="gap">${form('service', html`<button class="button" data-busy="${words.starting}">${words.start}</button>`)}</div>`}
 ${state === 'revoked' && html`<p class="gap"><a class="button" href="/code">${words.reconnect}</a></p>`}${AGAIN}`
 }
 

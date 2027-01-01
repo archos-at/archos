@@ -29,8 +29,7 @@
    Prod keeps the default replicas, 2 to 10.
 2. Run **Promote to prod** for a commit that carries the line. Its check, and the prod deploy's,
    verifies GHCR has `code-runner:sha-<commit>` whenever the line says `true`.
-3. Merge the promotion PR; the prod deploy waits for the `production` reviewers. Then
-   [check it](#3-check-it-works) on prod.
+3. Merge the promotion PR, which deploys prod. Then [check it](#3-check-it-works) on prod.
 
 ## 3. Check it works
 

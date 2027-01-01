@@ -216,7 +216,20 @@ async function expectSearchable(paths) {
   for (const topic of TOPICS) for (const locale of ['de', 'en']) if (!paths.includes(topicPath(topic, locale))) problems.push(`${topicPath(topic, locale)}: in no sitemap`)
 }
 
+async function expectMoved(listedPaths) {
+  const response = await fetch(`${base}/sitemap-moved.xml`)
+  const addresses = [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]))
+  if (addresses.length === 0) problems.push(`/sitemap-moved.xml: ${response.status}, names no address`)
+  for (const { pathname } of addresses) {
+    const answer = await fetch(`${base}${pathname}`, { redirect: 'manual' })
+    const target = answer.status === 301 ? new URL(answer.headers.get('location'), base).pathname : pathname
+    if (![200, 301].includes(answer.status) || !listedPaths.includes(target)) problems.push(`/sitemap-moved.xml: ${pathname} answers ${answer.status} and leads to ${target}, which no sitemap lists`)
+  }
+  return addresses.length
+}
+
 let listed = 0
+let moved = 0
 
 try {
   await waitFor(`${base}/healthz`)
@@ -233,6 +246,7 @@ try {
   const paths = await sitemapPaths()
   listed = paths.length
   await expectSearchable(paths)
+  moved = await expectMoved(paths)
   await expectCompressed()
   await expectPartUncompressed()
   await expectPicturesFromTheBuild()
@@ -247,4 +261,4 @@ if (problems.length > 0) {
   for (const p of problems) console.error(`  ${p}`)
   process.exit(1)
 }
-console.log(`route fates hold: ${checked} old addresses answer 301 in one hop to a page, or 410; all ${listed} addresses in the sitemaps may be listed`)
+console.log(`route fates hold: ${checked} old addresses answer 301 in one hop to a page, or 410; all ${listed} addresses in the sitemaps may be listed; ${moved} moved addresses lead to one of them`)

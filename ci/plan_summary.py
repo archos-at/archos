@@ -25,7 +25,7 @@ def render(env: dict[str, str]) -> str:
         lines += [
             f"**Light run** ({env.get('DEPTH_REASON')}). The image builds and the agent-to-engine tests "
             "run on the push to develop. Label the pull request `ci:full`, then push or use "
-            "Re-run all jobs, to run them here.",
+            "Re-run all jobs, to run them here (a private repository builds images only after a push).",
             "",
         ]
     if event == "pull_request":

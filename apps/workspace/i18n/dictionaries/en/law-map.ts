@@ -158,6 +158,22 @@ export const lawMap = {
   hideEntries: 'Hide the entries',
   noSource: 'No source given. Ask the proposer for one before you confirm.',
   pasted: 'pasted, or fetched through a source nobody else reviewed',
+  agentApproval: {
+    forYou: 'Approved for you by your agent, without a person reading it first.',
+    forAnother: 'Approved for another person by an agent, without a person reading it first.',
+    elsewhere: 'Approved by an agent on the deployment it came from, without a person reading it first.',
+    compared: 'Compared on {date} with',
+    readBy: 'Read on {date} by a second model without a doubt ({model}).',
+  },
+  readerDoubts: {
+    title: 'Your agent was not allowed to approve this, because the second model had doubts:',
+    contradicted: 'The source says something else',
+    not_stated: 'Not in the source',
+    words_not_found: 'The words named as evidence are not in the source',
+    no_verdict: 'No verdict on this',
+    quote_too_little: 'The quote alone does not carry the entry',
+    left_out: 'The entry leaves something out',
+  },
   claimRejected: 'marked wrong',
   fields: {
     name: 'Name',

@@ -4,6 +4,7 @@ import { DeployConfig } from '../config'
 import { GATEWAY_NAME } from "./gateway";
 import { PLATFORM_RESOURCES, HELM_RELEASE_TIMEOUT_SECONDS } from "../constants";
 import { scaledCpuRequest } from "../config/cpu-requests";
+import { offReleaseMachine } from "./scheduling";
 
 export const CERT_MANAGER_CHART_VERSION = "v1.21.3";
 
@@ -25,6 +26,7 @@ export function installCertManager(
     { provider },
   );
 
+  const placement = offReleaseMachine(cfg);
   const release = new k8s.helm.v3.Release(
     "cert-manager",
     {
@@ -41,6 +43,7 @@ export function installCertManager(
           enableGatewayAPI: true,
         },
         resources: scaledCpuRequest(PLATFORM_RESOURCES.certManager),
+        ...(placement && { ...placement, webhook: placement, cainjector: placement, startupapicheck: placement }),
       },
     },
     { provider, dependsOn: [ns, ...dependsOn] },
@@ -74,6 +77,7 @@ export function installCertManager(
                       group: "gateway.networking.k8s.io",
                     },
                   ],
+                  ...(placement && { podTemplate: { spec: placement } }),
                 },
               },
             },

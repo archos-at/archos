@@ -42,6 +42,7 @@ class Command:
     before_tapir: Mapping[str, OlderTapir] = field(default_factory=dict)
     needs_tapir: str | None = None
     rehearsed: bool = True
+    finishes: bool = False
     makes: str | None = None
     undo: Undo | None = None
     stand_in: str | None = None

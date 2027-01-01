@@ -74,8 +74,8 @@ describe.skipIf(process.platform === 'win32')('while it is open', () => {
   })
 
   test('a helper of the browser that still writes into the profile after the window closed is waited for, so the profile stays gone', async () => {
-    const writesLater = `( trap '' TERM; sleep 0.5; mkdir -p "$profile/Default"; echo > "$profile/Default/Network Persistent State"; echo > "$0.written" ) &`
-    const browser = program('browser', `for a in "$@"; do case $a in --user-data-dir=*) profile="\${a#*=}";; esac; done; echo "$profile" > "$0.profile"; ${writesLater} exit 0`)
+    const writesLater = `( trap '' TERM; echo > "$0.deaf"; sleep 0.5; mkdir -p "$profile/Default"; echo > "$profile/Default/Network Persistent State"; echo > "$0.written" ) &`
+    const browser = program('browser', `for a in "$@"; do case $a in --user-data-dir=*) profile="\${a#*=}";; esac; done; echo "$profile" > "$0.profile"; ${writesLater} until [ -e "$0.deaf" ]; do sleep 0.01; done; exit 0`)
     const window = openWindow('http://127.0.0.1:1/x', { browsers: [browser], entered: () => true })
     await window.closed
     await window.close()

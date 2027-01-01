@@ -36,7 +36,11 @@
 
 - name: ci:full
   color: "0e8a16"
-  description: "Also build the images and run the engine tests on this pull request (ci/ci_depth.py)"
+  description: "Also run engine tests and build images. Private: a PR builds none without it (next push)"
+
+- name: infra:preview
+  color: "1d76db"
+  description: "Preview against staging while the repository is private; the next push runs it"
 
 - name: infra:destroys-state
   color: "b60205"
