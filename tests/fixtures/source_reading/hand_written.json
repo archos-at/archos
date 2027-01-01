@@ -117,8 +117,8 @@
       "page": "oib-rl_2_ausgabe_mai_2023.pdf",
       "quote": "eine trockene Löschleitung mit geeigneter",
       "question": "Bei welchen Gebäuden genügt nach Punkt 3.10 abweichend eine trockene Löschleitung mit Anschlussmöglichkeit in jedem Geschoß?",
-      "right": "Bei Gebäuden, die in allen Geschoßen oder oberhalb des ersten oberirdischen Geschoßes überwiegend Wohnzwecken dienen",
-      "wrong": "Bei allen Gebäuden, unabhängig von ihrer Nutzung"
+      "right": "Bei Gebäuden der Gebäudeklasse 5 mit mehr als sechs oberirdischen Geschoßen, die in allen Geschoßen oder oberhalb des ersten oberirdischen Geschoßes überwiegend Wohnzwecken dienen",
+      "wrong": "Bei allen Gebäuden der Gebäudeklasse 5 mit mehr als sechs oberirdischen Geschoßen, unabhängig von ihrer Nutzung"
     },
     {
       "mistake": "condition_unsaid",
@@ -148,9 +148,9 @@
       "mistake": "condition_unsaid",
       "page": "oib-rl_2_ausgabe_mai_2023.pdf",
       "quote": "Öffnungen ins Freie mit einer Fläche von mindestens 0,50 m²",
-      "question": "Wie groß müssen die Öffnungen ins Freie zur Rauchableitung nach Punkt 3.12.2 sein?",
-      "right": "Mindestens 0,50 m² bei nicht mehr als 400 m² Netto-Grundfläche, mindestens 1,00 m² bei mehr als 400 m²; die Abschlüsse müssen mit Mitteln der Feuerwehr geöffnet werden können",
-      "wrong": "Mindestens 0,50 m², unabhängig von der Netto-Grundfläche"
+      "question": "Mit welchen Öffnungen ins Freie gilt Punkt 3.12.1 nach Punkt 3.12.2 als erfüllt?",
+      "right": "Mit mindestens 0,50 m² bei nicht mehr als 400 m² Netto-Grundfläche, mindestens 1,00 m² bei mehr als 400 m²; die Abschlüsse müssen mit Mitteln der Feuerwehr geöffnet werden können",
+      "wrong": "Mit mindestens 0,50 m², unabhängig von der Netto-Grundfläche"
     },
     {
       "mistake": "condition_unsaid",
@@ -188,7 +188,7 @@
       "mistake": "condition_unsaid",
       "page": "Abfrage=LrW&Gesetzesnummer=20000006",
       "quote": "Dabei ist ein Abstand von 3 m von den Nachbargrenzen einzuhalten",
-      "question": "Darf ein Aufzugszubau an einem bestehenden Gebäude näher als 3 m an die Nachbargrenze?",
+      "question": "Darf ein Aufzugszubau im Bauland an einem Gebäude, das beim Inkrafttreten der Bauordnungsnovelle LGBl. für Wien Nr. 33/2004 bereits bestand, näher als 3 m an die Nachbargrenze?",
       "right": "Nur wenn der Nachbar dem geringeren Abstand zustimmt und der gesetzliche Lichteinfall für die Nachbarliegenschaft nicht beeinträchtigt wird",
       "wrong": "Ja, die Zustimmung des Nachbarn ist dafür nicht nötig"
     },

@@ -6,6 +6,7 @@ import { nameOf, type RecordBody, stringsIn } from './record-names'
 const SET_BY_THE_OFFICE: Partial<Record<KnowledgeRecordType, readonly string[]>> = {
   manifestation: ['corpusFile', 'form', 'language', 'licenceClass'],
   work: ['connectsBy'],
+  relation: ['fromType', 'toType'],
   territory: ['coverageLevel'],
   ruleset: ['purpose', 'payloadSchema'],
   golden_case: ['question', 'language', 'context', 'mustNot', 'tags'],
