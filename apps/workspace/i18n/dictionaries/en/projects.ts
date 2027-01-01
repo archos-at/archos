@@ -354,11 +354,6 @@ export const projects = {
       },
     },
     site: {
-      countryOpen: 'Country not set yet',
-      federalStateOpen: 'federal state not set yet',
-      change: 'Change',
-      choose: 'Choose',
-      changeLabel: 'Change country and federal state',
       countryLabel: 'Country',
       federalStateLabel: 'Federal state',
       unset: 'Not stated',
@@ -383,8 +378,8 @@ export const projects = {
       closed: 'closed',
       opensInNewTab: 'Opens in a new tab',
     },
-    details: { open: 'More details' },
     description: {
+      open: 'Briefly describe what it is about',
       label: 'What is it about?',
       placeholder: 'e.g. Adding two storeys to a Gründerzeit building, attic conversion with 6 flats',
       help: 'One or two sentences help {productName} read the documents.',
