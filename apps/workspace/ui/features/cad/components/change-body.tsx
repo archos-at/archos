@@ -42,6 +42,7 @@ import { ChangeKinds } from './change-kinds'
 import { ChangePicture, hasPicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
 import { AppliedReport, Cautions, ConflictList, ConflictNames, Measured, WhatItWrites, WhatToWeigh } from './change-report'
+import { StepsThatRan } from './change-steps'
 import { ChangeRows } from './change-table'
 import { ShowInModel } from './show-in-model'
 import type { StoryView } from './story-picture'
@@ -91,6 +92,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   return (
     <ChangeFrame change={change}>
       <Lead change={change} selection={selection} />
+      {(change.status === 'applying' || change.status === 'applied') && !change.revertedBy && <StepsThatRan change={change} />}
       <Outcome change={change} onChanged={onChanged} onAsk={onAsk} />
       {change.status !== 'applied' && <NextStep change={change} onAsk={onAsk} />}
       <Drawing change={change} selection={selection} />

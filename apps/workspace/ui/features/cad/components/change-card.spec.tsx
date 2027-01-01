@@ -80,10 +80,14 @@ describe('the card of a change', () => {
     for (const { note, touches = [] } of REACHING_STEPS)
       expect(told().find((one) => one.includes(withUnitsBeside(note ?? '')))).toContain(touches[0].what)
     unmount()
+    const running = draw(<ChangeBody change={change('applying', { id: 'steps-run', ...steps })} />)
+    expect(told()).toHaveLength(REACHING_STEPS.length)
+    running.unmount()
     const [missed, ...ran] = REACHING_STEPS
     const outcome = { verified: 0, unverified: 1, undoName: 'any', answered: 3, missed: [{ guid: null, field: null, message: '', note: missed.note }] }
     draw(<ChangeBody change={change('applied', { id: 'steps-ran', ...steps, outcome })} />)
     expect(told()).toHaveLength(ran.length)
+    expect(told().join()).toContain('Veröffentlicht:')
     expect(told().join()).not.toContain(missed.touches?.[0].what)
     expect(screen.queryByText(/Rückgängig in Archicad/)).toBeNull()
   })

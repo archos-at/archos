@@ -137,6 +137,16 @@ describe('a proposed change to the open model', () => {
     expect(await screen.findByRole('button', { name: 'Ausgeben' })).toBeTruthy()
   })
 
+  it('does not name the full number while Archicad carries out a change with one element pressed away', async () => {
+    const scene = drawn(WALL_SCENE, 'previewed', { id: 'under-way' })
+    const [out] = scene.changes.flatMap(({ guid }) => guid ?? [])
+    useTakenOutStore.setState({ byChange: { 'under-way': [out] } })
+    draw(scene, 'applied')
+    await waitFor(() => expect(screen.getByTestId('cad-change').dataset.status).toBe('applying'))
+    expect(screen.getByTestId('cad-change').textContent).not.toMatch(/15 Außenwände/)
+    expect(screen.getByTestId('cad-change').textContent).toMatch(/Außenwände im 2. OG bekommen/)
+  })
+
   it('has nothing to apply once every element is taken out', async () => {
     const apply = draw(drawn(WALL_SCENE, 'previewed', { id: 'none-left' }), 'proposed')
     await screen.findByRole('button', { name: '15 Wände ändern' })

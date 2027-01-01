@@ -154,6 +154,16 @@ export const cad = {
     notRehearsedAbove: 'Archicad cannot show this beforehand.',
     notRehearsedSteps: 'Archicad cannot create a preview of this beforehand. This is what happens:',
     moreSteps: '{count, plural, one {and # more step} other {and # more steps}}',
+    touched: {
+      reads: 'Read:',
+      writes: 'Wrote a new file to:',
+      replaces: 'Written to:',
+      stores: 'Put into the project:',
+      removes: 'Deleted from the project:',
+      unloads: 'Taken off the library list:',
+      changes: 'Library part changed:',
+      publishes: 'Published:',
+    },
     touches: {
       reads: 'Reads:',
       writes: 'Writes a new file to:',

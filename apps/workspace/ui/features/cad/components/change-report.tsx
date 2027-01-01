@@ -29,7 +29,7 @@ import type { ChangeSelection } from '../hooks/use-change-selection'
 import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
 import { isToldByCuts, layerChange } from '../lib/composites'
 import { withUnitsBeside } from '../lib/values'
-import { StepNotes, StepsThatRan, UnrehearsedSteps } from './change-steps'
+import { StepNotes, UnrehearsedSteps } from './change-steps'
 import { AppliedZones, ZonesLine } from './change-zones'
 
 const NAMED_CONFLICTS = 4
@@ -54,7 +54,6 @@ export function AppliedReport({
   if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays.map(words.field)} /> : null
   return (
     <div className="flex flex-col items-start gap-2">
-      <StepsThatRan change={change} />
       {(change.outcome?.answered ?? 0) > 0 && (
         <FactLine icon={EyeOff} testId="cad-answered">
           {t('change.answered', { count: change.outcome?.answered ?? 0 })}

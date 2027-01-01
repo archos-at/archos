@@ -57,12 +57,12 @@ export function UnrehearsedSteps({ change }: { change: ChangeOnCard }): JSX.Elem
   )
 }
 
-/** The same steps once they ran, so the person still reads what went where. What was not carried out is told above. */
+/** The same steps while and after they run. What was not carried out is told above. */
 export function StepsThatRan({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const missed = new Set(change.outcome?.missed?.flatMap(({ note }) => note ?? []))
   const steps = stepsOf(decisionOf(change).unrehearsed).filter(({ note, touches }) => touches.length > 0 && !(note && missed.has(note)))
   const isUnsure = change.outcome?.missed?.some(({ note }) => !note) ?? false
-  return steps.length === 0 || isUnsure || steps.length > TOLD_STEP_BY_STEP ? null : <StepList steps={steps} />
+  return steps.length === 0 || isUnsure || steps.length > TOLD_STEP_BY_STEP ? null : <StepList steps={steps} ran={change.status === 'applied'} />
 }
 
 interface Step {
@@ -81,7 +81,7 @@ function stepsOf(unrehearsed: readonly CadUnrehearsed[]): Step[] {
   return [...steps.values()]
 }
 
-function StepList({ steps }: { steps: readonly Step[] }): JSX.Element {
+function StepList({ steps, ran = false }: { steps: readonly Step[]; ran?: boolean }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
     <ul className="flex flex-col gap-2.5 text-sm" data-testid="cad-steps">
@@ -90,7 +90,7 @@ function StepList({ steps }: { steps: readonly Step[] }): JSX.Element {
           {note && <span className="text-pretty [overflow-wrap:anywhere]">{withUnitsBeside(note)}</span>}
           {touches.map(({ does, what }) => (
             <span key={`${does} ${what}`} className="text-muted-foreground text-xs leading-snug">
-              {t(`change.touches.${does}`)}
+              {t(`change.${ran ? 'touched' : 'touches'}.${does}`)}
               <Place className="text-foreground block">{what}</Place>
             </span>
           ))}

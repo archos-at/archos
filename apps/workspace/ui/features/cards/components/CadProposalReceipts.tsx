@@ -101,7 +101,7 @@ function ChangeProposal({
   if (change && (decided || change.status !== 'previewed')) {
     const told =
       change.status === 'previewed'
-        ? { ...change, status: 'applying' as const, changes: selection.kept }
+        ? { ...change, status: 'applying' as const, changes: selection.kept, leftOutByPerson: [...selection.without] }
         : change
     return (
       <div ref={card} className={CARD_WIDTH}>
