@@ -102,9 +102,16 @@ namespace PanelSetup
         public string? Misfit()
         {
             if (RestingTop(Heading) < Wordmark.ActualHeight + 24) return "the words reach the wordmark";
-            if (Note.Text.Length > 0 && Note.DesiredSize.Width > Note.ActualWidth + 0.5) return "the line at the foot is cut";
+            if (WholeWidth(Note) > LayoutInformation.GetLayoutSlot(Note).Width + 0.5) return "the line at the foot is cut";
             if (Body.ActualHeight > 78 && !unfolded) return "the sentence is longer than three lines";
             return null;
+        }
+
+        private static double WholeWidth(TextBlock line)
+        {
+            var whole = new TextBlock { Text = line.Text, FontSize = line.FontSize, FontFamily = line.FontFamily, FontWeight = line.FontWeight };
+            whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return whole.DesiredSize.Width;
         }
 
         private void Say(Screen? before, Screen screen)

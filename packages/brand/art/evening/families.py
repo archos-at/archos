@@ -57,7 +57,7 @@ def baby(r, t):
     for i in range(10):
         r.stick((2.0 + i * 0.1, 1.3, 0.35), (2.0 + i * 0.1, 1.3, 0.85), 0.008, "white")
     for i, of in enumerate(("mustard", "rose", "cream", "teal")):
-        a = TAU * (i / 4 + t / 4)
+        a = TAU * i / 4 + 0.7 * wave(t)
         r.stick((2.45 + 0.2 * math.cos(a), 1.6 + 0.2 * math.sin(a), 1.62), (2.45, 1.6, 1.85), 0.004, "black")
         r.ball((2.45 + 0.2 * math.cos(a), 1.6 + 0.2 * math.sin(a), 1.58), 0.05, of)
     r.stick((2.45, 1.6, 1.85), (2.45, 1.6, H), 0.005, "black")
