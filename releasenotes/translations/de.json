@@ -4388,6 +4388,10 @@
     "de": "Flächen und Volumen werden jetzt als „1.200 m²“ und „15 m³“ statt als „m2“ und „m3“ angezeigt, wobei das PDF die 2 bzw. 3 hochstellt."
   },
   {
+    "en": "Around the office server, notices, copies and choices now open and close smoothly, so your files no longer jump while you read.",
+    "de": "Hinweise, Kopien und Auswahlmöglichkeiten rund um den Büroserver öffnen und schließen sich jetzt flüssig, sodass Ihre Dateien beim Lesen nicht mehr springen."
+  },
+  {
     "en": "Arrow keys on the switch between Persönlich and Projekt no longer take you to another page; Enter opens a side.",
     "de": "Die Pfeiltasten im Umschalter zwischen Persönlich und Projekt führen Sie nicht mehr auf eine andere Seite; mit Enter öffnen Sie eine Seitenleiste."
   },
@@ -14098,6 +14102,10 @@
   {
     "en": "While the model is cut, each component fades from the colour covering most of its surface, so a blue couch no longer turns white and a wooden door no longer turns dark from its handle.",
     "de": "Beim Schneiden des Modells wird jede Komponente in der Farbe dargestellt, die den größten Teil ihrer Oberfläche bedeckt. So wird ein blaues Sofa nicht mehr weiß und eine Holztür nicht mehr wegen ihres Griffs dunkel."
+  },
+  {
+    "en": "While the office server connects, the setup window shows the two halves of the ARCHOS mark finding each other. Once it is connected they join and fill up as your files are read.",
+    "de": "Während sich der Büroserver verbindet, zeigt das Setup-Fenster, wie die beiden Hälften des ARCHOS-Zeichens zueinanderfinden. Sobald die Verbindung hergestellt ist, fügen sie sich zusammen und füllen sich, während Ihre Dateien eingelesen werden."
   },
   {
     "en": "While the office server is still reading your files, its page says how long that takes and that you need not wait. Your inbox tells you when it is done.",
