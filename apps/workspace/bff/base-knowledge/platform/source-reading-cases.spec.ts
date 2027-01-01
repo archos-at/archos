@@ -47,11 +47,12 @@ describe('sourceReadingCases', () => {
 })
 
 describe('handWrittenCases', () => {
-  const statement = { mistake: 'condition_unsaid' as const, page: 'law.example.org', quote: 'Region North | in force since 10 April 2021', question: 'Since when?', right: 'In the north since 10 April 2021', wrong: 'Since 10 April 2021 everywhere' }
+  const statement = { mistake: 'condition_unsaid' as const, page: 'law.example.org', quote: 'Region North | in force since 10 April 2021', question: 'Since when?', right: 'In the north since 10 April 2021', wrong: 'Since 10 April 2021 everywhere', unseen: true }
 
   it('pairs the right statement with the wrong one over the same page, and leaves only the statement to the source', () => {
     const [right, wrong] = handWrittenCases([bundle], { statements: [statement], rows: [] })
     expect([right!.mistake, wrong!.mistake]).toEqual([null, 'condition_unsaid'])
+    expect([right!.unseen, wrong!.unseen]).toEqual([true, true])
     expect(wrong!.sources).toEqual(right!.sources)
     expect(wrong!.entry.claims).not.toEqual(right!.entry.claims)
     expect(Object.keys(right!.entry.claims).filter((claim) => !right!.entry.set_by_the_office.includes(claim))).toEqual(['expected'])

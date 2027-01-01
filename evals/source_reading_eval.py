@@ -127,7 +127,10 @@ def summary(report: dict[str, Any]) -> str:
         *group_lines(
             "Written by hand: the quote is right, the statement is not",
             report["hand_written"],
-            [row for row in rows if row["hand_written"]],
+            [row for row in rows if row["hand_written"] and not row["unseen"]],
+        ),
+        *group_lines(
+            "Written by hand after the reader was adjusted", report["unseen"], [row for row in rows if row["unseen"]]
         ),
         *group_lines(
             "Released entries, one value changed", report["score"], [row for row in rows if not row["hand_written"]]
@@ -153,6 +156,7 @@ async def read_all(cases: list[Case], ask: Ask, at_once: int) -> tuple[list[dict
             "id": case["entry"]["id"],
             "kind": kind_of(case),
             "hand_written": case["handWritten"],
+            "unseen": case["unseen"],
             "verdict": answer["verdict"],
             "doubts": answer["doubts"],
             "error": answer["error"],
@@ -206,7 +210,8 @@ def main(argv: list[str] | None = None) -> int:
         "model": model,
         "too_short": len(made["tooShort"]),
         "score": score([row for row in rows if not row["hand_written"]]),
-        "hand_written": score([row for row in rows if row["hand_written"]]),
+        "hand_written": score([row for row in rows if row["hand_written"] and not row["unseen"]]),
+        "unseen": score([row for row in rows if row["unseen"]]),
         "rows": rows,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

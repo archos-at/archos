@@ -15,7 +15,7 @@ const HAND_WRITTEN_MISTAKES = ['exception_unsaid', 'condition_unsaid', 'may_as_m
 type Mistake = DerivedMistake | (typeof HAND_WRITTEN_MISTAKES)[number]
 
 export const handWrittenSchema = z.object({
-  statements: z.array(z.object({ mistake: z.enum(HAND_WRITTEN_MISTAKES), page: z.string(), quote: z.string(), question: z.string(), right: z.string(), wrong: z.string() })),
+  statements: z.array(z.object({ mistake: z.enum(HAND_WRITTEN_MISTAKES), page: z.string(), quote: z.string(), question: z.string(), right: z.string(), wrong: z.string(), unseen: z.boolean().default(false) })),
   rows: z.array(z.object({ mistake: z.enum(HAND_WRITTEN_MISTAKES), entry: z.string(), row: z.string(), when: z.unknown() })),
 })
 
@@ -26,6 +26,7 @@ type HandWritten = z.infer<typeof handWrittenSchema>
 interface ReadingCase extends ReaderInput {
   mistake: Mistake | null
   handWritten: boolean
+  unseen: boolean
 }
 
 interface SourceReadingCases {
@@ -107,7 +108,7 @@ export function sourceReadingCases(bundle: ReleaseBundle): SourceReadingCases {
     })
     if (passages.length < record.citations.length) continue
     const asCase = (mistake: Mistake | null, one: ProposedRecord) =>
-      cases.push({ mistake, handWritten: false, ...readerInput({ recordId: recordIdOf(record), type: one.type, claims: claimsOf(bodyOf(one)) }, passages, bodies) })
+      cases.push({ mistake, handWritten: false, unseen: false, ...readerInput({ recordId: recordIdOf(record), type: one.type, claims: claimsOf(bodyOf(one)) }, passages, bodies) })
     asCase(null, record)
     for (const [mistake, wrong] of wrongVersions(record, bundle.records)) asCase(mistake, wrong)
   }
@@ -126,8 +127,8 @@ export function handWrittenCases(bundles: readonly ReleaseBundle[], written: Han
     }
     throw new Error(`no released page holds "${quote}": write the case anew or take it out`)
   }
-  const pair = (mistake: Mistake, recordId: string, type: ProposedRecord['type'], passages: PagePassage[], right: RecordBody, wrong: RecordBody): ReadingCase[] =>
-    ([[null, right], [mistake, wrong]] as const).map(([made, body]) => ({ mistake: made, handWritten: true, ...readerInput({ recordId, type, claims: claimsOf(body) }, passages, bodies) }))
+  const pair = (mistake: Mistake, recordId: string, type: ProposedRecord['type'], passages: PagePassage[], right: RecordBody, wrong: RecordBody, unseen = false): ReadingCase[] =>
+    ([[null, right], [mistake, wrong]] as const).map(([made, body]) => ({ mistake: made, handWritten: true, unseen, ...readerInput({ recordId, type, claims: claimsOf(body) }, passages, bodies) }))
 
   const statements = written.statements.flatMap((one, index) => {
     const saying = (statement: string) => bodyOf({
@@ -143,7 +144,7 @@ export function handWrittenCases(bundles: readonly ReleaseBundle[], written: Han
       citations: [],
     })
     const passage = passageOf((page) => (page.finalUrl ?? page.url).includes(one.page), one.quote)
-    return pair(one.mistake, `golden_case:hand-written-${index + 1}`, 'golden_case', [passage], saying(one.right), saying(one.wrong))
+    return pair(one.mistake, `golden_case:hand-written-${index + 1}`, 'golden_case', [passage], saying(one.right), saying(one.wrong), one.unseen)
   })
   const rows = written.rows.flatMap((one, index) => {
     const record = records.find((other) => recordIdOf(other) === one.entry)

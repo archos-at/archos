@@ -263,6 +263,141 @@
       "question": "Dürfen Türen von Toiletten unter 1,80 m² Raumgröße nach innen öffnen?",
       "right": "Nein",
       "wrong": "Ja, nach außen öffnende Türen sind nur empfohlen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Toilettenräume in Gastronomiebetrieben dürfen nicht direkt von Gasträumen zugänglich sein",
+      "question": "Welche Gastronomiebetriebe müssen Toiletten errichten?",
+      "right": "Alle mit mehr als acht Verabreichungsplätzen",
+      "wrong": "Alle Gastronomiebetriebe",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Alle Feuerstätten sind an Abgasanlagen anzuschließen, die über Dach führen",
+      "question": "Woran sind Feuerstätten anzuschließen?",
+      "right": "An Abgasanlagen, die über Dach führen; Abweichungen lassen die Punkte 5.1.5 (raumluftunabhängige Gas-Brennwertkessel in bestehenden Gebäuden) und 5.1.6 (gasbefeuerte Dunkel- bzw. Hellstrahler in sonstigen konditionierten Gebäuden) zu",
+      "wrong": "An Abgasanlagen, die über Dach führen",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "wenn nur raumluftunabhängige Feuerstätten daran angeschlossen werden",
+      "question": "Wann dürfen Abgase aus mehreren Geschoßen in dieselbe Abgasanlage eingeleitet werden?",
+      "right": "Wenn nur raumluftunabhängige Feuerstätten angeschlossen werden und ein Nachweis über die Eignung der Abgasanlage und der Feuerstätten vorliegt",
+      "wrong": "Wenn nur raumluftunabhängige Feuerstätten angeschlossen werden",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Drosselklappen vor der Einmündung in die Abgasanlage sind jedoch zulässig",
+      "question": "Wann sind nicht automatisch gesteuerte Drosselklappen vor der Einmündung in die Abgasanlage zulässig?",
+      "right": "Wenn im oberen Teil der Klappe ein Viertel des Querschnittes, mindestens aber 25 cm², offen verbleibt und nur Feuerstätten für feste Brennstoffe angeschlossen sind",
+      "wrong": "Wenn im oberen Teil der Klappe ein Viertel des Querschnittes, mindestens aber 25 cm², offen verbleibt",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Jede Abgasanlage muss zur leichten Reinigung und Überprüfung über Reinigungsöffnungen",
+      "question": "Wo braucht eine Abgasanlage Reinigungsöffnungen?",
+      "right": "Zumindest am unteren und am oberen Ende; die obere ist nicht erforderlich, wenn über einen gesicherten Zugang von der Mündung aus gekehrt und überprüft werden kann, die untere nicht, wenn die Rußentnahme nachweislich leicht über die Feuerstätte erfolgen kann",
+      "wrong": "Zumindest am unteren und am oberen Ende",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "In Heizräumen kann von einem",
+      "question": "Wann kann bei Ableitung unter Überdruck von einem hinterlüfteten Verbindungsstück abgesehen werden?",
+      "right": "In Heizräumen, wenn diese eine Zuluftöffnung gemäß Punkt 10.1.3 aufweisen",
+      "wrong": "In Heizräumen",
+      "unseen": true
+    },
+    {
+      "mistake": "must_as_may",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Bei Verwechslungsgefahr von Trinkwasser und Nutzwasser sind die Entnahmestellen",
+      "question": "Was gilt für die Entnahmestellen bei Verwechslungsgefahr von Trinkwasser und Nutzwasser?",
+      "right": "Sie sind zu kennzeichnen",
+      "wrong": "Sie sollen nach Möglichkeit gekennzeichnet werden",
+      "unseen": true
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Für Versammlungsstätten können Sanitäreinrichtungen",
+      "question": "Was gilt für Sanitäreinrichtungen in der Nähe einer Versammlungsstätte, die für deren Besucher zugänglich sind?",
+      "right": "Sie können angerechnet werden",
+      "wrong": "Sie sind anzurechnen",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Sind überdachte Stellplätze nicht mindestens 2,00 m von der Nachbargrundstücks-",
+      "question": "Wann braucht ein überdachter Stellplatz mit höchstens 50 m² Nutzfläche an der Nachbargrundstücksgrenze eine Wand in REI 30 bzw. EI 30?",
+      "right": "Wenn er nicht mindestens 2,00 m von ihr entfernt ist, außer das angrenzende Grundstück ist von einer künftigen Bebauung ausgeschlossen oder eine Brandübertragung ist aufgrund der baulichen Umgebung nicht zu erwarten",
+      "wrong": "Wenn er nicht mindestens 2,00 m von ihr entfernt ist",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Die Türen von Garagen ins Gebäudeinnere müssen EI2 30-C entsprechen",
+      "question": "Welcher Klasse müssen bei Garagen mit höchstens 50 m² Nutzfläche die Türen ins Gebäudeinnere entsprechen?",
+      "right": "EI2 30-C; bei Gebäuden der Gebäudeklasse 1 und bei Reihenhäusern der Gebäudeklasse 2 genügt EI2 30",
+      "wrong": "EI2 30-C",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Bei nicht überbauten, eingeschoßigen oberirdischen Garagen",
+      "question": "Wann dürfen bei einer nicht überbauten, eingeschoßigen oberirdischen Garage mit 1.200 m² Nutzfläche tragende Wände, Stützen und Decken in R 30 hergestellt werden?",
+      "right": "Wenn der Abstand zur Nachbargrundstücks- bzw. Bauplatzgrenze mindestens 4,00 m und zu Gebäuden auf demselben Grundstück bzw. Bauplatz mindestens 6,00 m beträgt",
+      "wrong": "Wenn der Abstand zur Nachbargrundstücks- bzw. Bauplatzgrenze mindestens 4,00 m beträgt",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Garagen mit einer Nutzfläche von insgesamt mehr als 600 m²",
+      "question": "Braucht eine Garage mit 800 m² Nutzfläche eine Schleuse zu Gängen und Treppen?",
+      "right": "Ja; bei Außentreppen kann sie entfallen, wenn im Brandfall keine Beeinträchtigung durch Flammeneinwirkung, Strahlungswärme oder Verrauchung zu erwarten ist",
+      "wrong": "Ja, zu Gängen, Treppenhäusern und Außentreppen",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Die Aufstellung von Feuerstätten und die Anordnung von Reinigungsöffnungen von Abgasanlagen",
+      "question": "Dürfen in Garagen mit höchstens 50 m² Nutzfläche Feuerstätten aufgestellt werden?",
+      "right": "Nein, ausgenommen Feuerstätten, die nach einschlägigen Richtlinien für die Aufstellung in Garagen geeignet sind",
+      "wrong": "Nein",
+      "unseen": true
+    },
+    {
+      "mistake": "must_as_may",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Für die erste Löschhilfe sind geeignete tragbare Feuerlöscher bereitzuhalten",
+      "question": "Was gilt bei überdachten Stellplätzen mit überdachten Fahrgassen und mehr als 250 m² Nutzfläche für die erste Löschhilfe?",
+      "right": "Geeignete tragbare Feuerlöscher sind bereitzuhalten",
+      "wrong": "Geeignete tragbare Feuerlöscher können bereitgehalten werden",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Für überdachte Stellplätze und Garagen mit jeweils höchstens 15 m² Nutzfläche",
+      "question": "Welche Anforderungen hinsichtlich des Brandschutzes stellt die Richtlinie an eine Garage mit 14 m² Nutzfläche?",
+      "right": "Keine, wenn sie auf eigenem Grund oder von Verkehrsflächen für die Brandbekämpfung zugänglich ist",
+      "wrong": "Keine",
+      "unseen": true
     }
   ],
   "rows": [

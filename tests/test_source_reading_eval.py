@@ -13,11 +13,11 @@ import source_reading_eval as trial  # noqa: E402
 
 
 def case(entry: str, mistake: str | None = None, *, by_hand: bool = False) -> trial.Case:
-    return {"mistake": mistake, "handWritten": by_hand, "entry": {"id": entry}, "sources": []}
+    return {"mistake": mistake, "handWritten": by_hand, "unseen": False, "entry": {"id": entry}, "sources": []}
 
 
 def row(entry: str, kind: str, verdict: str | None, *doubts: str) -> dict:
-    found = [{"claim": claim, "kind": "not_stated"} for claim in doubts]
+    found = [{"claim": claim, "kind": "not_stated", "detail": ""} for claim in doubts]
     return {"id": entry, "kind": kind, "verdict": verdict, "doubts": found, "error": None}
 
 
@@ -69,12 +69,16 @@ def test_a_model_that_never_answers_ends_the_trial_without_numbers():
 def test_the_hand_written_cases_are_reported_apart():
     by_hand = [row("h", trial.RIGHT, "follows"), row("h", "may_as_must", "follows")]
     derived = [row("d", trial.RIGHT, "follows"), row("d", "another_date", "doubt", "validFrom")]
-    rows = [r | {"hand_written": r in by_hand} for r in by_hand + derived]
+    unseen = [row("u", trial.RIGHT, "follows"), row("u", "exception_unsaid", "doubt", "expected")]
+    rows = [r | {"hand_written": r not in derived, "unseen": r in unseen} for r in by_hand + unseen + derived]
     report = {"date": "d", "model": "m", "too_short": 0, "rows": rows}
 
-    text = trial.summary(report | {"hand_written": trial.score(by_hand), "score": trial.score(derived)})
+    scores = {"hand_written": trial.score(by_hand), "unseen": trial.score(unseen), "score": trial.score(derived)}
+    text = trial.summary(report | scores)
 
-    first, second = text.split("## Released entries")
+    by_hand_part, second = text.split("## Released entries")
+    first, later = by_hand_part.split("## Written by hand after")
     assert "Wrong entries caught: 0 of 1" in first
     assert "- may_as_must: h" in first
+    assert "| exception_unsaid | 1 | 1 | 0 |" in later
     assert "Wrong entries caught: 1 of 1" in second
