@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2027-01-01
+fixes:
+  - >
+    When you draw on a plan on a phone, the bars at the foot no longer cover
+    each other: undo and redo stand above Cancel and Done. Two fingers zoom the
+    plan while you draw.
+  - >
+    A drawing you have not finished stays open when the connection drops and
+    comes back. Before, drawing could end and the strokes were lost.
