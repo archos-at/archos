@@ -60,9 +60,9 @@ with seccomp and AppArmor off, which rootless BuildKit needs on these nodes, so 
 1. The repository is private. A runner group that refuses public repositories gives a public one no runner. The
    package `ghcr.io/archos-at/ci-runner` is public and its image holds a git copy of `develop`, the checkout seed:
    build it without the seed and delete the old versions, or the source stays public.
-   `develop` and `prod` require a pull request with an approving review; without one an author merges their own
-   change. Turn on `protect-develop`, off on 1 January 2027, without its merge queue rule, which a private
-   repository on the Team plan does not have.
+   `develop` takes a pull request with no approving review and no merge queue (`protect-develop`), so an author
+   merges their own change; only the owner's account, which the translations job uses, pushes directly. `prod`
+   takes a pull request with one approving review (`protect-prod`).
 2. In the IPAX console, order the node group `ci-release`: one machine, minimum and maximum 1, at least
    16 vCPU and 64 GB. [What fits on it](#what-fits-on-the-machine) is checked against
    `ciReleaseRunnersNodeMemoryGi` (60).
