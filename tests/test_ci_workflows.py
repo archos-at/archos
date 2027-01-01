@@ -1386,9 +1386,12 @@ def test_no_job_asks_the_variable_where_it_runs_once_the_plan_has_decided():
 
 
 def test_a_hand_run_publishes_and_deploys_nothing():
-    by_hand = plan(event="workflow_dispatch", depth="full")
+    every_image = json.dumps([{"name": name} for name in ("backend", "frontend", "web")])
+    pushed = plan(event="push", depth="full", build=every_image)
+    by_hand = plan(event="workflow_dispatch", depth="full", build=every_image)
 
-    assert not [job for job in PUBLISHING if runs(job, event="workflow_dispatch", outputs=by_hand)]
+    assert runs("release-notes-publish", event="push", outputs=pushed)
+    assert [job for job in PUBLISHING if runs(job, event="workflow_dispatch", outputs=by_hand)] == []
     followers = [
         (path.name, name, job)
         for path in WORKFLOWS.glob("*.yml")
