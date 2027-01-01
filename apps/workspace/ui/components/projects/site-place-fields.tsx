@@ -1,8 +1,6 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTranslations } from '@/i18n'
@@ -29,46 +27,15 @@ export function sitePlaceOf(site: Pick<SiteCandidate, 'country' | 'state'>): Sit
 
 const UNSET = 'unset'
 
-interface SitePlaceProps {
-  value: SitePlace
-  onChange: (next: SitePlace) => void
-  disabled: boolean
-}
-
-export function SitePlaceSummary(props: SitePlaceProps): JSX.Element {
-  const t = useTranslations(projectsCopy)
-  const [changing, setChanging] = useState(false)
-  if (changing) return <SitePlaceFields {...props} autoFocus />
-  const { country, federalState } = props.value
-  const named = country ? t(`form.site.country.${country}` as Parameters<typeof t>[0]) : t('form.site.countryOpen')
-  const state = federalState ? t(`form.site.state.${federalState}` as Parameters<typeof t>[0]) : t('form.site.federalStateOpen')
-  return (
-    <div className="text-muted-foreground -mt-2 flex items-center gap-1 text-[13px]" data-testid="create-project-site">
-      <span data-testid="create-project-site-summary">
-        {country === SITE_SUBDIVISIONS.country ? `${named}, ${state}` : named}
-      </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => setChanging(true)}
-        disabled={props.disabled}
-        aria-label={t('form.site.changeLabel')}
-        className="text-foreground h-8 px-2 text-[13px] font-normal underline underline-offset-4 hover:bg-transparent"
-        data-testid="create-project-site-change"
-      >
-        {t(country ? 'form.site.change' : 'form.site.choose')}
-      </Button>
-    </div>
-  )
-}
-
 export function SitePlaceFields({
   value,
   onChange,
   disabled,
-  autoFocus,
-}: SitePlaceProps & { autoFocus?: boolean }): JSX.Element {
+}: {
+  value: SitePlace
+  onChange: (next: SitePlace) => void
+  disabled: boolean
+}): JSX.Element {
   const t = useTranslations(projectsCopy)
   const subdivided = value.country === SITE_SUBDIVISIONS.country
   return (
@@ -83,7 +50,7 @@ export function SitePlaceFields({
             }
             disabled={disabled}
           >
-            <SelectTrigger autoFocus={autoFocus} className="phone:w-full" id="create-project-country" data-testid="create-project-country">
+            <SelectTrigger className="phone:w-full" id="create-project-country" data-testid="create-project-country">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

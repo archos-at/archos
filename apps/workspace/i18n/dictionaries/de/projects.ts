@@ -360,11 +360,6 @@ export const projects: typeof en.projects = {
       },
     },
     site: {
-      countryOpen: 'Staat noch offen',
-      federalStateOpen: 'Bundesland noch offen',
-      change: 'Ändern',
-      choose: 'Auswählen',
-      changeLabel: 'Staat und Bundesland ändern',
       countryLabel: 'Staat',
       federalStateLabel: 'Bundesland',
       unset: 'Nicht angegeben',
@@ -389,8 +384,8 @@ export const projects: typeof en.projects = {
       closed: 'abgeschlossen',
       opensInNewTab: 'Öffnet in einem neuen Tab',
     },
-    details: { open: 'Weitere Angaben' },
     description: {
+      open: 'Kurz beschreiben, worum es geht',
       label: 'Worum geht es?',
       placeholder: 'z. B. Aufstockung eines Gründerzeithauses um zwei Geschoße, Dachgeschoßausbau mit 6 Wohnungen',
       help: 'Ein, zwei Sätze helfen {productName} beim Lesen der Unterlagen.',
