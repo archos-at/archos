@@ -45,15 +45,15 @@ describe('the turn to another story', () => {
     })
     show(drawn(STORIES_SCENE, 'previewed', { id }))
     const atFirst = [...from]
-    fireEvent.click(tabs()[2])
-    fireEvent.click(tabs()[0])
+    fireEvent.click(tabs()[3])
+    fireEvent.click(tabs()[1])
     return { atFirst, from }
   }
 
-  it('brings a higher story from above and a lower one from below, and the first one without a turn', () => {
+  it('brings a higher story from above and a lower one from below, and the first one out of the whole without a turn', () => {
     const { atFirst, from } = turns('turns')
     expect(atFirst).toEqual([])
-    expect(from).toEqual(['0 -14px', '0 14px'])
+    expect(from).toEqual(['0 0px', '0 14px'])
   })
 
   it('stands still for a person who wants no motion', () => {
@@ -63,16 +63,17 @@ describe('the turn to another story', () => {
 })
 
 describe('a change over several stories', () => {
-  it('has one tab for each story it reaches, from the lowest up, drawn or not, and opens the one with the most changes', () => {
+  it('opens with all stories together, and has one tab for each it reaches, from the lowest up, drawn or not', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'tabs' }))
-    expect(said()).toEqual(['1. OG, 10 Elemente', '2. OG, 15 Elemente, etwas fällt auf', '3. OG, 8 Elemente', 'Dachgeschoss, 5 Elemente, nicht gezeichnet'])
-    expect(shownTab()).toBe('2. OG15')
+    expect(said()).toEqual(['Alle Geschosse, 38 Elemente', '1. OG, 10 Elemente', '2. OG, 15 Elemente, etwas fällt auf', '3. OG, 8 Elemente', 'Dachgeschoss, 5 Elemente, nicht gezeichnet'])
+    expect(shownTab()).toBe('Alle38')
+    expect(screen.getByTestId('cad-story-space').getAttribute('aria-label')).toBe('Alle Geschosse')
   })
 
   it('draws the story the person presses', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'press' }))
     expect(screen.queryByLabelText('Grundriss 3. OG')).toBeNull()
-    fireEvent.click(tabs()[2])
+    fireEvent.click(tabs()[3])
     expect(shownTab()).toBe('3. OG8')
     expect(screen.getAllByLabelText('Grundriss 3. OG').length).toBeGreaterThan(0)
   })
@@ -80,9 +81,9 @@ describe('a change over several stories', () => {
   it('names every story that changes and is not in the picture, with how many elements', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'named' }))
     expect(notDrawn()).toBeNull()
-    fireEvent.click(tabs()[3])
+    fireEvent.click(tabs()[4])
     expect(notDrawn()).toBe('Dachgeschoss: 5 Elemente ändern sich. Dieses Geschoss ist hier nicht gezeichnet.')
-    fireEvent.click(tabs()[0])
+    fireEvent.click(tabs()[1])
     expect(notDrawn()).toBeNull()
   })
 
@@ -106,7 +107,7 @@ describe('a change over several stories', () => {
         <ChangePicture change={change} action={() => <button type="button">In Archicad zeigen</button>} />
       </I18nProvider>
     )
-    fireEvent.click(tabs()[3])
+    fireEvent.click(tabs()[4])
     expect(notDrawn()).not.toBeNull()
     expect(screen.getByText('In Archicad zeigen')).toBeTruthy()
   })
@@ -118,8 +119,8 @@ describe('a change over several stories', () => {
 
   it('counts what stays in the change, and speaks of no story the person left out whole', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'without' }), [...on(4), ...on(1).slice(0, 3)].map(({ guid }) => guid))
-    expect(said()).toHaveLength(3)
-    expect(said()[0]).toBe('1. OG, 7 Elemente')
+    expect(said()).toHaveLength(4)
+    expect(said()[1]).toBe('1. OG, 7 Elemente')
   })
 
   it('opens the story where something was not confirmed once it is applied', () => {
@@ -127,7 +128,7 @@ describe('a change over several stories', () => {
     const change = drawn(STORIES_SCENE, 'applied', { id: 'missed' })
     show({ ...change, outcome: { ...change.outcome, notConfirmed: [{ ...missed, found: missed.before }] } as ChangeOnCard['outcome'] })
     expect(shownTab()).toBe('3. OG8')
-    expect(said()[2]).toContain('etwas fällt auf')
+    expect(said()[3]).toContain('etwas fällt auf')
   })
 
   it.each([
@@ -136,7 +137,7 @@ describe('a change over several stories', () => {
   ])('%s', (_, missing, opened) => {
     const id = `settles-${missing}`
     const { rerender } = show(drawn(STORIES_SCENE, 'applying', { id }))
-    fireEvent.click(tabs()[0])
+    fireEvent.click(tabs()[1])
     const [missed] = on(3)
     const applied = drawn(STORIES_SCENE, 'applied', { id })
     const notConfirmed = missing ? [{ ...missed, found: missed.before }] : []
@@ -146,18 +147,35 @@ describe('a change over several stories', () => {
       </I18nProvider>
     )
     expect(shownTab()).toBe(opened)
-    fireEvent.click(tabs()[1])
+    fireEvent.click(tabs()[2])
     expect(shownTab()).toBe('2. OG15')
   })
 
   it('gives the picture the same room on every story', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'room' }))
-    const rooms = [0, 1, 2].map((at) => {
+    const rooms = [0, 1, 2, 3].map((at) => {
       fireEvent.click(tabs()[at])
       const picture = screen.queryByTestId('cad-story-plan') ?? screen.getByTestId('cad-story-space')
       return picture.getAttribute('viewBox')?.split(' ')[3]
     })
     expect(new Set(rooms).size).toBe(1)
+  })
+
+  it('draws in one picture what changes on every drawn story, and says which one is missing once it is done', () => {
+    const { unmount } = show(drawn(STORIES_SCENE, 'previewed', { id: 'together' }))
+    const solid = () => new Set([...screen.getByTestId('cad-story-space').querySelectorAll('[data-tone][data-guid]')].map((one) => one.getAttribute('data-guid')))
+    expect(solid().size).toBe(33)
+    unmount()
+    show(drawn(STORIES_SCENE, 'applied', { id: 'together-done' }))
+    expect(solid().size).toBe(33)
+    expect(screen.getByText('Dachgeschoss ist hier nicht gezeichnet: 5 Elemente')).toBeTruthy()
+  })
+
+  it('opens on the busiest story where values are to be read, and still offers all of them', () => {
+    const numbered = { ...STORIES_SCENE, changes: STORIES_SCENE.changes.map((row) => ({ ...row, field: 'General_ElementID', before: row.elementId, after: `N-${row.elementId}-${row.story}` })) }
+    show(drawn(numbered, 'previewed', { id: 'read' }))
+    expect(shownTab()).toBe('2. OG15')
+    expect(tabs()[0].textContent).toBe('Alle38')
   })
 
   it('says nothing of stories where there is only one', () => {

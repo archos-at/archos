@@ -1260,7 +1260,8 @@
   ],
   "cad-change-apply#FurtherPlan": [
     "FurtherPlan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-change-apply#Missed": [
@@ -1277,7 +1278,8 @@
   ],
   "cad-change-apply#Plan": [
     "Plan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-change-apply#Shape": [
@@ -1382,7 +1384,8 @@
   ],
   "cad-change-preview#FurtherPlan": [
     "FurtherPlan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-change-preview#Missed": [
@@ -1399,7 +1402,8 @@
   ],
   "cad-change-preview#Plan": [
     "Plan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-change-preview#Shape": [
@@ -1504,7 +1508,8 @@
   ],
   "cad-change-revert#FurtherPlan": [
     "FurtherPlan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-change-revert#Missed": [
@@ -1521,7 +1526,8 @@
   ],
   "cad-change-revert#Plan": [
     "Plan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-change-revert#Shape": [
@@ -1626,7 +1632,8 @@
   ],
   "cad-change-withdraw#FurtherPlan": [
     "FurtherPlan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-change-withdraw#Missed": [
@@ -1643,7 +1650,8 @@
   ],
   "cad-change-withdraw#Plan": [
     "Plan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-change-withdraw#Shape": [
@@ -1991,7 +1999,8 @@
   ],
   "cad-read#FurtherPlan": [
     "FurtherPlan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-read#MeasuredFrom": [
@@ -2013,7 +2022,8 @@
   ],
   "cad-read#Plan": [
     "Plan = {",
-    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
+    "  storyName: string | null;",
     "}"
   ],
   "cad-read#Section": [

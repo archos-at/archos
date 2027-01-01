@@ -35,6 +35,7 @@ export const cadPlanSchema = z.object({
       })
     )
     .max(MAX_SHAPES),
+  elevation: metres.optional(),
   height: metres.optional(),
   below: z
     .array(z.object({ base: metres, height: metres, outlines: z.array(outline).max(MAX_OUTLINES) }))

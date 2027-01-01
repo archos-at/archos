@@ -20,9 +20,9 @@ import { takenOf, valueNowOf } from '../lib/deviations'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import { onlyWhereItStays, WIDTH, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
-import { roomOf } from '../lib/space'
+import { allStoriesOf, roomOf } from '../lib/space'
 import type { PlanElement } from './plan-presses'
-import { StoryPicture, type StoryView } from './story-picture'
+import { firstView, StoryPicture, type StoryView } from './story-picture'
 import { StoryTabs } from './story-tabs'
 import { WallLayers } from './wall-layers'
 
@@ -134,15 +134,27 @@ function ChangePlan({
   const stories = changedStories(change, selection?.kept, { elements: toLookAt(), stories: new Set(unexpected.map(({ story }) => story)) }).filter(
     (one) => one.plan !== null || one.elements > 0
   )
-  const [chosen, setChosen] = useState<{ story: number; settled: boolean } | null>(null)
+  const [chosen, setChosen] = useState<{ story: number | null; settled: boolean } | null>(null)
   const chosenStory = stories.find(({ story }) => story === chosen?.story)
   const problemStory = settled ? stories.find(({ needsALook, plan }) => needsALook && plan) : undefined
-  const shownStory = chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory)
+  const together = useMemo(
+    () =>
+      allStoriesOf(
+        [busiest, ...(change.picture?.furtherPlans ?? [])],
+        ({ role, guid }) => role !== 'context' || (guid !== null && unannounced.has(sameElement(guid)))
+      ),
+    [busiest, change.picture, unannounced]
+  )
+  const isToldTogether = useMemo(() => together !== null && firstView(together, atElements) === 'space', [atElements, together])
+  const wantsAll = chosen ? chosen.story === null : isToldTogether
+  const showsAll = together !== null && stories.length > 1 && wantsAll && (chosen?.settled === settled || !problemStory)
+  const shownStory = showsAll ? undefined : chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory)
+  const undrawn = showsAll && status !== 'previewed' ? stories.filter((one) => one.plan === null) : []
   const notDrawn = shownStory?.plan === null ? shownStory : null
-  const plan = shownStory?.plan ?? busiest
+  const plan = showsAll ? together : (shownStory?.plan ?? busiest)
   const room = useMemo(
-    () => Math.max(...[busiest, ...(change.picture?.furtherPlans ?? [])].filter(({ shapes }) => shapes.length > 0).map(roomOf)),
-    [busiest, change.picture]
+    () => Math.max(...[busiest, ...(change.picture?.furtherPlans ?? []), ...(together ? [together] : [])].filter(({ shapes }) => shapes.length > 0).map(roomOf)),
+    [busiest, change.picture, together]
   )
   const turn = useStoryTurn(notDrawn ? notDrawn.story : plan.story)
   const toneOf = (shape: PlanShape): PlanTone | null => {
@@ -208,9 +220,10 @@ function ChangePlan({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {stories.length > 1 && plan.story !== null && (
+      {stories.length > 1 && (showsAll || plan.story !== null) && (
         <StoryTabs
           stories={stories}
+          all={together !== null}
           shown={notDrawn?.story ?? plan.story}
           onShow={(story) => {
             rest(null)
@@ -232,14 +245,16 @@ function ChangePlan({
       <StoryPicture
         key={plan.story}
         belongsTo={id}
+        onlyInSpace={showsAll}
+        seenFrom={busiest}
         drawing={turn.drawing}
         room={room}
         action={action}
         plan={drawn}
-        label={words.plan(plan)}
+        label={showsAll ? t('plan.allStories') : words.plan(plan)}
         toneOf={toneOf}
         words={revertedBy || status === 'refused' ? undefined : atElements}
-        confirmed={confirmed}
+        confirmed={showsAll ? undefined : confirmed}
         pointed={pointed}
         elements={elements}
         onToggle={(guid) =>
@@ -250,6 +265,11 @@ function ChangePlan({
         }
         onRest={rest}
       >
+        {undrawn.map((one) => (
+          <span key={one.story} className="w-full text-center text-balance">
+            {t('plan.missesHere', { story: words.story(one), count: one.elements })}
+          </span>
+        ))}
         {status === 'previewed' && selection && (
           <>
           {element ? (
