@@ -67,6 +67,8 @@ interface LoggedFrame {
   data: string
 }
 
+const NOTE_READ_AFTER_MS = 1_800
+
 interface ServerTurn extends ResumeTurn {
   log: LoggedFrame[]
   follower: FakeTurnSocket | null
@@ -148,9 +150,28 @@ export const installFakeTurnServer = (
       return
     }
     if (!message.data || message.seq === undefined) return
-    const frame = { seq: message.seq, kind: message.kind, data: message.data }
+    send(turn, message.kind, JSON.parse(message.data) as Record<string, unknown>, pageTime(message.sentAt))
+  }
+
+  /** Every frame takes the next number in its turn: what the page sends in between shifts the scripted ones. */
+  const send = (turn: ServerTurn, kind: FrameKind, body: Record<string, unknown>, sentAt: number): void => {
+    const seq = body.seq === 0 ? 0 : turn.log.filter((logged) => logged.seq > 0).length + 1
+    const frame = { seq, kind, data: JSON.stringify({ ...body, seq }) }
     turn.log.push(frame)
-    forward(turn, frame, pageTime(message.sentAt))
+    forward(turn, frame, sentAt)
+  }
+
+  const note = (turn: ServerTurn, name: string, value: Record<string, unknown>): void => {
+    if (turn.ended) return
+    const head = { v: 2, conversation_id: turn.conversationId, turn_id: turn.turnId, ts: Date.now() }
+    send(turn, 'step', { ...head, type: 'CUSTOM', name, value }, performance.now())
+  }
+
+  const steer = (turn: ServerTurn, steerId: string, text: string): void => {
+    note(turn, 'steer_received', { steer_id: steerId, text })
+    window.setTimeout(() => {
+      if (sentText(turn.log) === '') note(turn, 'steer_applied', { steer_id: steerId, round: 2 })
+    }, NOTE_READ_AFTER_MS)
   }
 
   const start = (turn: ServerTurn): void => {
@@ -236,10 +257,17 @@ export const installFakeTurnServer = (
         turn_id?: string
         after_seq?: number
         shown?: ShownAnswer
+        steer_id?: string
+        text?: string
       }
       if (message.type === 'user_message') return this.ask(message.message_id)
       const turnId = message.turn_id ?? ''
       if (message.type === 'attach') return this.attach(turnId, message.after_seq ?? 0)
+      if (message.type === 'steer') {
+        const turn = turns.find((candidate) => candidate?.turnId === turnId)
+        if (turn && message.steer_id && message.text) steer(turn, message.steer_id, message.text)
+        return
+      }
       if (message.type === 'cancel_turn') {
         const turn = turns.find((candidate) => candidate?.turnId === turnId)
         if (turn && !turn.ended) cancel(turn, message.shown)

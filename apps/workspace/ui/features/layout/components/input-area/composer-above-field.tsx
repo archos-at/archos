@@ -9,6 +9,7 @@ import { ConnectorApprovalPanel } from '@/features/chat/open-approval'
 import { QuestionPanel } from '@/features/chat/agent-questions'
 import { faceFamily, useOfficeLook } from '@/features/design-systems/drawing'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
+import { WaitingNotes } from '@/features/chat/steer-notes'
 import { toast } from 'sonner'
 import { openSubjectFile } from '@/features/documents/chat-card-parts'
 import { dropFileSubject } from '@/features/documents/lib/open-file-peek'
@@ -43,6 +44,7 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
   const { officeName } = useOfficeLook()
   return (
     <>
+      <WaitingNotes notes={controller.waitingNotes} />
       <Arrival>
         {controller.questionPanel && !controller.cannotContribute && (
           <QuestionPanel

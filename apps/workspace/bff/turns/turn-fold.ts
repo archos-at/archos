@@ -23,6 +23,8 @@ export type TurnOutcome = Extract<WireEvent, { type: 'RUN_FINISHED' }>['outcome'
 export interface SteerView {
   text: string
   round?: number
+  /** The running turn will not read it any more: it is asked as the next question. */
+  later?: true
 }
 
 export interface TurnView {
@@ -427,6 +429,17 @@ const foldSteer = (view: TurnView, steerId: string, steer: SteerView, ts: number
     stepOrder: previous ? view.stepOrder : [...view.stepOrder, id],
   }
 }
+
+/** A note on its way: it stands in the view before the server has said that it arrived. */
+export const withSentSteer = (view: TurnView, steerId: string, text: string): TurnView =>
+  view.steers?.[steerId] ? view : { ...view, steers: { ...view.steers, [steerId]: { text } } }
+
+export const withSteerForLater = (view: TurnView, steerId: string): TurnView => {
+  const steer = view.steers?.[steerId]
+  return !steer || steer.round !== undefined ? view : { ...view, steers: { ...view.steers, [steerId]: { ...steer, later: true } } }
+}
+
+export const isSteerReceived = (view: TurnView, steerId: string): boolean => view.steps[steerStepId(steerId)] !== undefined
 
 export const isSteerRead = (view: TurnView, steerId: string): boolean => view.steers?.[steerId]?.round !== undefined
 

@@ -89,6 +89,7 @@ const switchChatConnector = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/connector-chat-client', () => ({ switchChatConnector }))
 
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { askedFromNotes } from '../asked-from-notes'
 import { useChatStore } from '../store'
 import { startSavingChats } from '../save-chats'
 import { resetUnsaved } from '../lib/unsaved-chats'
@@ -1329,15 +1330,75 @@ describe('steering the running turn', () => {
     vi.useRealTimers()
   })
 
-  it('drops an unread note when the asker stopped the turn', async () => {
+  it('shows a note as sent at once, and asks two unread ones together as one question', async () => {
     vi.useFakeTimers()
     const { result } = steering()
     act(() => void result.current.steer({ text: 'die Treppe' }))
-    deliver([finished(2, 'cancelled')])
+    act(() => void result.current.steer({ text: 'das Podest' }))
+    expect(Object.values(useChatStore.getState().turns[TURN]!.steers ?? {})).toEqual([{ text: 'die Treppe' }, { text: 'das Podest' }])
+    deliver([finished(2)])
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1)))
+
+    expect(sentOf('user_message').map((message) => message.text)).toEqual(['die Treppe\n\ndas Podest'])
+    expect(askedFromNotes.has(String(sentOf('user_message')[0]!.message_id))).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it.each(['cancelled', 'awaiting_input'])('puts an unread note back into the message box, before the draft, when the turn ends %s', async (outcome) => {
+    vi.useFakeTimers()
+    const { result } = steering()
+    act(() => void result.current.steer({ text: 'die Treppe' }))
+    useChatStore.getState().setComposerDraft(STEERED_CONVERSATION, 'und noch etwas')
+    deliver([finished(2, outcome)])
     await act(async () => void (await vi.advanceTimersByTimeAsync(1)))
 
     expect(sentOf('user_message')).toHaveLength(0)
+    expect(useChatStore.getState().composerDrafts[STEERED_CONVERSATION]).toBe('die Treppe\n\nund noch etwas')
+    expect(useChatStore.getState().composerPrefill).toMatchObject({ replace: true, returnedTo: STEERED_CONVERSATION })
     vi.useRealTimers()
+  })
+
+  it('puts it back when the person presses Stop, before the server has answered', async () => {
+    vi.useFakeTimers()
+    const { result } = steering()
+    act(() => void result.current.steer({ text: 'die Treppe' }))
+    act(() => useChatStore.getState().stopStreaming())
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1)))
+
+    expect(useChatStore.getState().composerDrafts[STEERED_CONVERSATION]).toBe('die Treppe')
+    vi.useRealTimers()
+  })
+
+  it('puts it back when the turn fails or is lost', async () => {
+    vi.useFakeTimers()
+    const { result } = steering()
+    act(() => void result.current.steer({ text: 'die Treppe' }))
+    act(() => useChatStore.getState().dropTurn(TURN))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1)))
+
+    expect(useChatStore.getState().composerDrafts[STEERED_CONVERSATION]).toBe('die Treppe')
+    vi.useRealTimers()
+  })
+
+  it('takes a note while the connection is away, and sends it again until the server has it', () => {
+    const { result } = steering()
+    status('connecting')
+    expect(result.current.canSteer).toBe(true)
+    act(() => void result.current.steer({ text: 'die Treppe' }))
+    const before = sentOf('steer').length
+    status('open')
+    expect(sentOf('steer')).toHaveLength(before + 1)
+    const { steer_id } = sentOf('steer').at(-1)!
+    deliver([inConversation(custom(2, 'steer_received', { steer_id, text: 'die Treppe' }))])
+    status('open')
+    expect(sentOf('steer')).toHaveLength(before + 1)
+  })
+
+  it('keeps a note longer than the server takes for the next question', () => {
+    const { result } = steering()
+    act(() => void result.current.steer({ text: 'x'.repeat(2_001) }))
+    expect(sentOf('steer')).toHaveLength(0)
+    expect(Object.values(useChatStore.getState().turns[TURN]!.steers ?? {})[0]).toMatchObject({ later: true })
   })
 
   it('keeps the turn running when the server refuses a note, and asks the note once the turn ends', async () => {
@@ -1346,6 +1407,7 @@ describe('steering the running turn', () => {
     act(() => void result.current.steer({ text: 'die Treppe' }))
     deliver([inConversation(eventOf({ ...frameOf(0, { type: 'CUSTOM', name: 'rejected', value: { of: 'steer', code: 'steer_limit' } }, TURN) }))])
     expect(useChatStore.getState().turns[TURN]?.phase).toBe('running')
+    expect(Object.values(useChatStore.getState().turns[TURN]!.steers ?? {})).toEqual([{ text: 'die Treppe', later: true }])
 
     deliver([finished(2)])
     await act(async () => void (await vi.advanceTimersByTimeAsync(1)))

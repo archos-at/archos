@@ -29,6 +29,7 @@ import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledg
 import { deriveTraceLanes } from '../lib/trace-lanes'
 import { buildCitationModel } from '../lib/citations'
 import { liveLine, runningConnectorCall } from '../lib/turn-events'
+import { isSteerStep } from '../lib/steer-notes'
 import { deriveExecutedSteps } from '../lib/executed-steps'
 import { fileWork } from '../lib/file-work'
 import { useConnectionRestoring } from '../connection-restoring'
@@ -192,7 +193,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
 
-  const liveActivity = liveLine(steps, t, userQuestion || null)
+  const workSteps = useMemo(() => steps.filter((step) => !isSteerStep(step)), [steps])
+  const liveActivity = liveLine(workSteps, t, userQuestion || null)
   const restoring = useConnectionRestoring(useChatStore((s) => s.currentConversation?.id)) && isThinking
   const activity = useThrottled(
     {

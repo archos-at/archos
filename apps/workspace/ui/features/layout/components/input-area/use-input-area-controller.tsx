@@ -14,6 +14,7 @@ import { useIconSwapTransition } from '@/components/motion'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useAgentQuestions } from '@/features/chat/agent-questions'
 import { useChatStore } from '@/features/chat/store'
+import { useWaitingNotes } from '@/features/chat/steer-notes'
 import { excerptFor } from '@/features/chat/answer-excerpt'
 import { askAgain, lastQuestionOf } from '@/features/chat/ask-again'
 import { useRestrictingOtherProjects } from '@/features/chat/hooks/use-restricting-other-projects'
@@ -196,14 +197,16 @@ export function useInputAreaController({
   const canMention = canCollaborate && chatHasProject && !isResponseMode
 
   const showStop = isStreaming && !isResponseMode
-  const sendGlyph: 'stop' | 'sending' | 'send' = showStop ? 'stop' : isLoading ? 'sending' : 'send'
-  const sendControlJobRef = useRef(showStop)
+  const addsNote = showStop && Boolean(canSteer) && chatMessage.trim() !== ''
+  const sendStops = showStop && !addsNote
+  const sendGlyph: 'stop' | 'sending' | 'send' = sendStops ? 'stop' : isLoading ? 'sending' : 'send'
+  const sendControlJobRef = useRef(sendStops)
   const sendControlSwappedAtRef = useRef(Number.NEGATIVE_INFINITY)
   useLayoutEffect(() => {
-    if (sendControlJobRef.current === showStop) return
-    sendControlJobRef.current = showStop
+    if (sendControlJobRef.current === sendStops) return
+    sendControlJobRef.current = sendStops
     sendControlSwappedAtRef.current = performance.now()
-  }, [showStop])
+  }, [sendStops])
   const { enter: glyphEnter, exit: glyphExit } = useIconSwapTransition()
 
   const otherPersonsTurn = useTurnActor(canCollaborate ? currentSessionId : null)
@@ -474,6 +477,7 @@ export function useInputAreaController({
     editScreened,
     sendHeldNow,
     handleSendControlClick,
+    handleStopClick,
     handleSendControlKeyDown,
   } = useComposerSubmit({
     wsChat,
@@ -490,7 +494,6 @@ export function useInputAreaController({
     steering,
     isResponseMode,
     questions: answering,
-    showStop,
     pendingCount,
     uploadFailed: sessionFiles.some((file) => file.status === 'failed'),
     isReady,
@@ -500,9 +503,11 @@ export function useInputAreaController({
     screenChat,
     onStoppedTyping,
     textareaRef,
+    sendStops,
     sendControlSwappedAtRef,
   })
 
+  const waitingNotes = useWaitingNotes()
   const answerLater = useAnswerLater()
   const questionSteps = useComposerQuestions({
     questions: answering, message, dropWaiting, sendReply, answerLater, textareaRef,
@@ -610,6 +615,10 @@ export function useInputAreaController({
     approvalPanel,
     coversField,
     showStop,
+    sendStops,
+    addsNote,
+    handleStopClick,
+    waitingNotes,
     sendGlyph,
     glyphEnter,
     glyphExit,
