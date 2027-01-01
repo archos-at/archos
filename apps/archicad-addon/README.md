@@ -69,7 +69,7 @@ within three days: it keeps the Mac and Windows jobs that passed.
 
 The file server's Linux installation and container need root or Docker, which only GitHub's machines give: private,
 they run with a release only. The release runners take no branch or pull request: their job guard ends every run but
-a push, schedule, hand or follow-up run of `develop`, `prod` or `release/*` (#3409).
+a push, schedule, hand or follow-up run of `develop` or `prod` (#3409).
 
 On Linux a pull request tests the core with the macOS installer's scripts on a stand-in disk, freezes the connector
 and runs it, compiles the Windows installer around stand-ins for the add-ons and runs the Windows updater's checks.
