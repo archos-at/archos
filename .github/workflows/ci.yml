@@ -113,7 +113,10 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           TIERS: ${{ toJSON(steps.filter.outputs) }}
-        run: python3 ci/passed_tiers.py
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . ci/git_auth.sh
+          python3 ci/passed_tiers.py
 
       - name: Images this run must build
         id: images
