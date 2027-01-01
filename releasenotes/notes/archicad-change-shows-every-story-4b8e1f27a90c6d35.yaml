@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2027-01-01
+improvements:
+  - >
+    A change over several stories now has a picture of each of them on its card, with how many elements change there. A
+    story where something stands out carries a warning sign.
+fixes:
+  - >
+    When a change also reaches a story that the picture on the card does not show, the card now names that story and how
+    many elements change there.

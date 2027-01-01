@@ -78,3 +78,21 @@ def test_a_step_that_changed_nothing_is_not_confirmed_by_the_element_still_being
     found = applied(open_office, rebuilt(wall, name=AW25))
     assert (found["elements"], found["confirmedElements"], found["verified"]) == (1, 0, 0)
     assert [(one["guid"], one["after"], one["found"]) for one in found["notConfirmed"]] == [(wall.guid, AW25, None)]
+
+
+def test_a_change_over_several_stories_draws_each_of_them(open_office):
+    walls = {story: outer_walls(open_office, story) for story in (0, 1, 2)}
+    answer = open_office.workspace.result("rehearse", rebuilt(*walls[0], *walls[1][:3], walls[2][0]))
+    plans = [answer["plan"], *answer["furtherPlans"]]
+    assert [(one["story"], one["storyName"]) for one in plans] == [
+        (0, "Erdgeschoss"),
+        (1, "1. Obergeschoss"),
+        (2, "2. Obergeschoss"),
+    ]
+    told = [{one["guid"] for one in plan["shapes"] if one["role"] == "changed"} for plan in plans]
+    assert told == [{one.guid for one in found} for found in (walls[0], walls[1][:3], walls[2][:1])]
+    assert all(any(one["role"] == "context" for one in plan["shapes"]) for plan in plans)
+
+
+def test_a_change_on_one_story_names_no_other(open_office):
+    assert "furtherPlans" not in open_office.workspace.result("rehearse", rebuilt(*outer_walls(open_office)))

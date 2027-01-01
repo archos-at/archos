@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 ANSWER_SPARE_SECONDS = 2.0
 TIMED = frozenset({"rehearse", "apply", "zones", "undo"})
 WRITES = frozenset({"apply", "undo"})
-PICTURES = frozenset({"plan", "composites"})
+LEFT_OUT_IN_TURN = ("furtherPlans", "plan", "composites")
 LISTED = ("changes", "alsoChanged")
 FAILURES = frozenset({"notConfirmed", "missed"})
 
@@ -170,9 +170,10 @@ def _without(result: dict, names: Set[str]) -> dict:
 
 def _small_enough(result: dict) -> dict:
     size = _bytes(result)
-    if size > RESULT_BYTES and result.keys() & PICTURES:
-        result = {name: value for name, value in result.items() if name not in PICTURES}
-        size = _bytes(result)
+    for name in LEFT_OUT_IN_TURN:
+        if size > RESULT_BYTES and name in result:
+            result = {one: value for one, value in result.items() if one != name}
+            size = _bytes(result)
     if size > RESULT_BYTES:
         raise command_reads.too_large(size)
     return result

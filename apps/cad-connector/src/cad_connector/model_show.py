@@ -52,7 +52,7 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
     refused = await _select(instance, list(colors)) if seen.visible and wanted.mode == "select" else []
     if not seen.visible and wanted.mode == "highlight" and wanted.brings_into_view:
         await _highlight(instance, {})
-    drawn = await unless_it_fails("the floor plan", read_plan(instance, stories, {}))
+    drawn = await unless_it_fails("the floor plan", read_plan(instance, stories))
     if drawn:
         _paint(drawn.plan, colors)
     elsewhere = _on_other_stories(seen, stories)

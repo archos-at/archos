@@ -6,19 +6,21 @@ import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { CLAUSE_JOIN } from '@/lib/format'
+import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { usePointAt, usePointed } from '../hooks/pointed-elements'
 import { canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard, type Which } from '../lib/change-decision'
 import { askedRows, readable, writtenFields } from '../lib/change-table'
+import { changedStories } from '../lib/changed-stories'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
 import type { PlanElement } from './plan-presses'
 import { StoryPicture, type StoryView } from './story-picture'
+import { StoryTabs } from './story-tabs'
 import { WallLayers } from './wall-layers'
 
 type Change = 'changes' | 'removed' | 'added'
@@ -62,7 +64,7 @@ export function ChangePicture({
 
 function ChangePlan({
   change,
-  plan,
+  plan: busiest,
   selection,
   action,
 }: {
@@ -111,6 +113,16 @@ function ChangePlan({
   }, [outcome, revertedBy, rowOf, status, unconfirmed])
 
   const conflicting = new Set(conflicts.flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
+  const toLookAt = (): ReadonlySet<string> => {
+    if (status === 'refused') return conflicting
+    return status === 'previewed' ? unlikeHere : new Set(revertedBy ? [] : unconfirmed?.map(sameElement))
+  }
+  const stories = changedStories(change, selection?.kept, toLookAt())
+  const drawnStories = stories.filter((one) => one.plan !== null)
+  const notDrawn = stories.filter((one) => one.plan === null && one.elements > 0)
+  const [chosen, setChosen] = useState<number | null>(null)
+  const settled = status !== 'previewed' && status !== 'applying'
+  const plan = (drawnStories.find(({ story }) => story === chosen) ?? drawnStories.find(({ needsALook }) => settled && needsALook))?.plan ?? busiest
   const toneOf = (shape: PlanShape): PlanTone | null => {
     if (shape.role === 'context') return null
     if (shape.role === 'left') return 'removed'
@@ -171,7 +183,29 @@ function ChangePlan({
   }
 
   return (
-    <StoryPicture
+    <div className="flex min-w-0 flex-col gap-2">
+      {drawnStories.length > 1 && plan.story !== null && (
+        <StoryTabs
+          stories={drawnStories}
+          shown={plan.story}
+          onShow={(story) => {
+            rest(null)
+            setChosen(story)
+          }}
+        />
+      )}
+      {notDrawn.length > 0 && (
+        <p className="text-sm text-pretty" data-testid="cad-stories-not-drawn">
+          {[
+            drawnStories.length === 1 && t('plan.onlyDrawn', { drawn: words.story(drawnStories[0]) }),
+            t('plan.notDrawn', { others: new Intl.ListFormat(locale).format(notDrawn.map((one) => `${words.story(one)} (${formatCount(one.elements, locale)})`)) }),
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </p>
+      )}
+      <StoryPicture
+        key={plan.story}
         belongsTo={id}
         action={action}
         plan={drawn}
@@ -232,6 +266,7 @@ function ChangePlan({
           </>
         )}
       </StoryPicture>
+    </div>
   )
 }
 

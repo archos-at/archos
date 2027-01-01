@@ -29,23 +29,50 @@ SURROUNDINGS_SECONDS = 0.8
 BELOW_SECONDS = 0.8
 BOXES_SECONDS = 0.8
 PICTURE_SECONDS = 2.5
+PLANS_SECONDS = 5.0
 ROLES = ("context", "left", "changed")
 BACK_TO_FRONT = ("Slab", "Zone", "Roof", "Column", "Wall", "Door", "Window")
 
 
-async def unless_it_fails[Found](what: str, reading: Awaitable[Found]) -> Found | None:
+async def unless_it_fails[Found](
+    what: str, reading: Awaitable[Found], seconds: float = PICTURE_SECONDS
+) -> Found | None:
     """What only adds to an answer is left out when it cannot be read, and never costs the answer."""
     try:
-        async with asyncio.timeout(PICTURE_SECONDS):
+        async with asyncio.timeout(seconds):
             return await reading
     except Exception as error:
         log.info("Left out of the answer: %s (%s)", what, type(error).__name__)
         return None
 
 
+class Room(NamedTuple):
+    shapes: int
+    points: int
+
+    def without(self, plan: Mapping) -> "Room":
+        return Room(self.shapes - len(plan["shapes"]), self.points - sum(len(one["points"]) for one in plan["shapes"]))
+
+    def shared_by(self, count: int) -> "Room":
+        return Room(self.shapes // count, self.points // count)
+
+
+ROOM = Room(SHAPES, POINTS)
+FURTHER_ROOM = Room(2 * SHAPES, 30_000)
+
+
 class Drawn(NamedTuple):
     plan: dict
-    unlike: list[str]
+    details: Mapping[str, dict]
+    whole: bool
+
+
+class DrawnStories(NamedTuple):
+    """The story with the most changes, and every other one the change reaches: without shapes where it is not drawn."""
+
+    plan: dict
+    further: list[dict]
+    details: Mapping[str, dict]
 
 
 def unlike_others(details: Mapping[str, dict], marked: Mapping[str, int | None]) -> list[str]:
@@ -54,19 +81,56 @@ def unlike_others(details: Mapping[str, dict], marked: Mapping[str, int | None])
     return [guid for guid in marked if guid in odd] if len(odd) < len(changed) else []
 
 
-async def read_plan(
+def _busiest_first(marked: Mapping[str, int | None], creations: Sequence[Creation]) -> list[int]:
+    counted = Counter(one for one in [*marked.values(), *(one.story for one in creations)] if one is not None)
+    return [story for story, _ in counted.most_common()]
+
+
+async def read_plan(instance: Instance, marked: Mapping[str, int | None]) -> Drawn | None:
+    stories = _busiest_first(marked, ())
+    return await _plan_of(instance, stories[0], marked, {}) if stories else None
+
+
+async def read_plans(
     instance: Instance,
+    marked: Mapping[str, int | None],
+    known: Mapping[str, dict],
+    creations: Sequence[Creation],
+    afterwards: Mapping[str, Leaves],
+) -> DrawnStories | None:
+    stories = _busiest_first(marked, creations)
+    drawn: dict[int, Drawn] = {}
+    room, ends_at = FURTHER_ROOM, time.monotonic() + PLANS_SECONDS
+    for at, story in enumerate(stories):
+        own = room.shared_by(len(stories) - at) if drawn else ROOM
+        reading = _plan_of(instance, story, marked, known, creations, afterwards, own)
+        found = await unless_it_fails("the floor plan", reading, min(PICTURE_SECONDS, ends_at - time.monotonic()))
+        if found is None or (drawn and not found.whole):
+            continue
+        room = room.without(found.plan) if drawn else room
+        drawn[story] = found
+    if not drawn:
+        return None
+    first, *further = (one.plan for one in drawn.values())
+    missing = [one for one in stories if one not in drawn]
+    known_stories = await unless_it_fails("the names of the stories", instance.stories()) if missing else None
+    names = {one.index: one.name for one in known_stories or ()}
+    further += [{"story": one, "storyName": names.get(one), "shapes": []} for one in missing]
+    return DrawnStories(first, further, {guid: one for plan in drawn.values() for guid, one in plan.details.items()})
+
+
+async def _plan_of(
+    instance: Instance,
+    story: int,
     marked: Mapping[str, int | None],
     known: Mapping[str, dict],
     creations: Sequence[Creation] = (),
     afterwards: Mapping[str, Leaves] = MappingProxyType({}),
+    room: Room = ROOM,
 ) -> Drawn | None:
-    counted = Counter(one for one in [*marked.values(), *(one.story for one in creations)] if one is not None)
-    if not counted:
-        return None
-    story = counted.most_common(1)[0][0]
     around = await _surroundings(instance, story, DRAWN_TYPES)
-    here = [guid for guid, one in marked.items() if one == story][:SHAPES]
+    all_here = [guid for guid, one in marked.items() if one == story]
+    here = dict.fromkeys(all_here[:SHAPES])
     details = {**around.details, **{guid: one for guid, one in known.items() if exists(one)}}
     details |= await _read_missing(instance, here, details)
     added = [one for one in creations if one.story == story]
@@ -74,7 +138,7 @@ async def read_plan(
         None, map(_owner, [*(details[guid] for guid in here if guid in details), *(one.host for one in added)])
     )
     details |= await _read_missing(instance, owners, details)
-    leaves = {guid: leaves_of(one) for guid, one in details.items() if guid in around.details or guid in marked}
+    leaves = {guid: leaves_of(one) for guid, one in details.items() if guid in around.details or guid in here}
     owned = {guid: leaves_of(details.get(_owner(details[guid]))) for guid in leaves}
     drawn = {guid: outline_of(details[guid]["type"], one, owned[guid]) for guid, one in leaves.items()}
     stories = await instance.stories()
@@ -106,10 +170,12 @@ async def read_plan(
     ]
     if not any([*affected, *new]):
         return None
-    shapes = _within_limits([*affected, *new, *context])
+    told = [one for one in [*affected, *new] if one]
+    shapes = _within_limits([*told, *context], room)
     plan = {"story": story, "storyName": own.name if own else None, "shapes": shapes}
     around_it = await _building_around(instance, stories, own, shapes) if own else {}
-    return Drawn(plan | around_it, unlike_others(details, marked))
+    whole = len(here) == len(all_here) and sum(one["role"] != "context" for one in shapes) == len(told)
+    return Drawn(plan | around_it, details, whole)
 
 
 def _at_another_place(
@@ -239,13 +305,13 @@ def _shape(
     return shape | ({"name": name} if name else {}) | (rise.drawn() if rise else {})
 
 
-def _within_limits(shapes: Iterable[dict | None]) -> list[dict]:
+def _within_limits(shapes: Iterable[dict | None], room: Room) -> list[dict]:
     """The affected ones first as long as there is room, then put in the order to paint them."""
     kept: list[dict] = []
-    left = POINTS
+    left = room.points
     for one in filter(None, shapes):
         left -= len(one["points"])
-        if left < 0 or len(kept) == SHAPES:
+        if left < 0 or len(kept) == room.shapes:
             break
         kept.append(one)
     depth = {kind: at for at, kind in enumerate(BACK_TO_FRONT)}
