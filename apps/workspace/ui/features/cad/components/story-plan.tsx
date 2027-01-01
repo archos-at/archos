@@ -89,6 +89,7 @@ export function StoryPlan({
           role="group"
           aria-label={label}
           data-testid="cad-story-plan"
+        data-card-look="plan"
         >
           <g aria-hidden>
             <Outlines toned={toned} frame={frame} />

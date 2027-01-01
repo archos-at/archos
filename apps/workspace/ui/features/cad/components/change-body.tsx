@@ -185,7 +185,7 @@ function WhatItWas({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element {
   const { title, changes, leftOutByPerson, status, revertedBy } = change
   const sentence = withoutCount(title, elementsIn(changes) + leftOutByPerson.length)
   const said = status === 'applied' && !revertedBy ? t('change.approved', { change: sentence }) : leftOutByPerson.length > 0 ? sentence : title
-  return <p data-card-part={`about ${status}`} className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto">{said}</p>
+  return <p data-card-part={`about ${status}`} className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto [hyphenate-limit-chars:8_4_4]">{said}</p>
 }
 
 function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
@@ -233,7 +233,7 @@ function ChangeHeadline({
   const counted = sentence !== title
   if (status === 'previewed')
     return (
-      <div role="status" data-card-state="" className={cn(STATE_LINE, 'text-section [overflow-wrap:anywhere] text-pretty hyphens-auto')}>
+      <div role="status" data-card-state="" data-card-look="title" className={cn(STATE_LINE, 'text-section [overflow-wrap:anywhere] text-pretty hyphens-auto [hyphenate-limit-chars:8_4_4]')}>
         {counted && (
           <span className="mr-1.5 text-3xl leading-none font-semibold tabular-nums">
             {formatCount(count, locale)}

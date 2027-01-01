@@ -47,7 +47,7 @@ import { OperationReceipt } from './ProposalReceipts'
 import { ProposalShell } from './ProposalShell'
 
 const CARD_WIDTH =
-  'max-w-[29rem] max-sm:in-data-answer-body:-mx-4 max-sm:in-data-answer-body:max-w-none max-sm:in-data-answer-body:*:data-[slot=card]:rounded-none max-sm:in-data-answer-body:*:data-[slot=card]:bg-transparent max-sm:in-data-answer-body:*:data-[slot=card]:py-0'
+  'relative max-w-[29rem] max-sm:in-data-answer-body:-mx-4 max-sm:in-data-answer-body:max-w-none max-sm:in-data-answer-body:*:data-[slot=card]:rounded-none max-sm:in-data-answer-body:*:data-[slot=card]:bg-transparent max-sm:in-data-answer-body:*:data-[slot=card]:py-0'
 const ACCEPT_LABEL = {
   create: 'change.acceptCreate',
   modify: 'change.accept',
