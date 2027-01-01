@@ -111,7 +111,12 @@ async def measure(
     except Exception as error:
         log.warning("The change ran, but it could not be read back: %s", type(error).__name__)
         named = [_named(one.row, guids.get(at)) for at, one in enumerate(rows)]
-        return Measured(named, [_not_confirmed(one, None) for one in named])
+        told = {at: _why_not(ran, one) if _is_untouched(ran, one) else None for at, one in enumerate(rows)}
+        return Measured(
+            named,
+            [_not_confirmed(named[at], None) for at, why in told.items() if why is None],
+            missed=_all_missed(plan, named, rows, told),
+        )
 
 
 def _created_guids(rows: Sequence[AnnouncedRow], ran: Ran) -> dict[int, str]:
@@ -186,14 +191,28 @@ def _judge(
     failed: dict[int, str | None] = {}
     for at, one in enumerate(rows):
         came_true = _came_true(one, plan, now, guids.get(at))
-        why_not = next(filter(None, (ran.why_not(*place) for place in one.places)), None)
+        why_not = _why_not(ran, one)
         if came_true is None and why_not is None:
             measured.answered += 1
         elif not came_true:
             failed[at] = why_not
-    notes = {step.number: step.note for step in plan.run}
-    measured.missed = [_missed(measured.rows[at], why, notes, rows[at].places) for at, why in failed.items() if why]
+    measured.missed = _all_missed(plan, measured.rows, rows, failed)
     return failed
+
+
+def _why_not(ran: Ran, row: AnnouncedRow) -> str | None:
+    return next(filter(None, (ran.why_not(*place) for place in row.places)), None)
+
+
+def _is_untouched(ran: Ran, row: AnnouncedRow) -> bool:
+    return bool(row.places) and all(ran.why_not(*place) for place in row.places)
+
+
+def _all_missed(
+    plan: Plan, told: Sequence[ChangeRow], rows: Sequence[AnnouncedRow], failed: Mapping[int, str | None]
+) -> list[Missed]:
+    notes = {step.number: step.note for step in plan.run}
+    return [_missed(told[at], why, notes, rows[at].places) for at, why in failed.items() if why]
 
 
 def _tell_in_detail(

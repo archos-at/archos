@@ -1,8 +1,9 @@
 import json
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
+from itertools import takewhile
 from typing import Any
 
 from cad_connector import created_elements
@@ -17,6 +18,7 @@ from cad_connector.created_elements import OPENINGS, Creation, created_type
 from cad_connector.element_details import exists, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.element_reads import named_properties, read_rows
+from cad_connector.elements_of_a_step import refuse_naming_nothing, refuse_other_kinds
 from cad_connector.instances import Instance
 from cad_connector.new_attributes import OVERWRITES, Made, NewAttributes
 from cad_connector.property_catalogue import Property
@@ -107,6 +109,7 @@ class PlannedStep:
     replaces: frozenset[str] = frozenset()
     touches: tuple[Touched, ...] = ()
     is_one_thing: bool = False
+    finishes: bool = False
 
     @property
     def as_dry_run(self) -> dict:
@@ -207,12 +210,29 @@ class Plan:
         return self.already + kept + len(self.settings) - len(self.changing)
 
     @cached_property
-    def run(self) -> tuple[PlannedStep, ...]:
+    def values(self) -> PlannedStep | None:
         if not self.changing:
-            return self.steps
+            return None
         number = max((one.number for one in self.steps), default=-1) + 1
         values = {"elementPropertyValues": [one.as_parameter() for one in self.changing]}
-        return *self.steps, PlannedStep(number, SET_PROPERTIES, SET_PROPERTIES, values)
+        return PlannedStep(number, SET_PROPERTIES, SET_PROPERTIES, values)
+
+    @cached_property
+    def finish(self) -> tuple[PlannedStep, ...]:
+        return _split(self.steps)[1]
+
+    @cached_property
+    def work(self) -> tuple[PlannedStep, ...]:
+        before, _ = _split(self.steps)
+        return (*before, self.values) if self.values else before
+
+    @cached_property
+    def run(self) -> tuple[PlannedStep, ...]:
+        return *self.work, *self.finish
+
+    def before(self, step: PlannedStep, numbers: Collection[int]) -> list[int]:
+        places = {one.number: at for at, one in enumerate(self.run)}
+        return [one for one in numbers if places[one] < places[step.number]]
 
     @property
     def rehearsable(self) -> bool:
@@ -227,6 +247,11 @@ class Plan:
         for guid, stand_in in self.new.stand_ins.items():
             text = text.replace(guid, stand_in)
         return [*json.loads(text), *({"new": one} for one in self.new.stand_ins.values())]
+
+
+def _split(steps: Sequence[PlannedStep]) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...]]:
+    finish = tuple(takewhile(lambda one: one.finishes, reversed(steps)))[::-1]
+    return tuple(steps[: len(steps) - len(finish)]), finish
 
 
 def own_guid(item: Any) -> str | None:
@@ -258,6 +283,9 @@ async def make_plan(instance: Instance, wanted: ChangeInput, new: NewAttributes)
     known = {*(guid for step in steps for guid in map(own_guid, step.items)), *hosts, *(one.guid for one in named)}
     details = {guid: one for guid, one in read.items() if guid in known or exists(one)}
     drafts = {guid: ElementDraft.of(guid, one) for guid, one in details.items() if exists(one)}
+    for step in steps:
+        there = [drafts[guid] for guid in map(own_guid, step.items) if guid in drafts]
+        refuse_other_kinds(step.said, step.title, [(one.kind, one.before.get("id") or one.guid) for one in there])
     creations, untold = _followed(steps, drafts, details)
     own, already = await _attribute_steps(instance, named, drafts, len(wanted.steps))
     settings = await _settings(instance, values)
@@ -265,7 +293,8 @@ async def make_plan(instance: Instance, wanted: ChangeInput, new: NewAttributes)
         instance, [guid for guid in dict.fromkeys(one.guid for one in settings) if guid not in drafts]
     )
     elements = {guid: row_of(guid, details[guid]) for guid in drafts} | {one.guid: one for one in others}
-    return Plan((*steps, *own), settings, elements, details, drafts, creations, untold, already, new)
+    before, finish = _split(steps)
+    return Plan((*before, *own, *finish), settings, elements, details, drafts, creations, untold, already, new)
 
 
 async def _planned(instance: Instance, number: int, step: Step, new: NewAttributes) -> PlannedStep:
@@ -276,6 +305,7 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
         raise CallFailed("invalid", f"{said}: leave out {DRY_RUN}, the preview does that.")
     if problem := params_problem(schema, step.params):
         raise CallFailed("invalid", f"{said}: {problem}.")
+    refuse_naming_nothing(said, step.params)
     refuse_overlapping_rooms(said, command.title, step.params)
     refuse_unnamed_rooms(said, command.title, step.params)
     if command.title == SAVE_PROJECT and instance.project.kind == "untitled":
@@ -296,6 +326,7 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
         replaces=await _names_there(instance, command.makes, step),
         touches=await touches_of(instance, command, step.params, said),
         is_one_thing=command.touches_one_thing,
+        finishes=command.finishes,
     )
     if not planned.rehearsed and not planned.runs_dry and not step.note:
         raise CallFailed("invalid", f"{said}: {NOTE_NEEDED}")

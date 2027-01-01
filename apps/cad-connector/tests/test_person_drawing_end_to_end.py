@@ -3,8 +3,8 @@ import time
 import pytest
 
 from cad_simulator import commands
-from cad_simulator.building import PROPERTY
-from change_requests import FIRE, change, rehearsed, setting
+from cad_simulator.building import FIRST_DOOR, PROPERTY
+from change_requests import FIRE, change, moving, rehearsed, setting
 from drawing_requests import placing_each
 
 pytestmark = pytest.mark.e2e
@@ -95,3 +95,26 @@ def test_what_the_person_did_meanwhile_is_seen_before_anything_is_written(office
         assert call.outcome["error"]["code"] == "drift"
     else:
         assert (call.outcome["result"]["unverified"], office.archicad.question_open) == (0, False)
+
+
+def test_a_change_the_person_cut_short_by_drawing_says_what_is_open_and_can_be_taken_back(office, monkeypatch):
+    wider = {"elementId": {"guid": FIRST_DOOR}, "width": 1.1}
+    steps = (
+        moving(),
+        {"command": "elements_modify_doors", "params": {"doorsWithDetails": [wider]}, "note": "Die Tür wird breiter."},
+    )
+    office.archicad.undo_steps = []
+    office.archicad.person_edits(FIRST_DOOR, height=2.05)
+    wanted, before = rehearsed(office, change(setting(), steps=steps)), office.archicad.elements
+    draws_before(office, monkeypatch, "ModifyDoors")
+    call = office.workspace.place("apply", wanted, seconds=14)
+    assert call.done.wait(30)
+    office.archicad.person_finishes_drawing()
+    found = call.outcome["result"]
+    assert office.archicad.elements != before
+    assert (found["verified"], found["unverified"]) == (0, 3)
+    assert {one["field"] for one in found["notConfirmed"]} == {"moveVector.x", "width"}
+    assert [(one["field"], one["message"]) for one in found["missed"]] == [(FIRE, "This was not carried out.")]
+    assert found["takeBack"] == "whole"
+    back = office.workspace.result("undo", {"trail": found["trail"]})
+    assert (back["takenBack"], office.archicad.elements) == (True, before)

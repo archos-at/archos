@@ -1,5 +1,5 @@
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import islice, takewhile
 
 from cad_connector.element_pieces import BUILT, FURNISHED, content_hash
@@ -29,6 +29,13 @@ class Moment:
     message: str | None = None
 
 
+@dataclass(frozen=True)
+class AppliedChange:
+    title: str
+    at: float
+    framed: bool = False
+
+
 @dataclass
 class ModelCopy:
     known: dict[str, KnownElement] = field(default_factory=dict)
@@ -41,7 +48,7 @@ class ModelCopy:
     changed_at: float = 0.0
     saved_at: float | None = None
     was_saved: bool = False
-    applied: tuple[str, float] | None = None
+    applied: AppliedChange | None = None
     version: int = 0
     _hash: tuple[int, str] | None = None
 
@@ -112,7 +119,13 @@ class ModelCopy:
         wanted = set(hashes)
         self.to_read |= {guid: False for guid, one in self.known.items() if one.hash in wanted}
 
-    def stands_on(self, frame: str, noticed_at: float | None = None) -> None:
+    @property
+    def awaits_frame(self) -> bool:
+        return self.applied is not None and not self.applied.framed
+
+    def stands_on(self, frame: str, noticed_at: float | None = None, after: AppliedChange | None = None) -> None:
+        if after is not None and after is self.applied:
+            self.applied = replace(after, framed=True)
         if frame != self.frame:
             self.frame = frame
             self.changed_at = self.changed_at if noticed_at is None else noticed_at
@@ -151,7 +164,7 @@ class ModelCopy:
         return self.hash is not None and self.hash != self.told
 
     def note_applied(self, title: str, guids: Iterable[str], now: float) -> None:
-        self.applied = (title, now)
+        self.applied = AppliedChange(title, now)
         self.touch(guids, now)
 
     def note_saved(self, saved_at: float | None) -> None:
@@ -161,14 +174,19 @@ class ModelCopy:
 
     def moment(self, now: float) -> Moment | None:
         if not self.has_news:
+            self._forget_a_change_that_left_nothing_new()
             return None
         if self.told is None:
             return Moment("opened")
-        if self.applied is not None and now - self.applied[1] <= APPLIED_SECONDS:
-            return Moment("change", self.applied[0])
+        if self.applied is not None and now - self.applied.at <= APPLIED_SECONDS:
+            return Moment("change", self.applied.title)
         if self.was_saved:
             return Moment("saved")
         return Moment("calm") if now - self.changed_at >= CALM_SECONDS else None
+
+    def _forget_a_change_that_left_nothing_new(self) -> None:
+        if self.is_settled and not self.awaits_frame:
+            self.applied = None
 
     def was_told(self, content_hash: str) -> None:
         self.told, self.applied, self.was_saved = content_hash, None, False

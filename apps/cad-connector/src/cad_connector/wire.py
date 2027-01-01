@@ -16,6 +16,7 @@ MESSAGE_CHARACTERS = 2000
 ACCEPTED_INPUT_FIELDS = ("show.bringsIntoView",)
 ACCEPTED_ANSWER_FIELDS = ("update", "takes")
 TAKES_CLASSIFICATIONS = "piece.classifications"
+TAKES_FILE_AGE = "state.fileAgeSeconds"
 MOST_OUTCOMES_A_SYNC = 20
 UPDATE_REASON = r"^[a-z][a-z0-9_]{0,39}$"
 

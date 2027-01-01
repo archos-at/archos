@@ -21,6 +21,7 @@ RESTS_ON = "It uses what step {} makes, which Archicad cannot rehearse."
 ONLY_AFTER = "Archicad refuses it in the rehearsal, where step {} has not run: {}"
 NOT_TRIED = "This was not carried out."
 TOO_LATE = "Too little time was left."
+DRAWING_MEANWHILE = "The person began to draw in Archicad and did not finish in time, so this was not carried out."
 NAMED_CHARACTERS = 1_200
 Remaining = Callable[[], float]
 ShowStory = Callable[[Sequence[PlannedStep]], Awaitable[None]]
@@ -103,11 +104,11 @@ async def rehearse_steps(
         tried.values, tried.values_answer = read or (values, None)
         if refusals:
             first = refusals[0]
-            before = [one for one in tried.left_out if one < first.step.number]
+            before = plan.before(first.step, tried.left_out)
             if not before:
                 raise _refused(plan, refusals)
             why = ONLY_AFTER.format(max(before) + 1, first.message)
-            tried.left_out |= {one.number: why for one in batch if one.number >= first.step.number}
+            tried.left_out |= {one.number: why for one in batch[batch.index(first.step) :]}
     open_steps = tried.left_out.keys() | {one.step.number for one in plan.untold}
     for step in plan.run:
         if step.runs_dry and step.number in open_steps and not referred_to(step.params):
@@ -131,7 +132,7 @@ async def _check_dry(instance: Instance, plan: Plan, step: PlannedStep, tried: T
     if (refusals := _refusals(step, answer)) and step.rehearsed:
         return
     if refusals:
-        before = [one for one in tried.left_out if one < step.number]
+        before = plan.before(step, tried.left_out)
         if not before:
             raise _refused(plan, refusals)
         tried.left_out[step.number] = ONLY_AFTER.format(max(before) + 1, refusals[0].message)
@@ -143,14 +144,15 @@ async def _check_dry(instance: Instance, plan: Plan, step: PlannedStep, tried: T
 async def run_steps(
     instance: Instance,
     plan: Plan,
+    steps: Sequence[PlannedStep],
+    ran: Ran,
     history: History,
     remaining: Remaining,
     before_writing: BeforeWriting,
     show: ShowStory,
-) -> Ran:
+) -> None:
     """Runs what can be undone in one step together and the rest one by one, and stops at the first refusal."""
-    ran = Ran()
-    for stage in _stages(plan.run):
+    for stage in _stages(steps):
         begun = bool(ran.answers)
         try:
             if begun and remaining() < SPARE_SECONDS:
@@ -168,13 +170,13 @@ async def run_steps(
         except CallFailed as error:
             if not begun:
                 raise
-            ran.refused.append(Refusal(stage[0], None, error.message))
+            ran.refused.append(Refusal(stage[0], None, DRAWING_MEANWHILE if error.code == "drawing" else error.message))
         if ran.refused:
             break
     if ran.refused and not _did_something(ran):
         raise _refused(plan, ran.refused)
-    ran.refused += [Refusal(one, None, NOT_TRIED) for one in plan.run if not _was_tried(ran, one)]
-    return ran
+    if ran.refused:
+        ran.refused += [Refusal(one, None, NOT_TRIED) for one in plan.run if not _was_tried(ran, one)]
 
 
 def _was_tried(ran: Ran, step: PlannedStep) -> bool:

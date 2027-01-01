@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2027-01-01
+fixes:
+  - >
+    When you open a project a second time as it was last saved, the newer state
+    from your first Archicad window stays in the project. Before, the older
+    file replaced it until you changed something in the first window.

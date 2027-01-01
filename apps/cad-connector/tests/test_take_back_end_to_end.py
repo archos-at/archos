@@ -92,6 +92,19 @@ def test_a_step_the_person_did_since_is_never_undone(office):
     assert office.archicad.elements != standing
 
 
+def test_changes_are_taken_back_from_the_last_to_the_first(office):
+    stood, made = [office.archicad.elements], []
+    for steps in ((moving(),), (moving(), widening(1.2)), (widening(1.3),), (deleting(wall_of_the_door(office)),)):
+        made.append(applied(office, steps=steps)[1])
+        stood.append(office.archicad.elements)
+    assert [undone(office, one)["why"] for one in made[:-1]] == ["not_last"] * 3
+    assert office.archicad.elements == stood.pop()
+    for found, before in zip(reversed(made), reversed(stood), strict=True):
+        assert undone(office, found) == undone(office, found) == BACK
+        assert office.archicad.elements == before
+    assert names(office) == ["Person"]
+
+
 def test_a_change_the_person_undid_already_counts_as_taken_back(office):
     _, found = applied(office, setting())
     office.archicad.undo()

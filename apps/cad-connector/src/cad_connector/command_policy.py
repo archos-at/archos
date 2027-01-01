@@ -30,6 +30,7 @@ class Command:
     since: int = 25
     until: int = 30
     rehearsed: bool = True
+    finishes: bool = False
     makes: str | None = None
     undo: Undo | None = None
     stand_in: str | None = None

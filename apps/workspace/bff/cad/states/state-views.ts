@@ -8,7 +8,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { internalRead } from '@/lib/documents/document-reader'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { resolvePeople } from '@/lib/sharing/directory'
-import { personOf } from '../ask'
+import { lastUsed, personOf } from '../ask'
 import { requireCadProject } from '../connection-service'
 import { listLiveModels } from '../device-repository'
 import { documentOf, nameInProject } from './model-document'
@@ -43,7 +43,8 @@ export async function listSharedModels(session: AuthorizedSession, projectId: st
     models.map(({ model, newest }, at) => ({ model, newest, file: files[at] ?? null, documentId: files[at]?.id ?? null }))
   )
   return standings.map(({ model, newest, file, standing }) => {
-    const open = live.find((one) => one.linkedModelId === model.id)?.instance
+    const windows = live.filter((one) => one.linkedModelId === model.id)
+    const open = windows.length > 0 ? lastUsed(windows).instance : null
     return {
       id: model.id,
       name: nameInProject(model, file),

@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import StringConstraints
 
-from cad_connector.wire import Answer, Wire
+from cad_connector.wire import Answer, SaysWhatItKnows, Wire
 
 PIECES_PER_REQUEST = 200
 HASHES_PER_REQUEST = 5000
@@ -28,12 +28,15 @@ class Pieces(Wire):
     pieces: list[str]
 
 
-class ModelState(Wire):
+class ModelState(SaysWhatItKnows):
+    silent = frozenset({"file_age_seconds"})
+
     project_key: str
     frame: str
     elements: dict[str, ContentHash]
     occasion: Occasion
     message: str | None
+    file_age_seconds: int | None = None
 
 
 class StateAnswer(Answer):
