@@ -14,8 +14,7 @@ import { ProjectStarters } from '@/features/cards/components/ProjectStarters'
 import { ProjectBriefing } from '@/features/project-briefing/components/project-briefing'
 import { ProjectStanding } from '@/features/projects/components/project-standing'
 
-/** A phone has room above its composer for the questions or the files they are about, not for both. */
-const ROOM_FOR_THE_QUESTIONS = 'mt-2 max-md:hidden'
+const FILES_GIVE_WAY_ON_A_PHONE = 'mt-2 max-md:hidden'
 
 export async function ProjectStandingSlot({ projectId }: { projectId: string }): Promise<JSX.Element | null> {
   return withPageSession(async (session) => {
@@ -28,7 +27,7 @@ export async function ProjectStandingSlot({ projectId }: { projectId: string }):
       <div className="arrives flex flex-col gap-4 pt-0.5">
         {briefing && first}
         {briefing && (
-          <div className={asks ? ROOM_FOR_THE_QUESTIONS : undefined}>
+          <div className={asks ? FILES_GIVE_WAY_ON_A_PHONE : undefined}>
             <ProjectBriefing briefing={briefing} />
           </div>
         )}
