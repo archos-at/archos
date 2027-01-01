@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
@@ -9,6 +9,9 @@ import { MinutesPage } from './minutes-page'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/lib/review-meetings/client', () => ({ minutesBcfHref: () => '/bcf', saveMinutes: vi.fn() }))
+
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T09:00:00Z') }))
+afterEach(() => void vi.useRealTimers())
 
 const ANNA = { personId: 'user_anna', name: 'Anna Berger', label: null, external: false, ticked: true }
 const JAKOB = { personId: 'guest_jakob', name: 'Jakob Huber', label: 'Structural', external: true, ticked: true }
