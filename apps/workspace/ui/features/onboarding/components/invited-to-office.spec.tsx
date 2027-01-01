@@ -5,7 +5,7 @@ import { InvitedToOffice } from './invited-to-office'
 
 const post = vi.fn()
 const assign = vi.fn()
-const OFFICE = { id: 'inv_1', officeName: 'Studio Nord' }
+const OFFICE = { id: 'inv_1', officeName: 'Studio Nord', email: 'anna@office.example' }
 const join = () => userEvent.click(screen.getByRole('button', { name: /Join Studio Nord/ }))
 
 beforeEach(() => {

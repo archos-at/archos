@@ -10,6 +10,7 @@ type OfficeInvitation = WorkosInvitation & { organizationId: string }
 export interface OpenInvitationToOffice {
   id: string
   officeName: string
+  email: string
 }
 
 /** Read from WorkOS, never from the session: an address counts only while it is the person's and verified. */
@@ -31,8 +32,8 @@ export async function openInvitationsOf(userId: string): Promise<OpenInvitationT
   const sent = await userManagement.listInvitations({ email: address }).then((page) => page.autoPagination())
   const open = sent.filter((invitation) => isForAddress(invitation, address)).filter(isOpen)
   const named = await Promise.all(
-    open.map(({ id, organizationId }) =>
-      bestEffort('the name of an office that invited', async () => ({ id, officeName: (await organizations.getOrganization(organizationId)).name }))
+    open.map(({ id, email, organizationId }) =>
+      bestEffort('the name of an office that invited', async () => ({ id, email, officeName: (await organizations.getOrganization(organizationId)).name }))
     )
   )
   return named.filter((invitation) => invitation !== null)

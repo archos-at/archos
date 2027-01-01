@@ -16,7 +16,7 @@ export const onboarding = {
     eyebrow: 'Invitation',
     title: 'Your office is waiting for you',
     titleSeveral: 'These offices are waiting for you',
-    description: 'You were invited with this address. Join and you work in the same place as your colleagues.',
+    description: '{email} was invited. Join and you work in the same place as your colleagues.',
     join: 'Join',
     joining: 'Opening…',
     createOwn: 'Create a new organization instead',

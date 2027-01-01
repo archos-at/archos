@@ -35,7 +35,7 @@ const NOT_TO_BE_TAKEN: [string, object][] = [
 
 describe('the offices that wait for a person', () => {
   it('are named, whatever the case of the address', async () => {
-    expect(await openInvitationsOf('maria')).toEqual([{ id: 'inv_1', officeName: 'Office org_1' }])
+    expect(await openInvitationsOf('maria')).toEqual([{ id: 'inv_1', officeName: 'Office org_1', email: 'maria@office.example' }])
     expect(users.listInvitations).toHaveBeenCalledWith({ email: 'maria@office.example' })
   })
 
@@ -53,7 +53,7 @@ describe('the offices that wait for a person', () => {
   it('still show the others when one office cannot be read', async () => {
     sent(invitation({ id: 'inv_gone', organizationId: 'org_gone' }), invitation())
     getOrganization.mockRejectedValueOnce(new Error('not found'))
-    expect(await openInvitationsOf('maria')).toEqual([{ id: 'inv_1', officeName: 'Office org_1' }])
+    expect(await openInvitationsOf('maria')).toEqual([{ id: 'inv_1', officeName: 'Office org_1', email: 'maria@office.example' }])
   })
 })
 

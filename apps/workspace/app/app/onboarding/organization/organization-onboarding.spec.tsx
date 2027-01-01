@@ -71,7 +71,7 @@ describe('naming a new organization', () => {
   })
 
   it('puts an office that invited the person before the form, which is one press away', async () => {
-    render(<OrganizationOnboarding selfServeDisabled={false} invitations={[{ id: 'inv_1', officeName: 'Studio Nord' }]} />)
+    render(<OrganizationOnboarding selfServeDisabled={false} invitations={[{ id: 'inv_1', officeName: 'Studio Nord', email: 'anna@office.example' }]} />)
     expect(screen.getByText('Studio Nord')).toBeInTheDocument()
     expect(screen.queryByLabelText('Organization name')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Create a new organization instead' }))
@@ -79,7 +79,7 @@ describe('naming a new organization', () => {
   })
 
   it('lets an invited person in on an invite-only platform', () => {
-    render(<OrganizationOnboarding selfServeDisabled invitations={[{ id: 'inv_1', officeName: 'Studio Nord' }]} />)
+    render(<OrganizationOnboarding selfServeDisabled invitations={[{ id: 'inv_1', officeName: 'Studio Nord', email: 'anna@office.example' }]} />)
     expect(screen.getByText('Studio Nord')).toBeInTheDocument()
     expect(screen.queryByText('This platform is invite-only')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Create a new organization instead' })).toBeNull()

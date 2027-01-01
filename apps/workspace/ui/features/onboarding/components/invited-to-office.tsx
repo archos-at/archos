@@ -45,7 +45,7 @@ export function InvitedToOffice({ invitations, onCreateOwn }: InvitedToOfficePro
   return (
     <div>
       <SetupHeading eyebrow={t('invited.eyebrow')} title={t(invitations.length > 1 ? 'invited.titleSeveral' : 'invited.title')}>
-        {t('invited.description')}
+        {t('invited.description', { email: invitations[0]?.email ?? '' })}
       </SetupHeading>
 
       <Arrival>
@@ -70,6 +70,7 @@ export function InvitedToOffice({ invitations, onCreateOwn }: InvitedToOfficePro
                 busy={joining === id}
                 blocked={joining !== null && joining !== id}
                 busyLabel={t('invited.joining')}
+                data-attr="invited-office-join"
                 onClick={() => void join(id)}
               >
                 {t('invited.join')}
@@ -80,7 +81,7 @@ export function InvitedToOffice({ invitations, onCreateOwn }: InvitedToOfficePro
       </ul>
 
       {onCreateOwn && (
-        <Button type="button" variant="ghost" size="sm" className="mt-4 -ml-3" disabled={joining !== null} onClick={onCreateOwn}>
+        <Button type="button" variant="ghost" size="sm" className="mt-4 -ml-3" disabled={joining !== null} data-attr="invited-office-create-own" onClick={onCreateOwn}>
           {t('invited.createOwn')}
         </Button>
       )}

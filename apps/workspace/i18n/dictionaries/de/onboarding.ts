@@ -18,7 +18,7 @@ export const onboarding: typeof en.onboarding = {
     eyebrow: 'Einladung',
     title: 'Ihr Büro wartet auf Sie',
     titleSeveral: 'Diese Büros warten auf Sie',
-    description: 'Sie wurden mit dieser Adresse eingeladen. Treten Sie bei, und Sie arbeiten am selben Ort wie Ihre Kolleginnen und Kollegen.',
+    description: 'Sie wurden als {email} eingeladen. Treten Sie bei, und Sie arbeiten am selben Ort wie Ihre Kolleginnen und Kollegen.',
     join: 'Beitreten',
     joining: 'Wird geöffnet …',
     createOwn: 'Stattdessen eine neue Organisation anlegen',
