@@ -2,8 +2,8 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
-import { animate, useMotionValue, type MotionValue } from 'motion/react'
-import { springGlide, useMotionToken } from '@/components/motion'
+import { useMotionValue, type MotionValue } from 'motion/react'
+import { springGlideOnCompositor, usePrefersReducedMotion } from '@/components/motion'
 import { useInputSinceMount } from '@/components/motion/use-input-since-mount'
 
 const COMPOSER_GAP_PX = 32
@@ -109,17 +109,23 @@ export function useComposerMetrics(
   if (wasPredicted !== predicted) setWasPredicted(predicted)
 
   const y = useMotionValue<number | string>(composerY)
-  const glide = useMotionToken(springGlide)
+  const still = usePrefersReducedMotion()
+  const caughtAt = useRef<number | null>(null)
   useLayoutEffect(() => {
-    if (y.get() === composerY) return setTravelling(false)
-    if (!travelling || typeof composerY === 'string' || typeof y.get() === 'string') {
-      y.jump(composerY)
-      if (composerNode.current && typeof composerY === 'number') composerNode.current.style.transform = `translateY(${composerY}px)`
-      return setTravelling(false)
+    const from = caughtAt.current ?? y.get()
+    caughtAt.current = null
+    if (from === composerY) return setTravelling(false)
+    const node = composerNode.current
+    y.jump(composerY)
+    if (node && typeof composerY === 'number') node.style.transform = `translateY(${composerY}px)`
+    if (!node?.animate || !travelling || still || typeof composerY === 'string' || typeof from === 'string') return setTravelling(false)
+    const travel = node.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${composerY}px)` }], springGlideOnCompositor)
+    travel.onfinish = () => setTravelling(false)
+    return () => {
+      if (travel.playState === 'running') caughtAt.current = new DOMMatrix(getComputedStyle(node).transform).m42
+      travel.cancel()
     }
-    const travel = animate(y as MotionValue<number>, composerY, { ...glide, onComplete: () => setTravelling(false) })
-    return () => travel.stop()
-  }, [composerY, travelling, glide, y])
+  }, [composerY, travelling, still, y])
 
   return {
     composerRef,

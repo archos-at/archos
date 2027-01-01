@@ -59,6 +59,13 @@ export const springSnapSettleSeconds = 0.44
 
 export const springSnapLinearDuration = `${springSnapSettleSeconds * 1000}ms`
 
+/** `springGlide` for the compositor, where a busy page cannot hold it up. */
+export const springGlideOnCompositor: KeyframeAnimationOptions = {
+  duration: 500,
+  easing:
+    'linear(0, 0.0639, 0.2016, 0.3593, 0.5088, 0.6372, 0.7408, 0.8205, 0.8796, 0.9219, 0.9513, 0.9711, 0.984, 0.9921, 0.9969, 0.9996, 1.0009, 1.0015, 1.0016, 1.0014, 1)',
+}
+
 export const motionSnap: Transition = { duration: 0.12, ease: EASE_OUT }
 
 export const motionQuick: Transition = { duration: 0.18, ease: EASE_OUT }
