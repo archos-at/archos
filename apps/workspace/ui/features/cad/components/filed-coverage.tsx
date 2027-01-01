@@ -22,7 +22,7 @@ export function FiledCoverage({
   const short = lines.filter(({ inModel, inFile }) => inFile < inModel)
   const more = short.length - LINES
   return (
-    <div className="flex flex-col gap-1 tabular-nums" data-testid="cad-filed-coverage">
+    <div className="flex flex-col gap-1 py-1 tabular-nums" data-testid="cad-filed-coverage">
       {(short.length > 0 ? short : lines).slice(0, LINES).map(({ type, inModel, inFile }) => (
         <FactLine
           key={type ?? ''}

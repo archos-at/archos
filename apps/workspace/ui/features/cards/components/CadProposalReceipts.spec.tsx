@@ -168,7 +168,11 @@ describe('a proposed change to the open model', () => {
   it('offers to work out anew what never reached the model', async () => {
     const ask = vi.spyOn(useChatStore.getState(), 'sendOrPrefill').mockImplementation(() => undefined)
     draw(change('previewed', { id: 'never-reached' }), 'failed', {}, () => true)
-    fireEvent.click(await screen.findByRole('button', { name: 'Neu ausrechnen' }))
+    const again = await screen.findByRole('button', { name: 'Neu ausrechnen' })
+    const card = screen.getByTestId('cad-change').textContent
+    expect(card).toContain('Am Modell wurde nichts geändert.')
+    expect(card).not.toContain('Archicad hat die Änderung nicht angenommen')
+    fireEvent.click(again)
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(1))
   })
 
@@ -190,7 +194,9 @@ describe('a proposed change to the open model', () => {
       draw(change('previewed'), 'proposed', { apply: () => Promise.reject(refusal) })
       await waitFor(() => expect(acceptButton()).toBeTruthy())
       fireEvent.click(acceptButton() as HTMLElement)
-      expect((await screen.findByTestId('proposal-refused')).textContent).toMatch(said)
+      const told = await screen.findByTestId('proposal-refused')
+      expect(told.textContent).toMatch(said)
+      expect(told.closest('[data-pinned]')).not.toBeNull()
       expect(screen.queryByText(/noch einmal|erneut/)).toBeNull()
       cleanup()
     }

@@ -196,7 +196,7 @@ export const cad = {
     },
     verified: '{verified} of {total} values measured again.',
     unverified:
-      '{count, plural, one {# value could not be confirmed. Look at it in Archicad.} other {# values could not be confirmed. Look at them in Archicad.}}',
+      '{count, plural, one {# value could not be confirmed.} other {# values could not be confirmed.}}',
     notDoneCount:
       '{count, plural, one {# part of the change was not carried out.} other {# parts of the change were not carried out.}}',
     details: 'Details',

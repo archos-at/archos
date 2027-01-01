@@ -188,7 +188,7 @@ describe('a change', () => {
     const alsoChanged = rows(2).map((row) => ({ ...row, guid: `other-${row.guid}` }))
     const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged }
     draw(<Opened change={change({ status: 'applied', outcome })} onChanged={vi.fn()} />)
-    expect(screen.getByTestId('cad-also-changed').textContent).toMatch(/^Unangekündigt geändert:2 Wände/)
+    expect(screen.getByTestId('cad-also-changed').textContent).toMatch(/^Unangekündigt geändert:2\sWände/)
     expect(screen.queryByRole('button', { name: /Zurücknehmen/ })).toBeNull()
     expect(screen.getByText(/„Schritt X“/)).toBeTruthy()
   })

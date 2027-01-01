@@ -167,37 +167,14 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       {dismissLabel ?? t('cards.proposalReceipt.reject')}
     </Button>
   )
-  return (
-    <ProposalShell tone="pending" reading={reading} className={shell}>
-      {eyebrow}
-      {title && (
-        <p className="text-foreground text-sm font-medium">
-          <WithIcon icon={leadingIcon}>{title}</WithIcon>
-        </p>
-      )}
-      {lead}
-      <div className={pinnedDecision ? 'flex min-w-0 flex-col gap-3' : 'contents'}>
-      {open}
-
-      {/* Why there is nothing to press, stated where the buttons would be:
-          the object could not be read, or the server says this reader may not
-          decide it (no write access to the project). */}
+  const noteAtDecision = pinnedDecision && proposal?.canDecide === true
+  const note = (
+    <>
       {problem && refusal && (
         <p className="text-foreground text-sm" role="status" data-testid="proposal-refused">
           {refusal}
         </p>
       )}
-      {problem === 'load' && !refusal && (
-        <p className="card-caption text-muted-foreground" data-testid="proposal-unavailable">
-          {t('cards.proposalReceipt.loadError')}
-        </p>
-      )}
-      {proposal && !proposal.canDecide && (
-        <p className="card-caption text-muted-foreground" data-testid="proposal-unavailable">
-          {t(proposal.canOnlyDismiss ? 'cards.proposalReceipt.targetGone' : 'cards.proposalReceipt.readOnly')}
-        </p>
-      )}
-
       {/* A refusal the server named is said in its own words, in ink: it is a
           rule holding (a temporary chat keeps nothing), not something that broke. */}
       {/* Mounted with the first answer, so that what the record brings stands at once. */}
@@ -224,6 +201,35 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
           )}
         </>
       )}
+    </>
+  )
+  return (
+    <ProposalShell tone="pending" reading={reading} className={shell}>
+      {eyebrow}
+      {title && (
+        <p className="text-foreground text-sm font-medium">
+          <WithIcon icon={leadingIcon}>{title}</WithIcon>
+        </p>
+      )}
+      {lead}
+      <div className={pinnedDecision ? 'flex min-w-0 flex-col gap-3' : 'contents'}>
+      {open}
+
+      {/* Why there is nothing to press, stated where the buttons would be:
+          the object could not be read, or the server says this reader may not
+          decide it (no write access to the project). */}
+      {problem === 'load' && !refusal && (
+        <p className="card-caption text-muted-foreground" data-testid="proposal-unavailable">
+          {t('cards.proposalReceipt.loadError')}
+        </p>
+      )}
+      {proposal && !proposal.canDecide && (
+        <p className="card-caption text-muted-foreground" data-testid="proposal-unavailable">
+          {t(proposal.canOnlyDismiss ? 'cards.proposalReceipt.targetGone' : 'cards.proposalReceipt.readOnly')}
+        </p>
+      )}
+
+      {!noteAtDecision && note}
 
       {reading && (
         <div className="invisible" aria-hidden inert data-testid="proposal-decision-room">
@@ -241,6 +247,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
 
       {proposal?.canDecide && (
         <Pinned when={pinnedDecision}>
+          {noteAtDecision && <div className="flex flex-col gap-1 pb-2 empty:hidden">{note}</div>}
           {atDecision}
           <div className={buttonRow}>
             {prompt !== null && (

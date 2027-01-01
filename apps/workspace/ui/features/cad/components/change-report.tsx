@@ -28,7 +28,7 @@ import { elementsIn, guidKey, guidSet } from '@/lib/cad/change-selection'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
 import { isToldByCuts, layerChange } from '../lib/composites'
-import { withUnitsBeside } from '../lib/values'
+import { keptTogether } from '../lib/values'
 import { StepNotes, UnrehearsedSteps } from './change-steps'
 import { AppliedZones, ZonesLine } from './change-zones'
 
@@ -127,7 +127,7 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
       {fields.length > 0 && !isDrawn && (
         <FactLine icon={PencilLine} testId="cad-written-fields">
           {surface === null
-            ? t('change.writes', { fields: words.adjusted(written, total) })
+            ? keptTogether(t('change.writes', { fields: words.adjusted(written, total) }))
             : t('change.paints', { fields: fields.join(', '), surface })}
         </FactLine>
       )}
@@ -208,7 +208,7 @@ export function Cautions({
       {cautions.map((caution, index) => (
         <li key={index} className="flex min-w-0 flex-col items-start gap-0.5">
           <FactLine icon={AlertTriangle} tone="warning">
-            {withUnitsBeside(caution.text)}
+            {keptTogether(caution.text)}
           </FactLine>
           {selection && <LeaveOutNamed named={caution.elements} rows={rows} selection={selection} />}
         </li>

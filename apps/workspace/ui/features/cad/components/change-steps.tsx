@@ -8,7 +8,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { CAD_REACHES, type CadTouched, type CadUnrehearsed } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { decisionOf, reachedBy, type ChangeOnCard } from '../lib/change-decision'
-import { withUnitsBeside } from '../lib/values'
+import { keptTogether } from '../lib/values'
 
 const NAMED_STEPS = 3
 const TOLD_STEP_BY_STEP = 6
@@ -22,7 +22,7 @@ export function StepNotes({ notes }: { notes: readonly string[] }): JSX.Element 
     <ul className="flex flex-col gap-0.5 pl-5 text-sm">
       {named.map((note) => (
         <li key={note} className="text-pretty [overflow-wrap:anywhere]">
-          {withUnitsBeside(note)}
+          {keptTogether(note)}
         </li>
       ))}
       {more > 0 && <li className="text-muted-foreground">{t('change.moreSteps', { count: more })}</li>}
@@ -103,7 +103,7 @@ function StepList({ steps, ran = false }: { steps: readonly Step[]; ran?: boolea
           {note && (
             <span className="flex min-w-0 items-start gap-1.5">
               {ran && <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />}
-              <span className="min-w-0 text-pretty [overflow-wrap:anywhere]">{withUnitsBeside(note)}</span>
+              <span className="min-w-0 text-pretty [overflow-wrap:anywhere]">{keptTogether(note)}</span>
             </span>
           )}
           {touches.map(({ does, what }) => (

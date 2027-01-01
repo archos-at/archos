@@ -36,6 +36,33 @@ it('glides to the first line once when it left the view, and lets go when the re
   expect(glide).toHaveBeenCalledTimes(1)
 })
 
+function Proposal({ state, drawing }: { state: string | null; drawing: DOMRect }) {
+  const at = (rect: DOMRect) => (element: Element | null) => void (element && (element.getBoundingClientRect = () => rect))
+  return (
+    <div style={{ overflowY: 'auto' }} ref={at(new DOMRect(0, 0, 320, 540))}>
+      <div ref={useStateInView<HTMLDivElement>(state)}>
+        <p data-card-state="" ref={at(new DOMRect(0, 250, 300, 50))} />
+        <svg data-card-look="space" ref={at(drawing)} />
+        <div data-pinned="" ref={at(new DOMRect(0, 430, 300, 80))} />
+      </div>
+    </div>
+  )
+}
+
+it('brings the drawing of a proposal that arrives out from under its decision, never past its first line', () => {
+  const { rerender } = render(<Proposal state={null} drawing={new DOMRect(0, 400, 300, 160)} />)
+  rerender(<Proposal state="previewed" drawing={new DOMRect(0, 400, 300, 160)} />)
+  vi.runAllTimers()
+  expect(glide.mock.calls.map(([, top]) => top)).toEqual([130])
+})
+
+it('leaves a proposal where it is whose drawing stands clear', () => {
+  const { rerender } = render(<Proposal state={null} drawing={new DOMRect(0, 300, 300, 140)} />)
+  rerender(<Proposal state="previewed" drawing={new DOMRect(0, 300, 300, 140)} />)
+  vi.runAllTimers()
+  expect(glide).not.toHaveBeenCalled()
+})
+
 it('leaves the thread alone while the first line stands in view', () => {
   const { rerender } = render(<Card state="previewed" top={120} />)
   rerender(<Card state="applied" top={120} />)
