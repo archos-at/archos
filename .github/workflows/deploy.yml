@@ -421,6 +421,10 @@ jobs:
     concurrency:
       group: deploy-prod
       cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+      actions: read
     env:
       ROLLBACK_TAG: ${{ inputs.imageTag }}
     steps:
@@ -429,6 +433,14 @@ jobs:
           ref: ${{ github.event_name == 'push' && github.sha || 'prod' }}
           fetch-depth: 0
           filter: blob:none
+
+      - name: Require the slow jobs to have passed on what is deployed
+        if: ${{ env.ROLLBACK_TAG == '' }}
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LEVEL: ${{ github.event_name == 'workflow_dispatch' && 'warning' || 'error' }}
+        run: python3 ci/promotion_proof.py
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

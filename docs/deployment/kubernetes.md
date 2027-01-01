@@ -110,8 +110,8 @@ Its minutes are paid for, so what a public one does for every pull request happe
 - **The staging preview**: label the pull request `infra:preview` and push, or run
   `gh workflow run ci.yml --ref <branch>`.
 
-The browser renderer's container suites, which test that container's hardening, run there on the
-push to `develop`, and on a pull request that changes the renderer's tests or is labelled `ci:full`.
+The browser renderer's container suites, which test that container's hardening, run there on a
+promotion or a hand run, and on a pull request that changes the renderer's tests or is labelled `ci:full`.
 
 A hand deploy of `develop` with no `imageTag` takes the images of the newest commit CI ran on (a
 `[skip ci]` commit has none of its own), or nothing. Older images under the current program need

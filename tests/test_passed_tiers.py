@@ -316,19 +316,10 @@ def test_develop_reads_only_the_run_of_the_merged_final_head(repository, edit, k
     assert tiers.passed_by_the_merged_head(get, repo=REPO, merge=merge) == keys
 
 
-def test_a_run_that_left_the_full_suite_out_is_no_reference():
-    get = api(
-        [run(2, conclusion="success"), run(1, conclusion="success")],
-        {2: [record("0", "bb")], 1: [record("a", "aa")]},
-    )
-
-    assert before(get) == ({"aa", "bb"}, "a" * 40)
-
-
 def test_a_job_left_to_the_push_still_belongs_to_its_tiers():
     jobs = tiers.tier_jobs(WORKFLOW, tiers.parse_filters(FILTERS))
 
-    for job, (starts_it, _) in tiers.ci_depth.AFTER_MERGE.items():
+    for job, (starts_it, _) in tiers.ci_depth.LEFT_TO_PROMOTION.items():
         assert all(job in jobs[tier] for tier in starts_it), job
 
 

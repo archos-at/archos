@@ -25,13 +25,13 @@ def _load(name: str):
 depth = _load("ci_depth")
 
 
-def _decide(event="pull_request", light="", base="develop", author="someone", labels=frozenset()):
+def _decide(event="pull_request", light="", base="develop", author="someone", labels=frozenset(), ref=""):
     def read() -> set[str]:
         if isinstance(labels, Exception):
             raise labels
         return set(labels)
 
-    return depth.decide(event, light, base, author, read)
+    return depth.decide(event, ref, light, base, author, read)
 
 
 @pytest.mark.parametrize(
@@ -42,7 +42,12 @@ def _decide(event="pull_request", light="", base="develop", author="someone", la
         ({"base": "claude/stack"}, "light"),
         ({"labels": {"backend", "no-release-note"}}, "light"),
         ({"labels": {depth.FULL_LABEL}}, "full"),
-        ({"event": "push"}, "full"),
+        ({"event": "push", "ref": "refs/heads/develop"}, "light"),
+        ({"event": "push", "ref": "refs/heads/develop", "light": "false"}, "full"),
+        ({"event": "push", "ref": "refs/heads/release/promote-1"}, "full"),
+        ({"event": "schedule", "ref": "refs/heads/develop"}, "full"),
+        ({"event": "workflow_dispatch", "ref": "refs/heads/develop"}, "full"),
+        ({"event": "workflow_dispatch", "ref": "refs/heads/feat/x"}, "full"),
         ({"event": "merge_group", "light": "true"}, "full"),
         ({"light": "false"}, "full"),
         ({"base": "release/1"}, "full"),
@@ -58,7 +63,19 @@ def test_a_push_reads_no_labels():
     def boom() -> set[str]:
         raise AssertionError("no lookup needed")
 
-    assert depth.decide("push", "", "", "", boom)[0] == "full"
+    assert depth.decide("push", depth.DEVELOP, "", "", "", boom)[0] == "light"
+
+
+def test_a_push_to_develop_keeps_no_slow_job_and_reads_no_diff(tmp_path, monkeypatch):
+    output = tmp_path / "output"
+    for key, value in {"GITHUB_OUTPUT": str(output), "EVENT": "push", "GITHUB_REF": depth.DEVELOP}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("BASE_SHA", raising=False)
+    monkeypatch.delenv("LIGHT_RUNS", raising=False)
+    monkeypatch.setattr(depth, "changed_by", lambda base: pytest.fail("a push keeps nothing"))
+
+    assert depth.main() == 0
+    assert "depth=light\n" in output.read_text() and "keep=[]\n" in output.read_text()
 
 
 def test_depth_reads_the_labels_now_and_writes_its_outputs(tmp_path, monkeypatch):

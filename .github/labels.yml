@@ -36,7 +36,7 @@
 
 - name: ci:full
   color: "0e8a16"
-  description: "Run every check before the merge, slow jobs and image builds included (next push)"
+  description: "Run every check before the merge, slow jobs and image builds included"
 
 - name: infra:preview
   color: "1d76db"

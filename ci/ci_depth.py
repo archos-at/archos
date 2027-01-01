@@ -14,9 +14,12 @@ from fnmatch import fnmatchcase
 from github_api import github_get
 
 FULL_LABEL = "ci:full"
+DEVELOP = "refs/heads/develop"
+WHOLE_BACKEND = ("backend", "backend-coverage", "backend-suites")
+OFF_A_PROMOTION = ("browser-renderer", "infra-preview")
 
-# job -> (the tiers that start it, its own tests). A light run leaves these to the push, unless those tests changed.
-AFTER_MERGE: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+# job -> (the tiers that start it, its own tests). A light run leaves these out, unless a pull request changes them.
+LEFT_TO_PROMOTION: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "chat-path": (("backend", "workspace", "files"), ("scripts/local-stack/*",)),
     "workspace-e2e": (("workspace",), ("apps/workspace/e2e/*",)),
     "packages": (("packages",), ("packages/ifc-spatial-py/tests/*",)),
@@ -57,18 +60,22 @@ def kept_for_own_tests(changed: Iterable[str]) -> list[str]:
     changed = list(changed)
     return [
         job
-        for job, (_, tests) in AFTER_MERGE.items()
+        for job, (_, tests) in LEFT_TO_PROMOTION.items()
         if any(fnmatchcase(path, pattern) for path in changed for pattern in tests)
     ]
 
 
-def owed_late(*, whole: bool, depth: str, touched: set[str], keep: Iterable[str]) -> list[str]:
-    """The AFTER_MERGE jobs this run owes. What passed before does not count: a light run never ran them."""
+def owed_slow(*, whole: bool, depth: str, touched: set[str], keep: Iterable[str]) -> list[str]:
+    """The LEFT_TO_PROMOTION jobs this run owes. What passed before does not count: a light run never ran them."""
     return [
         job
-        for job, (tiers, _) in AFTER_MERGE.items()
+        for job, (tiers, _) in LEFT_TO_PROMOTION.items()
         if whole or (touched & set(tiers) and (depth != "light" or job in keep))
     ]
+
+
+def required_for_production() -> tuple[str, ...]:
+    return (*WHOLE_BACKEND, *(job for job in LEFT_TO_PROMOTION if job not in OFF_A_PROMOTION), "ci-ok")
 
 
 def changed_by(base: str) -> list[str]:
@@ -76,13 +83,18 @@ def changed_by(base: str) -> list[str]:
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout.splitlines()
 
 
-def decide(event: str, light_runs: str, base: str, author: str, labels: Callable[[], set[str]]) -> tuple[str, str]:
+def decide(
+    event: str, ref: str, light_runs: str, base: str, author: str, labels: Callable[[], set[str]]
+) -> tuple[str, str]:
     if event == "merge_group":
         return "full", "a merge queue run is always full: it is the last check before develop"
-    if event != "pull_request":
-        return "full", f"a {event} run is always full: the deploy waits for it"
+    develop_push = event == "push" and ref == DEVELOP
+    if event != "pull_request" and not develop_push:
+        return "full", f"a {event} run of {ref} is always full: a promotion or the nightly"
     if light_runs == "false":
         return "full", "light runs are off (CI_LIGHT_RUNS is 'false')"
+    if develop_push:
+        return "light", "a push to develop: the slow jobs run on a promotion and each night"
     if base.startswith("release/"):
         return "full", "a pull request into a release branch is always full"
     if author == "dependabot[bot]":
@@ -93,7 +105,7 @@ def decide(event: str, light_runs: str, base: str, author: str, labels: Callable
         return "full", f"could not read the labels ({error})"
     if FULL_LABEL in found:
         return "full", f"labelled {FULL_LABEL}"
-    return "light", f"a pull request into {base}: the slow jobs run on the push after the merge"
+    return "light", f"a pull request into {base}: the slow jobs run on a promotion and each night"
 
 
 def main() -> int:
@@ -104,15 +116,17 @@ def main() -> int:
         pull = get(f"/repos/{repo}/pulls/{int(os.environ['PR_NUMBER'])}")
         return {label.get("name", "") for label in pull.get("labels", [])}
 
+    event = os.environ.get("EVENT", "")
     depth, reason = decide(
-        os.environ.get("EVENT", ""),
+        event,
+        os.environ.get("GITHUB_REF", ""),
         os.environ.get("LIGHT_RUNS", ""),
         os.environ.get("BASE_REF", ""),
         os.environ.get("AUTHOR", ""),
         labels,
     )
     keep: list[str] = []
-    if depth == "light":
+    if depth == "light" and event == "pull_request":
         try:
             keep = kept_for_own_tests(changed_by(os.environ["BASE_SHA"]))
         except Exception as error:  # noqa: BLE001 - an unread diff means a full run, never a red Plan
