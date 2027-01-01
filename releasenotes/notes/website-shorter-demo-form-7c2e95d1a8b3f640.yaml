@@ -1,0 +1,12 @@
+---
+# area: general
+# date: 2026-12-27
+improvements:
+  - >
+    On the website, requesting a demo now takes four details instead of seven.
+    You can also say what you would like to see, and the page tells you what
+    happens next.
+fixes:
+  - >
+    The website's forms now say under each field what is missing or incomplete
+    before anything is sent.

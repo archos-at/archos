@@ -24,5 +24,6 @@ export function fillSubject(template: string, values: Record<string, string>): s
   return template
     .replace(/\{(\w+)\}/g, (token, key: string) => (values[key]?.trim() ? values[key].trim() : token))
     .replace(/\s*\{\w+\}/g, '')
+    .replace(/:\s*$/, '')
     .trim();
 }

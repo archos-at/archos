@@ -7,7 +7,8 @@
  * configured, the send budget spent, the mail server down), it falls back to the visitor's mail
  * program: a `mailto:` with a subject and a readable `Label: value` body. Without JavaScript the
  * browser's own `mailto:` form post is that fallback. The fields are the default slot; every field
- * needs a `<label for>`, whose text (without the `*`) becomes its line in the mail.
+ * needs a `<label for>`, whose text (without the `*` or the bracketed "optional") becomes its line in the mail.
+ * The `delivered` slot follows the confirmation once the site has sent the enquiry.
  */
 import Button from './Button.astro';
 import RaisedSymbol from './RaisedSymbol.astro';
@@ -24,6 +25,8 @@ interface Props {
   sent: { title: string; text: string; fallback: string; edit: string };
   /** Shown after the site sent the enquiry itself */
   delivered: { title: string; text: string };
+  /** The submit button's text while the enquiry is on its way */
+  sending: string;
   /** How the form's checkbox reads in the mail: a short label, and its ticked and unticked value */
   checkbox?: { label: string; yes: string; no: string };
   /** The language of the visitor's confirmation mail */
@@ -31,7 +34,7 @@ interface Props {
   class?: string;
 }
 
-const { id, to, subject, sent, delivered, checkbox, locale, class: className } = Astro.props;
+const { id, to, subject, sent, delivered, sending, checkbox, locale, class: className } = Astro.props;
 ---
 
 <div class:list={['mail-form', className]} data-mail-form={id}>
@@ -47,6 +50,7 @@ const { id, to, subject, sent, delivered, checkbox, locale, class: className } =
     data-yes={checkbox?.yes}
     data-no={checkbox?.no}
     data-locale={locale}
+    data-sending={sending}
   >
     <slot />
     <div class="mail-form-trap" aria-hidden="true">
@@ -58,6 +62,7 @@ const { id, to, subject, sent, delivered, checkbox, locale, class: className } =
     <RaisedSymbol class="mail-form-symbol" />
     <h2 class="heading-3">{delivered.title}</h2>
     <p class="body">{delivered.text}</p>
+    <slot name="delivered" />
   </div>
   <div class="mail-form-sent" data-via="mailto" role="status" tabindex="-1" hidden>
     <h2 class="heading-3">{sent.title}</h2>
@@ -70,15 +75,39 @@ const { id, to, subject, sent, delivered, checkbox, locale, class: className } =
 </div>
 
 <script>
+  import { fieldProblem } from '../lib/field-problem';
   import { fillSubject, mailBody, mailtoHref, type MailLine } from '../lib/mailto';
 
   type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
   type Analytics = { capture: (event: string, properties: Record<string, unknown>) => void };
 
-  /** A field's label text without the required marker. */
+  /** A field's label text without its required or optional marker. */
   function labelOf(form: HTMLFormElement, field: Field): string {
     const label = field.id ? form.querySelector(`label[for="${field.id}"]`) : field.closest('label');
-    return (label?.textContent ?? field.name).replace(/\s*\*\s*$/, '').trim();
+    return (label?.textContent ?? field.name).replace(/\s*(?:\*|\([^)]*\))\s*$/, '').trim();
+  }
+
+  /** Shows or clears the message under a field; answers whether the field is fine. */
+  function check(field: Field): boolean {
+    const problem = fieldProblem(field);
+    const messageId = `${field.id}-error`;
+    let message = document.getElementById(messageId);
+    if (!problem) {
+      message?.remove();
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+      return true;
+    }
+    if (!message) {
+      message = document.createElement('p');
+      message.id = messageId;
+      message.className = 'ui-field-error small';
+      field.closest('.ui-field')?.append(message);
+    }
+    message.textContent = field.dataset[problem] ?? '';
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', messageId);
+    return false;
   }
 
   /** Posts the enquiry: `sent`, or why the mail program has to take over. */
@@ -103,10 +132,26 @@ const { id, to, subject, sent, delivered, checkbox, locale, class: className } =
     const handedOff = root.querySelector<HTMLElement>('.mail-form-sent[data-via="mailto"]');
     const submit = root.querySelector<HTMLButtonElement>('button[type="submit"]');
     if (!form || !delivered || !handedOff) return;
-    const { to = '', subject = '', checkboxLabel = '', yes = '', no = '', locale = 'de' } = form.dataset;
+    const { to = '', subject = '', checkboxLabel = '', yes = '', no = '', locale = 'de', sending = '' } = form.dataset;
+
+    form.noValidate = true;
+    const checked = [...form.querySelectorAll<Field>('[data-missing]')];
+    for (const field of checked) {
+      field.addEventListener('blur', () => {
+        if (field.value.trim() !== '') check(field);
+      });
+      field.addEventListener('input', () => {
+        if (field.getAttribute('aria-invalid') === 'true') check(field);
+      });
+    }
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      const wrong = checked.filter((field) => !check(field));
+      if (wrong.length > 0) {
+        wrong[0].focus();
+        return;
+      }
       const fields = [...form.elements].filter(
         (el): el is Field => (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) && el.name !== '' && el.name !== 'website',
       );
@@ -125,20 +170,26 @@ const { id, to, subject, sent, delivered, checkbox, locale, class: className } =
         else lines.push({ label: labelOf(form, field), value: field.value });
       }
       const filledSubject = fillSubject(subject, values);
-      const name = values.name ?? [values['first-name'], values['last-name']].filter(Boolean).join(' ');
 
-      if (submit) submit.disabled = true;
+      const submitLabel = submit?.textContent ?? '';
+      if (submit) {
+        submit.disabled = true;
+        submit.textContent = sending;
+      }
       const { sent: sentBySite, reason } = await sendFromSite({
         form: root.dataset.mailForm,
         locale,
         subject: filledSubject,
         email: values.email ?? '',
-        name,
+        name: values.name ?? '',
         lines: lines.filter((line) => line.value.trim() !== ''),
         message,
         website: (form.elements.namedItem('website') as HTMLInputElement | null)?.value ?? '',
       });
-      if (submit) submit.disabled = false;
+      if (submit) {
+        submit.disabled = false;
+        submit.textContent = submitLabel;
+      }
       if (!sentBySite) location.href = mailtoHref(to, filledSubject, mailBody(lines, message));
 
       // The one event autocapture cannot see: the hand-off itself. No field values.

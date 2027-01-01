@@ -9,16 +9,18 @@ interface Props {
   /** First, empty option; default „Auswählen …“ */
   placeholder?: string;
   required?: boolean;
+  /** What a MailForm says under the field when nothing is chosen */
+  missing?: string;
   class?: string;
 }
 
-const { id, name, label, options, placeholder = 'Auswählen …', required, class: className } = Astro.props;
+const { id, name, label, options, placeholder = 'Auswählen …', required, missing, class: className } = Astro.props;
 ---
 
 <div class:list={['ui-field', className]}>
   <label class="ui-field-label small" for={id}>{label}</label>
   <div class="ui-select">
-    <select id={id} name={name} class="ui-input" required={required}>
+    <select id={id} name={name} class="ui-input" required={required} data-missing={missing}>
       <option value="">{placeholder}</option>
       {options.map((option) => <option>{option}</option>)}
     </select>

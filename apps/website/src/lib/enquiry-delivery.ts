@@ -29,15 +29,16 @@ export type { Mail, SendMail };
 /** The mail to the contact inbox, always German: from the sending user, since Gmail hides a group's own posts from its sender. */
 export function notification(enquiry: Enquiry, sender: string, look: MailLook): Mail {
   const c = withName(copy.de);
+  const title = c.notification.title[enquiry.form];
   return {
     from: { name: c.notification.from, address: sender },
     to: identity.email,
     replyTo: enquiry.email,
     subject: enquiry.subject,
-    text: `${c.notification.title}\n\n${enquiryText(enquiry)}\n\n--\n${c.notification.replyHint}`,
+    text: `${title}\n\n${enquiryText(enquiry)}\n\n--\n${c.notification.replyHint}`,
     html: mailPage(look, identity, {
       lang: 'de',
-      title: c.notification.title,
+      title,
       inboxPreview: enquiry.lines.map((line) => line.value).join(' · '),
       blocks: [
         infoList(enquiry.lines),
@@ -50,18 +51,18 @@ export function notification(enquiry: Enquiry, sender: string, look: MailLook): 
 }
 
 export function confirmation(enquiry: Enquiry, look: MailLook): Mail {
-  const c = withName(copy[enquiry.locale]);
+  const c = withName(copy[enquiry.locale]).confirmation[enquiry.form];
   return {
     from: { name: identity.name, address: identity.email },
     to: enquiry.email,
     replyTo: identity.email,
-    subject: c.confirmation.subject,
-    text: [c.confirmation.title, ...c.confirmation.body].join('\n\n'),
+    subject: c.subject,
+    text: [c.title, ...c.body].join('\n\n'),
     html: mailPage(look, identity, {
       lang: enquiry.locale,
-      title: c.confirmation.title,
-      inboxPreview: c.confirmation.body[0] ?? '',
-      blocks: c.confirmation.body.map((part, i) => paragraph(part, i === 0 ? 'ink' : 'muted')),
+      title: c.title,
+      inboxPreview: c.body[0] ?? '',
+      blocks: c.body.map((part, i) => paragraph(part, i === 0 ? 'ink' : 'muted')),
     }),
   };
 }

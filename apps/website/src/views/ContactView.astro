@@ -11,7 +11,7 @@ import copy from '../i18n/pages/contact';
 import { localePath, type Locale } from '../i18n/paths';
 import identity, { withName } from '../lib/identity';
 import { linkedinUrl } from '../lib/social';
-import { format } from '../i18n/ui';
+import { format, t } from '../i18n/ui';
 
 // Markup and structure only. Text comes from src/i18n/pages/contact.ts, in both locales.
 interface Props {
@@ -35,6 +35,14 @@ const privacyHref = localePath('privacy', locale);
   <section class="ui-container ui-section page-main">
     <div class="ui-contact">
       <div class="ui-contact-details">
+        <div class="contact-demo">
+          <h2 class="heading-3">{c.demo.title}</h2>
+          <p class="body">{c.demo.text}</p>
+          <Button href={nav.demo.href} variant="secondary" size="lg" cta="contact_info" ctaLabel="demo">{nav.demo.label}</Button>
+          <p class="small">
+            {c.demo.security} <TextLink href={localePath('security', locale)} cta="contact_info" ctaLabel="security">{t(locale).navSecurity}</TextLink>.
+          </p>
+        </div>
         <InfoList
           items={[
             { key: c.info.email, value: identity.email, href: mailto },
@@ -45,12 +53,9 @@ const privacyHref = localePath('privacy', locale);
             ...(linkedinUrl ? [{ key: c.info.linkedin, value: c.info.linkedinValue, href: linkedinUrl }] : []),
           ]}
         />
-        <p class="small">
-          {c.info.demoLead} <TextLink href={nav.demo.href} cta="contact_info" ctaLabel="demo">{nav.demo.label}</TextLink>
-        </p>
       </div>
-      <MailForm id="contact" class="ui-contact-form" to={identity.email} subject={c.form.subject} sent={c.form.sent} delivered={c.form.delivered} locale={locale}>
-        <Input id="contact-name" name="name" label={c.form.name} autocomplete="name" required class="ui-form-full" />
+      <MailForm id="contact" class="ui-contact-form" to={identity.email} subject={c.form.subject} sent={c.form.sent} delivered={c.form.delivered} sending={c.form.sending} locale={locale}>
+        <Input id="contact-name" name="name" label={c.form.name} autocomplete="name" missing={c.form.missing.name} required class="ui-form-full" />
         <Input
           id="contact-email"
           name="email"
@@ -58,6 +63,8 @@ const privacyHref = localePath('privacy', locale);
           label={c.form.email}
           autocomplete="email"
           placeholder={c.form.emailPlaceholder}
+          missing={c.form.missing.email}
+          malformed={c.form.malformedEmail}
           required
           class="ui-form-full"
         />
@@ -69,7 +76,7 @@ const privacyHref = localePath('privacy', locale);
           placeholder={c.form.officePlaceholder}
           class="ui-form-full"
         />
-        <Input id="contact-message" name="message" label={c.form.message} multiline required class="ui-form-full" />
+        <Input id="contact-message" name="message" label={c.form.message} missing={c.form.missing.message} multiline required class="ui-form-full" />
         <p class="small ui-form-full">
           {c.form.noteBefore} <TextLink href={privacyHref}>{c.form.noteLink}</TextLink>{c.form.noteAfter}
         </p>

@@ -385,6 +385,71 @@ button.ui-nav-link {
   outline: none;
 }
 
+/* Demo: what happens after the request. On a phone it follows the form card, as the logos do. */
+.demo-next {
+  margin-top: var(--space-12);
+  max-width: 480px;
+}
+
+.demo-next > .heading-3 {
+  margin: 0;
+}
+
+.demo-next ol {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.demo-next li {
+  display: grid;
+  grid-template-columns: var(--space-6) minmax(0, 1fr);
+  counter-increment: step;
+}
+
+.demo-next li::before {
+  content: counter(step);
+  color: var(--ink-muted);
+}
+
+.demo-next + .ui-split-logos {
+  margin-top: var(--space-12);
+}
+
+@media (max-width: 767px) {
+  .ui-split-main > .demo-next {
+    order: 3;
+    max-width: none;
+  }
+}
+
+.demo-focus textarea.ui-input {
+  min-height: 0;
+}
+
+.demo-logos-label {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-muted);
+}
+
+.demo-no-obligation {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+/* Contact: the way to a demo stands before the address. */
+.contact-demo > * {
+  margin: 0;
+}
+
+.contact-demo > * + * {
+  margin-top: var(--space-4);
+}
+
 /* The footer's "Cookie-Einstellungen": a button that reads like the footer's links. */
 .site-footer-consent {
   padding: 0;

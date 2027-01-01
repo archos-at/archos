@@ -6,7 +6,7 @@ const de = {
   },
   hero: {
     title: 'Datenschutz.',
-    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 24.12.2026.',
+    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 27.12.2026.',
   },
   notice: '',
   responsible: {
@@ -47,7 +47,7 @@ const de = {
       {
         key: 'Kontakt- und Demoanfragen',
         value:
-          'Beim Absenden übermittelt die Website Ihre Angaben (Name, E-Mail-Adresse, Büro, Funktion, Bürogröße, Land, Nachricht) per E-Mail an uns und schickt Ihnen eine Bestätigung an die angegebene Adresse. Ist unser Kundenverwaltungssystem (CRM) angebunden, legen wir Ihre Anfrage zudem dort an. Kann die Website gerade nicht senden, öffnet sich stattdessen Ihr E-Mail-Programm mit einer vorbereiteten Nachricht, die Sie selbst abschicken. Wir verwenden Ihre Angaben, um Ihre Anfrage zu beantworten. Damit niemand die Formulare missbraucht, begrenzen wir anhand Ihrer IP-Adresse, wie oft gesendet werden kann; die IP-Adresse speichern wir dabei nicht dauerhaft. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (vorvertragliche Maßnahmen) bzw. lit. f. Kommt kein Vertrag zustande, löschen wir die Angaben, wenn die Anfrage erledigt ist und keine Aufbewahrungspflicht besteht.',
+          'Beim Absenden übermittelt die Website Ihre Angaben (Name, E-Mail-Adresse, Büro, Bürogröße, Nachricht) per E-Mail an uns und schickt Ihnen eine Bestätigung an die angegebene Adresse. Ist unser Kundenverwaltungssystem (CRM) angebunden, legen wir Ihre Anfrage zudem dort an. Kann die Website gerade nicht senden, öffnet sich stattdessen Ihr E-Mail-Programm mit einer vorbereiteten Nachricht, die Sie selbst abschicken. Wir verwenden Ihre Angaben, um Ihre Anfrage zu beantworten. Damit niemand die Formulare missbraucht, begrenzen wir anhand Ihrer IP-Adresse, wie oft gesendet werden kann; die IP-Adresse speichern wir dabei nicht dauerhaft. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (vorvertragliche Maßnahmen) bzw. lit. f. Kommt kein Vertrag zustande, löschen wir die Angaben, wenn die Anfrage erledigt ist und keine Aufbewahrungspflicht besteht.',
       },
       {
         key: 'Newsletter',
@@ -139,7 +139,7 @@ const en: typeof de = {
   },
   hero: {
     title: 'Privacy.',
-    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 24 December 2026.',
+    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 27 December 2026.',
   },
   notice: 'This translation is provided for convenience; the German version is legally binding.',
   responsible: {
@@ -180,7 +180,7 @@ const en: typeof de = {
       {
         key: 'Contact and demo requests',
         value:
-          'When you send a form, the website passes your details (name, email address, office, function, office size, country, message) to us by email and sends you a confirmation at the address you give. Where our customer relationship management system (CRM) is connected, we also record your enquiry there. If the website cannot send at that moment, your email program opens instead with a prepared message that you send yourself. We use your details to answer your enquiry. To stop the forms being misused, we limit how often they can be sent, based on your IP address; we do not store the IP address permanently for this. Legal basis: Art. 6(1)(b) GDPR (pre-contractual measures) or Art. 6(1)(f) GDPR. If no contract comes into being, we delete the details once the enquiry has been dealt with and no retention obligation applies.',
+          'When you send a form, the website passes your details (name, email address, office, office size, message) to us by email and sends you a confirmation at the address you give. Where our customer relationship management system (CRM) is connected, we also record your enquiry there. If the website cannot send at that moment, your email program opens instead with a prepared message that you send yourself. We use your details to answer your enquiry. To stop the forms being misused, we limit how often they can be sent, based on your IP address; we do not store the IP address permanently for this. Legal basis: Art. 6(1)(b) GDPR (pre-contractual measures) or Art. 6(1)(f) GDPR. If no contract comes into being, we delete the details once the enquiry has been dealt with and no retention obligation applies.',
       },
       {
         key: 'Newsletter',

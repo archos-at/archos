@@ -1,4 +1,6 @@
 ---
+import { LIMIT } from '../lib/enquiry';
+
 interface Props {
   /** Static HTML has no useId: the caller names the field, and the label points at it. */
   id: string;
@@ -10,6 +12,11 @@ interface Props {
   error?: string;
   /** Renders a <textarea> (Kontakt: Nachricht) */
   multiline?: boolean;
+  rows?: number;
+  /** What a MailForm says under the field when it is left empty */
+  missing?: string;
+  /** What a MailForm says under an email field whose address cannot be right */
+  malformed?: string;
   placeholder?: string;
   autocomplete?: string;
   value?: string;
@@ -26,6 +33,9 @@ const {
   hint,
   error,
   multiline = false,
+  rows = 6,
+  missing,
+  malformed,
   placeholder,
   autocomplete,
   value,
@@ -45,7 +55,9 @@ const invalid = error ? 'true' : undefined;
       <textarea
         id={id}
         name={name}
-        rows={6}
+        rows={rows}
+        maxlength={LIMIT.message}
+        data-missing={missing}
         class="ui-input"
         placeholder={placeholder}
         autocomplete={autocomplete}
@@ -53,14 +65,16 @@ const invalid = error ? 'true' : undefined;
         disabled={disabled}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-      >
-        {value}
-      </textarea>
+        set:text={value ?? ''}
+      />
     ) : (
       <input
         id={id}
         name={name}
         type={type}
+        maxlength={type === 'email' ? LIMIT.email : LIMIT.name}
+        data-missing={missing}
+        data-malformed={malformed}
         class="ui-input"
         value={value}
         placeholder={placeholder}
