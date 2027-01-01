@@ -61,7 +61,7 @@ Programs are Node.js 24 single executables; the archives they are made from are 
 
 ## Release
 
-`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. While the repository is public, a pull request runs what Linux can, plus the tests on one Windows and one Mac machine (Windows installs it too), and everything runs once a night on develop if the program changed since the last run that passed. Private, Mac and Windows run only when the workflow is started by hand on develop ([`ci/native_builds.py`](../../ci/native_builds.py), [the table](../archicad-addon/README.md#build-and-test)). Only a run of everything on develop publishes. The container image goes to `ghcr.io` beside it; `release.json` names it as `image`.
+`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. While the repository is public, a pull request runs what Linux can, plus the tests on one Windows and one Mac machine (Windows installs it too), and everything runs once a night on develop if the program changed since the last run that passed. Private, Mac, Windows, and on Linux the installation and the container (they need root and Docker, so GitHub's machines) run only when the workflow is started by hand on develop ([`ci/native_builds.py`](../../ci/native_builds.py), [the table](../archicad-addon/README.md#build-and-test)); a pull request still tests the program and opens its setup window on our runners. Only a run of everything on develop publishes. The container image goes to `ghcr.io` beside it; `release.json` names it as `image`.
 
 The first release takes one command, by somebody who administers the repository and is signed in to `gh`:
 

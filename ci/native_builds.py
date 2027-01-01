@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the Archicad add-on and file server workflows run for this event: private Mac and Windows minutes are billed."""
+"""What the Archicad add-on and file server workflows run per event: a private repository pays for GitHub's machines."""
 
 from __future__ import annotations
 
@@ -191,14 +191,16 @@ def plan(workflow: str, event: str, *, private: bool) -> tuple[bool, set[str], s
 def main() -> int:
     workflow = sys.argv[1]
     event = os.environ["GITHUB_EVENT_NAME"]
+    private = is_private(os.environ.get("GITHUB_EVENT_PATH"))
     try:
-        full, parts, reason = plan(workflow, event, private=is_private(os.environ.get("GITHUB_EVENT_PATH")))
+        full, parts, reason = plan(workflow, event, private=private)
     except Exception as error:  # noqa: BLE001 - what cannot be decided is run, never skipped
         full, parts = event != "pull_request", set(PARTS[workflow])
         reason = f"could not decide ({type(error).__name__}: {error}), so everything runs"
         print(f"::warning title=What to run::{reason}")
     print(f"::notice title=What to run::{reason}")
-    values = {"full": full, "linux": full or event != "schedule"}
+    linux = full or event != "schedule"
+    values = {"full": full, "linux": linux, "hosted_linux": full or (linux and not private)}
     values |= {part: part in parts for part in PARTS[workflow]}
     lines = [f"{name}={'true' if value else 'false'}" for name, value in values.items()]
     print("\n".join(lines))

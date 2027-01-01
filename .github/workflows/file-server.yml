@@ -1,6 +1,6 @@
 name: File server
 
-# ci/native_builds.py decides. Private repository: Mac and Windows only for a release by hand from develop.
+# ci/native_builds.py decides. Private repository: Mac, Windows, root and Docker only for a release by hand from develop.
 on:
   pull_request:
     branches: [develop, "claude/**"]
@@ -48,6 +48,7 @@ jobs:
     outputs:
       full: ${{ steps.plan.outputs.full }}
       linux: ${{ steps.plan.outputs.linux }}
+      hosted_linux: ${{ steps.plan.outputs.hosted_linux }}
       windows: ${{ steps.plan.outputs.windows }}
       mac: ${{ steps.plan.outputs.mac }}
     steps:
@@ -87,6 +88,8 @@ jobs:
         env:
           XDG_RUNTIME_DIR: ${{ runner.temp }}
         run: node node_modules/vitest/vitest.mjs run
+      - name: Started without anything, it shows the setup in a window of its own
+        run: xvfb-run --auto-servernum node tests/e2e/window.ts --release dist
 
   build:
     name: Programs for every system
@@ -244,7 +247,7 @@ jobs:
   installed-linux:
     name: Installed on Linux
     needs: plan
-    if: needs.plan.outputs.linux == 'true'
+    if: needs.plan.outputs.hosted_linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -257,8 +260,6 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - run: node build/test-releases.mjs
-      - name: Started without anything, it shows the setup in a window of its own
-        run: xvfb-run --auto-servernum node tests/e2e/window.ts --release dist/test-releases/1
       - name: A data folder somebody without administrator rights prepared is not trusted
         run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
       - name: Install it for the computer, kill it, update it, let it go back and remove it
@@ -273,7 +274,8 @@ jobs:
 
   container:
     name: Container
-    needs: build
+    needs: [plan, build]
+    if: needs.plan.outputs.hosted_linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -303,7 +305,6 @@ jobs:
       - name: Run it without root on a read-only disk
         run: node tests/e2e/container.ts --image file-server:latest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request' || !github.event.repository.private
         with:
           name: file-server-container
           path: apps/file-server/images

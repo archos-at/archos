@@ -67,6 +67,10 @@ def _billed(workflow):
     return {name for name, job in jobs.items() if BILLED.search(json.dumps([job["runs-on"], job.get("strategy")]))}
 
 
+def _only_on_githubs_linux(workflow):
+    return {name for name, job in load(f"{workflow}.yml")["jobs"].items() if job["runs-on"] == "ubuntu-latest"}
+
+
 @pytest.mark.parametrize("workflow", PUBLISHING)
 @pytest.mark.parametrize(
     ("event", "ref"),
@@ -76,10 +80,10 @@ def _billed(workflow):
         ("workflow_dispatch", "refs/heads/ci/a-branch"),
     ],
 )
-def test_a_private_repository_pays_for_no_mac_or_windows_outside_a_release(monkeypatch, tmp_path, workflow, event, ref):
+def test_a_private_repository_pays_github_for_nothing_outside_a_release(monkeypatch, tmp_path, workflow, event, ref):
     ran = _jobs_that_run(monkeypatch, tmp_path, workflow, event=event, ref=ref, private=True)
 
-    assert not ran & _billed(workflow)
+    assert not ran & (_billed(workflow) | _only_on_githubs_linux(workflow))
     assert (ran == set()) is (event == "schedule")
 
 
@@ -97,6 +101,7 @@ def test_a_public_repository_still_proves_and_builds_by_itself(monkeypatch, tmp_
     ran = _jobs_that_run(monkeypatch, tmp_path, workflow, event=event, ref=DEVELOP, private=False)
 
     assert ran & _billed(workflow)
+    assert ran >= _only_on_githubs_linux(workflow) - {"publish-release"}
 
 
 @pytest.mark.parametrize(

@@ -67,14 +67,19 @@ Once the repository is private, Mac and Windows minutes are billed and Linux job
 A private release is `gh workflow run archicad-addon.yml --ref develop`. If a job fails, use "Re-run failed jobs"
 within three days: it keeps the Mac and Windows jobs that passed.
 
+The file server's Linux installation and container need root or Docker, which only GitHub's machines give: private,
+they run with a release only. The release runners take no branch or pull request: their job guard ends every run but
+a push, schedule, hand or follow-up run of `develop`, `prod` or `release/*` (#3409).
+
 On Linux a pull request tests the core with the macOS installer's scripts on a stand-in disk, freezes the connector
 and runs it, compiles the Windows installer around stand-ins for the add-ons and runs the Windows updater's checks.
 It does not compile the add-on for any Archicad version, run any PowerShell script or install anything.
 
 ## Our own Mac and Windows later
 
-Register the machine in a runner group that only these two workflows at `develop` may use, on the private repository
-only, and name its label in `runs-on` of the jobs it takes over. It needs a fresh system for every job (the
+Register the machine on the private repository only and name its label in `runs-on` of the jobs it takes over. The
+Team plan cannot limit a runner group to workflows, so give it the rule of the release runners' job guard
+(`release-job-guard.sh`, #3409) as its job-started hook. It needs a fresh system for every job (the
 installation tests install and remove for the whole computer) and administrator rights without a password; Windows
 also Visual Studio 2022 with the 14.29 and 14.4 toolsets where `VCVARSALL` points, a Mac Xcode. A Mac mini is arm64:
 the Intel jobs stay on GitHub's runners.
