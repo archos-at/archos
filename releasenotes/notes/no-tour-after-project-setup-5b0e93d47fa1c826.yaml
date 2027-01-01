@@ -1,0 +1,6 @@
+---
+# area: projects
+# date: 2027-01-01
+fixes:
+  - >
+    After the project questions are saved for the first time, the project's chat opens ready to write in. Until now a tour still started there by itself.

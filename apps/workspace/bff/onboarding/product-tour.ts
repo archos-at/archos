@@ -4,14 +4,6 @@ export const TOUR_QUERY_PARAM = 'tour'
 
 export const TOUR_HOME = '/app/personal/chat'
 
-export function tourStartUrl(path: string, tour: TourId): string {
-  return `${path}?${TOUR_QUERY_PARAM}=${tour}`
-}
-
-export function projectTourUrl(projectId: string): string {
-  return tourStartUrl(`/app/projects/${projectId}/chat`, 'project')
-}
-
 export const TOUR_ANCHORS = {
   sides: 'side-switch',
   projects: 'projects',

@@ -1,4 +1,3 @@
-import { projectTourUrl } from '@/lib/onboarding/product-tour'
 import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,7 +119,7 @@ describe('ProjectIntakeWizard — FB-13 conflict check', () => {
     now.mockReturnValue(1_600)
     fireEvent.click(save)
     await waitFor(() => expect(putProfileCalls(stub)).toHaveLength(1))
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     now.mockRestore()
   })
 
@@ -132,7 +131,7 @@ describe('ProjectIntakeWizard — FB-13 conflict check', () => {
 
     await user.click(await screen.findByRole('button', { name: /save/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     expect(consistencyCalls(stub)).toHaveLength(0)
     expect(putProfileCalls(stub)).toHaveLength(1)
   })
@@ -162,7 +161,7 @@ describe('ProjectIntakeWizard — FB-13 conflict check', () => {
 
     await user.click(screen.getByRole('button', { name: /save anyway/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     expect(putProfileCalls(stub)).toHaveLength(1)
   })
 
@@ -191,7 +190,7 @@ describe('ProjectIntakeWizard — FB-13 conflict check', () => {
 
     await user.click(await screen.findByRole('button', { name: /save & see/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     expect(consistencyCalls(stub)).toHaveLength(0)
     expect(putProfileCalls(stub)).toHaveLength(1)
   })
@@ -237,7 +236,7 @@ describe('ProjectIntakeWizard — FB-13 conflict check', () => {
 
     await user.click(await screen.findByRole('button', { name: /save & see/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     expect(consistencyCalls(stub)).toHaveLength(1)
     expect(putProfileCalls(stub)).toHaveLength(1)
   })
@@ -260,7 +259,7 @@ describe('ProjectIntakeWizard — summary generation is fully off the save path'
 
     await user.click(await screen.findByRole('button', { name: /save/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     expect(refreshMock).toHaveBeenCalled()
     expect(putProfileCalls(stub)).toHaveLength(1)
     expect(stub.calls.some((c) => c.url.endsWith('/generate-summary'))).toBe(false)
@@ -283,7 +282,7 @@ describe('ProjectIntakeWizard — Fix 3 save-success feedback', () => {
 
     await user.click(await screen.findByRole('button', { name: /save/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/5 details captured/i))
   })
 
@@ -637,7 +636,7 @@ describe('ProjectIntakeWizard — stale conditional answers pruned on load', () 
 
     await user.click(await screen.findByRole('button', { name: /save/i }))
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}/chat`))
     const body = putProfileCalls(stub)[0].body as { facts: Record<string, unknown> }
     expect(body.facts.existing_year_built).toBeUndefined()
   })

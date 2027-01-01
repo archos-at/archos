@@ -3,7 +3,6 @@ import { useRouter } from 'next/navigation'
 
 import { toast } from 'sonner'
 
-import { projectTourUrl } from '@/lib/onboarding/product-tour'
 import { motionDeliberate, useMotionToken } from '@/components/motion'
 import { invalidateProjectFacts } from '@/hooks/use-project-facts'
 
@@ -23,7 +22,6 @@ import { createUploadTracker, sendPendingBinds, type PendingRoleBind } from '../
 interface UseProjectIntakeSaveOptions {
   projectId: string
   projectName: string | undefined
-  mode: 'create' | 'edit'
   base: { profile: ProjectProfile | null; version: number | null }
   conflictCheckEnabled: boolean
   STORAGE_KEY: string
@@ -42,7 +40,6 @@ interface UseProjectIntakeSaveOptions {
 export function useProjectIntakeSave({
   projectId,
   projectName,
-  mode,
   base,
   conflictCheckEnabled,
   STORAGE_KEY,
@@ -104,7 +101,7 @@ export function useProjectIntakeSave({
       setSaved(true)
       await new Promise((resolve) => window.setTimeout(resolve, completionBeatMs))
       toast.success(t('intake.saveSuccess', { count: capturedCount }))
-      router.push(mode === 'create' ? projectTourUrl(projectId) : `/app/projects/${projectId}/chat`)
+      router.push(`/app/projects/${projectId}/chat`)
       router.refresh()
     } catch (e) {
       const isConflict = e instanceof Error && e.message === t('intake.errors.saveConflict')
@@ -117,7 +114,6 @@ export function useProjectIntakeSave({
     answers,
     buildings,
     base,
-    mode,
     deferredUploads,
     projectId,
     projectName,

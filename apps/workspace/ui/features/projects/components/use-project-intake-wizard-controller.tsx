@@ -73,7 +73,6 @@ export function useProjectIntakeWizardController(props: ProjectIntakeWizardProps
   const saveControls = useProjectIntakeSave({
     projectId,
     projectName,
-    mode,
     base: draft.base,
     conflictCheckEnabled,
     STORAGE_KEY: draft.STORAGE_KEY,
