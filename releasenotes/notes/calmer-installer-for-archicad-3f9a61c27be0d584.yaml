@@ -3,9 +3,11 @@
 # date: 2027-01-01
 improvements:
   - >
-    The Windows installer for ARCHOS in Archicad now opens with one short sentence and one button. What it adds, how
-    updates arrive and how to remove it stand under "Details". The button itself fills as the installation moves on,
-    and daylight crosses the picture with it.
+    The Windows installer for ARCHOS in Archicad now opens with one short text and one button. What it adds, how
+    updates arrive and how to remove it stand under "Details".
+  - >
+    In the Windows installer for ARCHOS in Archicad, the button itself now fills as the installation moves on, and
+    daylight crosses the picture with it.
   - >
     The Windows installer for ARCHOS in Archicad no longer shows a running bar while it waits for you: it says what it
     is waiting for, such as your "Yes" to Windows or Archicad being closed.
