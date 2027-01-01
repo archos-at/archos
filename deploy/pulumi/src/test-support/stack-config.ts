@@ -47,6 +47,8 @@ export function langfuseStackConfig(): Record<string, string> {
 
 export const CI_RUNNER_TEST_IMAGE = `ghcr.io/archos-at/ci-runner@sha256:${"a".repeat(64)}`;
 
+export const CI_BUILDKIT_TEST_IMAGE = `ghcr.io/archos-at/ci-buildkit@sha256:${"b".repeat(64)}`;
+
 export function ciRunnersStackConfig(): Record<string, string> {
   return {
     "grid-oib:ciRunnersEnabled": "true",
@@ -64,6 +66,7 @@ export function ciReleaseRunnersStackConfig(): Record<string, string> {
     "grid-oib:ciReleaseRunnersGithubAppInstallationId": "1011",
     "grid-oib:ciReleaseRunnersGithubAppPrivateKey": "-----BEGIN PRIVATE KEY-----", // pragma: allowlist secret
     "grid-oib:ciReleaseRunnersImage": CI_RUNNER_TEST_IMAGE,
+    "grid-oib:ciReleaseRunnersBuildkitImage": CI_BUILDKIT_TEST_IMAGE,
     "grid-oib:ciReleaseRunnersNodeGroup": "ci-release",
     "grid-oib:ciReleaseRunnersRunnerGroup": "release",
   };

@@ -1,0 +1,85 @@
+name: CI BuildKit image
+
+on:
+  pull_request:
+    branches: [develop, "claude/**"]
+    paths:
+      - deploy/ci-buildkit/**
+      - .github/workflows/ci-buildkit-image.yml
+  push:
+    branches: [develop]
+    paths:
+      - deploy/ci-buildkit/**
+      - .github/workflows/ci-buildkit-image.yml
+  # To take in Alpine's newest packages when a scan of the running image asks for it.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-buildkit-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_VERSION: "0.61.1"
+
+# No registry cache: it would hand a rebuild the packages of the last one.
+jobs:
+  build:
+    name: Build and scan the CI BuildKit image
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/ci-buildkit
+          load: true
+          provenance: false
+          tags: ci-buildkit:scan
+      - run: docker save ci-buildkit:scan -o ci-buildkit.tar && bash ci/trivy_scan.sh --archive ci-buildkit.tar
+
+  push:
+    name: Build, scan and push the CI BuildKit image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/ci-buildkit
+          load: true
+          provenance: false
+          tags: ci-buildkit:scan
+      - run: docker save ci-buildkit:scan -o ci-buildkit.tar && bash ci/trivy_scan.sh --archive ci-buildkit.tar
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/ci-buildkit
+          provenance: false
+          tags: ghcr.io/${{ github.repository_owner }}/ci-buildkit:sha-${{ github.sha }}
+          outputs: type=registry,oci-mediatypes=true,compression=zstd,compression-level=10,force-compression=true
+      - name: The digest a stack pins
+        env:
+          REF: ghcr.io/${{ github.repository_owner }}/ci-buildkit@${{ steps.build.outputs.digest }}
+        run: |
+          line="Set \`grid-oib:ciReleaseRunnersBuildkitImage\` to \`$REF\`"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=New CI BuildKit image::$line"

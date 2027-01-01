@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
-import { ciReleaseRunnersStackConfig, baseStackConfig, otherNodeGroupsStackConfig } from "../test-support/stack-config";
+import {
+  CI_BUILDKIT_TEST_IMAGE,
+  ciReleaseRunnersStackConfig,
+  baseStackConfig,
+  otherNodeGroupsStackConfig,
+} from "../test-support/stack-config";
 import { podSecurityViolations } from "../test-support/pod-security";
 
 type Inputs = Record<string, any>;
@@ -46,6 +51,15 @@ describe("CI builder config", () => {
       /ciReleaseRunnersBuildkitEnabled requires grid-oib:ciReleaseRunnersEnabled/,
     );
   });
+
+  it.each(["", "ghcr.io/archos-at/ci-buildkit:latest", `localhost:30500/moby/buildkit@sha256:${"b".repeat(64)}`])(
+    "takes no builder image but one pinned by digest from ghcr.io: %j",
+    async (image) => {
+      expect(await refusal({ ...BUILDKIT_ON, "grid-oib:ciReleaseRunnersBuildkitImage": image })).toMatch(
+        /ciReleaseRunnersBuildkitImage must name the builder by digest/,
+      );
+    },
+  );
 });
 
 describe("CI builder install", () => {
@@ -59,6 +73,10 @@ describe("CI builder install", () => {
     services = installCiBuildkit(cfg.ciBuildkit, cfg.ciReleaseRunners, new k8s.Provider("test", {}), "ci-release");
     await new Promise((resolve) => setTimeout(resolve, 200));
     daemon = only("kubernetes:apps/v1:StatefulSet").spec.template.spec;
+  });
+
+  it("runs the image the stack pins", () => {
+    expect((daemon.containers as Inputs[])[0].image).toBe(CI_BUILDKIT_TEST_IMAGE);
   });
 
   it("installs nothing when it is off", async () => {

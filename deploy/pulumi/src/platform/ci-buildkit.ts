@@ -8,8 +8,6 @@ import { ARC_RELEASE_NAMESPACE, CLUSTER_PRIVATE_RANGES, type RunnerService } fro
 
 export const CI_BUILDKIT_NAMESPACE = "ci-buildkit";
 export const BUILDKIT_PORT = 1234;
-export const BUILDKIT_IMAGE =
-  "docker.io/moby/buildkit:v0.35.2-rootless@sha256:0d706fe3ed5604c894881c3c2b15a15f786f90520c3e40d3954b93c03db52585";
 
 const BUILDKITD = "buildkitd";
 const BUILDKIT_UID = 1000;
@@ -80,7 +78,7 @@ export function installCiBuildkit(
               runAsGroup: BUILDKIT_UID,
               fsGroup: BUILDKIT_UID,
             },
-            containers: [daemonContainer()],
+            containers: [daemonContainer(buildkit.image)],
             volumes: [
               { name: "config", configMap: { name: config.metadata.name } },
               { name: "tls", secret: { secretName: SERVER_TLS_SECRET, defaultMode: 0o440 } },
@@ -115,11 +113,11 @@ interface Install {
   namespace: k8s.core.v1.Namespace;
 }
 
-function daemonContainer(): k8s.types.input.core.v1.Container {
+function daemonContainer(image: string): k8s.types.input.core.v1.Container {
   const probe = ["buildctl", "debug", "workers"];
   return {
     name: BUILDKITD,
-    image: BUILDKIT_IMAGE,
+    image,
     args: ["--oci-worker-no-process-sandbox", "--config=/etc/buildkit/buildkitd.toml"],
     ports: [{ name: "grpc", containerPort: BUILDKIT_PORT }],
     securityContext: {
