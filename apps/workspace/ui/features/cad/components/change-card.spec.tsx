@@ -135,12 +135,12 @@ describe('the card of a change', () => {
   it('says above its drawing what a settled change was about, without a number the person has changed', () => {
     const title = '15 Außenwände bekommen AW 38'
     const { unmount } = draw(<ChangeBody change={drawn(WALL_SCENE, 'applied', { id: 'about', title })} />)
-    expect(follows(screen.getByText(title), screen.getByTestId('cad-story-picture'))).toBe(true)
+    expect(follows(screen.getByText('Freigegeben: Außenwände bekommen AW 38'), screen.getByTestId('cad-story-picture'))).toBe(true)
     unmount()
     const applied = drawn(WALL_SCENE, 'applied', { id: 'about-fewer' })
     const before = elementsIn(applied.changes) + 1
     draw(<ChangeBody change={{ ...applied, title: `${before} Außenwände bekommen AW 38`, leftOutByPerson: ['x'] }} />)
-    expect(screen.getByText('Außenwände bekommen AW 38')).toBeTruthy()
+    expect(screen.getByText('Freigegeben: Außenwände bekommen AW 38')).toBeTruthy()
   })
 
   it('has a drawing without a plan as soon as the elements still ticked all become one and the same', () => {

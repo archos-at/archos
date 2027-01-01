@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { askedFromNotes } from '@/features/chat/asked-from-notes'
-import { glideScrollTo } from '../lib/glide-scroll'
+import { glideScrollTo } from '@/components/motion/glide-scroll'
 import { readThreadPosition } from '../lib/thread-positions'
 import {
   RETRY_ANCHOR_WINDOW_MS,

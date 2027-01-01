@@ -13,7 +13,7 @@ const CHAT_CHANGES = {
   issue: inChat(
     change('previewed', {
       id: '7b1f0c52-3d0c-4a53-8a53-2f4d3f6c9b12',
-      title: 'Geländer anpassen, Türfavoriten laden und die Einreichung ausgeben',
+      title: 'Geländer anpassen, Türfavoriten laden, Einreichung und IFC für die Statik ausgeben',
       changes: REACHING_ROWS,
       rehearsed: false,
       unrehearsed: REACHING_STEPS,
@@ -129,11 +129,12 @@ export const ANSWER_TO_CHOICE = Array.from(
 ).join('\n')
 
 const CHANGE_ASKED = 'Gib den Außenwänden im 2. OG den neuen Aufbau.'
-const READ_FOR_CHANGE = [step('s1', { verb: 'workspace', status: 'ok', target: 'cad-read', query: 'Wall', counts: { items: 15 } })]
+const readWalls = (items: number): StoredThinkingStep[] => [step('s1', { verb: 'workspace', status: 'ok', target: 'cad-read', query: 'Wall', counts: { items } })]
+const READ_FOR_CHANGE = readWalls(15)
 const PROPOSED = 'Das würde ich ändern: Die Außenwände im 2. OG bekommen den neuen Aufbau, die Innenkante bleibt, wo sie ist.'
 
-const proposed = (content: string, isStreaming: boolean, { change: shown }: DecidedChange = CHAT_CHANGES.change, asked = CHANGE_ASKED): ChatMessage[] => [
-  ask(asked, READ_FOR_CHANGE),
+const proposed = (content: string, isStreaming: boolean, { change: shown }: DecidedChange = CHAT_CHANGES.change, asked = CHANGE_ASKED, read = READ_FOR_CHANGE): ChatMessage[] => [
+  ask(asked, read),
   answer({
     content,
     isStreaming,
@@ -186,8 +187,8 @@ export const CAD_TURNS: Record<string, ChatMessage[]> = {
     }),
   ],
   change: proposed(`${PROPOSED} Am Modell geschieht nichts, bis Sie zustimmen.`, false),
-  stories: proposed('Das würde ich ändern: Alle Außenwände bekommen den neuen Aufbau, die Innenkante bleibt, wo sie ist.', false, CHAT_CHANGES.stories, 'Gib allen Außenwänden den neuen Aufbau.'),
-  issue: proposed('Das würde ich tun. Am Modell geschieht nichts, bis Sie zustimmen.', false, CHAT_CHANGES.issue, 'Pass das Geländer an, lade die Türfavoriten und gib die Einreichung aus.'),
+  stories: proposed('Das würde ich ändern: Alle Außenwände bekommen den neuen Aufbau, die Innenkante bleibt, wo sie ist.', false, CHAT_CHANGES.stories, 'Gib allen Außenwänden den neuen Aufbau.', readWalls(38)),
+  issue: proposed('Das würde ich tun. Am Modell geschieht nichts, bis Sie zustimmen.', false, CHAT_CHANGES.issue, 'Pass das Geländer an, lade die Türfavoriten, gib die Einreichung aus und leg der Statik das IFC hin.', []),
   proposing: proposed(PROPOSED, true),
   rehearsing: [
     ask(CHANGE_ASKED, [...READ_FOR_CHANGE, { ...step('s2', { verb: 'workspace', status: 'running', target: 'cad-change-preview' }), isComplete: false }]),

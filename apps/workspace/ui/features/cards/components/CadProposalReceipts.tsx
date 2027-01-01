@@ -37,6 +37,8 @@ import { cn } from '@/lib/utils'
 import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { usePartsGlide } from '../hooks/use-parts-glide'
+import { usePressedUntilRead } from '../hooks/use-pressed-until-read'
 import { useStateInView } from '../hooks/use-state-in-view'
 import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
 import type { OperationReceiptProps } from './operation-receipts'
@@ -45,7 +47,7 @@ import { OperationReceipt } from './ProposalReceipts'
 import { ProposalShell } from './ProposalShell'
 
 const CARD_WIDTH =
-  'max-w-[29rem] max-sm:in-data-answer-body:-mx-4 max-sm:in-data-answer-body:max-w-none max-sm:in-data-answer-body:*:data-[slot=card]:rounded-none max-sm:in-data-answer-body:*:data-[slot=card]:bg-transparent max-sm:in-data-answer-body:*:data-[slot=card]:py-0'
+  'relative max-w-[29rem] max-sm:in-data-answer-body:-mx-4 max-sm:in-data-answer-body:max-w-none max-sm:in-data-answer-body:*:data-[slot=card]:rounded-none max-sm:in-data-answer-body:*:data-[slot=card]:bg-transparent max-sm:in-data-answer-body:*:data-[slot=card]:py-0'
 const ACCEPT_LABEL = {
   create: 'change.acceptCreate',
   modify: 'change.accept',
@@ -70,7 +72,8 @@ function ChangeProposal({
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const { change, problem, reload } = useCadChange(projectId, changeId)
-  const server = useServerProposal(proposalId, 'operation', () => void reload())
+  const live = useServerProposal(proposalId, 'operation', () => void reload())
+  const server = usePressedUntilRead(live, change?.status !== 'previewed')
   const selection = useChangeSelection(changeId, change)
   const inChat = useHtmlViewAsk() !== null
   const sendInChat = useChatStore((state) => state.sendOrPrefill)
@@ -91,6 +94,7 @@ function ChangeProposal({
   const state = change && (closed ?? `${stage}:${change.revertedBy !== null}`)
   const card = useStateInView<HTMLDivElement>(state)
   useHeightGlide(card, state)
+  usePartsGlide(card, state)
   if (closed || gone)
     return (
       <div ref={card} className={CARD_WIDTH}>

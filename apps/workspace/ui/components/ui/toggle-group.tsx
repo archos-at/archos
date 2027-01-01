@@ -6,12 +6,13 @@ import { type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
 import { toggleVariants } from '@/components/ui/toggle'
-import { motion, springGlide } from '@/components/motion'
+import { motion, motionQuick, springGlide } from '@/components/motion'
 
 type ToggleGroupContextValue = VariantProps<typeof toggleVariants> & {
   segmented: boolean
   groupValue: string | string[] | undefined
   pillId: string
+  wraps: boolean
 }
 
 const ToggleGroupContext = React.createContext<ToggleGroupContextValue>({
@@ -20,6 +21,7 @@ const ToggleGroupContext = React.createContext<ToggleGroupContextValue>({
   segmented: false,
   groupValue: undefined,
   pillId: 'toggle-pill',
+  wraps: false,
 })
 
 const ToggleGroup = React.forwardRef<
@@ -27,6 +29,8 @@ const ToggleGroup = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof ToggleGroupPrimitive.Root> &
     VariantProps<typeof toggleVariants> & {
       segmented?: boolean
+      /** On more than one line the pill changes place without travelling across the labels between. */
+      wraps?: boolean
     }
 >(
   (
@@ -35,6 +39,7 @@ const ToggleGroup = React.forwardRef<
       variant,
       size,
       segmented = false,
+      wraps = false,
       children,
       value,
       defaultValue,
@@ -68,14 +73,14 @@ const ToggleGroup = React.forwardRef<
           'flex items-center',
           segmented
             ? // A segment cluster HUGS its segments. `flex` alone is
-              'w-fit max-w-full gap-0 overflow-x-auto scrollbar-hide rounded-[6px] bg-desk p-0.5'
+              cn('w-fit max-w-full gap-0 rounded-[6px] bg-desk p-0.5', wraps ? 'relative flex-wrap overflow-visible' : 'overflow-x-auto scrollbar-hide')
             : 'flex-wrap gap-1.5',
           className
         )}
         {...rootProps}
       >
         <ToggleGroupContext.Provider
-          value={{ variant, size, segmented, groupValue: resolved, pillId }}
+          value={{ variant, size, segmented, groupValue: resolved, pillId, wraps }}
         >
           {children}
         </ToggleGroupContext.Provider>
@@ -123,7 +128,9 @@ const ToggleGroupItem = React.forwardRef<
     >
       {isActive && (
         <motion.span
-          layoutId={context.pillId}
+          layoutId={context.wraps ? undefined : context.pillId}
+          initial={context.wraps ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
           layoutDependency={context.groupValue}
           aria-hidden
           data-slot="toggle-pill"
@@ -132,7 +139,7 @@ const ToggleGroupItem = React.forwardRef<
             'absolute inset-0 -z-10 rounded-[inherit]',
             SEGMENTED_PILL_BG[resolvedVariant] ?? SEGMENTED_PILL_BG.default
           )}
-          transition={springGlide}
+          transition={context.wraps ? motionQuick : { ...springGlide, opacity: motionQuick }}
         />
       )}
       {children}

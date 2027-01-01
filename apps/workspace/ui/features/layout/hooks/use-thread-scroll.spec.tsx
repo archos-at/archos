@@ -192,6 +192,19 @@ describe('what a press opens at the foot of the thread', () => {
     expect(intoView).toHaveBeenCalledTimes(1)
   })
 
+  it('does not move the thread while a box shrinks and comes back, nor for one that already ran on below the fold', () => {
+    const { box, intoView, grow, press } = opening()
+    press()
+    grow(-20)
+    grow(1)
+    grow(19)
+    expect(intoView).not.toHaveBeenCalled()
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({ height: 900, bottom: 5_000 } as DOMRect)
+    press()
+    grow(100)
+    expect(intoView).not.toHaveBeenCalled()
+  })
+
   it('does not move the thread for growth elsewhere', () => {
     const { intoView, grow, press } = opening()
     press()

@@ -103,6 +103,7 @@ export function StorySpace({
         role="group"
         aria-label={label}
         data-testid="cad-story-space"
+        data-card-look="space"
         {...(still ? {} : turning)}
       >
         <g aria-hidden>

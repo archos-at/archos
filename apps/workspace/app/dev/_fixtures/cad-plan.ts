@@ -197,8 +197,8 @@ export const WALL_SCENE = {
   ]).map((row) => ({
     ...row,
     section: {
-      before: { thickness: 0.45, outerFace: 0.185 },
-      after: { thickness: 0.52, outerFace: 0.14 },
+      before: { thickness: 0.45, outerFace: 0.45 },
+      after: { thickness: 0.52, outerFace: 0.52 },
     },
   })),
   picture: drawnAs(

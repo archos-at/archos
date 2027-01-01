@@ -1,5 +1,5 @@
 import { animate } from 'motion/react'
-import { springGlide } from '@/components/motion'
+import { springGlide } from './index'
 
 export interface GlideHandle {
   stop: () => void

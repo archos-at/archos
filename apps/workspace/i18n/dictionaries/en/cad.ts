@@ -176,6 +176,8 @@ export const cad = {
     },
     newInProject: 'New in the project: {names}',
     cautions: 'Warnings before the change',
+    approved: 'Approved: {change}',
+    cannotTakeBack: 'Cannot be taken back.',
     staysAll: 'Cannot be taken back afterwards.',
     staysSome: 'Stays even when you take the change back:',
     stayed: 'What stayed:',
@@ -318,6 +320,7 @@ export const cad = {
     left: 'until now',
     arrives: 'new',
     wall: {
+      wasMost: 'For {count} of {total} until now {name}',
       was: 'Until now {name}',
       becomes: 'New {name}',
       before: 'Build-up until now: {name}, {thickness}',

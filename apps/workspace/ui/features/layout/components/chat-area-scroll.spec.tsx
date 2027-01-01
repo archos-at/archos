@@ -20,7 +20,7 @@ const mockChatThinking = vi.fn((_props: unknown) => (
 const mockGlideScrollTo = vi.fn(
   (_container: HTMLElement, _top: number, _options: { reducedMotion: boolean }) => ({ stop: vi.fn() })
 )
-vi.mock('@/features/layout/lib/glide-scroll', () => ({
+vi.mock('@/components/motion/glide-scroll', () => ({
   glideScrollTo: (container: HTMLElement, top: number, options: { reducedMotion: boolean }) =>
     mockGlideScrollTo(container, top, options),
 }))

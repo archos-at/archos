@@ -209,7 +209,7 @@ describe('the build-up a change gives', () => {
 
   it('is named at the two cuts, old and new', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'cuts' }))
-    expect(screen.getByText('Bisher AW 25 HLZ + 18 WDVS')).toBeTruthy()
+    expect(screen.getByText(/^Bei \d+ von \d+ bisher AW 25 HLZ \+ 18 WDVS$/)).toBeTruthy()
     expect(screen.getByText('Neu AW 38 HLZ + 14 WDVS')).toBeTruthy()
   })
 

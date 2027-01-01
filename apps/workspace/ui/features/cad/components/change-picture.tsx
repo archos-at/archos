@@ -228,11 +228,12 @@ function ChangePlan({
           shown={notDrawn?.story ?? plan.story}
           onShow={(story) => {
             rest(null)
+            if (!notDrawn) turn.leave()
             setChosen({ story, settled })
           }}
         />
       )}
-      <div ref={turn.frame} className="min-w-0">
+      <div ref={turn.frame} className="relative min-w-0 data-gliding:[mask-image:linear-gradient(#000_calc(100%-1.5rem),transparent)]">
       {notDrawn ? (
         <>
         <div ref={turn.drawing} className="flex flex-col gap-1 py-1 text-sm" data-testid="cad-story-not-drawn">

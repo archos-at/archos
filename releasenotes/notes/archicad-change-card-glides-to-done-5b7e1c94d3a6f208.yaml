@@ -1,0 +1,10 @@
+---
+# area: bim
+# date: 2027-01-01
+fixes:
+  - >
+    When you choose a storey or approve an Archicad change, the chat no longer jumps: the card glides to its result, and
+    "Take back" appears in its place. A finished change says what was approved, ticks off its steps and says when it
+    cannot be taken back.
+  - >
+    The arrow to the latest message no longer covers buttons in the chat.

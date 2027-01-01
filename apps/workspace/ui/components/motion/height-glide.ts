@@ -40,6 +40,7 @@ export function useHeightGlide(frameRef: RefObject<HTMLElement | null>, swapKey:
       running.current = null
       frame.style.height = ''
       frame.style.overflow = ''
+      delete frame.dataset.gliding
       settledHeight.current = frame.offsetHeight
       previousKey.current = swapKey
       return
@@ -55,11 +56,13 @@ export function useHeightGlide(frameRef: RefObject<HTMLElement | null>, swapKey:
 
     if (from === null || Math.abs(from - to) < 1) {
       frame.style.overflow = ''
+      delete frame.dataset.gliding
       settledHeight.current = to
       return
     }
 
     frame.style.overflow = 'hidden'
+    frame.dataset.gliding = ''
     frame.style.height = `${from}px`
     const controls = animate(frame, { height: [`${from}px`, `${to}px`] }, transition)
     running.current = controls
@@ -68,6 +71,7 @@ export function useHeightGlide(frameRef: RefObject<HTMLElement | null>, swapKey:
       running.current = null
       frame.style.height = ''
       frame.style.overflow = ''
+      delete frame.dataset.gliding
       settledHeight.current = frame.offsetHeight
     })
   }, [swapKey, frameRef, transition])
