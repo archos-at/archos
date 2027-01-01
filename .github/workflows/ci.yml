@@ -41,9 +41,10 @@ jobs:
     outputs:
       runner: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
       depth: ${{ steps.depth.outputs.depth || 'full' }}
+      late: ${{ steps.owed.outputs.late }}
+      green: ${{ steps.green.outputs.sha }}
       reused: ${{ steps.owed.outputs.reused }}
       rls: ${{ steps.owed.outputs.rls }}
-      engine: ${{ steps.owed.outputs.engine }}
       record: ${{ steps.owed.outputs.record }}
       backend: ${{ steps.owed.outputs.backend }}
       workspace: ${{ steps.owed.outputs.workspace }}
@@ -86,6 +87,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 ci/ci_depth.py
       - name: Last commit CI passed on this branch
@@ -110,6 +112,7 @@ jobs:
           GITHUB_HEAD_REF: ${{ github.head_ref }}
           EVENT: ${{ github.event_name }}
           DEPTH: ${{ steps.depth.outputs.depth || 'full' }}
+          KEEP: ${{ steps.depth.outputs.keep || '[]' }}
           BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           TIERS: ${{ toJSON(steps.filter.outputs) }}
@@ -161,6 +164,8 @@ jobs:
           EVENT: ${{ github.event_name }}
           DEPTH: ${{ steps.depth.outputs.depth }}
           DEPTH_REASON: ${{ steps.depth.outputs.reason }}
+          KEEP: ${{ steps.depth.outputs.keep }}
+          PY_MODE: ${{ steps.pysel.outputs.py_mode }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
           BASE_REASON: ${{ steps.green.outputs.reason }}
           REUSED: ${{ steps.owed.outputs.reused }}
@@ -353,7 +358,9 @@ jobs:
   backend:
     name: Backend core (shard ${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+    if: >-
+      needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+      && (needs.changes.outputs.depth != 'light' || needs.changes.outputs.py_matrix == '[]')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
@@ -394,7 +401,9 @@ jobs:
   backend-coverage:
     name: Backend coverage gate
     needs: [changes, backend]
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+    if: >-
+      needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+      && (needs.changes.outputs.depth != 'light' || needs.changes.outputs.py_matrix == '[]')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 10
     permissions:
@@ -420,7 +429,9 @@ jobs:
   backend-suites:
     name: Backend suites (${{ matrix.suite }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+    if: >-
+      needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+      && (needs.changes.outputs.depth != 'light' || needs.changes.outputs.py_matrix == '[]')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
@@ -461,7 +472,9 @@ jobs:
   backend-affected:
     name: Backend affected tests (${{ matrix.suite }}${{ matrix.shard && format(' {0}/4', matrix.shard) || '' }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'select'
+    if: >-
+      needs.changes.outputs.backend == 'true' && needs.changes.outputs.py_matrix != '[]'
+      && (needs.changes.outputs.backend_mode == 'select' || needs.changes.outputs.depth == 'light')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
@@ -520,6 +533,8 @@ jobs:
           if [ -z "$SHARD" ] || [ "${SHARD%%/*}" = 1 ]; then
             extra="$(jq -r --arg root "$root" '[.[] | select(test($root))] | join(" ")' <<<"$EXTRA_JSON")"
           fi
+          # The agent host's suite runs whole: it starts the app, so no backend change goes untested.
+          if [ "$SUITE" = api ]; then extra="apps/agent-host/tests/"; fi
           task be:test:affected SUITE="$SUITE" SHARD="$SHARD" EXTRA="$extra"
       - name: Keep this pull request's database for its next push
         if: always() && github.event_name == 'pull_request' && steps.affected.outcome != 'skipped' && !matrix.shard
@@ -611,7 +626,7 @@ jobs:
   workspace-e2e:
     name: Workspace browser tests (Playwright, Chromium)
     needs: changes
-    if: needs.changes.outputs.workspace == 'true'
+    if: contains(fromJSON(needs.changes.outputs.late), 'workspace-e2e')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
@@ -624,7 +639,7 @@ jobs:
   chat-path:
     name: Local stack, ${{ matrix.flags }} flags (${{ matrix.checks }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
+    if: contains(fromJSON(needs.changes.outputs.late), 'chat-path')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 35
     permissions:
@@ -813,7 +828,7 @@ jobs:
       && (github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
       && (github.event.repository.private && contains(github.event.pull_request.labels.*.name, 'infra:preview')
-      || !github.event.repository.private && needs.changes.outputs.infra == 'true')
+      || !github.event.repository.private && contains(fromJSON(needs.changes.outputs.late), 'infra-preview'))
       || github.event_name == 'workflow_dispatch' && github.event.repository.private
       && needs.changes.outputs.infra == 'true')
     runs-on: ubuntu-latest
@@ -857,7 +872,7 @@ jobs:
   packages:
     name: Building-model package (ifc-spatial-py)
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.late), 'packages')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 20
     steps:
@@ -877,7 +892,7 @@ jobs:
   runners:
     name: Runner packages (${{ matrix.packages }})
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.late), 'runners')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 20
     strategy:
@@ -922,7 +937,7 @@ jobs:
     name: Browser renderer image (hardened container suites)
     needs: changes
     if: >-
-      needs.changes.outputs.browser_renderer == 'true' && needs.changes.outputs.runner != 'ubuntu-latest'
+      contains(fromJSON(needs.changes.outputs.late), 'browser-renderer') && needs.changes.outputs.runner != 'ubuntu-latest'
       && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1062,7 +1077,7 @@ jobs:
   files-memory:
     name: Files (a bulk read's memory and time)
     needs: changes
-    if: needs.changes.outputs.files_memory == 'true'
+    if: contains(fromJSON(needs.changes.outputs.late), 'files-memory')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 40
     permissions:
@@ -1086,7 +1101,7 @@ jobs:
   runner-e2e:
     name: Code runner end to end (execute tool)
     needs: changes
-    if: needs.changes.outputs.runner_e2e == 'true'
+    if: contains(fromJSON(needs.changes.outputs.late), 'runner-e2e')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
@@ -1107,7 +1122,7 @@ jobs:
   agent-engine:
     name: Agent to engine tests
     needs: changes
-    if: needs.changes.outputs.depth != 'light' && needs.changes.outputs.engine == 'true'
+    if: contains(fromJSON(needs.changes.outputs.late), 'agent-engine')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
@@ -1346,7 +1361,7 @@ jobs:
 
   report-unpublished:
     name: Open or update the issue of unpublished images
-    needs: [changes, release-notes-publish, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, runners, browser-renderer, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image-push, publish]
     if: >-
       !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/develop'
       && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
@@ -1359,11 +1374,20 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TITLE: Images of develop are not published
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      COMPARE: ${{ github.server_url }}/${{ github.repository }}/compare
+      ACTOR: ${{ github.actor }}
+      MESSAGE: ${{ github.event.head_commit.message }}
+      GREEN: ${{ needs.changes.outputs.green }}
+      NEEDS: ${{ toJSON(needs) }}
     steps:
       - name: Comment on the open issue, or open one
         run: |
           set -euo pipefail
-          said="The images of ${GITHUB_SHA} were not tagged, so nothing of it deploys: ${RUN}. Fix it, or re-run the failed jobs if it was the runner."
+          subject="$(head -n 1 <<<"$MESSAGE" | tr -d '`')"
+          failed="$(jq -r '[to_entries[] | select(.value.result | IN("failure", "cancelled")) | .key] | join(", ")' <<<"$NEEDS")"
+          said="@${ACTOR} CI on develop failed at your merge of ${GITHUB_SHA}, \`${subject}\`. Failed: ${failed}. Run: ${RUN}"
+          [ -z "$GREEN" ] || said+=$'\n\n'"Merged since the last green run, any of which may be the cause: ${COMPARE}/${GREEN}...${GITHUB_SHA}"
+          said+=$'\n\n'"Nothing of it was tagged, so nothing deploys. Fix it, or re-run the failed jobs if it was the runner."
           open="$(gh issue list --state open --limit 200 --json number,title | jq -r --arg title "$TITLE" 'map(select(.title == $title)) | first | .number // empty')"
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "$said"
@@ -1402,17 +1426,24 @@ jobs:
           import json, os
           needs = json.loads(os.environ["NEEDS"])
           ok = {job for job, need in needs.items() if need["result"] in ("success", "skipped")}
+          commit = os.environ["GITHUB_SHA"]
+          plan = needs["changes"]["outputs"]
+          if plan["backend"] == "true" and plan["backend_mode"] == "full" and needs["backend"]["result"] == "skipped":
+              # The full suite was left to the push: the backend is not proven, and no later run selects from here.
+              ok.discard("backend")
+              commit = "0" * 40
           keys = [key for key, jobs in json.loads(os.environ["RECORD"]).items() if ok.issuperset(jobs)]
           open(os.path.join(os.environ["RUNNER_TEMP"], "passed.txt"), "w").write("\n".join(keys) + "\n")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print(f"keys={'-'.join(sorted(keys))}", file=out)
+              print(f"commit={commit}", file=out)
           PY
       - name: Remember it, so no later run repeats it
         if: always() && steps.passed.outputs.keys != ''
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-passed-${{ github.sha }}-${{ steps.passed.outputs.keys }}
+          name: ci-passed-${{ steps.passed.outputs.commit }}-${{ steps.passed.outputs.keys }}
           path: ${{ runner.temp }}/passed.txt
           retention-days: 14
           overwrite: true

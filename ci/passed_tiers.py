@@ -15,6 +15,7 @@ from collections.abc import Callable
 from collections.abc import Iterable
 from pathlib import Path
 
+import ci_depth
 from github_api import Get
 from github_api import github_get
 
@@ -23,6 +24,7 @@ FILTERS = ".github/filters.yml"
 WORKFLOW = ".github/workflows/ci.yml"
 RECORD = re.compile(r"ci-passed-(?P<commit>[0-9a-f]{40})-(?P<keys>[0-9a-f-]+)")
 KEY_LENGTH = 12
+NOT_A_REFERENCE = "0" * 40
 TREE = "tree"
 STEP_FLAGS_AND_DIFF_SCANS = ("migrations", "skills", "sast")
 PARTLY_RUN_BY_A_PULL_REQUEST = ("backend", "workspace")
@@ -62,6 +64,9 @@ def tier_jobs(workflow: str, tiers: Iterable[str]) -> dict[str, dict[str, str]]:
     jobs = {name: text for name, text in jobs_of(workflow).items() if name not in ("changes", "ci-ok")}
     reads = {name: set(re.findall(r"needs\.changes\.outputs\.(\w+)", text)) for name, text in jobs.items()}
     also = {"workspace": "rls"}
+    for name, (starts_it, _) in ci_depth.AFTER_MERGE.items():
+        if name in reads:
+            reads[name] |= set(starts_it)
     return {tier: {n: jobs[n] for n, read in reads.items() if read & {tier, also.get(tier)}} for tier in tiers}
 
 
@@ -89,7 +94,7 @@ def passed_before(
                 if record is None or artifact.get("expired") is not False:
                     continue
                 keys |= set(record["keys"].split("-"))
-                if run.get("conclusion") == "success":
+                if run.get("conclusion") == "success" and record["commit"] != NOT_A_REFERENCE:
                     tested = tested or record["commit"]
     return keys, tested
 
@@ -254,7 +259,11 @@ def main() -> int:
     outputs |= {
         "reused": "false" if owed[TREE] else "true",
         "rls": outputs["workspace"] if event == "pull_request" else str(whole or "workspace" in touched).lower(),
-        "engine": str(whole or bool(touched & {"backend", "packages"})).lower(),
+        "late": json.dumps(
+            ci_depth.owed_late(
+                whole=whole, depth=env.get("DEPTH", ""), touched=touched, keep=json.loads(env.get("KEEP") or "[]")
+            )
+        ),
         "tested": reference,
         "record": json.dumps({key: gates[tier] for tier, key in record.items()}),
     }

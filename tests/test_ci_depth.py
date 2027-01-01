@@ -70,6 +70,7 @@ def test_depth_reads_the_labels_now_and_writes_its_outputs(tmp_path, monkeypatch
         "GITHUB_REPOSITORY": "o/r",
         "PR_NUMBER": "7",
         "GITHUB_TOKEN": "t",
+        "BASE_SHA": "b" * 40,
     }.items():
         monkeypatch.setenv(key, value)
     paths: list[str] = []
@@ -82,7 +83,47 @@ def test_depth_reads_the_labels_now_and_writes_its_outputs(tmp_path, monkeypatch
 
     assert depth.main() == 0
     assert paths == ["/repos/o/r/pulls/7"]
-    assert output.read_text() == f"depth=full\nreason=labelled {depth.FULL_LABEL}\n"
+    assert output.read_text() == f"depth=full\nreason=labelled {depth.FULL_LABEL}\nkeep=[]\n"
+
+
+@pytest.mark.parametrize(
+    ("changed", "jobs"),
+    [
+        (["apps/workspace/ui/features/chat/Thread.tsx", "packages/ifc-spatial-py/src/ifc_spatial/a.py"], []),
+        (["apps/workspace/e2e/menu-focus.e2e.spec.ts"], ["workspace-e2e"]),
+        (["apps/browser-renderer/test/guard.test.mjs"], ["runners", "browser-renderer"]),
+        (["packages/agent/tests/tools/execute/test_execute_with_the_runner.py"], ["runner-e2e"]),
+    ],
+)
+def test_a_change_to_a_slow_jobs_own_tests_keeps_it(changed, jobs):
+    assert depth.kept_for_own_tests(changed) == jobs
+
+
+def test_a_light_run_reads_what_the_pull_request_changes(tmp_path, monkeypatch):
+    output = tmp_path / "output"
+    for key, value in {"GITHUB_OUTPUT": str(output), "EVENT": "pull_request", "BASE_REF": "develop"}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("BASE_SHA", "base")
+    monkeypatch.setenv("PR_NUMBER", "7")
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setattr(depth, "github_get", lambda _url, _token: lambda _path: {"labels": []})
+    monkeypatch.setattr(depth, "changed_by", lambda base: ["scripts/local-stack/check.cjs"] if base == "base" else [])
+
+    assert depth.main() == 0
+    assert "depth=light\n" in output.read_text() and 'keep=["chat-path"]\n' in output.read_text()
+
+
+def test_an_unreadable_diff_is_a_full_run(tmp_path, monkeypatch):
+    output = tmp_path / "output"
+    for key, value in {"GITHUB_OUTPUT": str(output), "EVENT": "pull_request", "BASE_REF": "develop"}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("PR_NUMBER", "7")
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.delenv("BASE_SHA", raising=False)
+    monkeypatch.setattr(depth, "github_get", lambda _url, _token: lambda _path: {"labels": []})
+
+    assert depth.main() == 0
+    assert output.read_text().startswith("depth=full\nreason=could not read the changed files")
 
 
 def test_the_label_exists_in_the_repository_labels():

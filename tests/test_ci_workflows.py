@@ -14,7 +14,9 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
 
+import ci_depth  # noqa: E402
 import passed_tiers  # noqa: E402
+from repo_files import repo_files  # noqa: E402
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 
@@ -97,6 +99,7 @@ def plan(
     ui_mode: str | None = None,
     reference: str | None = None,
     depth: str | None = None,
+    keep: Iterable[str] = (),
 ) -> dict:
     github = {"event_name": event, "ref": ref}
     steps: dict = {}
@@ -113,8 +116,9 @@ def plan(
     )
     steps["owed"] = {
         "outputs": {tier: str(runs).lower() for tier, runs in owed.items() if tier != "tree"}
-        | {"reused": str(not owed["tree"]).lower(), "record": json.dumps(record), "engine": "true"}
+        | {"reused": str(not owed["tree"]).lower(), "record": json.dumps(record)}
         | {"rls": str(owed["workspace"] or event != "pull_request").lower()}
+        | {"late": json.dumps(ci_depth.owed_late(whole=whole, depth=depth or "full", touched=set(TIERS), keep=keep))}
     }
     if evaluate(STEPS["pysel"]["if"], github=github, steps=steps) and (py_mode or ui_mode):
         selected = {"py_mode": py_mode or "", "ui_mode": ui_mode or "", "reference": reference or ""}
@@ -138,17 +142,64 @@ PUBLISHING = ("publish", "image", "image-push", "release-notes-publish", "report
 CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
 FULL_ONLY = ["agent-engine", "image"]
+SLOW = [job for job in ci_depth.AFTER_MERGE if job not in ("browser-renderer", "infra-preview")]
+
+
+def _jobs_run(outputs: dict, event: str = "pull_request") -> set[str]:
+    return {job for job in JOBS if runs(job, event=event, outputs=outputs)}
 
 
 @pytest.mark.parametrize("mode", ["select", "full"])
-def test_a_light_run_runs_every_test_a_push_would_fail_on(mode):
-    light = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="light")
-    full = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="full")
+def test_a_light_run_leaves_the_slow_jobs_to_the_push(mode):
+    light = _jobs_run(plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="light"))
+    full = _jobs_run(plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="full"))
 
-    left_out = {job for job in JOBS if runs(job, event="pull_request", outputs=full)} - {
-        job for job in JOBS if runs(job, event="pull_request", outputs=light)
+    suite = set(FULL_PY) if mode == "full" else set()
+    assert full - light == {*SLOW, "infra-preview", "image"} | suite
+    assert light - full == ({"backend-affected"} if mode == "full" else set())
+    assert "backend-affected" in light, "no light run goes without a backend test"
+    assert {"workspace", "workspace-test", "workspace-rls", "files", "files-lint", "infra", "site", "cms"} <= light
+
+
+def test_a_light_run_keeps_the_job_whose_own_tests_it_changes():
+    light = plan(event="pull_request", depth="light", passed=EVERYTHING)
+    kept = plan(event="pull_request", depth="light", passed=EVERYTHING, keep=["workspace-e2e"])
+
+    assert _jobs_run(kept) - _jobs_run(light) == {"workspace-e2e"}
+
+
+def test_a_failed_selection_on_a_light_run_runs_the_whole_backend_suite():
+    ran = _jobs_run(plan(event="pull_request", depth="light"))
+
+    assert set(FULL_PY) <= ran and "backend-affected" not in ran
+
+
+@pytest.mark.parametrize("job", SLOW)
+def test_the_push_after_the_merge_owes_what_the_pull_request_left_out_whatever_passed(job):
+    assert runs(job, event="push", outputs=plan(event="push", passed=EVERYTHING))
+    assert job in JOBS["publish"]["needs"], "no commit is tagged or deployed before it passed"
+
+
+def test_every_job_a_light_run_leaves_out_is_named_in_one_table():
+    asked = {
+        name: re.findall(r"fromJSON\(needs\.changes\.outputs\.late\), '([\w-]+)'", str(job.get("if", "")))
+        for name, job in JOBS.items()
     }
-    assert left_out == set(FULL_ONLY)
+
+    assert {name: found for name, found in asked.items() if found} == {job: [job] for job in ci_depth.AFTER_MERGE}
+
+
+@pytest.mark.parametrize("job", ci_depth.AFTER_MERGE)
+def test_the_tests_that_keep_a_job_exist_and_start_its_tier(job):
+    starts_it, patterns = ci_depth.AFTER_MERGE[job]
+    filters = passed_tiers.parse_filters((ROOT / passed_tiers.FILTERS).read_text(encoding="utf-8"))
+    matches = passed_tiers.matcher(pattern for tier in starts_it for pattern in filters[tier])
+    files = repo_files(ROOT)
+
+    for pattern in patterns:
+        own = [path for path in files if fnmatch.fnmatchcase(path, pattern)]
+        assert own, f"{job}: {pattern} names no file"
+        assert [path for path in own if not matches(path)] == [], f"{job}: a change to these starts no tier of it"
 
 
 @pytest.mark.parametrize(
@@ -266,7 +317,8 @@ def test_a_merge_of_what_just_passed_repeats_only_what_a_pull_request_leaves_out
 
     assert outputs["reused"] == "true"
     assert outputs["pins"] == "[]"
-    assert [job for job in CHECKS if runs(job, event="push", outputs=outputs)] == ["workspace-rls", "agent-engine"]
+    again = {job for job in CHECKS if runs(job, event="push", outputs=outputs)}
+    assert again == {"workspace-rls", *SLOW}
     assert runs("image-push", event="push", outputs=outputs)
 
 
@@ -274,7 +326,7 @@ def test_the_next_push_of_a_pull_request_repeats_only_the_checks_of_the_whole_tr
     outputs = plan(event="pull_request", passed=EVERYTHING, depth="light")
     again = [job for job in CHECKS if runs(job, event="pull_request", outputs=outputs)]
 
-    assert [job for job in again if job not in ("semgrep", "trivy")] == ["repo", "repo-tests", "release-notes"]
+    assert [job for job in again if job not in ("semgrep", "trivy", *SLOW)] == ["repo", "repo-tests", "release-notes"]
 
 
 def test_only_a_pull_request_runs_part_of_the_isolation_suite():
@@ -450,22 +502,46 @@ def test_the_gate_records_a_tier_only_when_all_its_jobs_passed(tmp_path):
     results = {"files": "success", "files-lint": "failure", "site": "success", "infra": "cancelled", "cms": "skipped"}
     record = {"aa": ["files", "files-lint"], "bb": ["site"], "cc": ["infra"], "dd": ["cms", "site"]}
     out = tmp_path / "out"
+    needs = {job: {"result": result} for job, result in results.items()}
+    needs["changes"] = {"result": "success", "outputs": {"backend": "false", "backend_mode": "full"}}
     env = {
-        "NEEDS": json.dumps({job: {"result": result} for job, result in results.items()}),
+        "NEEDS": json.dumps(needs),
         "RECORD": json.dumps(record),
         "RUNNER_TEMP": str(tmp_path),
         "GITHUB_OUTPUT": str(out),
+        "GITHUB_SHA": "a" * 40,
     }
     subprocess.run([sys.executable, "-c", script], env=env, check=True)
 
-    assert out.read_text() == "keys=bb-dd\n"
+    assert out.read_text() == f"keys=bb-dd\ncommit={'a' * 40}\n"
     assert gate["if"] == "always()"
     assert set(gate["needs"]) == set(JOBS) - {"ci-ok"}
     assert "github.event_name == 'pull_request'" in step["if"]
-    assert upload["with"]["name"] == "ci-passed-${{ github.sha }}-${{ steps.passed.outputs.keys }}"
+    assert upload["with"]["name"] == "ci-passed-${{ steps.passed.outputs.commit }}-${{ steps.passed.outputs.keys }}"
     for other in WORKFLOWS.glob("*.yml"):
         if other.name != "ci.yml":
             assert "ci-passed-" not in other.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("full_suite", "keys", "commit"),
+    [("skipped", "cc", passed_tiers.NOT_A_REFERENCE), ("success", "bb-cc-tt", "a" * 40)],
+)
+def test_a_backend_suite_left_to_the_push_is_not_remembered_as_passed(tmp_path, full_suite, keys, commit):
+    step = next(step for step in JOBS["ci-ok"]["steps"] if step.get("id") == "passed")
+    script = step["run"].split("<<'PY'\n")[1].rsplit("PY", 1)[0]
+    needs = {job: {"result": "success"} for job in ("backend-affected", "site")}
+    needs["backend"] = {"result": full_suite}
+    needs["changes"] = {"result": "success", "outputs": {"backend": "true", "backend_mode": "full"}}
+    record = {"bb": ["backend", "backend-affected"], "cc": ["site"], "tt": ["backend", "site"]}
+    out = tmp_path / "out"
+    env = {"NEEDS": json.dumps(needs), "RECORD": json.dumps(record), "RUNNER_TEMP": str(tmp_path)}
+
+    subprocess.run(
+        [sys.executable, "-c", script], env=env | {"GITHUB_OUTPUT": str(out), "GITHUB_SHA": "a" * 40}, check=True
+    )
+
+    assert out.read_text() == f"keys={keys}\ncommit={commit}\n"
 
 
 def test_only_a_push_can_write_to_the_registry():
@@ -500,6 +576,11 @@ def test_the_commit_is_tagged_only_after_every_check_on_its_push_passed():
     assert "!contains(needs.*.result, 'failure')" in condition
     assert "!contains(needs.*.result, 'cancelled')" in condition
     assert "publish" in JOBS["ci-ok"]["needs"]
+
+
+def test_a_failed_check_on_develop_is_reported_whichever_it_was():
+    assert JOBS["report-unpublished"]["needs"] == [*JOBS["publish"]["needs"], "publish"]
+    assert _reports({"chat-path": "failure", "publish": "skipped"})
 
 
 def test_the_engine_suites_run_on_the_engine_production_runs():
@@ -573,20 +654,22 @@ def test_the_agent_engine_job_installs_the_engine_the_way_the_image_does():
     assert not [step for step in steps if "setup-python-env" in step.get("uses", "")]
 
 
-def test_the_agent_engine_job_runs_when_either_side_of_the_path_changes():
-    outputs = plan(event="pull_request")
+@pytest.mark.parametrize(
+    ("touched", "engine"), [({"backend"}, True), ({"packages"}, True), ({"workspace", "infra"}, False)]
+)
+def test_the_agent_engine_job_runs_when_either_side_of_the_path_changes(touched, engine):
+    late = ci_depth.owed_late(whole=False, depth="full", touched=touched, keep=())
 
-    assert runs("agent-engine", event="pull_request", outputs=outputs)
-    assert not runs("agent-engine", event="pull_request", outputs=outputs | {"engine": "false"})
+    assert ("agent-engine" in late) is engine
 
 
-def test_the_agent_engine_job_waits_for_a_full_run_and_runs_where_there_is_no_depth():
-    full = plan(event="pull_request")
-    without_depth = {key: value for key, value in full.items() if key != "depth"}
+def test_the_agent_engine_job_waits_for_a_full_run_or_its_own_suites():
+    suites = [word for step in JOBS["agent-engine"]["steps"] for word in step.get("run", "").split()]
+    named = [word for word in suites if word.startswith("packages/agent/tests/")]
 
-    assert not runs("agent-engine", event="pull_request", outputs=full | {"depth": "light"})
-    assert runs("agent-engine", event="pull_request", outputs=full | {"depth": "full"})
-    assert runs("agent-engine", event="pull_request", outputs=without_depth)
+    assert not runs("agent-engine", event="pull_request", outputs=plan(event="pull_request", depth="light"))
+    assert runs("agent-engine", event="pull_request", outputs=plan(event="pull_request", depth="full"))
+    assert sorted(ci_depth.AFTER_MERGE["agent-engine"][1]) == sorted(named)
 
 
 def test_the_agent_engine_job_runs_when_the_script_it_calls_changes():
@@ -1296,18 +1379,20 @@ def _previews(
     private: bool,
     labels: tuple = (),
     infra: str = "true",
+    late: tuple = ("infra-preview",),
     head: str = "acme/grid",
     actor: str = "someone",
 ) -> bool:
     pull_request = {"head": {"repo": {"full_name": head}}, "labels": [{"name": name} for name in labels]}
     payload = {"repository": {"private": private}, "pull_request": pull_request if event == "pull_request" else {}}
     github = {"event_name": event, "actor": actor, "repository": "acme/grid", "event": payload}
-    needs = {"changes": {"outputs": {"infra": infra}}}
+    needs = {"changes": {"outputs": {"infra": infra, "late": json.dumps(late if infra == "true" else [])}}}
     return bool(evaluate(CI["jobs"]["infra-preview"]["if"], github=github, needs=needs))
 
 
-def test_a_public_repository_previews_every_infra_change_of_its_own_branches():
+def test_a_public_repository_previews_the_infra_changes_of_its_own_branches_that_owe_a_preview():
     assert _previews(private=False)
+    assert not _previews(private=False, late=()), "a light run leaves the preview to the deploy's own plan"
     assert not _previews(private=False, infra="false", labels=("infra:preview",))
     assert not _previews("workflow_dispatch", private=False)
     assert not _previews("push", private=False)
@@ -1378,9 +1463,15 @@ def test_the_report_keeps_to_one_issue(tmp_path, open_issue, command):
     gh.write_text(f'#!/bin/sh\n[ "$2" = list ] && {{ echo \'{listed}\'; exit; }}\necho "$*" >> calls\n', "utf-8")
     gh.chmod(0o755)
     env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "TITLE": job["env"]["TITLE"]}
-    env |= {"GITHUB_SHA": "a" * 40, "RUN": "https://example.test/run"}
+    env |= {"GITHUB_SHA": "a" * 40, "RUN": "https://example.test/run", "COMPARE": "https://example.test/compare"}
+    env |= {"ACTOR": "someone", "MESSAGE": "fix: a `thing` (#7)\n\nbody", "GREEN": "b" * 40}
+    env["NEEDS"] = json.dumps({"chat-path": {"result": "failure"}, "site": {"result": "success"}})
 
     subprocess.run(["bash", "-c", job["steps"][0]["run"]], cwd=tmp_path, env=env, check=True)
+
+    said = (tmp_path / "calls").read_text()
+    assert "@someone" in said and "`fix: a thing (#7)`" in said and "Failed: chat-path." in said
+    assert f"https://example.test/compare/{'b' * 40}...{'a' * 40}" in said
 
     assert (tmp_path / "calls").read_text(encoding="utf-8").startswith(command)
     assert job["permissions"] == {"issues": "write"}
@@ -1975,7 +2066,8 @@ def test_the_hardened_container_suites_leave_github_only_where_ci_runs_there_any
     job = JOBS["browser-renderer"]
 
     def runs_them(*, variables: dict, event: str = "pull_request", changed: str = "true") -> bool:
-        outputs = {"browser_renderer": changed, "runner": chosen_runner(variables)}
+        late = ["browser-renderer"] if changed == "true" else []
+        outputs = {"late": json.dumps(late), "runner": chosen_runner(variables)}
         return bool(evaluate(job["if"], github={"event_name": event}, needs={"changes": {"outputs": outputs}}))
 
     assert "task browser:test" in [step.get("run") for step in job["steps"]]

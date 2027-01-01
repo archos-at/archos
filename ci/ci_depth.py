@@ -3,13 +3,77 @@
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import sys
 from collections.abc import Callable
+from collections.abc import Iterable
+from fnmatch import fnmatchcase
 
 from github_api import github_get
 
 FULL_LABEL = "ci:full"
+
+# job -> (the tiers that start it, its own tests). A light run leaves these to the push, unless those tests changed.
+AFTER_MERGE: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "chat-path": (("backend", "workspace", "files"), ("scripts/local-stack/*",)),
+    "workspace-e2e": (("workspace",), ("apps/workspace/e2e/*",)),
+    "packages": (("packages",), ("packages/ifc-spatial-py/tests/*",)),
+    "runners": (
+        ("packages",),
+        (
+            "apps/code-runner/test/*",
+            "apps/browser-renderer/test/*",
+            "packages/document-design/test/*",
+            "ci/code_runner_shard.sh",
+        ),
+    ),
+    "browser-renderer": (("browser_renderer",), ("apps/browser-renderer/test/*",)),
+    "runner-e2e": (("runner_e2e",), ("packages/agent/tests/tools/execute/*_with_the_runner.py",)),
+    "agent-engine": (
+        ("backend", "packages"),
+        (
+            "packages/agent/tests/core/test_grounding.py",
+            "packages/agent/tests/knowledge/test_ifc_spatial_client_concurrency.py",
+            "packages/agent/tests/tools/bim/test_ifc_measure_tool.py",
+            "packages/agent/tests/tools/bim/test_question_battery.py",
+        ),
+    ),
+    "files-memory": (("files_memory",), ("apps/files/memory/tests/*",)),
+    "infra-preview": (
+        ("infra",),
+        (
+            "deploy/pulumi/policy/*",
+            "deploy/pulumi/scripts/preview-pull-request.sh",
+            "deploy/pulumi/scripts/validate-crs*",
+            "deploy/pulumi/scripts/summarize-plan*",
+        ),
+    ),
+}
+
+
+def kept_for_own_tests(changed: Iterable[str]) -> list[str]:
+    changed = list(changed)
+    return [
+        job
+        for job, (_, tests) in AFTER_MERGE.items()
+        if any(fnmatchcase(path, pattern) for path in changed for pattern in tests)
+    ]
+
+
+def owed_late(*, whole: bool, depth: str, touched: set[str], keep: Iterable[str]) -> list[str]:
+    """The AFTER_MERGE jobs this run owes. What passed before does not count: a light run never ran them."""
+    return [
+        job
+        for job, (tiers, _) in AFTER_MERGE.items()
+        if whole or (touched & set(tiers) and (depth != "light" or job in keep))
+    ]
+
+
+def changed_by(base: str) -> list[str]:
+    command = ["git", "diff", "--name-only", "--no-renames", f"{base}...HEAD"]
+    return subprocess.run(command, check=True, capture_output=True, text=True).stdout.splitlines()
 
 
 def decide(event: str, light_runs: str, base: str, author: str, labels: Callable[[], set[str]]) -> tuple[str, str]:
@@ -29,7 +93,7 @@ def decide(event: str, light_runs: str, base: str, author: str, labels: Callable
         return "full", f"could not read the labels ({error})"
     if FULL_LABEL in found:
         return "full", f"labelled {FULL_LABEL}"
-    return "light", f"a pull request into {base}: the image builds and the engine tests run on the push after the merge"
+    return "light", f"a pull request into {base}: the slow jobs run on the push after the merge"
 
 
 def main() -> int:
@@ -47,11 +111,19 @@ def main() -> int:
         os.environ.get("AUTHOR", ""),
         labels,
     )
+    keep: list[str] = []
+    if depth == "light":
+        try:
+            keep = kept_for_own_tests(changed_by(os.environ["BASE_SHA"]))
+        except Exception as error:  # noqa: BLE001 - an unread diff means a full run, never a red Plan
+            depth, reason = "full", f"could not read the changed files ({type(error).__name__}: {error})"
     print(f"depth: {depth} ({reason})")
+    if keep:
+        print(f"kept for their own tests: {', '.join(keep)}")
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as handle:
-            handle.write(f"depth={depth}\nreason={reason}\n")
+            handle.write(f"depth={depth}\nreason={reason}\nkeep={json.dumps(keep)}\n")
     return 0
 
 

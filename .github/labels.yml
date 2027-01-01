@@ -36,7 +36,7 @@
 
 - name: ci:full
   color: "0e8a16"
-  description: "Also run engine tests and build images. Private: a PR builds none without it (next push)"
+  description: "Run every check before the merge, slow jobs and image builds included (next push)"
 
 - name: infra:preview
   color: "1d76db"
