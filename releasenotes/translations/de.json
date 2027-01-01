@@ -1656,6 +1656,10 @@
     "de": "Eine Nachricht im Chat zeigt jetzt die angehängten Dateien an. Ein Klick auf eine Datei öffnet sie neben dem Chat."
   },
   {
+    "en": "A message sent during an answer no longer disappears when you stop the answer or the connection drops.",
+    "de": "Eine während einer Antwort gesendete Nachricht verschwindet nicht mehr, wenn Sie die Antwort stoppen oder die Verbindung abbricht."
+  },
+  {
     "en": "A message started from a suggestion in a chat without a project no longer fails because it named a colleague; it goes to ARCHOS as written.",
     "de": "Eine Nachricht, die Sie über einen Vorschlag in einem Chat ohne Projekt starten, schlägt nicht mehr fehl, wenn sie einen Kollegen erwähnt, sondern wird unverändert an ARCHOS gesendet."
   },
@@ -12420,6 +12424,10 @@
     "de": "Elemente, die Sie zu einer Liste hinzufügen oder daraus entfernen, gleiten jetzt fließend hinein bzw. hinaus – ebenso Fehlermeldungen unter einem Feld. Fenster schließen sich so, wie sie sich geöffnet haben. Noch ladende Inhalte, auch Bilder, werden eingeblendet, sobald sie verfügbar sind."
   },
   {
+    "en": "What you add while ARCHOS is still answering now stays in view: above the message box until it is read, then under your question. If it comes too late it is asked as your next question, and if you stop the answer it returns to the message box.",
+    "de": "Was Sie hinzufügen, während ARCHOS noch antwortet, bleibt jetzt sichtbar: über dem Nachrichtenfeld, bis es gelesen wurde, danach unter Ihrer Frage. Kommt es zu spät, wird es als Ihre nächste Frage gestellt. Brechen Sie die Antwort ab, kommt es zurück ins Nachrichtenfeld."
+  },
+  {
     "en": "What you decide in the project setup now stays. Until now a building class you had dismissed was suggested again, a contradiction stayed after its figures were corrected, and in older projects a site risk or a text you had taken out came back.",
     "de": "Was Sie jetzt beim Projektsetup festlegen, bleibt bestehen. Bislang schlägt das System eine von Ihnen verworfene Gebäudeklasse erneut vor, ein Widerspruch bleibt trotz korrigierter Zahlen bestehen, und in älteren Projekten kehren ein Standortrisiko oder ein von Ihnen entfernter Text zurück."
   },
@@ -14178,6 +14186,10 @@
   {
     "en": "While you write down a decision, ARCHOS suggests the folder it belongs in and shows an earlier one that can no longer hold beside it, even if the two share no word. You choose what becomes of the earlier one, and a decision you mark as internal before you write it is left out.",
     "de": "Während Sie eine Entscheidung festhalten, schlägt ARCHOS den passenden Ordner vor und zeigt eine frühere Entscheidung an, die sich damit nicht mehr vereinbaren lässt – auch wenn beide kein Wort gemeinsam haben. Sie entscheiden, was mit der früheren geschieht. Eine Entscheidung, die Sie vor dem Festhalten als intern kennzeichnen, wird nicht berücksichtigt."
+  },
+  {
+    "en": "While you write, Send now stands beside Stop, so you can add to a running answer on the phone too. When an answer is finished further down than you are reading, the arrow above the message box says so.",
+    "de": "Während Sie schreiben, steht Senden jetzt neben Stoppen, sodass Sie auch am Smartphone eine laufende Antwort ergänzen können. Wenn eine Antwort weiter unten fertig ist, als Sie gerade lesen, zeigt der Pfeil über dem Nachrichtenfeld das an."
   },
   {
     "en": "Whoever commissioned a report can now release it. Piloti files a report under the name of the person who asked for it, and that person was treated as its author and so could not release it.",
