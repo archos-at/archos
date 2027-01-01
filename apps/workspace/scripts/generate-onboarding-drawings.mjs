@@ -2,15 +2,23 @@
  * Projects the website's house and document sheets (apps/website/src/lib/knowledge-story) onto the flat
  * lines the onboarding draws, so the product's first screens continue the drawing the website showed.
  *
- *   bun scripts/generate-onboarding-drawings.mjs          write the files
- *   bun scripts/generate-onboarding-drawings.mjs --check  exit 1 when one is out of date
+ *   node scripts/generate-onboarding-drawings.mjs          write the files
+ *   node scripts/generate-onboarding-drawings.mjs --check  exit 1 when one is out of date
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import * as modules from 'node:module'
 import { join } from 'node:path'
-import { house, SITE } from '../../website/src/lib/knowledge-story/house'
-import { corners, onScreen, seenFrom, tilt, turned } from '../../website/src/lib/knowledge-story/space'
-import { sheets } from '../../website/src/lib/knowledge-story/sheets'
-import { edges, HEAVY, LINE } from '../../website/src/lib/knowledge-story/stroke'
+
+/** The website's TypeScript names its neighbours without an extension, which plain Node does not resolve. */
+modules.registerHooks?.({
+  resolve: (specifier, context, next) =>
+    next(context.parentURL?.includes('/knowledge-story/') && /^\.\.?\/[^.]*$/.test(specifier) ? `${specifier}.ts` : specifier, context),
+})
+
+const { house, SITE } = await import('../../website/src/lib/knowledge-story/house.ts')
+const { corners, onScreen, seenFrom, tilt, turned } = await import('../../website/src/lib/knowledge-story/space.ts')
+const { sheets } = await import('../../website/src/lib/knowledge-story/sheets.ts')
+const { edges, HEAVY, LINE } = await import('../../website/src/lib/knowledge-story/stroke.ts')
 
 const BRAND = join(import.meta.dirname, '../ui/components/brand')
 const TOLERANCE = 0.12
@@ -81,6 +89,6 @@ const stale = Object.entries(FILES).filter(([name, drawing]) => {
   return true
 })
 if (process.argv.includes('--check') && stale.length > 0) {
-  console.error(`out of date, run bun scripts/generate-onboarding-drawings.mjs: ${stale.map(([name]) => name).join(', ')}`)
+  console.error(`out of date, run node scripts/generate-onboarding-drawings.mjs: ${stale.map(([name]) => name).join(', ')}`)
   process.exit(1)
 }

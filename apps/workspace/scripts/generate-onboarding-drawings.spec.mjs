@@ -1,5 +1,4 @@
 // @vitest-environment node
-// @disk-inputs: ../website/src/lib/knowledge-story/**, scripts/generate-onboarding-drawings.mjs, ui/components/brand/*.generated.json
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
