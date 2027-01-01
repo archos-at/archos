@@ -220,14 +220,16 @@ def test_only_the_full_label_of_an_own_branch_starts_a_run(label, head, starts):
     ("head", "run", "states", "calls"),
     [
         ("sha", "5", "completed", ["run rerun 5"]),
-        ("sha", "5", "in_progress completed", ["run cancel 5", "run rerun 5"]),
+        ("sha", "5", "in_progress completed", ["api -X POST repos/o/r/actions/runs/5/force-cancel", "run rerun 5"]),
         ("newer", "5", "completed", []),
+        ("newer", "5", "in_progress completed", ["api -X POST repos/o/r/actions/runs/5/force-cancel"]),
         ("sha", "", "completed", []),
     ],
 )
 def test_the_full_label_reruns_this_heads_run(tmp_path, head, run, states, calls):
     (tmp_path / "states").write_text("\n".join(states.split()) + "\n", encoding="utf-8")
     gh = f"""case "$*" in
+  *force-cancel*) echo "$*" >> calls ;;
   *pulls/*) echo {head} ;;
   *workflows/ci.yml/runs*) echo '{run}' ;;
   *actions/runs/*) head -n 1 states; [ "$(wc -l < states)" -gt 1 ] && sed -i 1d states; true ;;
