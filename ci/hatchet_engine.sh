@@ -19,7 +19,8 @@ set -euo pipefail
 
 # The tag Kubernetes runs (HATCHET_IMAGE_TAG, deploy/pulumi/src/config/background-work.ts)
 # and Compose pins; tests/test_ci_workflows.py holds the three together.
-HATCHET_IMAGE="ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.114.2@sha256:a205018e4ec2c35af4df9c86cf1e36d4b74b36ebbc849c3b33ca18815cf22d6b"
+HATCHET_IMAGE="ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.114.2"
+HATCHET_DIGEST="sha256:a205018e4ec2c35af4df9c86cf1e36d4b74b36ebbc849c3b33ca18815cf22d6b"
 # deploy/compose/docker-compose.yaml's `hatchet-postgres`.
 POSTGRES_IMAGE="postgres:16-alpine"
 NETWORK=hatchet-ci
@@ -72,7 +73,7 @@ start_containers() {
 }
 
 start_binaries() {
-  python3 "$(dirname "$0")/image_files.py" --tag-names-digest "$HATCHET_IMAGE" "$ENGINE_DIR" \
+  python3 "$(dirname "$0")/image_files.py" --tag-names-digest "$HATCHET_IMAGE@$HATCHET_DIGEST" "$ENGINE_DIR" \
     entrypoint.sh hatchet-lite hatchet-admin hatchet-migrate static-assets
   "$PGBIN/initdb" -D "$ENGINE_DIR/postgres" -U hatchet --auth=trust --encoding=UTF8 --locale=C.UTF-8 >"$ENGINE_DIR/postgres.log"
   "$PGBIN/pg_ctl" -D "$ENGINE_DIR/postgres" -l "$ENGINE_DIR/postgres.log" -w start \
