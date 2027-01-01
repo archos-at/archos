@@ -25,6 +25,7 @@ export interface StoryPlan {
   story: number | null
   storyName: string | null
   shapes: readonly PlanShape[]
+  elevation?: number
   height?: number
   below?: readonly StoryBelow[]
 }

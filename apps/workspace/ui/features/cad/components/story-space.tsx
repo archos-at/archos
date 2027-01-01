@@ -92,7 +92,8 @@ export function StorySpace({
   const ticks = confirmed ? ticksOf(elementsOf(shapes, toneOf), confirmed, outlineOf) : []
   const rooms = shapes.filter((shape) => shape.type === 'Zone' && toneOf(shape) !== null)
   return (
-    <div className="relative mx-auto w-full max-w-[26rem]">
+    <div className="mx-auto w-full max-w-[26rem]">
+      <div className="relative">
       <svg
         ref={ref}
         viewBox={viewBoxIn(room, flat.width, page)}
@@ -143,23 +144,24 @@ export function StorySpace({
         )}
       </svg>
       {!still && (
-        <>
-          <div className="text-meta text-muted-foreground mt-1 flex min-h-8 flex-wrap items-center justify-center gap-x-[16px] pr-[36px]">
-            {children}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="absolute right-0 bottom-0 size-8"
-            aria-label={t('plan.turn')}
-            title={t('plan.turn')}
-            onClick={() => yaw.to(yaw.value + Math.PI / 2)}
-            data-attr="cad-plan-turn"
-          >
-            <RotateCw aria-hidden />
-          </Button>
-        </>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="absolute right-0 bottom-0 size-8"
+          aria-label={t('plan.turn')}
+          title={t('plan.turn')}
+          onClick={() => yaw.to(yaw.value + Math.PI / 2)}
+          data-attr="cad-plan-turn"
+        >
+          <RotateCw aria-hidden />
+        </Button>
+      )}
+      </div>
+      {!still && (
+        <div className="text-meta text-muted-foreground mt-1 flex flex-wrap items-center justify-center gap-x-[16px] empty:hidden">
+          {children}
+        </div>
       )}
     </div>
   )
@@ -298,8 +300,7 @@ function Hollow({ faces, tone, guid }: { faces: readonly Face[]; tone: PlanTone;
   return (
     <path
       d={drawnBy(faces.filter(({ towards }) => towards))}
-      className={cn('fill-background', FADE, INK[tone])}
-      fillOpacity="0.72"
+      className={cn('fill-background [fill-opacity:0.72] dark:fill-foreground dark:[fill-opacity:0.2]', FADE, INK[tone])}
       stroke="currentColor"
       strokeWidth={tone === 'stays' ? 1 : 1.4}
       strokeDasharray={tone === 'stays' ? '3 2.5' : undefined}

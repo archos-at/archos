@@ -151,6 +151,7 @@ const planWith = (roleOf: (one: Element) => Role, story = 2, storyName = '2. OG'
     name: one.name ?? null,
     ...HEIGHTS[one.part],
   })),
+  elevation: story * FLOOR,
   height: FLOOR,
   below: Array.from({ length: story }, (_, at) => ({
     base: (at - story) * FLOOR,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanShape, Point } from './plan-shapes'
-import { blockOf, blocksOf, cameraAt, project, stageOf } from './space'
+import { allStoriesOf, blockOf, blocksOf, cameraAt, project, stageOf } from './space'
 
 const box = (left: number, bottom: number, right: number, top: number): Point[] => [
   [left, bottom],
@@ -23,6 +23,19 @@ describe('a story in space', () => {
     const total = blocksOf(HOUSE[0], [window, door]).map(volume).reduce((all, one) => all + one, 0)
     expect(total).toBeCloseTo(10 * 0.4 * 3 - 0.4 * 1.5 - 0.4 * 2)
     expect(blocksOf(HOUSE[2], [window, door])).toHaveLength(1)
+  })
+
+  it('leaves a wall whole beside an opening of the story above it', () => {
+    const above = wall(box(4, 0, 5, 0.4), { type: 'Window', base: 4, height: 1.5 })
+    expect(blocksOf(HOUSE[0], [above])).toHaveLength(1)
+  })
+
+  it('stands every story at its height under the highest one', () => {
+    const story = (elevation: number | undefined, guid: string) => ({ story: 1, storyName: null, elevation, height: 3, shapes: [wall(box(0, 0, 10, 0.4), { guid, role: 'changed' as const }), wall(box(0, 7, 10, 8))] })
+    const isTold = ({ role }: PlanShape) => role !== 'context'
+    const together = allStoriesOf([story(6, 'top'), story(0, 'ground'), story(3, 'first')], isTold)
+    expect(together?.shapes.map(({ guid, base }) => [guid, base])).toEqual([['ground', -6], ['first', -3], ['top', 0]])
+    expect(allStoriesOf([story(6, 'top'), story(undefined, 'older connector')], isTold)).toBeNull()
   })
 
   it('keeps the whole story and the storeys below on the page, however it is turned', () => {
