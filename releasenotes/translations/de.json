@@ -13076,6 +13076,10 @@
     "de": "Wenn etwas unklar ist, hält ein Durchlauf an, fragt in seinem Chat nach und informiert Sie im Postfach. Sobald Sie geantwortet haben, läuft er weiter."
   },
   {
+    "en": "When steps of an answer failed, the line above it no longer shows a cut-off \"R...\" in a narrow window. It shows what failed instead, and the reasoning still opens from it.",
+    "de": "Wenn Antwortschritte fehlschlagen, zeigt die Zeile darüber in einem schmalen Fenster nicht mehr ein abgeschnittenes „R...“, sondern den fehlgeschlagenen Schritt. Die Begründung lässt sich weiterhin von dort aus öffnen."
+  },
+  {
     "en": "When such an agent searches for how to make a presentation, a report or a spreadsheet, the search now names the office's design system first and says how to make the file in it.",
     "de": "Wenn ein solcher Agent danach sucht, wie Sie eine Präsentation, einen Bericht oder eine Tabelle erstellen, nennt die Suche jetzt zuerst das Designsystem des Büros und erklärt, wie Sie die Datei damit erstellen."
   },
