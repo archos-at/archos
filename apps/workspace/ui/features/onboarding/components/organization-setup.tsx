@@ -92,7 +92,7 @@ export function OrganizationSetup({
       </div>
 
       {(createdName || !selfServeDisabled) && (
-        <aside className="bg-desk hidden min-w-0 flex-[1.15] items-center justify-center p-10 lg:flex xl:p-16">
+        <aside className="bg-desk sticky top-0 hidden h-dvh min-w-0 flex-[1.15] items-center justify-center p-10 lg:flex xl:p-16">
           <DrawingSheet draft={drawn} email={email} className="max-w-3xl" />
         </aside>
       )}
