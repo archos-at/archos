@@ -201,6 +201,12 @@ def hashes(rev: str = "HEAD", *, week: str, data: bool = True) -> dict[str, str]
     return {image.name: input_hash(image, rev, week=week, data=data) for image in IMAGES}
 
 
+def not_this_commits(claimed: list[str], rev: str = "HEAD", *, today: datetime.date) -> list[str]:
+    weeks = (iso_week(today), iso_week(today - datetime.timedelta(days=7)))
+    own = {image.name: {input_hash(image, rev, week=week) for week in weeks} for image in IMAGES}
+    return [claim for claim in claimed if claim.partition("=")[2] not in own.get(claim.partition("=")[0], ())]
+
+
 def _entry(image: Image, digest: str) -> dict[str, str]:
     return {**asdict(image), "repository": image.repository, "hash": digest}
 
@@ -261,13 +267,20 @@ def main(argv: list[str]) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build-args").add_argument("image", choices=[image.name for image in IMAGES])
     sub.add_parser("repository").add_argument("image", choices=[image.name for image in IMAGES])
+    sub.add_parser("check", help="fail unless each name=hash is this commit's").add_argument("claimed", nargs="+")
     plan = sub.add_parser("plan")
     side = plan.add_mutually_exclusive_group(required=True)
     side.add_argument("--base")
     side.add_argument("--registry", metavar="OWNER")
     args = parser.parse_args(argv)
 
-    week = iso_week(datetime.datetime.now(datetime.UTC).date())
+    today = datetime.datetime.now(datetime.UTC).date()
+    week = iso_week(today)
+    if args.command == "check":
+        wrong = not_this_commits(args.claimed, today=today)
+        if wrong:
+            print(f"::error::not this commit's inputs: {' '.join(wrong)}", file=sys.stderr)
+        return 1 if wrong else 0
     if args.command == "repository":
         print(next(image for image in IMAGES if image.name == args.image).repository)
         return 0

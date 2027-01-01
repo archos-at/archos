@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import importlib.util
 import re
 import subprocess
@@ -422,3 +423,16 @@ def test_a_planted_inputs_tag_is_built_again(mod, tmp_path, monkeypatch):
 @pytest.mark.parametrize(("found", "answer"), [(1, False), (2, None)])
 def test_nothing_is_verified_that_the_registry_did_not_name(mod, tmp_path, monkeypatch, found, answer):
     assert lookup(mod, tmp_path, monkeypatch, key=True, found=found) == (answer, [])
+
+
+def test_only_a_hash_this_commit_gives_passes_the_check(mod, repo):
+    today = datetime.date(2026, 10, 7)
+    own = mod.hashes("HEAD", week=mod.iso_week(today))
+    earlier = mod.hashes("HEAD", week=mod.iso_week(today - datetime.timedelta(days=7)))
+    claims = [f"backend={own['backend']}", f"web={earlier['web']}"]
+    assert mod.not_this_commits(claims, today=today) == []
+
+    write(repo, {"src/app.py": "print(2)\n"})
+
+    wrong = [f"backend={own['backend']}", f"web={own['backend']}", "unknown=abc"]
+    assert mod.not_this_commits(wrong, today=today) == wrong

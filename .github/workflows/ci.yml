@@ -1292,6 +1292,8 @@ jobs:
           INPUTS: ${{ matrix.hash }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
+          # The plan ran beside pull request code: sign only a hash this checkout gives.
+          python3 ci/image_inputs.py check "$IMAGE_NAME=$INPUTS"
           ref="$REGISTRY/$IMAGE_REPOSITORY@$DIGEST"
           deploy/pulumi/scripts/image-signature.sh sign "$ref" "$IMAGE_NAME" "inputs:$INPUTS"
           deploy/pulumi/scripts/image-signature.sh verify "$ref" "$IMAGE_NAME" "inputs:$INPUTS"
@@ -1318,7 +1320,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: deploy/pulumi
       - name: Set up Docker Buildx
         if: runner.environment == 'github-hosted'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -1346,6 +1347,9 @@ jobs:
           if signing and os.environ["LATEST"] != "true":
               print("::notice::only develop signs images, so none is tagged here: production runs what develop built")
               sys.exit(0)
+          claimed = [f"{image['name']}={image['hash']}" for image in json.loads(os.environ["IMAGES"])]
+          if signing and subprocess.run(["python3", "ci/image_inputs.py", "check", *claimed]).returncode:
+              sys.exit("::error::the plan names images this commit does not give")
           def signature(*args):
               return subprocess.run(["bash", "deploy/pulumi/scripts/image-signature.sh", *args]).returncode == 0
           if signing and not signature("install"):

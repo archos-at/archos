@@ -21,6 +21,8 @@ The first develop run afterwards rebuilds every image, because none is signed ye
 those builds and every later one start cold: a signed build reads no cache from the registry, which any
 branch may write.
 
+Deploy runs older than the key still verify nothing: GitHub allows re-running them for 30 days.
+
 ## What is then refused
 
 - A deploy of an image with no signature for its commit, including a rollback to a commit published before

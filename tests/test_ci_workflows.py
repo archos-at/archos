@@ -1610,6 +1610,9 @@ esac"""
     _stubs(tmp_path, {"bin/docker": docker, "deploy/pulumi/scripts/image-signature.sh": signature})
     if key:
         (tmp_path / "deploy/pulumi/cosign.pub").write_text("key", encoding="utf-8")
+    (tmp_path / "ci").mkdir()
+    check = "import os, sys\nsys.exit(1 if 'check' in os.environ['REFUSED'].split() else 0)\n"
+    (tmp_path / "ci/image_inputs.py").write_text(check, encoding="utf-8")
     image = {"name": "backend", "repository": "app-backend", "hash": "b" * 40}
     env = os.environ | {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "CALLS": str(tmp_path / "calls")}
     env |= {"REGISTRY": "ghcr.io/acme", "GITHUB_SHA": sha, "LATEST": "true" if develop else "false"}
@@ -1638,7 +1641,7 @@ def test_publish_verifies_the_build_and_signs_the_commit_before_it_tags(tmp_path
     assert f"sha-{'c' * 40}" in calls[-1]
 
 
-@pytest.mark.parametrize("refused", ["verify*inputs:*", "sign*", "install*"])
+@pytest.mark.parametrize("refused", ["check", "verify*inputs:*", "sign*", "install*"])
 def test_publish_tags_nothing_it_cannot_verify_and_sign(tmp_path, refused):
     code, calls = _publish(tmp_path, key=True, refused=(refused,))
 
@@ -1683,6 +1686,7 @@ def test_only_a_push_to_develop_signs_and_reads_no_registry_cache(event, ref, si
         assert bool(evaluate(sign["if"], **context)) is (signs and present)
         assert bool(resolve(build["with"]["isolated"], **context)) is (signs and present)
     assert steps.index(sign) == steps.index(build) + 1
+    assert sign["run"].index("ci/image_inputs.py check") < sign["run"].index("image-signature.sh sign")
 
 
 def test_an_isolated_build_takes_nothing_from_the_registry():
