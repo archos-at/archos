@@ -114,14 +114,16 @@ For the automatic runs, unset `RELEASE_RUNNER` (deploys alone: `DEPLOY_RUNNER=ub
 
 ### What a private repository runs on GitHub
 
-Its minutes are paid for, so two things a public one does for every pull request happen on
-request:
+Its minutes are paid for, so what a public one does for every pull request happens on request:
 
-- **Image builds**: only when the image's `Dockerfile` or ignore file changed. Anything else that
-  breaks a build shows on `develop`, where no image of that commit is tagged and nothing deploys
-  it. GitHub tells whoever's push it was.
+- **Image builds**, the CI runner image's too: label the pull request `ci:full` and push. A broken
+  build otherwise shows on `develop`, where no image of that commit is tagged, nothing deploys it,
+  and CI opens or updates the issue "Images of develop are not published".
 - **The staging preview**: label the pull request `infra:preview` and push, or run
   `gh workflow run ci.yml --ref <branch>`.
+
+A hand deploy of `develop` with no `imageTag` takes the commit's own images or nothing. Older
+images under the current program need `-f imageTag=sha-<40-hex>`.
 
 The staging deploy refuses a plan that replaces or deletes data, public or private. If that is
 meant:

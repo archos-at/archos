@@ -119,11 +119,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          RECIPE_ONLY: ${{ github.event.repository.private && '--recipe-only' || '' }}
         run: |
           . ci/git_auth.sh
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python3 ci/image_inputs.py plan --base "$BASE" $RECIPE_ONLY
+            python3 ci/image_inputs.py plan --base "$BASE"
           else
             python3 ci/image_inputs.py plan --registry "$GITHUB_REPOSITORY_OWNER"
           fi
@@ -1129,7 +1128,9 @@ jobs:
   image:
     name: Image build (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.depth == 'full' && github.event_name == 'pull_request' && needs.changes.outputs.build != '[]'
+    if: >-
+      needs.changes.outputs.depth == 'full' && github.event_name == 'pull_request' && needs.changes.outputs.build != '[]'
+      && (!github.event.repository.private || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -1303,10 +1304,37 @@ jobs:
               list(pool.map(tag, json.loads(os.environ["IMAGES"])))
           PY
 
+  report-unpublished:
+    name: Open or update the issue of unpublished images
+    needs: [changes, release-notes-publish, image-push, publish]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ${{ needs.changes.outputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Images of develop are not published
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Comment on the open issue, or open one
+        run: |
+          set -euo pipefail
+          said="The images of ${GITHUB_SHA} were not tagged, so nothing of it deploys: ${RUN}. Fix it, or re-run the failed jobs if it was the runner."
+          open="$(gh issue list --state open --limit 200 --json number,title | jq -r --arg title "$TITLE" 'map(select(.title == $title)) | first | .number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$said"
+          else
+            gh issue create --title "$TITLE" --body "$said"
+          fi
+
   ci-ok:
     name: ${{ github.event_name == 'workflow_dispatch' && 'CI OK (by hand)' || 'CI OK' }}
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish, report-unpublished]
     runs-on: ${{ needs.changes.outputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:

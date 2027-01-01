@@ -175,6 +175,11 @@ jobs:
           # ImagePullBackOff, so check every tag this deploy pins by name.
           if [ -n "$RUN_ID" ] || [ -n "$EXPLICIT_TAG" ]; then
             ./scripts/verify-image-tag.sh "$GITHUB_REPOSITORY_OWNER" "$IMAGE_TAG"
+          elif ! CMS_ENABLED=true CODE_RUNNER_ENABLED=true BROWSER_RENDERER_ENABLED=true \
+              ./scripts/verify-image-tag.sh "$GITHUB_REPOSITORY_OWNER" "$IMAGE_TAG"; then
+            # Without its own images this would apply the commit's program to older ones.
+            echo "::error::not deployed. To put older images under this program on purpose: gh workflow run deploy.yml --ref develop -f imageTag=sha-<40-hex>"
+            exit 1
           fi
 
           # Captured first, so a failed guard appends nothing to GITHUB_ENV.

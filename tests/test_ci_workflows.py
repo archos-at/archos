@@ -133,7 +133,7 @@ def runs(job: str, *, event: str, outputs: dict) -> bool:
 
 
 PULL_REQUEST_ONLY = ("infra-preview",)
-PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
+PUBLISHING = ("publish", "image", "image-push", "release-notes-publish", "report-unpublished")
 CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
 FULL_ONLY = ["agent-engine", "image"]
@@ -1258,13 +1258,92 @@ def test_no_preview_runs_a_forks_or_dependabots_program(private):
     assert not _previews(actor="dependabot[bot]", **asked)
 
 
-def test_a_private_repositorys_pull_request_asks_the_planner_for_changed_recipes_only():
-    step = STEPS["images"]
-    asked = step["env"]["RECIPE_ONLY"]
+def _builds(workflow: str, job: str, *, private: bool, labels: tuple = (), event: str = "pull_request") -> bool:
+    payload = {"repository": {"private": private}, "pull_request": {"labels": [{"name": name} for name in labels]}}
+    github = {"event_name": event, "ref": "refs/heads/develop", "event": payload}
+    needs = {"changes": {"outputs": {"depth": "full", "build": BUILD}}}
+    return bool(evaluate(load(workflow)["jobs"][job]["if"], github=github, needs=needs))
 
-    assert evaluate(asked, github={"event": {"repository": {"private": True}}}) == "--recipe-only"
-    assert evaluate(asked, github={"event": {"repository": {"private": False}}}) == ""
-    assert 'plan --base "$BASE" $RECIPE_ONLY' in step["run"]
+
+@pytest.mark.parametrize(("workflow", "job"), [("ci.yml", "image"), ("ci-runner-image.yml", "build")])
+def test_a_private_repositorys_pull_request_builds_an_image_only_when_labelled(workflow, job):
+    assert _builds(workflow, job, private=False)
+    assert not _builds(workflow, job, private=True)
+    assert not _builds(workflow, job, private=True, labels=("dependencies",))
+    assert _builds(workflow, job, private=True, labels=("ci:full",))
+    assert not _builds(workflow, job, private=True, labels=("ci:full",), event="push")
+
+
+def _reports(results: dict, *, event: str = "push", ref: str = "refs/heads/develop") -> bool:
+    job = JOBS["report-unpublished"]
+    needs = {name: Ctx(result=results.get(name, "success"), outputs={}) for name in job["needs"]}
+    return bool(evaluate(job["if"], github={"event_name": event, "ref": ref}, needs=needs))
+
+
+@pytest.mark.parametrize("red", ["image-push", "publish", "release-notes-publish"])
+@pytest.mark.parametrize("result", ["failure", "cancelled"])
+def test_develop_left_without_images_is_reported(red, result):
+    assert _reports({red: result, "publish": "skipped"} if red != "publish" else {red: result})
+
+
+def test_nothing_else_is_reported_as_unpublished_images():
+    assert not _reports({})
+    assert not _reports({"publish": "skipped", "image-push": "skipped"})
+    assert not _reports({"image-push": "failure"}, event="pull_request")
+    assert not _reports({"image-push": "failure"}, ref="refs/heads/release/x")
+
+
+@pytest.mark.parametrize(("open_issue", "command"), [("", "issue create"), ("7", "issue comment 7")])
+def test_the_report_keeps_to_one_issue(tmp_path, open_issue, command):
+    job = JOBS["report-unpublished"]
+    gh = tmp_path / "gh"
+    listed = json.dumps([{"number": int(open_issue), "title": job["env"]["TITLE"]}] if open_issue else [])
+    gh.write_text(f'#!/bin/sh\n[ "$2" = list ] && {{ echo \'{listed}\'; exit; }}\necho "$*" >> calls\n', "utf-8")
+    gh.chmod(0o755)
+    env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "TITLE": job["env"]["TITLE"]}
+    env |= {"GITHUB_SHA": "a" * 40, "RUN": "https://example.test/run"}
+
+    subprocess.run(["bash", "-c", job["steps"][0]["run"]], cwd=tmp_path, env=env, check=True)
+
+    assert (tmp_path / "calls").read_text(encoding="utf-8").startswith(command)
+    assert job["permissions"] == {"issues": "write"}
+
+
+def _resolve_step(tmp_path: Path, *, run_id: str, tag: str, published: bool) -> tuple[int, str]:
+    steps = DEPLOY["jobs"]["deploy"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Resolve per-service image refs")
+    (tmp_path / "scripts").mkdir()
+    stubs = {
+        "scripts/verify-image-tag.sh": 'echo "$CMS_ENABLED $CODE_RUNNER_ENABLED $BROWSER_RENDERER_ENABLED" > asked\n'
+        + ("exit 0" if published else "exit 1"),
+        "scripts/resolve-image-refs.sh": "echo BACKEND_IMAGE_REF=x",
+        ".pulumi/bin/pulumi": "exit 0",
+    }
+    for name, body in stubs.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        path.chmod(0o755)
+    env = os.environ | {"HOME": str(tmp_path), "RUN_ID": run_id, "EXPLICIT_TAG": tag, "IMAGE_TAG": tag or "sha-x"}
+    env |= {"GITHUB_REPOSITORY_OWNER": "acme", "GITHUB_ENV": str(tmp_path / "env")}
+    code = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=env, check=False).returncode
+    asked = tmp_path / "asked"
+    return code, asked.read_text(encoding="utf-8").strip() if asked.exists() else "nothing"
+
+
+def test_a_hand_deploy_without_a_tag_takes_the_commits_own_images_or_nothing(tmp_path):
+    code, asked = _resolve_step(tmp_path, run_id="", tag="", published=False)
+
+    assert code != 0 and asked == "true true true"
+    assert not (tmp_path / "env").exists()
+
+
+@pytest.mark.parametrize(("run_id", "tag"), [("", ""), ("", "sha-old"), ("5", "")])
+def test_a_deploy_of_published_images_goes_on(tmp_path, run_id, tag):
+    code, asked = _resolve_step(tmp_path, run_id=run_id, tag=tag, published=True)
+
+    assert code == 0 and asked != "nothing"
+    assert (tmp_path / "env").read_text(encoding="utf-8") == "BACKEND_IMAGE_REF=x\n"
 
 
 @pytest.mark.parametrize("result", ["failure", "cancelled"])
