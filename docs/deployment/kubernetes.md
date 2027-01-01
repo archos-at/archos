@@ -44,6 +44,8 @@ Change a count there together with the console.
   `nodeGroupData` and `nodeGroupBatch` first, or its pods move onto the runners' nodes.
   A runner requests 8Gi and may use 16Gi, so 15 fit on a 125 GiB node: a job's
   memory peaked at 3.5 GiB in the median and 8.8 GiB at most (2026-12-31).
+- **A machine of its own for the jobs that hold secrets** (dev) is the group `ci-release`:
+  [ci-release-runners.md](ci-release-runners.md).
 
 ### Which runners CI uses
 
@@ -116,7 +118,7 @@ For the automatic runs, unset `RELEASE_RUNNER` (deploys alone: `DEPLOY_RUNNER=ub
 
 Its minutes are paid for, so what a public one does for every pull request happens on request:
 
-- **Image builds**, the CI runner image's too: label the pull request `ci:full` and push. A broken
+- **Image builds**, the CI runner and BuildKit images' too: label the pull request `ci:full` and push. A broken
   build otherwise shows on `develop`, where no image of that commit is tagged, nothing deploys it,
   and CI opens or updates the issue "Images of develop are not published".
 - **The staging preview**: label the pull request `infra:preview` and push, or run
