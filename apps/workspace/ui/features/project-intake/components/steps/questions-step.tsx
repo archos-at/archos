@@ -56,6 +56,9 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
   const arrives = useArrivesOnChange(current?.id ?? 'done')
   const reading = view.status === 'reading' || (view.status === 'waiting' && view.counts.unreadDocuments > 0)
   const place = placeOf(view, locale)
+  const unpublished = view.setupPublished === false
+  const readThrough = view.status !== 'failed' && view.counts.documentsRead > 0
+  const emptyReason = reading ? 'waiting' : unpublished ? 'unjudged' : readThrough ? 'nothing' : 'nothingOpen'
 
   const questions = rows.filter((row) => row.group !== 'voluntary')
   const done = questions.filter((row) => row.done).length
@@ -70,7 +73,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
   ) : undefined
   const footer: RoundFooter = { progress, desk }
 
-  const note: ReactNode = view.setupPublished === false ? (
+  const note: ReactNode = unpublished ? (
     <p className="flex gap-1.5" data-testid="questions-unpublished-note" role="status">
       <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       {t('unpublishedNote')}
@@ -186,10 +189,10 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
               </MobileLayoutOnly>
             )}
             <h2 className="text-[22px] leading-[1.3] font-medium">
-              {total > 0 ? t('doneTitle') : reading ? t('waitingTitle') : t('nothingTitle')}
+              {total > 0 ? t('doneTitle') : reading || unpublished ? t('waitingTitle') : t('nothingTitle')}
             </h2>
             <p className="text-muted-foreground mt-2.5 text-[15px] leading-normal md:text-sm">
-              {total > 0 ? t('done') : reading ? t('waiting') : t('nothing')}
+              {total > 0 ? t('done') : t(emptyReason)}
             </p>
             {more && (
               <MobileLayoutOnly>

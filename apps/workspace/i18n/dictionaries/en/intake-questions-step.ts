@@ -99,6 +99,8 @@ export const intakeQuestionsStep = {
   done: 'In the profile you confirm what {productName} found.',
   nothingTitle: 'No questions',
   nothing: 'The documents state everything that decides the classification.',
+  nothingOpen: 'Nothing is open for the classification.',
+  unjudged: 'Without this country data, {productName} cannot say what the classification still needs.',
   waitingTitle: 'No questions yet',
   waiting: '{productName} is still reading the documents. Whatever stays open will be asked here.',
   more: 'More details',

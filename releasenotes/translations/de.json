@@ -348,6 +348,10 @@
     "de": "Eine von ARCHOS vorgeschlagene Änderung wird jetzt bereits in dem Moment angezeigt, in dem sie eingereicht wird, während die Antwort noch geschrieben wird; anschließend beendet ARCHOS seine Antwort in einem Satz, statt dieselbe Änderung erneut vorzubereiten."
   },
   {
+    "en": "A change card for steps Archicad cannot show beforehand, such as issuing plans, now tells each step together with the files it reaches. Its button says \"Run\" or \"Publish\", and the steps stay readable once they are done.",
+    "de": "Eine Änderungskarte für Schritte, die Archicad nicht vorab anzeigen kann, etwa das Ausgeben von Plänen, zeigt jetzt jeden Schritt samt betroffener Dateien an. Die Schaltfläche heißt „Ausführen“ oder „Veröffentlichen“, und abgeschlossene Schritte bleiben lesbar."
+  },
+  {
     "en": "A change card no longer shows a success tick when one of its steps failed in Archicad, and it warns when a door would open onto the same room on both sides after the change.",
     "de": "Eine Änderungskarte zeigt kein Erfolgshäkchen mehr, wenn einer ihrer Schritte in Archicad fehlgeschlagen ist, und warnt, wenn sich eine Tür nach der Änderung auf beiden Seiten in denselben Raum öffnen würde."
   },
@@ -4804,6 +4808,10 @@
     "de": "Aus einer Tabellenkalkulation kopierte Zellen werden als Text in eine Nachricht oder einen Kommentar eingefügt. Bisher wurde stattdessen ein Bild davon angehängt, und der Text fehlte."
   },
   {
+    "en": "Changed your mind about something you added while ARCHOS is still answering? Press the pencil beside it: as long as ARCHOS has not read it, it goes back into your message box, where you can change or delete it.",
+    "de": "Sie haben es sich anders überlegt, während ARCHOS noch antwortet? Klicken Sie auf den Stift daneben: Solange ARCHOS es noch nicht gelesen hat, wird es in Ihr Nachrichtenfeld zurückverschoben, wo Sie es ändern oder löschen können."
+  },
+  {
     "en": "Changes Piloti proposes are filed again in every chat, and a proposed action now shows every value it would set in full and names the project or document it changes, so you never apply text you were not shown.",
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
@@ -7980,6 +7988,10 @@
     "de": "Im Skills-Tab lässt sich ein Skill ausschalten. Ausgeschaltet verschwindet er aus dem „/“-Menü und aus der Auswahl, die Piloti für eine Antwort treffen kann."
   },
   {
+    "en": "On the card of an Archicad change, the buttons no longer cut through text, storey tabs are shown in full, and a storey without a drawing names its elements instead of leaving an empty area.",
+    "de": "Auf der Karte einer Archicad-Änderung überdecken die Buttons den Text nicht mehr, Geschoss-Tabs werden vollständig angezeigt und bei einem Geschoss ohne Zeichnung werden die Elemente aufgelistet, statt eine leere Fläche anzuzeigen."
+  },
+  {
     "en": "On the last day a version of a law or regulation is in force, answers now use that version instead of leaving the law out or saying no version was found.",
     "de": "Am letzten Tag, an dem eine Fassung eines Gesetzes oder einer Verordnung gilt, verwenden Antworten nun diese Fassung, statt die Rechtsvorschrift wegzulassen oder anzugeben, dass keine Fassung gefunden wurde."
   },
@@ -9288,6 +9300,10 @@
     "de": "Beim Einrichten einer neuen Automation wird jetzt ein neuer Chat geöffnet. Bisher konnte der zuletzt im Projekt verwendete Chat geöffnet und die Anfrage dorthin gesendet werden."
   },
   {
+    "en": "Setting up a new organization suggests the country your device is set to, so the name is all you type. A missing entry is named when you press the button, and a lost connection or an expired sign-in says so and keeps what you entered.",
+    "de": "Beim Anlegen einer neuen Organisation wird das Land vorgeschlagen, auf das Ihr Gerät eingestellt ist, sodass Sie nur noch den Namen eingeben müssen. Wenn Sie auf die Schaltfläche drücken, wird das fehlende Feld benannt. Bei einer unterbrochenen Verbindung oder einem abgelaufenen Login wird dies angezeigt und Ihre Eingaben bleiben erhalten."
+  },
+  {
     "en": "Setting up a project tells you in the same window which files it did not take, instead of behind it.",
     "de": "Beim Anlegen eines Projekts sehen Sie im selben Fenster, welche Dateien nicht übernommen wurden, statt in einem Fenster dahinter."
   },
@@ -10326,6 +10342,10 @@
   {
     "en": "The card of a note that was written again later says „Revised since“ and no longer shows or files the newer text under the old title. On the card of a file that can no longer be opened, the picture is no longer a button.",
     "de": "Die Karte einer später erneut verfassten Notiz zeigt „Überarbeitet seit“ und zeigt oder speichert den neueren Text nicht mehr unter dem alten Titel. Bei der Karte einer Datei, die sich nicht mehr öffnen lässt, ist das Bild kein Button mehr."
+  },
+  {
+    "en": "The card of an Archicad change now names the old and the new build-up right at the drawn wall sections. A line that only repeated them is gone.",
+    "de": "Die Karte einer Archicad-Änderung nennt jetzt den alten und neuen Wandaufbau direkt bei den gezeichneten Wandschnitten. Eine Zeile, die diese Angaben nur wiederholt hat, entfällt."
   },
   {
     "en": "The cards in an answer's reasoning view (the question, each step, the sources it rests on) now show their outline all the way round instead of only at the corners.",
@@ -11508,6 +11528,10 @@
     "de": "Beim Projekt-Setup wird nicht mehr angegeben, dass geprüft wird, ob eine Umweltverträglichkeitsprüfung erforderlich ist oder dass die Antworten vorausgefüllt sind. Beides war nicht der Fall."
   },
   {
+    "en": "The project setup no longer says that your documents state everything, or ticks off contradictions, when the reading broke off or the country data is missing.",
+    "de": "Die Projekteinstellungen geben nicht mehr an, dass Ihre Dokumente alle Informationen enthalten, und haken Widersprüche nicht mehr ab, wenn das Auslesen abgebrochen wurde oder Länderdaten fehlen."
+  },
+  {
     "en": "The project setup now follows where the project is: an Austrian project is set up as before, while a project elsewhere gets no Austrian documents, building class or OIB model check. Until a project's location is set, the model check leaves the OIB rules open instead of judging them.",
     "de": "Die Projekteinstellungen richten sich jetzt nach dem Projektstandort: Ein österreichisches Projekt wird wie bisher eingerichtet, während für ein Projekt außerhalb Österreichs keine österreichischen Dokumente, Gebäudeklasse oder OIB-Modellprüfung vorgesehen sind. Solange der Standort eines Projekts nicht festgelegt ist, lässt die Modellprüfung die OIB-Regeln offen, statt sie zu bewerten."
   },
@@ -12122,6 +12146,10 @@
   {
     "en": "Theme and language moved into their own submenus under your account menu — click Theme or Language to see the choices, instead of scrolling past all of them every time. The menu is shorter, and the current choice is always shown next to its name.",
     "de": "Theme und Sprache befinden sich jetzt in eigenen Untermenüs in Ihrem Kontomenü – klicken Sie auf Theme oder Sprache, um die Optionen zu sehen, statt jedes Mal an ihnen vorbeizuscrollen. Das Menü ist kürzer, und die aktuelle Auswahl wird immer neben dem jeweiligen Menüpunkt angezeigt."
+  },
+  {
+    "en": "There is less to read while ARCHOS answers: you see only the current step, and how many steps it took once the answer begins. Notes you add no longer carry a caption.",
+    "de": "Während ARCHOS antwortet, gibt es weniger zu lesen: Sie sehen nur den aktuellen Schritt und, sobald die Antwort beginnt, wie viele Schritte sie umfasst. Notizen, die Sie hinzufügen, haben keine Beschriftung mehr."
   },
   {
     "en": "Three empty places in the app now show a small print from the Piloti picture series instead of an icon: the project overview before your first project, a project's documents before the first upload, and the page for an address that does not exist.",

@@ -53,7 +53,7 @@ export function DoneFooter({ view, onAnswer, onLeave }: { view: IntakeView; onAn
     >
       {open > 0 ? (
         <p className="text-muted-foreground min-w-0 text-[13px]">
-          <span aria-hidden className="bg-warning mr-2.5 inline-block size-[7px] rounded-full align-middle" />
+          <span aria-hidden className="text-warning mr-2.5 bg-current inline-block size-[7px] rounded-full align-middle" />
           {t('open', { count: open })}{' '}
           <Button type="button" variant="inline" className="touch-target text-[13px]" onClick={onAnswer} data-attr="setup-done-answer">
             {t('answer')}
