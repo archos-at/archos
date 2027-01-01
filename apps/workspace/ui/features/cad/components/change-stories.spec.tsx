@@ -5,6 +5,7 @@ import { STORIES_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { ChangePicture } from './change-picture'
+import { NotPictured } from './not-pictured'
 import { useChangeSelection, useTakenOutStore } from '../hooks/use-change-selection'
 
 function Picture({ change }: { change: ChangeOnCard }) {
@@ -83,6 +84,31 @@ describe('a change over several stories', () => {
     expect(notDrawn()).toBe('Dachgeschoss: 5 Elemente ändern sich. Dieses Geschoss ist hier nicht gezeichnet.')
     fireEvent.click(tabs()[0])
     expect(notDrawn()).toBeNull()
+  })
+
+  it('says at the button how many elements no picture shows, and nothing once the person leaves them out', () => {
+    const change = drawn(STORIES_SCENE, 'previewed', { id: 'at-button' })
+    const at = (rows: ChangeOnCard['changes']) => (
+      <I18nProvider initialLocale="de">
+        <NotPictured change={change} rows={rows} />
+      </I18nProvider>
+    )
+    const { rerender } = render(at(change.changes))
+    expect(screen.getByTestId('cad-not-pictured').textContent).toBe('5 davon ohne Bild: Dachgeschoss')
+    rerender(at(change.changes.filter(({ story }) => story !== 4)))
+    expect(screen.queryByTestId('cad-not-pictured')).toBeNull()
+  })
+
+  it('offers the way to the CAD program on a story without a picture too', () => {
+    const change = drawn(STORIES_SCENE, 'previewed', { id: 'way' })
+    render(
+      <I18nProvider initialLocale="de">
+        <ChangePicture change={change} action={() => <button type="button">In Archicad zeigen</button>} />
+      </I18nProvider>
+    )
+    fireEvent.click(tabs()[3])
+    expect(notDrawn()).not.toBeNull()
+    expect(screen.getByText('In Archicad zeigen')).toBeTruthy()
   })
 
   it('names them from the rows where an older connector sent the one plan it knew', () => {

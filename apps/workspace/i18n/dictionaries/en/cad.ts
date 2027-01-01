@@ -275,6 +275,7 @@ export const cad = {
     view: 'View',
     stories: 'Story',
     needsALook: 'something stands out',
+    notPictured: '{count} of them not drawn: {stories}',
     notDrawn: '{count, plural, one {{story}: # element changes. This story is not drawn here.} other {{story}: # elements change. This story is not drawn here.}}',
     noPicture: 'not drawn',
     flat: 'Plan',

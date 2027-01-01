@@ -46,6 +46,7 @@ export function StoryTabs({
             key={one.story}
             value={String(one.story)}
             size="sm"
+            onFocus={({ currentTarget }) => currentTarget.matches(':focus-visible') && currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
             className="shrink-0 gap-1.5 px-[10px] text-xs whitespace-nowrap"
             aria-label={[name, count, !one.plan && t('plan.noPicture'), one.needsALook && t('plan.needsALook')].filter(Boolean).join(', ')}
             data-attr="cad-change-story"

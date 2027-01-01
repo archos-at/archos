@@ -288,6 +288,7 @@ export const cad: typeof en.cad = {
     view: 'Ansicht',
     stories: 'Geschoss',
     needsALook: 'etwas fällt auf',
+    notPictured: '{count} davon ohne Bild: {stories}',
     notDrawn: '{count, plural, one {{story}: # Element ändert sich. Dieses Geschoss ist hier nicht gezeichnet.} other {{story}: # Elemente ändern sich. Dieses Geschoss ist hier nicht gezeichnet.}}',
     noPicture: 'nicht gezeichnet',
     flat: 'Grundriss',

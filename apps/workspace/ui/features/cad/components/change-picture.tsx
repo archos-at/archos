@@ -220,11 +220,14 @@ function ChangePlan({
       )}
       <div ref={turn.frame} className="min-w-0">
       {notDrawn ? (
+        <>
         <div ref={turn.drawing} className="mx-auto flex w-full max-w-[26rem] items-center" style={{ aspectRatio: `${WIDTH} / ${room}` }} data-testid="cad-story-not-drawn">
           <p className="text-muted-foreground text-center text-sm text-balance">
             {t('plan.notDrawn', { story: words.story(notDrawn), count: notDrawn.elements })}
           </p>
         </div>
+        <div className="mt-1.5 min-w-0">{action?.('plan')}</div>
+        </>
       ) : (
       <StoryPicture
         key={plan.story}

@@ -1,4 +1,5 @@
 export { ChangeBody, ChangeDetails, ChangeDrawing, ChangeLead, NextStep, STATE_LINE, type AskAgent } from './components/change-body'
+export { NotPictured } from './components/not-pictured'
 export { CadOffer } from './components/cad-offer'
 export { CadOfferProvider, useCadOffered } from './hooks/cad-offer'
 export { OfficeRolloutCard } from './components/office-rollout'
