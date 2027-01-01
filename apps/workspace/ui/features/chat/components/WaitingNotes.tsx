@@ -20,6 +20,8 @@ const STATE_COPY: Readonly<Record<WaitingNoteState, string>> = {
   'next-question': 'notes.nextQuestion',
 }
 
+const SAID_BY_PLACE: WaitingNoteState = 'before-next-step'
+
 /** The open chat's notes that the running answer has not read yet. */
 export const useWaitingNotes = (): WaitingNote[] => {
   const conversationId = useChatStore((state) => state.currentConversation?.id)
@@ -50,7 +52,7 @@ export function WaitingNotes({ notes }: { notes: readonly WaitingNote[] }) {
                     {text}
                   </span>
                   {notes[index - 1]?.state !== state && (
-                    <span role="status" className="text-muted-foreground shrink-0 text-xs leading-5">
+                    <span role="status" className={state === SAID_BY_PLACE ? 'sr-only' : 'text-muted-foreground shrink-0 text-xs leading-5'}>
                       <TextSwap>{t(STATE_COPY[state])}</TextSwap>
                     </span>
                   )}

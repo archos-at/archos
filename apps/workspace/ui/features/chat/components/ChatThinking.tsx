@@ -309,6 +309,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     animate: { opacity: 1, transition: enter },
     exit: { opacity: 0, transition: leave },
   }
+  const arrivesAfterStep = sawLive && 'animate-in fade-in-0 duration-quick motion-reduce:animate-none'
   const phraseSwap = {
     ...swap,
     animate: { opacity: 1, transition: reducedMotion ? enter : { ...enter, delay: NEXT_PHRASE_WAITS_SECONDS } },
@@ -397,7 +398,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 className={cn(
                   'relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-clip @max-xs:max-w-[calc(100%-1.625rem)]',
                   warning && '@max-sm:hidden',
-                  shimmer ? 'shrink-0 @max-md:hidden' : sawLive && '@max-md:animate-in @max-md:fade-in-0 duration-quick motion-reduce:animate-none'
+                  shimmer ? 'hidden' : arrivesAfterStep
                 )}
               >
                 <AnimatePresence mode="popLayout" initial={false}>
@@ -439,7 +440,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               )}
             </span>
 
-            {/* No box: what changes stands right of what stays, so no word of the running step moves another. */}
             <span className="contents" aria-hidden="true">
               <span className="relative shrink-0 overflow-y-clip empty:hidden">
                 <AnimatePresence mode="popLayout" initial={false}>
@@ -453,7 +453,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               <ChevronDown
                 className={cn(
                   'size-3.5 shrink-0 text-muted-foreground transition-transform duration-quick ease-out -rotate-90 group-data-[state=open]:rotate-0 motion-reduce:transition-none',
-                  shimmer && '@max-md:order-1'
+                  shimmer ? 'order-1' : arrivesAfterStep
                 )}
               />
               <span className={cn('relative min-w-0 overflow-clip', shimmer ? 'flex-1' : 'w-0')}>
