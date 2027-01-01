@@ -12124,6 +12124,10 @@
     "de": "Die What-if-Karte für einen U-Wert, eine Treppe, einen Fluchtweg oder Tageslicht stuft einen Wert nicht mehr als eingehalten oder nicht eingehalten ein, wenn am Projektstandort eine andere Ausgabe der Richtlinie gilt oder noch unklar ist, welche Ausgabe gilt. Stattdessen zeigt sie den Wert im Verhältnis zum Grenzwert als Hinweis an und nennt den Grund, zum Beispiel „am Standort gilt Ausgabe September 2025“."
   },
   {
+    "en": "The window for a new project is shorter: it asks for name, address and folder, and everything else stands under \"More details\". One line under the address shows the country and federal state it assumes, with a way to change them.",
+    "de": "Das Fenster für ein neues Projekt ist kompakter: Es fragt nach Name, Adresse und Ordner; alles Weitere finden Sie unter „Weitere Details“. Eine Zeile unter der Adresse zeigt das angenommene Land und Bundesland an, die Sie ändern können."
+  },
+  {
     "en": "The words for memory are the same everywhere now: \"Projektgedächtnis\" for a project's notes, and one name for each kind of note.",
     "de": "Die Bezeichnungen für das Gedächtnis sind jetzt überall einheitlich: „Projektgedächtnis“ für die Notizen eines Projekts und jeweils eine Bezeichnung pro Notizart."
   },
