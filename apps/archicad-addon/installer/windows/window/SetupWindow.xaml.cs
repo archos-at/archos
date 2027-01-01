@@ -19,7 +19,7 @@ namespace PanelSetup
     {
         private const double WordmarkSize = 0.26;
         private readonly Motion motion;
-        private readonly Evening evening = new Evening();
+        private readonly Evening evening;
         private Screen? current;
         private bool unfolded;
         private Texts texts;
@@ -27,6 +27,7 @@ namespace PanelSetup
         public SetupWindow(Texts texts, Look look, bool still = false)
         {
             motion = new Motion(!still && SystemParameters.ClientAreaAnimation);
+            evening = new Evening(motion.Moves);
             this.texts = texts;
             InitializeComponent();
             look.Dress(this);
@@ -41,6 +42,7 @@ namespace PanelSetup
             FitSmallDisplay();
             Frame.Child = evening;
             motion.Settle(Frame, 0);
+            motion.Live(evening, Evening.MomentProperty, Evening.Moments);
             Action.PreviewMouseLeftButtonDown += (_, _) => motion.Press(Give, true);
             Action.PreviewMouseLeftButtonUp += (_, _) => motion.Press(Give, false);
             Action.MouseLeave += (_, _) => motion.Press(Give, false);

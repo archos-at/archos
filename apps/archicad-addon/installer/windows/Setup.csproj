@@ -31,7 +31,7 @@
     <Page Include="window/*.xaml" />
     <Reference Include="System.IO.Compression" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <Resource Include="art/evening-*.jpg" />
+    <Resource Include="art/evening/*.jpg" />
     <Resource Include="art/setup.ico" />
     <Resource Include="$(Fonts)/GeneralSans-Regular.ttf" Link="fonts/GeneralSans-Regular.ttf" />
     <Resource Include="$(Fonts)/GeneralSans-Medium.ttf" Link="fonts/GeneralSans-Medium.ttf" />

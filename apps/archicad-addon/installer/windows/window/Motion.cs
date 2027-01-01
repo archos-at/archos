@@ -12,6 +12,7 @@ namespace PanelSetup
     internal sealed class Motion
     {
         private const int PressTime = 100, SettleTime = 180, ArriveTime = 240, FollowTime = 240, ProgressTime = 450, StaggerTime = 60;
+        private const int LivePictures = 12;
         private const double Rise = 7;
         private static readonly KeySpline Out = new KeySpline(0.23, 1, 0.32, 1);
         private static readonly KeySpline Travel = new KeySpline(0.32, 0.72, 0, 1);
@@ -59,6 +60,15 @@ namespace PanelSetup
             if (!crosses || !Moves) light.BeginAnimation(TranslateTransform.XProperty, null);
             else if (!light.HasAnimatedProperties)
                 light.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(from, to, Crossing) { RepeatBehavior = RepeatBehavior.Forever });
+        }
+
+        /// <summary>What goes on by itself in a picture, round after round. Looked at twice per picture, so that none is missed.</summary>
+        public void Live(IAnimatable picture, DependencyProperty moment, int moments)
+        {
+            if (!Moves) return;
+            var round = new DoubleAnimation(0, moments, TimeSpan.FromSeconds((double)moments / LivePictures)) { RepeatBehavior = RepeatBehavior.Forever };
+            Timeline.SetDesiredFrameRate(round, 2 * LivePictures);
+            picture.BeginAnimation(moment, round);
         }
 
         private static TranslateTransform Shift(FrameworkElement element)
