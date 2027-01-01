@@ -8,7 +8,7 @@ import type { Translator } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import type { LawMap } from '@/lib/base-knowledge/platform/law-map'
 import type { RevisionView } from '@/lib/base-knowledge/platform/wire'
-import { useDate } from './law-map-atoms'
+import { AgentApproval, useDate } from './law-map-atoms'
 
 type Body = Record<string, unknown>
 
@@ -235,6 +235,7 @@ export function RecordBody({ revision, name }: { revision: RevisionView; name: (
   return (
     <div className="flex flex-col gap-3" data-testid={`record-${revision.recordId}`}>
       {words}
+      <AgentApproval revision={revision} />
       <TechnicalDetails revision={revision} />
     </div>
   )

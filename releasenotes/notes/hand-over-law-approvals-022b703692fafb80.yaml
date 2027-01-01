@@ -1,0 +1,10 @@
+---
+# area: administration
+# date: 2026-12-27
+operators:
+  - >
+    Platform owners can let their own agent check sources and approve country
+    law, under Platform → Agents, off until switched on. The platform itself
+    looks for every quote on the official page, and a second model reads each
+    entry against it; a doubt goes to you. No person reads the rest any more.
+    Every such entry shows that an agent approved it and with which page.

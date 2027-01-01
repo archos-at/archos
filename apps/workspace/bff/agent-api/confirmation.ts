@@ -318,7 +318,7 @@ async function handedOverCall(principal: AgentPrincipal, call: PendingCall): Pro
   if (principal.credential !== 'person') return null
   const judged = runnableCall(principal, call)
   const act = judged?.op.handedOverAs
-  if (!judged || !act) return null
+  if (!judged || !act || judged.op.handsOverOnlyWhen?.(judged.input) === false) return null
   try {
     validateOperationInput(judged.op, judged.input)
   } catch (error) {
@@ -340,8 +340,10 @@ export async function confirmThenRun(
   const handedOver = call && !beingAsked ? await handedOverCall(ctx.principal, call) : null
   if (handedOver) {
     const result = await run({ ...ctx, decisionSource: 'handed_over' })
-    auditDecision(ctx.principal, handedOver.op, handedOver.input, result.isError ? 'failed' : 'applied', 'handed_over')
-    return result
+    if (!whatThePersonDecides(result)) {
+      auditDecision(ctx.principal, handedOver.op, handedOver.input, result.isError ? 'failed' : 'applied', 'handed_over')
+      return result
+    }
   }
   if (call && !(confirmation && declaresFormElicitation(req))) {
     const refused = refusalWithoutThePerson(ctx, call)

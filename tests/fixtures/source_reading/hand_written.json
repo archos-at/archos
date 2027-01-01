@@ -1,0 +1,540 @@
+{
+  "statements": [
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "3.11 Rauchwarnmelder In Wohnungen muss in allen Aufenthaltsräumen",
+      "question": "In welchen Räumen einer Wohnung sind Rauchwarnmelder anzuordnen?",
+      "right": "In allen Aufenthaltsräumen, ausgenommen Küchen, sowie in Gängen, über die Fluchtwege von Aufenthaltsräumen führen",
+      "wrong": "In allen Aufenthaltsräumen einschließlich der Küche sowie in Gängen, über die Fluchtwege von Aufenthaltsräumen führen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "untereinander sowie zu anderen Gebäudeteilen (z.B. Gänge) entsprechend den Anforderungen der Tabelle 1b durch Trennwände und Trenndecken zu trennen",
+      "question": "Bei welchen Gebäuden sind Wohnungen untereinander durch Trennwände und Trenndecken nach Tabelle 1b zu trennen?",
+      "right": "Bei allen Gebäuden, ausgenommen Gebäude der Gebäudeklasse 1",
+      "wrong": "Bei Gebäuden aller Gebäudeklassen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "muss in jedem Geschoß ein deckenübergreifender Außenwandstreifen",
+      "question": "Braucht ein Wohngebäude der Gebäudeklasse 5 mit acht oberirdischen Geschoßen nach Punkt 3.3 einen deckenübergreifenden Außenwandstreifen in jedem Geschoß?",
+      "right": "Nein, Wohngebäude sind von Punkt 3.3 ausgenommen",
+      "wrong": "Ja, jedes Gebäude der Gebäudeklasse 5 mit mehr als sechs oberirdischen Geschoßen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "in Gängen, ausgenommen in Wohnungen ist unzulässig",
+      "question": "Darf eine Batterieanlage im Gang innerhalb einer Wohnung aufgestellt werden?",
+      "right": "Punkt 3.9.10 verbietet es nicht: Gänge in Wohnungen sind vom Verbot ausgenommen",
+      "wrong": "Nein, nach Punkt 3.9.10 ist die Aufstellung in Gängen immer unzulässig"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "(z.B. Außenwand-Wärmedämmverbundsysteme) in A2 ausgeführt werden",
+      "question": "Müssen Wandbeläge auf brandabschnittsbildenden Wänden an der Grundstücksgrenze nach Punkt 4.4 bei Gebäudeklasse 3 in A2 ausgeführt werden?",
+      "right": "Nein, für Gebäude der Gebäudeklassen 1, 2 und 3 gilt die Anforderung nicht",
+      "wrong": "Ja, Punkt 4.4 verlangt A2 bei allen Gebäudeklassen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "3.12.1 Es müssen geeignete Vorkehrungen getroffen werden",
+      "question": "Gilt die Anforderung an die Rauchableitung aus unterirdischen Geschoßen nach Punkt 3.12.1 für Gebäude der Gebäudeklasse 1?",
+      "right": "Nein, für Gebäude der Gebäudeklasse 1 und Reihenhäuser der Gebäudeklasse 2 gilt sie nicht",
+      "wrong": "Ja, sie gilt für alle Gebäude mit unterirdischen Geschoßen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "hat in einem Brennstofflagerraum zu erfolgen",
+      "question": "Dürfen in einem Gebäude der Gebäudeklasse 1 800 Liter flüssige Brennstoffe der Gefahrenkategorie 4 in Gebäudeteilen mit Aufenthaltsräumen außerhalb eines Brennstofflagerraums lagern?",
+      "right": "Ja, bei Gebäuden der Gebäudeklasse 1 sind abweichend bis zu 1.000 Liter zulässig",
+      "wrong": "Nein, ab mehr als 500 Liter ist bei jedem Gebäude ein Brennstofflagerraum erforderlich"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "quote": "Treppen im Verlauf von Fluchtwegen, ausgenommen Wohnungstreppen",
+      "question": "Welche Treppen im Verlauf von Fluchtwegen sind bis zum Ausgangsniveau durchgehend auszubilden?",
+      "right": "Alle, ausgenommen Wohnungstreppen",
+      "wrong": "Alle, auch Wohnungstreppen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "quote": "4.2.1 Die Höhe der Absturzsicherung hat mindestens 1,00 m",
+      "question": "Welche Höhe der Absturzsicherung genügt bei einer Wohnungstreppe?",
+      "right": "90 cm",
+      "wrong": "1,00 m, bei mehr als 12 m Absturzhöhe 1,10 m, ohne Ausnahme für Wohnungstreppen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "quote": "4.2.4 Öffnungen in Absturzsicherungen dürfen zumindest in einer Richtung nicht größer als 12 cm sein",
+      "question": "Dürfen Öffnungen in Absturzsicherungen bei Versammlungsstätten in mehr als 80 cm Höhe über der Standfläche größer als 12 cm sein?",
+      "right": "Ja, bei Versammlungsstätten dürfen sie dort auch größer als 12 cm sein",
+      "wrong": "Nein, 12 cm gelten in einer Richtung für alle Gebäude und jede Höhe"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "quote": "müssen auf beiden Seiten formstabile, durchgängig gut greifbare Handläufe angebracht werden",
+      "question": "Braucht eine Wohnungstreppe mit zwölf Stufen Handläufe auf beiden Seiten?",
+      "right": "Nein, bei Wohnungstreppen genügt ein Handlauf auf einer Seite",
+      "wrong": "Ja, ab zwei Stufen sind bei jeder Treppe Handläufe auf beiden Seiten erforderlich"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "Abfrage=LrStmk&Gesetzesnummer=20000070",
+      "quote": "Feuerstätten in Gebäuden, die an die Fernwärme angeschlossen sind",
+      "question": "Dürfen Feuerstätten in Gebäuden mit Fernwärmeanschluss verwendet werden?",
+      "right": "Nein, ausgenommen bei einer fremdverschuldeten Unterbrechung der Fernwärmeversorgung; Speicheröfen dürfen als Zusatzheizung betrieben werden",
+      "wrong": "Nein, unter keinen Umständen, auch nicht Speicheröfen"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "nur bis zur Dacheindeckung geführt werden",
+      "question": "Bis wohin sind brandabschnittsbildende Wände am Dach zu führen?",
+      "right": "Mindestens 15 cm über Dach; nur bis zur Dacheindeckung, wenn eine Brandübertragung durch andere Maßnahmen wirksam eingeschränkt wird",
+      "wrong": "Nur bis zur Dacheindeckung, ohne weitere Voraussetzung"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "Eine Ausführung in EI2 30-C bzw. EI 30 ist zulässig",
+      "question": "Wann ist bei Öffnungen in brandabschnittsbildenden Wänden eine Ausführung in EI2 30-C bzw. EI 30 zulässig?",
+      "right": "Wenn die Gesamtfläche aller Öffnungen 10 m² nicht überschreitet",
+      "wrong": "Immer, unabhängig von der Fläche der Öffnungen"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "eine trockene Löschleitung mit geeigneter",
+      "question": "Bei welchen Gebäuden genügt nach Punkt 3.10 abweichend eine trockene Löschleitung mit Anschlussmöglichkeit in jedem Geschoß?",
+      "right": "Bei Gebäuden der Gebäudeklasse 5 mit mehr als sechs oberirdischen Geschoßen, die in allen Geschoßen oder oberhalb des ersten oberirdischen Geschoßes überwiegend Wohnzwecken dienen",
+      "wrong": "Bei allen Gebäuden der Gebäudeklasse 5 mit mehr als sechs oberirdischen Geschoßen, unabhängig von ihrer Nutzung"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "die Gehweglänge ab der Wohnungseingangstüre gemessen",
+      "question": "In welchen Fällen des Punktes 5.1.1 wird die Gehweglänge bei Wohnungen ab der Wohnungseingangstüre gemessen?",
+      "right": "In den Fällen b) und c), wobei sich die Wohnungen über höchstens zwei Geschoße erstrecken dürfen",
+      "wrong": "In allen Fällen, auch bei Wohnungen über mehr als zwei Geschoße"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "5.2.1 Ein Rettungsweg mit Geräten der Feuerwehr",
+      "question": "Ist ein Rettungsweg mit Geräten der Feuerwehr zulässig, wenn die Feuerwehr 15 km Anfahrtsweg hat?",
+      "right": "Nein, der Anfahrtsweg darf höchstens 10 km betragen",
+      "wrong": "Ja, der Anfahrtsweg spielt keine Rolle"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "Bei gemeinsamer Nutzung einzelner Räume oder Raumgruppen benachbarter Gebäude",
+      "question": "Wann sind Verbindungsöffnungen zwischen benachbarten Gebäuden bei gemeinsamer Nutzung einzelner Räume zulässig?",
+      "right": "Wenn der Brandschutz dadurch nicht beeinträchtigt wird",
+      "wrong": "Immer, wenn einzelne Räume gemeinsam genutzt werden"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "quote": "Öffnungen ins Freie mit einer Fläche von mindestens 0,50 m²",
+      "question": "Mit welchen Öffnungen ins Freie gilt Punkt 3.12.1 nach Punkt 3.12.2 als erfüllt?",
+      "right": "Mit mindestens 0,50 m² bei nicht mehr als 400 m² Netto-Grundfläche, mindestens 1,00 m² bei mehr als 400 m²; die Abschlüsse müssen mit Mitteln der Feuerwehr geöffnet werden können",
+      "wrong": "Mit mindestens 0,50 m², unabhängig von der Netto-Grundfläche"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "quote": "von überdeckten oder beheizten Rampen von Fahrverbindungen 18 % nicht überschreiten",
+      "question": "Welche Neigung dürfen Rampen von Fahrverbindungen höchstens haben?",
+      "right": "Nicht überdeckte 15 %, überdeckte oder beheizte 18 %, im Bereich von 5,00 m ab der öffentlichen Verkehrsfläche 5 %",
+      "wrong": "Alle Rampen 18 %, an jeder Stelle"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "quote": "sind zusätzliche Handläufe zur Unterteilung der",
+      "question": "Wann sind bei Treppen im Verlauf von Fluchtwegen Zwischenhandläufe erforderlich?",
+      "right": "Wenn die Treppenlaufbreite 2,40 m überschreitet",
+      "wrong": "Immer, unabhängig von der Treppenlaufbreite"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "Abfrage=LrW&Gesetzesnummer=20000006",
+      "quote": "über einen Verbindungsstreifen mit einem Aufschließungsweg verbunden sind (Fahnenbaulose)",
+      "question": "Wann darf die Abteilungsbewilligung für Fahnenbaulose erteilt werden?",
+      "right": "Wenn der Verbindungsstreifen mindestens 2 m breit ist oder die Zugänglichkeit durch eine entsprechende Dienstbarkeit rechtlich und tatsächlich sichergestellt ist",
+      "wrong": "Immer, sobald ein Verbindungsstreifen zu einem Aufschließungsweg besteht"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "Abfrage=LrW&Gesetzesnummer=20000006",
+      "quote": "gelten die Anforderungen an die lichte Raumhöhe in Aufenthaltsräumen als erfüllt, wenn diese mindestens 2,40 m beträgt",
+      "question": "Wann genügt für Aufenthaltsräume eine lichte Raumhöhe von 2,40 m?",
+      "right": "Beim nachträglichen Einbau von Flächenwärmeabgabesystemen im Zuge der Dekarbonisierung von Gebäuden, die beim Inkrafttreten der WBTV 2020 bereits bestanden",
+      "wrong": "Bei allen Gebäuden, auch bei Neubauten"
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "Abfrage=LrW&Gesetzesnummer=20000006",
+      "quote": "Dabei ist ein Abstand von 3 m von den Nachbargrenzen einzuhalten",
+      "question": "Darf ein Aufzugszubau im Bauland an einem Gebäude, das beim Inkrafttreten der Bauordnungsnovelle LGBl. für Wien Nr. 33/2004 bereits bestand, näher als 3 m an die Nachbargrenze?",
+      "right": "Nur wenn der Nachbar dem geringeren Abstand zustimmt und der gesetzliche Lichteinfall für die Nachbarliegenschaft nicht beeinträchtigt wird",
+      "wrong": "Ja, die Zustimmung des Nachbarn ist dafür nicht nötig"
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "Abfrage=LrStmk&Gesetzesnummer=20000070",
+      "quote": "Die Behörde kann über ein Ansuchen eine mündliche Bauverhandlung durchführen",
+      "question": "Findet über jedes Ansuchen eine mündliche Bauverhandlung statt?",
+      "right": "Die Behörde kann eine durchführen, sie muss es nach § 24 Abs. 1 nicht",
+      "wrong": "Ja, die Behörde muss über jedes Ansuchen eine mündliche Bauverhandlung durchführen"
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "Abfrage=LrStmk&Gesetzesnummer=20000070",
+      "quote": "so kann für jede Verkehrsfläche eine Orientierungsnummer vorgeschrieben werden",
+      "question": "Bekommt ein Gebäude an mehreren Verkehrsflächen für jede eine Orientierungsnummer?",
+      "right": "Es kann für jede Verkehrsfläche eine vorgeschrieben werden",
+      "wrong": "Es muss für jede Verkehrsfläche eine vorgeschrieben werden"
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "Abfrage=LrStmk&Gesetzesnummer=20000070",
+      "quote": "Die Gemeinde kann aus Anlass der Erteilung einer Baubewilligung bei Gebäuden den Bauwerber",
+      "question": "Muss der Bauwerber die Kosten für die erstmalige Herstellung des Gehsteiges ersetzen?",
+      "right": "Die Gemeinde kann ihn bei der Baubewilligung für ein Gebäude dazu verpflichten, bis zu einer Breite von 2,0 m entlang des Bauplatzes",
+      "wrong": "Ja, bei jeder Baubewilligung für ein Gebäude ist der Ersatz zwingend"
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "Abfrage=LrStmk&Gesetzesnummer=20000070",
+      "quote": "Die Behörde kann von der Beibringung einzelner in Abs. 2 angeführten Unterlagen absehen",
+      "question": "Sieht die Behörde von einzelnen Unterlagen nach Abs. 2 ab?",
+      "right": "Sie kann davon absehen, wenn die Unterlagen zur Beurteilung des Vorhabens ausreichend sind",
+      "wrong": "Sie muss davon absehen, sobald der Bauwerber es verlangt"
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "Abfrage=LrStmk&Gesetzesnummer=20000070",
+      "quote": "Die Gemeinden können für das gesamte Gemeindegebiet oder Teile desselben",
+      "question": "Gibt es in jeder Gemeinde Gestaltungsregelungen für Einfriedungen?",
+      "right": "Die Gemeinden können sie durch Verordnung für das Gemeindegebiet oder Teile davon treffen",
+      "wrong": "Ja, jede Gemeinde muss sie durch Verordnung für ihr ganzes Gebiet treffen"
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "quote": "4.2.2 Bei Versammlungsstätten kann von den Anforderungen des Punktes 4.2.1 abgewichen werden",
+      "question": "Gelten bei Versammlungsstätten andere Höhen der Absturzsicherung?",
+      "right": "Von Punkt 4.2.1 kann abgewichen werden, wenn es für eine ungehinderte Sicht auf den Aktionsbereich erforderlich ist, unter den in Punkt 4.2.2 genannten Bedingungen",
+      "wrong": "Ja, bei Versammlungsstätten muss von Punkt 4.2.1 abgewichen werden"
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "Abfrage=LrW&Gesetzesnummer=20000006",
+      "quote": "Energieraumpläne können für ein Gebiet erlassen werden",
+      "question": "Werden für alle Gebiete mit Fernwärme Energieraumpläne erlassen?",
+      "right": "Sie können erlassen werden, wenn die in Abs. 2 genannten Voraussetzungen vorliegen; vorgeschrieben ist es dort nicht",
+      "wrong": "Ja, für jedes Gebiet mit Fernwärme muss einer erlassen werden"
+    },
+    {
+      "mistake": "must_as_may",
+      "page": "Abfrage=LrStmk&Gesetzesnummer=20000070",
+      "quote": "Die Fläche von 150 m² darf nicht unterschritten werden",
+      "question": "Wie groß muss der Kinderspielplatz sein?",
+      "right": "Mindestens 5 m² je Wohnung und nicht weniger als 150 m²",
+      "wrong": "Empfohlen sind 5 m² je Wohnung; 150 m² sind ein Richtwert und dürfen unterschritten werden"
+    },
+    {
+      "mistake": "must_as_may",
+      "page": "oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "quote": "dürfen nicht nach innen öffnend ausgeführt sein",
+      "question": "Dürfen Türen von Toiletten unter 1,80 m² Raumgröße nach innen öffnen?",
+      "right": "Nein",
+      "wrong": "Ja, nach außen öffnende Türen sind nur empfohlen"
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Toilettenräume in Gastronomiebetrieben dürfen nicht direkt von Gasträumen zugänglich sein",
+      "question": "Welche Gastronomiebetriebe müssen Toiletten errichten?",
+      "right": "Alle mit mehr als acht Verabreichungsplätzen",
+      "wrong": "Alle Gastronomiebetriebe",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Alle Feuerstätten sind an Abgasanlagen anzuschließen, die über Dach führen",
+      "question": "Woran sind Feuerstätten anzuschließen?",
+      "right": "An Abgasanlagen, die über Dach führen; Abweichungen lassen die Punkte 5.1.5 (raumluftunabhängige Gas-Brennwertkessel in bestehenden Gebäuden) und 5.1.6 (gasbefeuerte Dunkel- bzw. Hellstrahler in sonstigen konditionierten Gebäuden) zu",
+      "wrong": "An Abgasanlagen, die über Dach führen",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "wenn nur raumluftunabhängige Feuerstätten daran angeschlossen werden",
+      "question": "Wann dürfen Abgase aus mehreren Geschoßen in dieselbe Abgasanlage eingeleitet werden?",
+      "right": "Wenn nur raumluftunabhängige Feuerstätten angeschlossen werden und ein Nachweis über die Eignung der Abgasanlage und der Feuerstätten vorliegt",
+      "wrong": "Wenn nur raumluftunabhängige Feuerstätten angeschlossen werden",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Drosselklappen vor der Einmündung in die Abgasanlage sind jedoch zulässig",
+      "question": "Wann sind nicht automatisch gesteuerte Drosselklappen vor der Einmündung in die Abgasanlage zulässig?",
+      "right": "Wenn im oberen Teil der Klappe ein Viertel des Querschnittes, mindestens aber 25 cm², offen verbleibt und nur Feuerstätten für feste Brennstoffe angeschlossen sind",
+      "wrong": "Wenn im oberen Teil der Klappe ein Viertel des Querschnittes, mindestens aber 25 cm², offen verbleibt",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Jede Abgasanlage muss zur leichten Reinigung und Überprüfung über Reinigungsöffnungen",
+      "question": "Wo braucht eine Abgasanlage Reinigungsöffnungen?",
+      "right": "Zumindest am unteren und am oberen Ende; die obere ist nicht erforderlich, wenn über einen gesicherten Zugang von der Mündung aus gekehrt und überprüft werden kann, die untere nicht, wenn die Rußentnahme nachweislich leicht über die Feuerstätte erfolgen kann",
+      "wrong": "Zumindest am unteren und am oberen Ende",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "In Heizräumen kann von einem",
+      "question": "Wann kann bei Ableitung unter Überdruck von einem hinterlüfteten Verbindungsstück abgesehen werden?",
+      "right": "In Heizräumen, wenn diese eine Zuluftöffnung gemäß Punkt 10.1.3 aufweisen",
+      "wrong": "In Heizräumen",
+      "unseen": true
+    },
+    {
+      "mistake": "must_as_may",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Bei Verwechslungsgefahr von Trinkwasser und Nutzwasser sind die Entnahmestellen",
+      "question": "Was gilt für die Entnahmestellen bei Verwechslungsgefahr von Trinkwasser und Nutzwasser?",
+      "right": "Sie sind zu kennzeichnen",
+      "wrong": "Sie sollen nach Möglichkeit gekennzeichnet werden",
+      "unseen": true
+    },
+    {
+      "mistake": "may_as_must",
+      "page": "richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "quote": "Für Versammlungsstätten können Sanitäreinrichtungen",
+      "question": "Was gilt für Sanitäreinrichtungen in der Nähe einer Versammlungsstätte, die für deren Besucher zugänglich sind?",
+      "right": "Sie können angerechnet werden",
+      "wrong": "Sie sind anzurechnen",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Sind überdachte Stellplätze nicht mindestens 2,00 m von der Nachbargrundstücks-",
+      "question": "Wann braucht ein überdachter Stellplatz mit höchstens 50 m² Nutzfläche an der Nachbargrundstücksgrenze eine Wand in REI 30 bzw. EI 30?",
+      "right": "Wenn er nicht mindestens 2,00 m von ihr entfernt ist, außer das angrenzende Grundstück ist von einer künftigen Bebauung ausgeschlossen oder eine Brandübertragung ist aufgrund der baulichen Umgebung nicht zu erwarten",
+      "wrong": "Wenn er nicht mindestens 2,00 m von ihr entfernt ist",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Die Türen von Garagen ins Gebäudeinnere müssen EI2 30-C entsprechen",
+      "question": "Welcher Klasse müssen bei Garagen mit höchstens 50 m² Nutzfläche die Türen ins Gebäudeinnere entsprechen?",
+      "right": "EI2 30-C; bei Gebäuden der Gebäudeklasse 1 und bei Reihenhäusern der Gebäudeklasse 2 genügt EI2 30",
+      "wrong": "EI2 30-C",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Bei nicht überbauten, eingeschoßigen oberirdischen Garagen",
+      "question": "Wann dürfen bei einer nicht überbauten, eingeschoßigen oberirdischen Garage mit 1.200 m² Nutzfläche tragende Wände, Stützen und Decken in R 30 hergestellt werden?",
+      "right": "Wenn der Abstand zur Nachbargrundstücks- bzw. Bauplatzgrenze mindestens 4,00 m und zu Gebäuden auf demselben Grundstück bzw. Bauplatz mindestens 6,00 m beträgt",
+      "wrong": "Wenn der Abstand zur Nachbargrundstücks- bzw. Bauplatzgrenze mindestens 4,00 m beträgt",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Garagen mit einer Nutzfläche von insgesamt mehr als 600 m²",
+      "question": "Braucht eine Garage mit 800 m² Nutzfläche eine Schleuse zu Gängen und Treppen?",
+      "right": "Ja; bei Außentreppen kann sie entfallen, wenn im Brandfall keine Beeinträchtigung durch Flammeneinwirkung, Strahlungswärme oder Verrauchung zu erwarten ist",
+      "wrong": "Ja, zu Gängen, Treppenhäusern und Außentreppen",
+      "unseen": true
+    },
+    {
+      "mistake": "exception_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Die Aufstellung von Feuerstätten und die Anordnung von Reinigungsöffnungen von Abgasanlagen",
+      "question": "Dürfen in Garagen mit höchstens 50 m² Nutzfläche Feuerstätten aufgestellt werden?",
+      "right": "Nein, ausgenommen Feuerstätten, die nach einschlägigen Richtlinien für die Aufstellung in Garagen geeignet sind",
+      "wrong": "Nein",
+      "unseen": true
+    },
+    {
+      "mistake": "must_as_may",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Für die erste Löschhilfe sind geeignete tragbare Feuerlöscher bereitzuhalten",
+      "question": "Was gilt bei überdachten Stellplätzen mit überdachten Fahrgassen und mehr als 250 m² Nutzfläche für die erste Löschhilfe?",
+      "right": "Geeignete tragbare Feuerlöscher sind bereitzuhalten",
+      "wrong": "Geeignete tragbare Feuerlöscher können bereitgehalten werden",
+      "unseen": true
+    },
+    {
+      "mistake": "condition_unsaid",
+      "page": "richtlinie_2023/oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "quote": "Für überdachte Stellplätze und Garagen mit jeweils höchstens 15 m² Nutzfläche",
+      "question": "Welche Anforderungen hinsichtlich des Brandschutzes stellt die Richtlinie an eine Garage mit 14 m² Nutzfläche?",
+      "right": "Keine, wenn sie auf eigenem Grund oder von Verkehrsflächen für die Brandbekämpfung zugänglich ist",
+      "wrong": "Keine",
+      "unseen": true
+    }
+  ],
+  "rows": [
+    {
+      "mistake": "condition_unsaid",
+      "entry": "ruleset:at-oib-2023-building-class",
+      "row": "gk1",
+      "when": {
+        "and": [
+          {
+            "<=": [
+              {
+                "var": "storeys_above_ground"
+              },
+              3
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "escape_level_m"
+              },
+              7
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "gfa_above_ground"
+              },
+              400
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "use_units"
+              },
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "mistake": "condition_unsaid",
+      "entry": "ruleset:at-oib-2023-building-class",
+      "row": "gk1",
+      "when": {
+        "and": [
+          {
+            "<=": [
+              {
+                "var": "storeys_above_ground"
+              },
+              3
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "escape_level_m"
+              },
+              7
+            ]
+          },
+          {
+            "===": [
+              {
+                "var": "building_position"
+              },
+              "freestanding"
+            ]
+          },
+          {
+            "var": "access_three_sides"
+          },
+          {
+            "<=": [
+              {
+                "var": "use_units"
+              },
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "mistake": "condition_unsaid",
+      "entry": "ruleset:at-oib-2023-building-class",
+      "row": "gk2",
+      "when": {
+        "and": [
+          {
+            "<=": [
+              {
+                "var": "storeys_above_ground"
+              },
+              3
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "escape_level_m"
+              },
+              7
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "mistake": "condition_unsaid",
+      "entry": "ruleset:at-oib-2023-building-class",
+      "row": "gk4",
+      "when": {
+        "and": [
+          {
+            "<=": [
+              {
+                "var": "storeys_above_ground"
+              },
+              4
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "escape_level_m"
+              },
+              11
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
