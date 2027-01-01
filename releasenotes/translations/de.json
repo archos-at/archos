@@ -1800,6 +1800,10 @@
     "de": "Eine neue Revision informiert jetzt auch alle, die an den offenen Anmerkungen arbeiten, die sie hinterlässt, und zeigt an, wie viele noch zu prüfen sind."
   },
   {
+    "en": "A new run of an automation slides into the list, a stopped run changes where it stands, and a deleted automation that is brought back glides into its place.",
+    "de": "Ein neuer Lauf einer Automation gleitet in die Liste, ein gestoppter Lauf wechselt seine Position, und eine wiederhergestellte Automation gleitet an ihren Platz."
+  },
+  {
     "en": "A newer edition of a standard is added beside the earlier one, and answers use the edition that applied when the project was filed. Running projects keep their edition, by the same rule as the standards the platform holds.",
     "de": "Eine neuere Ausgabe einer Norm wird neben der bisherigen ergänzt; Antworten beziehen sich auf die Ausgabe, die bei Einreichung des Projekts galt. Laufende Projekte behalten ihre Ausgabe – nach derselben Regel wie die von der Plattform geführten Normen."
   },
@@ -8282,6 +8286,10 @@
   {
     "en": "Paste a screenshot or copied files into the open folder with Ctrl+V.",
     "de": "Fügen Sie einen Screenshot oder kopierte Dateien mit Strg+V in den geöffneten Ordner ein."
+  },
+  {
+    "en": "Pausing or resuming an automation on a phone no longer makes the buttons below it jump.",
+    "de": "Die Schaltflächen darunter springen nicht mehr, wenn Sie eine Automation auf dem Smartphone pausieren oder fortsetzen."
   },
   {
     "en": "Pausing, closing and reopening are offered from the project's overview menu and from the notice at the top of a paused or closed project, and the project switcher no longer lists every closed project of the office.",
