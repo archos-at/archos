@@ -46,7 +46,7 @@ RUN git init -q . \
     && GOFLAGS=-mod=mod go get golang.org/x/net@v0.64.0
 RUN GOFLAGS=-mod=mod go build -o /out/rootlesskit ./cmd/rootlesskit
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk upgrade --no-cache \
     && apk add --no-cache fuse3 fuse-overlayfs git openssh openssl pigz shadow-uidmap xz
 RUN adduser -D -u 1000 user \
