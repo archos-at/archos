@@ -6,7 +6,7 @@ export const CHAT = {
     uses: ['chat_message_sent', 'answer_completed', 'answer_retry_thorough', { event: 'answer_finished', where: { door: ['chat'] } }],
     visits: ['/app/chat', '/app/personal', '/app/personal/chat', '/app/projects/[id]/chat', '/app/projects/[id]/history'],
     clicks: [
-      'effort-dial-trigger', 'palette-ask', 'project-starter-ask', 'chat-question-choose', 'chat-question-skip', 'chat-question-back',
+      'effort-dial-trigger', 'palette-ask', 'project-starter-ask', 'project-briefing-documents', 'chat-question-choose', 'chat-question-skip', 'chat-question-back',
       'chat-question-forward', 'chat-question-dismiss', 'chat-question-send', 'follow-up-ask', 'answer-offer-take',
     ],
     operations: [

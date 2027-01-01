@@ -23,6 +23,11 @@ describe('where a newcomer begins in a project', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('is filing the documents for the person who set the project up', () => {
+    render(<ProjectBriefing briefing={{ kind: 'documents', projectId: 'p1' }} />)
+    expect(screen.getByRole('link', { name: 'Add documents' })).toHaveAttribute('href', '/app/projects/p1/files')
+  })
+
   it('is a first question to the lead where there are none, for the reader to send', async () => {
     render(<ProjectBriefing briefing={ask} />)
     await userEvent.click(screen.getByRole('button', { name: 'Ask Anna Erste' }))

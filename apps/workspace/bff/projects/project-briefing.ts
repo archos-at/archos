@@ -80,5 +80,6 @@ export async function getProjectBriefing(session: AuthorizedSession, projectId: 
   ])
   if (!project) throw new NotFoundError()
   if (folder) return { kind: 'folder', projectId, folder }
+  if (project.createdBy === session.userId) return { kind: 'documents', projectId }
   return asked && asked.toAsk.length > 0 ? { kind: 'ask', projectName: project.name, ...asked, asksInChat: isCollaborationEnabled(session) } : null
 }

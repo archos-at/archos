@@ -199,6 +199,7 @@ export const chat = {
     question: 'I am new to the project. Where do we stand, and what should I read first?',
     mail: 'Hello,\n\nI am new to the project “{project}”. Where do we stand, and what should I read first?',
     noDocuments: 'No documents yet.',
+    addDocuments: 'Add documents',
     folderMissing: 'No folder is assigned to this project yet.',
     askForFolder: 'Ask for the folder',
     folderAsked: 'The folder has been asked for.',

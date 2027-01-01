@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 export function ProjectBriefing({ briefing }: { briefing: Briefing }): JSX.Element {
   if (briefing.kind === 'files') return <NewestFiles files={briefing.files} />
   if (briefing.kind === 'folder') return <MissingFolder projectId={briefing.projectId} initial={briefing.folder} />
+  if (briefing.kind === 'documents') return <MissingDocuments projectId={briefing.projectId} />
   return <AskThem {...briefing} />
 }
 
@@ -60,6 +61,17 @@ function MissingFolder({ projectId, initial }: { projectId: string; initial: Fol
     <OneStep says={t('folderMissing')}>
       <Button type="button" variant="secondary" size="sm" loading={asking} onClick={() => void ask()} data-attr="project-briefing-folder" data-testid="project-briefing-folder">
         {t('askForFolder')}
+      </Button>
+    </OneStep>
+  )
+}
+
+function MissingDocuments({ projectId }: { projectId: string }): JSX.Element {
+  const t = useTranslations(chatCopy, 'briefing')
+  return (
+    <OneStep says={t('noDocuments')}>
+      <Button asChild variant="secondary" size="sm" data-attr="project-briefing-documents">
+        <Link href={`/app/projects/${encodeURIComponent(projectId)}/files`}>{t('addDocuments')}</Link>
       </Button>
     </OneStep>
   )
