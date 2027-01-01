@@ -54,7 +54,7 @@ export function summarize(plan) {
 }
 
 export function markdown({ byKind, losesState }) {
-  const lines = ["### Pulumi preview against staging", ""];
+  const lines = ["### Pulumi preview", ""];
   lines.push(`| create | update | replace | delete |`, `|---|---|---|---|`);
   lines.push(`| ${CHANGES.map((kind) => byKind[kind].length).join(" | ")} |`, "");
   for (const kind of CHANGES) {
@@ -67,7 +67,7 @@ export function markdown({ byKind, losesState }) {
     lines.push("", "</details>", "");
   }
   if (losesState.length) {
-    lines.push("**This plan replaces or deletes a resource that holds data.** Label the pull request `infra:destroys-state` only if that is meant.");
+    lines.push("**This plan replaces or deletes a resource that holds data.** Only if that is meant: label the pull request `infra:destroys-state`, and deploy it by hand with `allowStateLoss`.");
   }
   return lines.join("\n");
 }
@@ -84,7 +84,7 @@ function main([planPath, summaryPath]) {
   for (const change of result.destructive) console.log(`::warning title=Pulumi plan::${change.urn} is ${result.byKind.delete.includes(change) ? "deleted" : "replaced"}`);
   if (result.losesState.length === 0) return 0;
   if (process.env.ALLOW_STATE_LOSS === "1") {
-    console.log("::notice::the pull request is labelled infra:destroys-state; the replacement or deletion of data is accepted");
+    console.log("::notice::ALLOW_STATE_LOSS is set; the replacement or deletion of data is accepted");
     return 0;
   }
   for (const change of result.losesState) console.log(`::error title=Pulumi plan::${change.urn} holds data and would be replaced or deleted`);

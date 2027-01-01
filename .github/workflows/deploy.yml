@@ -21,6 +21,10 @@ on:
           pin its Pulumi.prod.yaml holds (docs/deployment/rollback.md).
         required: false
         type: string
+      allowStateLoss:
+        description: Apply a plan that replaces or deletes a resource holding data; production only with target=prod
+        type: boolean
+        default: false
       target:
         description: 'Which stacks to deploy'
         type: choice
@@ -444,8 +448,13 @@ jobs:
           fi
           pulumi preview --policy-pack ./policy --json > .plan.json || bash -ec "$EXPLAIN_FAILED_PREVIEW"
           node scripts/validate-crs.mjs .plan.json
+          node scripts/summarize-plan.mjs .plan.json "$GITHUB_STEP_SUMMARY" || {
+            echo "::error::not applied. If losing that data is meant: gh workflow run deploy.yml --ref develop -f target=prod -f allowStateLoss=true"
+            exit 1
+          }
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          ALLOW_STATE_LOSS: ${{ inputs.allowStateLoss && inputs.target == 'prod' && '1' || '' }}
 
       - name: Refuse a downgrade
         if: ${{ github.event_name == 'push' }}
