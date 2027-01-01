@@ -120,7 +120,6 @@ export function ChangeDrawing({ change, selection }: Pick<ChangeBodyProps, 'chan
   )
 }
 
-/** What stands in more than one state of the card, so it can glide from one to the next. */
 function Part({ name, children }: { name: string; children: ReactNode }): JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-3 empty:hidden" data-card-part={name}>

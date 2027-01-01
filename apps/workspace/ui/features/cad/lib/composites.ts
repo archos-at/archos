@@ -21,7 +21,6 @@ export type Composites = Readonly<Record<string, Composite>>
 export interface LayerChange {
   before: (Composite & { name: string }) | null
   after: Composite & { name: string }
-  /** How many of the elements had the one before. */
   had: { count: number; total: number }
 }
 
