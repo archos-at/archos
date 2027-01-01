@@ -9312,6 +9312,10 @@
     "de": "Beim Einrichten einer empfohlenen Vorlage öffnet sich jetzt sofort das zugehörige Formular, statt dass zuerst kurz die Liste der Automatisierungen angezeigt wird."
   },
   {
+    "en": "Setting up your office now has a picture beside it, the evening house the Archicad installer shows. The first steps and your first projects are easier to take in at a glance.",
+    "de": "Beim Einrichten Ihres Büros wird jetzt daneben das Haus in Abendstimmung angezeigt, das auch im Archicad-Installer zu sehen ist. So lassen sich die ersten Schritte und Ihre ersten Projekte auf einen Blick leichter erfassen."
+  },
+  {
     "en": "Settings, platform and project panels that fail to load now say what failed and offer the same Try again button, which keeps its place and focus while it works instead of greying out.",
     "de": "Einstellungs-, Plattform- und Projektbereiche, die nicht geladen werden, zeigen jetzt an, was fehlgeschlagen ist, und bieten dieselbe Schaltfläche „Erneut versuchen“, die während des Vorgangs an ihrer Stelle und im Fokus bleibt, statt ausgegraut zu werden."
   },
