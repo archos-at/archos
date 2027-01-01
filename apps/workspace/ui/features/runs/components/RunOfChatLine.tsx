@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import Link from 'next/link'
 import { Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useChatStore } from '@/features/chat/store'
 import { useLocale, useTranslations } from '@/i18n'
 import { runsCopy } from '@/i18n/namespaces/runs'
@@ -22,6 +23,22 @@ export function RunOfChatDate(): JSX.Element | null {
       <Zap className="size-3.5 shrink-0" aria-hidden />
       {t('chat.runOf', { when: formatWeekdayTime(run.createdAt, locale) })}
     </span>
+  )
+}
+
+/** The phone's header has no room for the button. */
+export function AllRunsMenuItem(): JSX.Element | null {
+  const t = useTranslations(runsCopy)
+  const projectId = useChatStore((state) => state.projectId)
+  const run = useRunOfChat()
+  if (!run || !projectId) return null
+  return (
+    <DropdownMenuItem asChild className="sm:hidden" data-testid="run-of-chat-all-menu" data-attr="run-of-chat-all">
+      <Link href={automationPageHref(projectId, run.taskId)}>
+        <Zap className="size-4" aria-hidden />
+        {t('chat.allRuns')}
+      </Link>
+    </DropdownMenuItem>
   )
 }
 

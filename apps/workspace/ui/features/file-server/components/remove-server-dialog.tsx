@@ -7,16 +7,16 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FileServerView } from '@/lib/file-server/wire'
-import { WhatIsKept } from './what-is-kept'
 
 export interface RemoveServerDialogProps {
   server: FileServerView
+  hasCopiesToDelete: boolean
   open: boolean
   onClose: () => void
   onDone: () => unknown
 }
 
-export function RemoveServerDialog({ server, open, onClose, onDone }: RemoveServerDialogProps): JSX.Element {
+export function RemoveServerDialog({ server, hasCopiesToDelete, open, onClose, onDone }: RemoveServerDialogProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { id, name, links } = server
   const remove = async (): Promise<void> => {
@@ -41,8 +41,7 @@ export function RemoveServerDialog({ server, open, onClose, onDone }: RemoveServ
       confirmTestId="file-server-remove-confirm"
     >
       {links.length > 0 && <p className="mb-2">{t('remove.links', { count: links.length })}</p>}
-      <p>{t('remove.stays')}</p>
-      <WhatIsKept className="mt-3" />
+      <p>{[t('remove.stays'), hasCopiesToDelete && t('remove.deleteBefore')].filter(Boolean).join(' ')}</p>
     </ConfirmDialog>
   )
 }

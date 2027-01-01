@@ -16,7 +16,7 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { TaskRun, TaskRunStatus } from '@/lib/db/schema/task-model'
 import type { TaskKind } from '@/lib/db/schema/task-model'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { emitInboxItems, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
+import { emitInboxItems, holdsUnsettledItemOfMatter, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import {
@@ -29,6 +29,7 @@ import { openDraftForRevision } from '@/lib/documents/revision'
 import { endingOfClosedRun } from '@/lib/runs/run-ending'
 import { settleRunLedger } from '@/lib/runs/service'
 import { resolvePeople } from '@/lib/sharing/directory'
+import { projectManagers } from '@/lib/sharing/project-managers'
 import { readableBasis, sessionBasisReader } from './basis-access'
 import { loadRunSummaries, toTaskRunView } from './list-projection'
 import * as repository from './repository'
@@ -37,8 +38,9 @@ import type { TaskRunListQuery, TaskRunPage, TaskRunView } from './task-wire'
 import { withoutUnreadableSubjects } from './subject-access'
 import type { TaskBrief } from './brief'
 import { approverNames } from './brief-view'
+import { failedToStart, RUN_REFUSED_BECAUSE } from './run-refusals'
 import { isActiveTaskRunStatus } from './task-vocabulary'
-import { announceApproval, awaitsApproval, resultWaitsForApproval } from './approval'
+import { announceApproval, awaitsApproval, resultWaitsForApproval, withoutGoneApprover } from './approval'
 
 export type TaskOutcomeStatus = 'success' | 'failure' | 'interrupted'
 
@@ -85,7 +87,7 @@ export async function completeRunForOutcome(
 ): Promise<(CompletedRun & { first: boolean }) | null> {
   // Asked before the run closes: a run whose files cannot be listed stays open, and the report is sent again.
   const waits = outcome.status === 'success' && isActiveTaskRunStatus(run.status) && (await resultWaitsForApproval(run))
-  const patch = { ...closingPatch(outcome), ...(waits ? { filingStatus: 'awaiting_approval' as const } : {}) }
+  const patch = { ...closingPatch(outcome), ...(waits ? { filingStatus: 'awaiting_approval' as const, ...(await withoutGoneApprover(run)) } : {}) }
   const closed = await repository.closeActiveRun(run.id, run.organizationId, patch, options.from)
   const standing = closed ?? (await repository.findRunById(run.id))
   if (!standing) return null
@@ -253,7 +255,6 @@ export async function recordRunOutcome(
     await bestEffortInbox(`settling failures of task ${run.definitionId}`, run.organizationId, () =>
       resolveInboxItemsOfMatter({
         organizationId: run.organizationId,
-        recipientUserId: run.requesterUserId,
         types: ['task_run.failed'],
         matterKey: `task:${run.definitionId}`,
       }),
@@ -288,6 +289,48 @@ export async function recordRunOutcome(
     },
   ])
   return { notified: emitted > 0, filed: completed.filed, closed: true }
+}
+
+type NotStarted = 'not_started' | 'creator_left'
+
+async function whoHearsOfNotStarted(run: TaskRun): Promise<{ variant: NotStarted; recipients: readonly string[] }> {
+  if (run.error !== RUN_REFUSED_BECAUSE.requesterLeft && run.error !== RUN_REFUSED_BECAUSE.requesterLeftProject) return { variant: 'not_started', recipients: [run.requesterUserId] }
+  const nameIsPrivate = run.plan.brief?.scope === 'me'
+  const recipients = nameIsPrivate ? [] : await projectManagers(run.organizationId, run.projectId, `automation ${run.definitionId}`)
+  return { variant: 'creator_left', recipients }
+}
+
+/** Tells each of them once, when the schedule stops working; the next success settles it. */
+export async function announceScheduledRunNotStarted(run: TaskRun): Promise<void> {
+  if (!failedToStart(run)) return
+  await bestEffortInbox(`the start of run ${run.id} that failed`, run.organizationId, async () => {
+    const { variant, recipients } = await whoHearsOfNotStarted(run)
+    const matter = { organizationId: run.organizationId, type: 'task_run.failed', matterKey: `task:${run.definitionId}`, variant } as const
+    const told = await Promise.all(recipients.map((recipientUserId) => holdsUnsettledItemOfMatter({ ...matter, recipientUserId })))
+    const untold = recipients.filter((_, index) => !told[index])
+    if (untold.length === 0) return
+    await emitInboxItems(
+      untold.map((recipientUserId) => ({
+        organizationId: run.organizationId,
+        recipientUserId,
+        type: 'task_run.failed',
+        resourceType: 'project',
+        resourceId: run.projectId,
+        anchorId: run.id,
+        actorUserId: null,
+        groupKey: inboxGroupKey('task_run.failed', 'project', run.projectId, run.id),
+        payload: {
+          subject: run.title,
+          status: run.status,
+          error: run.error,
+          jobId: run.definitionId,
+          runId: run.id,
+          taskId: run.id,
+          variant,
+        },
+      })),
+    )
+  })
 }
 
 export async function listTaskRuns(

@@ -5,6 +5,7 @@ import { useOpensAsPage } from './opens-as-page'
 import { useViewPage } from './use-view-page'
 import { citedPlace } from '../../lib/cited-place'
 import { useServerOrigin } from '../../hooks/use-server-origin'
+import { useWithFollowed } from '../../stores/followed-documents'
 import { useOpenLinked } from '../../hooks/use-open-linked'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { firstFinding, quarantineVerdictOf, type QuarantineFinding } from '@/lib/upload-screening/quarantine'
@@ -97,8 +98,8 @@ function useDetailsPanel(fileId: string) {
 }
 
 export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayout) {
+  const file = useWithFollowed(props.file)
   const {
-    file,
     projectId,
     projectName,
     canManage = true,
@@ -541,7 +542,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
         })
     : undefined
 
-  const serverOrigin = useServerOrigin(scope === 'officeShelf' ? undefined : projectId, file.id, () => onReingested?.(file.id, 'pending'))
+  const serverOrigin = useServerOrigin(scope === 'officeShelf' ? undefined : projectId, file, () => onReingested?.(file.id, 'pending'))
 
   return {
     serverOrigin,

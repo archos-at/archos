@@ -16,7 +16,7 @@ import { briefOf, browserTimezone, folderName, outputSummary, useNextRun, whenSu
 import { useLocale, useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime } from '@/lib/format'
+import { formatAbsoluteTime, OFFICE_TIME_ZONE } from '@/lib/format'
 import { BRIEF_SCOPES, filesAResult, type BriefScope, type TaskBrief, type TaskChoices } from '@/lib/tasks/brief'
 import { runThreadHref } from '@/lib/tasks/run-display'
 import type { TaskView } from '@/lib/tasks/task-wire'
@@ -30,10 +30,10 @@ import {
   createdTaskOf,
   paramOf,
   proposedTask,
-  TASK_UPDATE_OPERATION,
   type ProposedTask,
   type TaskProposalRow,
 } from './task-proposal'
+import { TASK_UPDATE_OPERATION } from '@/shared/cards/task-change'
 
 function Row({ row, changed, children }: { row: TaskProposalRow; changed: ReadonlySet<TaskProposalRow>; children: ReactNode }): JSX.Element {
   const t = useTranslations(tasksCopy)
@@ -170,7 +170,7 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
   const updates = (proposal?.payload.operation ?? operation) === TASK_UPDATE_OPERATION
   const projectId = paramOf(shown, 'id')
   const before = useTaskBefore(updates && proposal?.status === 'proposed' ? projectId : null, paramOf(shown, 'taskId'))
-  const task = proposedTask(shown, before, browserTimezone())
+  const task = proposedTask(shown, before, proposal?.timeZone ?? OFFICE_TIME_ZONE)
   const { brief } = task
   const changed = changedRows(before, task)
   const inChat = useChatStore((state) => state.currentConversation !== null)
@@ -314,11 +314,11 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
       headline={({ status }) => t(`proposal.${headline[status as keyof typeof headline] ?? 'failed'}`, { name })}
       decidedBody={({ status }) =>
         status === 'dismissed' && (taskHref ?? pageHref) ? (
-          <Button asChild size="sm" variant="secondary" className={cn(DECISION_BUTTON, 'mt-2 self-start')} data-attr="task-proposal-back">
+          <Button asChild size="sm" variant="secondary" className={cn(DECISION_BUTTON, 'my-2 self-start')} data-attr="task-proposal-back">
             <Link href={taskHref ?? pageHref ?? ''}>{t(taskHref ? 'proposal.openTask' : 'proposal.back')}</Link>
           </Button>
         ) : status === 'applied' && (runHref || taskHref) ? (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="my-2 flex flex-wrap gap-2">
             {runHref && (
               <Button asChild size="sm" className={DECISION_BUTTON} data-attr="task-proposal-open-run">
                 <Link href={runHref}>{t('proposal.openRun')}</Link>

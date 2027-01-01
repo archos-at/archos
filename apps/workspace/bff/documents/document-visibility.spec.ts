@@ -99,6 +99,14 @@ const AT_HOME_IN_A_PROJECT =
   "Issues of a project the service read first, or joined to it: an issue at home on a document has no project, so none of its rows is a document's fact."
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/file-server/untouched-copies.ts#asCopied|bimModels':
+    'A correlated NOT EXISTS on the row the same query lets through `documentVisibleTo(SCREENED_ONLY)`: the model whose confirmed check findings are looked for. Yes or no, no fact.',
+  'lib/file-server/untouched-copies.ts#asCopied|bimCheckConfirmations':
+    'A correlated NOT EXISTS on the row the same query lets through `documentVisibleTo(SCREENED_ONLY)`: whether somebody confirmed a check finding of its model. Yes or no, no fact.',
+  'lib/file-server/untouched-copies.ts#asCopied|resourceAssignments':
+    'A correlated NOT EXISTS on the row the same query lets through `documentVisibleTo(SCREENED_ONLY)`: whether it is assigned to somebody. Yes or no, no fact.',
+  'lib/file-server/untouched-copies.ts#versionsOf|documentVersions':
+    'Correlated checks on the row `asCopied` lets through `documentVisibleTo` in the same statement: whether each version came from the server. Yes or no, no fact.',
   'lib/file-server/kept-repository.ts#heldContents|documentVersions':
     'Size, hash and dates of the versions of a document `getAccessibleDocument` or `findProjectDocumentsByIds` reads for this person, to compare it with the file on the office server. A row the person may not see is dropped with them.',
   'lib/project-decisions/sources-repository.ts#versionsOfStates|documentVersions':

@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-31
+improvements:
+  - >
+    A search in the documents or the decisions stays when you reload the page
+    or open a result and go back. You can also send a colleague the link to it.
+fixes:
+  - >
+    Words you have typed no longer disappear with a stray Escape. When you
+    edit a note on a plan, start a review, add a source to a page or quote an
+    email, ARCHOS asks before it drops them.
+  - >
+    An answer to a note that you have not sent is still there when you open
+    the note again.
+  - >
+    When you edit a note on a plan from its menu, you can type at once.
+  - >
+    On a phone, the search shows the kinds with results first.

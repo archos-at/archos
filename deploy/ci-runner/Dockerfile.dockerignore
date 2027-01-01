@@ -1,0 +1,19 @@
+# Everything the runner image is built from. The workflow rebuilds when one of these changes
+# on develop (tests/test_ci_toolchain_pins.py holds its paths to this list). Except .github:
+# a job downloads an action the image lacks, so a moved pin waits for the weekly build.
+**
+!deploy/ci-runner/split.sh
+!deploy/ci-runner/prepare-seed.sh
+!deploy/ci-runner/job-started.sh
+!deploy/ci-runner/action-archives.sh
+!.github/workflows/**
+!.github/actions/**
+!pyproject.toml
+!uv.lock
+!apps/agent-host/pyproject.toml
+!evals/*/pyproject.toml
+!packages/*/pyproject.toml
+!apps/workspace/package.json
+!apps/workspace/bun.lock
+!apps/workspace/patches/**
+!apps/files/rust-toolchain.toml

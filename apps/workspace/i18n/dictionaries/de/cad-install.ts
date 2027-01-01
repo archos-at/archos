@@ -52,7 +52,7 @@ export const cadInstall: typeof en = {
       computer: {
         name: 'Auf den Rechnern im Büro',
         stays: 'Die Archicad-Datei bleibt hier.',
-        changes: 'Geändert wird sie nur, wenn die Person am Rechner zustimmt. In Archicad lässt sich das rückgängig machen wie jede andere Änderung.',
+        changes: 'Geändert wird sie nur, wenn die Person am Rechner zustimmt. Das meiste lässt sich in Archicad rückgängig machen; geht das bei etwas nicht, sagt {productName} es, bevor die Person entscheidet.',
       },
       workspace: {
         name: 'Bei {productName}, in {place}',
@@ -125,8 +125,8 @@ export const cadInstall: typeof en = {
       after: 'Hat es geklappt?',
       result: {
         windows:
-          'Windows: Der Befehl endet mit 0, und unter den installierten Apps steht „{productName} in Archicad“. 5 heißt: keine Administratorrechte. 7: nichts installiert, weil Archicad noch läuft oder keine Version von 25 bis 30 da ist; beides prüfen und wiederholen. 20: installiert, aber „Tapir“ war schon da und ist zu alt; mit dem Zusatz /RENEWTAPIR wiederholen.',
-        macos: 'Mac: Der Befehl endet mit 0. Sonst steht der Grund in /var/log/install.log.',
+          'Windows: Der Befehl endet mit 0, und unter den installierten Apps steht „{productName} in Archicad“. Sonst wurde nichts installiert. 1618: Archicad oder eine andere Installation läuft noch; Intune und Configuration Manager versuchen es von selbst wieder. 5: keine Administratorrechte. 6: Ein anderes Programm hält eine Datei offen. 7: Es gibt kein Archicad von 25 bis 30, oder die Adresse nach /WORKSPACE ist ungültig. 9: Das Laufwerk ist voll. 4: alles andere; der Grund steht in {log}. Die einzige Ausnahme ist 20: installiert, aber ein „Tapir“, das nicht passt, war schon da; ist es zu alt, den Befehl mit dem Zusatz /RENEWTAPIR wiederholen.',
+        macos: 'Mac: Der Befehl endet mit 0. Sonst wurde nichts installiert, etwa weil Archicad noch läuft; der Grund steht in /var/log/install.log. Mit 0 endet er auch, wenn schon ein „Tapir“ da war, das nicht passt. {productName} kann sich dann noch nicht verbinden, und in {record} steht „unsuitable_tapir“. Ist dieses Tapir zu alt, die Datei zum Erneuern anlegen und den Befehl wiederholen: {renew}',
       },
       opens: '{productName} öffnet sich beim nächsten Start von Archicad. Jede Person meldet sich dort einmal mit ihrem eigenen Zugang an. Fragt Archicad stattdessen nach einem Code, holt sich die Person den unter {address}, bei „Archicad fragt nach einem Code“.',
       tapirChecks: {

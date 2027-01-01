@@ -22,7 +22,8 @@ import { TaskBoard } from './task-board'
 import { TaskPage } from './task-page'
 import { TaskPageSkeleton } from './task-page-skeleton'
 import type { ScheduleDraft } from '@/features/jobs/lib/schedule-draft'
-import { ScheduleWizard } from '@/features/jobs/components/schedule-wizard'
+import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
+import { ScheduleWizard, type ScheduleWizardHandle } from '@/features/jobs/components/schedule-wizard'
 import {
   TASK_LIST_PLACE,
   readPlaceFromUrl,
@@ -32,6 +33,8 @@ import {
 } from '../lib/panel-url'
 import { Suggestions, SuggestionsSkeleton } from './suggestions'
 import { TaskList } from './task-list'
+import { freshList } from '../lib/fresh-list'
+import { lastGroundedRunOf, lastRunOf } from '../lib/last-run'
 import { runProblem } from '../lib/run-problem'
 import { taskThreadHref, type TaskFilter, type TaskRunView } from '../lib/task-view'
 
@@ -48,15 +51,7 @@ interface TasksPanelProps {
   pathname?: string
 }
 
-function latestByTask(runs: readonly TaskRunView[]): (taskId: string) => TaskRunView | null {
-  const latest = new Map<string, TaskRunView>()
-  for (const run of runs) {
-    if (!run.taskId) continue
-    const known = latest.get(run.taskId)
-    if (!known || run.createdAt > known.createdAt) latest.set(run.taskId, run)
-  }
-  return (taskId) => latest.get(taskId) ?? null
-}
+const showsRuns = (place: PanelPlace): boolean => place.allRuns || place.runId !== null
 
 export function TasksPanel({
   projectId,
@@ -67,7 +62,7 @@ export function TasksPanel({
 }: TasksPanelProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const tJobs = useTranslations(jobsCopy)
-  const [tasks, setTasks] = useState<readonly TaskRunView[]>([])
+  const [runs, setRuns] = useState<readonly TaskRunView[] | null>(null)
   const [jobs, setJobs] = useState<readonly Job[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -85,6 +80,10 @@ export function TasksPanel({
   const inFlightRef = useRef(false)
   const pendingRef = useRef(false)
   const generationRef = useRef(0)
+  const changes = useRef(0)
+  const changedAt = useRef(new Map<string, number>())
+  const saving = useRef(new Map<string, number>())
+  const runsAskedFor = useRef<number | null>(null)
   const projectIdRef = useRef(projectId)
 
   const go = useCallback((next: PanelPlace, how: 'push' | 'replace' = 'push') => {
@@ -102,16 +101,19 @@ export function TasksPanel({
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
-  const loadTasks = useCallback(
-    async (quiet: boolean, startedFor: number): Promise<void> => {
+  const loadRuns = useCallback(
+    async (startedFor: number): Promise<void> => {
+      if (runsAskedFor.current === startedFor) return
+      runsAskedFor.current = startedFor
       try {
         const rows = await listProjectRuns(projectId, { limit: RUN_LIST_PAGE })
         if (startedFor !== generationRef.current) return
-        setTasks(rows)
+        setRuns(rows)
         setFailed(false)
       } catch {
-        if (startedFor !== generationRef.current) return
-        if (!quiet) setFailed(true)
+        if (startedFor === generationRef.current) setFailed(true)
+      } finally {
+        if (runsAskedFor.current === startedFor) runsAskedFor.current = null
       }
     },
     [projectId],
@@ -119,12 +121,15 @@ export function TasksPanel({
 
   const loadJobs = useCallback(
     async (quiet: boolean, startedFor: number): Promise<void> => {
+      const askedAt = changes.current
+      const changedMeanwhile = (id: string) => (saving.current.get(id) ?? 0) > 0 || (changedAt.current.get(id) ?? 0) > askedAt
       const next = await listJobs(projectId).catch(() => null)
       if (startedFor !== generationRef.current) return
-      if (next) setJobs(next)
+      if (next) setJobs((shown) => freshList(shown, next, changedMeanwhile))
       if (next || !quiet) setJobsFailed(!next)
+      if (changes.current > askedAt) pendingRef.current = true
       const asked = readPlaceFromUrl().taskId
-      setGoneTaskId(next?.some((job) => job.id === asked) ? null : asked)
+      setGoneTaskId(asked !== null && (changedMeanwhile(asked) || next?.some((job) => job.id === asked)) ? null : asked)
     },
     [projectId],
   )
@@ -138,8 +143,7 @@ export function TasksPanel({
       inFlightRef.current = true
       const startedFor = generationRef.current
       try {
-        await loadTasks(quiet, startedFor)
-        await loadJobs(quiet, startedFor)
+        await Promise.all([loadJobs(quiet, startedFor), showsRuns(readPlaceFromUrl()) ? loadRuns(startedFor) : null])
       } finally {
         if (startedFor === generationRef.current) {
           inFlightRef.current = false
@@ -154,13 +158,14 @@ export function TasksPanel({
         }
       }
     },
-    [loadTasks, loadJobs],
+    [loadRuns, loadJobs],
   )
 
   useEffect(() => {
     generationRef.current += 1
     if (projectIdRef.current !== projectId) {
       projectIdRef.current = projectId
+      setRuns(null)
       go(TASK_LIST_PLACE, 'replace')
     }
     firstLoadRef.current = true
@@ -247,10 +252,19 @@ export function TasksPanel({
     setMode('list')
   }, [])
 
-  const openTaskList = useCallback(() => {
-    backToList()
-    setPlace(TASK_LIST_PLACE)
-  }, [backToList])
+  const wizardRef = useRef<ScheduleWizardHandle>(null)
+  const afterLeaving = useRef<PanelPlace | null>(null)
+  const leaving = useUnsavedEditGuard({
+    dirty: () => wizardRef.current?.hasChanges() ?? false,
+    onOpenChange: () => {
+      backToList()
+      if (afterLeaving.current) setPlace(afterLeaving.current)
+    },
+  })
+  const leaveWizard = (to: PanelPlace | null) => {
+    afterLeaving.current = to
+    leaving.onOpenChange(false)
+  }
 
   const address = useSearchParams().toString()
   useLayoutEffect(() => {
@@ -258,11 +272,10 @@ export function TasksPanel({
     setPlace((shown) => (samePlace(shown, next) ? shown : next))
   }, [address])
 
-  const closeFormWhenHidden = useCallback(() => backToList, [backToList])
+  const closeFormWhenHidden = useCallback(() => () => {
+    if (!wizardRef.current?.hasChanges()) backToList()
+  }, [backToList])
   useLayoutEffect(closeFormWhenHidden, [closeFormWhenHidden])
-
-  const lastRunOf = useMemo(() => latestByTask(tasks), [tasks])
-  const groundedRunOf = useMemo(() => latestByTask(tasks.filter((run) => run.grounding != null)), [tasks])
 
   const rerunFromList = useCallback(
     async (job: Job) => {
@@ -276,7 +289,7 @@ export function TasksPanel({
           return
         }
         toast.success(t('rerun.started'))
-        setJobs((prev) => prev.map((row) => (row.id === job.id ? { ...row, lastRunAt: new Date().toISOString() } : row)))
+        setJobs((prev) => prev.map((row) => (row.id === job.id ? { ...row, lastRunAt: run.createdAt, lastRun: run } : row)))
         void load(true)
       } catch {
         toast.error(t('rerun.failed'))
@@ -288,29 +301,44 @@ export function TasksPanel({
     [projectId, t, load],
   )
 
+  const markChanged = useCallback((id: string): number => {
+    changes.current += 1
+    changedAt.current.set(id, changes.current)
+    return changes.current
+  }, [])
+
   const handleSaved = useCallback(
     (saved: Job) => {
+      markChanged(saved.id)
       setJobs((prev) => (prev.some((job) => job.id === saved.id) ? prev.map((job) => (job.id === saved.id ? saved : job)) : [saved, ...prev]))
       void load(true)
       backToList()
       go({ taskId: saved.id, runId: null, allRuns: false })
     },
-    [load, backToList, go],
+    [load, backToList, go, markChanged],
   )
 
   const handleJobChanged = useCallback((next: Job) => {
+    markChanged(next.id)
     setJobs((prev) => prev.map((job) => (job.id === next.id ? next : job)))
-  }, [])
+  }, [markChanged])
 
   const toggleSchedule = useCallback(
     async (job: Job, enabled: boolean) => {
       handleJobChanged({ ...job, enabled })
+      const mine = changedAt.current.get(job.id)
+      const isLatest = () => changedAt.current.get(job.id) === mine
+      const countSaving = (by: number) => saving.current.set(job.id, (saving.current.get(job.id) ?? 0) + by)
+      countSaving(1)
       try {
-        handleJobChanged(await updateJob(projectId, job.id, { enabled }))
+        const saved = await updateJob(projectId, job.id, { enabled })
+        if (isLatest()) handleJobChanged(saved)
         capturePosthog('job_enabled_changed', { enabled })
       } catch {
-        handleJobChanged(job)
+        if (isLatest()) handleJobChanged(job)
         toast.error(tJobs('list.toggleError'))
+      } finally {
+        countSaving(-1)
       }
     },
     [projectId, handleJobChanged, tJobs],
@@ -357,7 +385,7 @@ export function TasksPanel({
     setMode('wizard')
   }, [])
 
-  const pickedRun = place.runId === null ? null : (tasks.find((row) => row.id === place.runId) ?? null)
+  const pickedRun = place.runId === null ? null : (runs?.find((row) => row.id === place.runId) ?? null)
   const shownTaskId = place.taskId
   const shownTask = shownTaskId === null ? null : (jobs.find((job) => job.id === shownTaskId) ?? null)
 
@@ -403,6 +431,11 @@ export function TasksPanel({
   }, [paneKey])
   const shownJobs = useMemo(() => jobs.filter((job) => !removedIds.has(job.id)), [jobs, removedIds])
 
+  const runsShown = showsRuns(place)
+  useEffect(() => {
+    if (runsShown) void loadRuns(generationRef.current)
+  }, [runsShown, loadRuns])
+
   const reload = () => {
     firstLoadRef.current = true
     setLoading(true)
@@ -412,9 +445,9 @@ export function TasksPanel({
   const feed = (
     <TaskList
       projectId={projectId}
-      tasks={tasks}
-      loading={loading}
-      failed={failed}
+      tasks={runs ?? []}
+      loading={loading || (runs === null && !failed)}
+      failed={failed && runs === null}
       filter={filter}
       onFilterChange={setFilter}
       onSaveAsTask={canManageJobs ? saveRunAsTask : undefined}
@@ -428,7 +461,7 @@ export function TasksPanel({
         projectId={projectId}
         basePath={basePath}
         pathname={pathname}
-        onTasks={openTaskList}
+        onTasks={() => leaveWizard(TASK_LIST_PLACE)}
       />
       <ProjectSectionActions>
         {isList ? (
@@ -441,9 +474,9 @@ export function TasksPanel({
             ) : null}
           </>
         ) : (
-          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={backToList} data-testid="wizard-leave">
+          <Button size="sm" variant="ghost" className="text-muted-foreground phone:size-11 phone:p-0" onClick={() => leaveWizard(null)} data-testid="wizard-leave">
             <ArrowLeft className="size-4" aria-hidden />
-            {tJobs('backToList')}
+            <span className="phone:sr-only">{tJobs('backToList')}</span>
           </Button>
         )}
       </ProjectSectionActions>
@@ -453,7 +486,7 @@ export function TasksPanel({
         role="region"
         aria-label={shownTask && isList ? shownTask.name : t('places.tasks')}
         tabIndex={-1}
-        className={cn('min-h-0 flex-1 overflow-y-auto', !isList && 'p-4 md:p-6')}
+        className={cn('min-h-0 flex-1 overflow-y-auto', !isList && 'px-4 pt-4 md:px-6 md:pt-6')}
         onScroll={onBoard ? (event) => { boardScrollRef.current = event.currentTarget.scrollTop } : undefined}
         data-testid={isList ? 'tasks-view' : undefined}
         data-view={isList ? view : undefined}
@@ -465,8 +498,8 @@ export function TasksPanel({
                 key={shownTask.id}
                 projectId={projectId}
                 task={shownTask}
-                lastRun={lastRunOf(shownTask.id)}
-                lastGroundedRun={groundedRunOf(shownTask.id)}
+                lastRun={lastRunOf(shownTask)}
+                lastGroundedRun={lastGroundedRunOf(shownTask)}
                 canManage={mayManage(shownTask)}
                 canPin={canManageJobs}
                 onChanged={handleJobChanged}
@@ -480,7 +513,7 @@ export function TasksPanel({
               <TaskPageSkeleton />
             ) : view === 'run' ? (
               <RunLinkNotice
-                resolving={loading || pickedRun !== null}
+                resolving={loading || (runs === null && !failed) || pickedRun !== null}
                 onBack={() => go({ taskId: null, runId: null, allRuns: true })}
               />
             ) : view === 'runs' ? (
@@ -504,12 +537,10 @@ export function TasksPanel({
                 <TaskBoard
                   projectId={projectId}
                   tasks={shownJobs}
-                  lastRunOf={lastRunOf}
                   loading={loading}
                   failed={jobsFailed}
                   onRetry={reload}
                   mayManage={mayManage}
-                  groundedRunOf={groundedRunOf}
                   startingIds={startingIds}
                   onSelect={openTask}
                   onRun={(job) => void rerunFromList(job)}
@@ -528,6 +559,7 @@ export function TasksPanel({
           </>
         ) : (
           <ScheduleWizard
+            ref={wizardRef}
             projectId={projectId}
             job={editing}
             draft={wizardDraft}
@@ -536,6 +568,7 @@ export function TasksPanel({
           />
         )}
       </div>
+      {leaving.question}
     </div>
   )
 }

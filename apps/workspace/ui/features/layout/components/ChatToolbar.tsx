@@ -35,7 +35,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
 import type { ResourceSharingState, ResourceVisibility } from '@/lib/sharing/types'
 import { useHeaderHeight } from '../hooks/use-header-height'
-import { AllRunsButton, RunOfChatDate } from '@/features/runs'
+import { AllRunsButton, AllRunsMenuItem, RunOfChatDate } from '@/features/runs'
 import { ChatConnectionLine } from './ChatConnectionLine'
 import { THREAD_COLUMN_INNER, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { ChatTitleText } from './chat-title-text'
@@ -314,6 +314,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       <SquarePen className="size-4" aria-hidden="true" />
                       {t('chatToolbar.newChat')}
                     </DropdownMenuItem>
+                    <AllRunsMenuItem />
                     {canRename && (
                       <DropdownMenuItem onSelect={startEditingTitleFromMenu} data-testid="rename-session">
                         <PencilLine className="size-4" aria-hidden="true" />

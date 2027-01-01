@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-31
+fixes:
+  - >
+    Copying a whole folder from the office server no longer ends with a warning because of backup and log files next to the plans; it says which ones stay on the server.
+    It also asks about a similar plan you uploaded yourself when an earlier revision was copied just before.

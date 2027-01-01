@@ -3,7 +3,9 @@ import { redirect } from 'next/navigation'
 import { getUserSession } from '@/lib/auth/session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { bestEffort } from '@/lib/best-effort'
+import { newcomerStartFor } from '@/lib/onboarding/newcomer-start'
 import { firstStepsFor } from '@/lib/onboarding/first-steps'
+import { NewcomerStart } from '@/features/onboarding/components/newcomer-start'
 import { FirstSteps } from '@/features/onboarding/components/first-steps'
 import { LookOfferOnArrival } from '@/features/chat/look-offers'
 import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
@@ -35,11 +37,15 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       session?.organizationId && session.organizationMembershipId
         ? await bestEffort('first steps', () => firstStepsFor(session as AuthorizedSession))
         : null
+    const newcomer =
+      !steps && session?.organizationId && session.organizationMembershipId
+        ? await bestEffort('newcomer start', () => newcomerStartFor(session as AuthorizedSession))
+        : null
     const serverStep =
       session?.organizationId && session.organizationMembershipId
         ? await bestEffort('next step with the file server', () => nextFileServerStep(session as AuthorizedSession))
         : null
-    const lookOffer = steps ? null : <LookOfferOnArrival />
+    const lookOffer = steps || newcomer ? null : <LookOfferOnArrival />
     const arrival = {
       resumes: await chatArrivalResumes(null, search),
       greetingName: session?.name ?? null,
@@ -47,6 +53,7 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       standing: (
         <div className="flex flex-col items-center gap-4">
           {steps && <FirstSteps {...steps} />}
+          {newcomer && <NewcomerStart {...newcomer} />}
           {serverStep ? <StartOffer next={serverStep}>{lookOffer}</StartOffer> : lookOffer}
           <CadOffer place="chat" />
         </div>

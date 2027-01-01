@@ -59,6 +59,14 @@ export interface TaskPlan {
   } | null
 }
 
+/** A due time that was taken and whose run is not recorded yet. What was sent is kept, so that a start cut short is recorded as it was. */
+export interface StartingRun {
+  runId: string
+  dueAt: string
+  takenAt: string
+  sent?: { prompt: string; basis: GroundingSnapshot | null }
+}
+
 export const taskDefinitions = pgTable(
   'task_definitions',
   {
@@ -78,6 +86,7 @@ export const taskDefinitions = pgTable(
     scheduleTimezone: text('schedule_timezone').notNull().default('UTC'),
     nextRunAt: timestamp('next_run_at', { withTimezone: true }),
     scheduledRunId: text('scheduled_run_id'),
+    startingRun: jsonb('starting_run').$type<StartingRun>(),
     dueAt: timestamp('due_at', { withTimezone: true }),
     budgetUsd: numeric('budget_usd', { precision: 12, scale: 4 }),
     lastRunAt: timestamp('last_run_at', { withTimezone: true }),

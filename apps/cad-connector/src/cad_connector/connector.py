@@ -3,7 +3,7 @@ import contextlib
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 from cad_connector.bridge import Bridge
@@ -29,6 +29,8 @@ class Connector:
     workspace: Workspace = field(init=False)
     enrolment: Enrolment = field(init=False)
     session: Session | None = None
+    standing: Status = Status("starting")
+    followed: Status | None = None
     status_path: Path = field(init=False)
     leadership: Leadership = field(init=False)
 
@@ -73,22 +75,36 @@ class Connector:
             await self.session.say_goodbye()
 
     async def _follow_until_leader(self) -> None:
-        shown: Status | None = None
         while not self.leadership.take():
             status = await asyncio.to_thread(shown_status, self.status_path)
-            if status is not None and status != shown:
-                shown = status
-                self.tell(status)
+            if status is not None and status != self.followed:
+                self.followed = status
+                self._say(status)
             await asyncio.sleep(FOLLOW_SECONDS)
 
     def _announce(self, status: Status) -> None:
         log.info("The connection is %s.", status.state)
         write_whole(self.status_path, json.dumps(asdict(status)))
+        self._say(status)
+
+    def _say(self, status: Status) -> None:
+        self.standing = status
         self.tell(status)
+
+    def retell(self, message: str | None = None, reason: str | None = None) -> None:
+        """After a sign-in that came to nothing: what stood before it stands on, with why it came to nothing."""
+        standing = self.standing
+        if standing.state == "starting":
+            standing = replace(standing, state="not-connected")
+        if message is not None and standing.state != "problem":
+            standing = replace(standing, message=message, reason=reason)
+        self.tell(standing)
 
     def _credential_changed(self) -> None:
         if self.session is not None:
-            self.session.wake.set()
+            self.session.start_over()
+        elif self.standing.state != "not-connected":
+            self.followed = None
 
 
 def is_running(origin: str) -> bool:
@@ -100,6 +116,7 @@ def is_running(origin: str) -> bool:
 
 def shown_status(path: Path) -> Status | None:
     try:
-        return Status(**json.loads(path.read_text(encoding="utf-8")))
+        told = json.loads(path.read_text(encoding="utf-8"))
+        return Status(**{one.name: told[one.name] for one in fields(Status) if one.name in told})
     except (FileNotFoundError, PermissionError):
         return None

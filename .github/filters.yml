@@ -97,6 +97,7 @@ backend:
   - 'apps/archicad-addon/addon.json'
   - 'apps/cad-connector/pyproject.toml'
   - 'apps/code-runner/README.md'
+  - 'apps/code-runner/test/skill-scripts.test.mjs'
   - 'apps/file-server/package.json'
   - 'apps/file-server/src/config/identity.json'
   - 'apps/files/openapi.json'
@@ -216,8 +217,10 @@ backend:
   - 'ci/checks/check_spec_source_reads.py'
   - 'ci/checks/declaration_inputs.py'
   - 'ci/checks/validate_skills.py'
+  - 'ci/code_runner_shard.sh'
   - 'ci/comment_baseline.json'
   - 'ci/english_names_baseline_py.json'
+  - 'ci/native_builds.py'
   - 'ci/size_baseline.json'
   - 'contracts/cards/schemas.json'
   - 'contracts/thread-index.json'
@@ -408,18 +411,35 @@ packages:
   # and Typst (task pkg:test:document-design).
   - 'packages/document-design/**'
   - 'ci/hatchet_engine.sh'
+  - 'ci/code_runner_shard.sh'
+  - 'ci/browser_renderer_chrome.sh'
+  - 'ci/image_files.py'
   - 'apps/code-runner/**'
   - 'apps/browser-renderer/**'
   - 'Taskfile.yml'
   - 'taskfiles/packages.yml'
   - 'taskfiles/code-runner.yml'
   - '.github/actions/setup-task/**'
+browser_renderer:
+  - 'apps/browser-renderer/**'
+  - 'Taskfile.yml'
+  - 'taskfiles/code-runner.yml'
+  - '.github/actions/setup-task/**'
+  - '.github/actions/setup-bun/**'
+  - '.node-version'
 files:
   - 'apps/files/**'
   - 'Taskfile.yml'
   - 'taskfiles/files.yml'
   - '.github/actions/setup-task/**'
   - '.github/actions/setup-rust/**'
+  - 'ci/beside.sh'
+  - 'ci/side_by_side.sh'
+  - 'scripts/qdrant-test-server.sh'
+  - 'scripts/local-stack/files-test-stores.sh'
+  - 'scripts/local-stack/files-proof-stores.sh'
+  - 'scripts/local-stack/processes.sh'
+  - 'scripts/local-stack/stores.sh'
 files_memory:
   - 'apps/files/memory/**'
   - 'apps/files/reader/**'
@@ -450,7 +470,7 @@ runner_e2e:
   - '.github/actions/setup-python-env/**'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
-# The per-migration backfill and down checks at the end of
+# The per-migration backfill and down checks of
 # scripts/rls-test-db.sh. They read only the migrations and the script, so the
 # workspace job skips them unless one of those changed. The rest of the tenant
 # isolation suite runs with the workspace tier as before.

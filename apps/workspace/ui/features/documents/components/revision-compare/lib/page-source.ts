@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { isCoarsePointer } from '@/components/ui/overlay-focus'
-import { documentFileUrl } from '@/lib/documents/urls'
+import { documentFileUrl, documentVersionFileUrl } from '@/lib/documents/urls'
 import { documentParameters, loadPdfjs } from '@/features/knowledge/lib/pdfjs-runtime'
 import { maxCanvasPixels, rasterFor, type Raster } from '@/features/knowledge/lib/pdf-raster'
 import {
@@ -32,7 +32,7 @@ const sizeCanvas = (canvas: HTMLCanvasElement, raster: Raster): void => {
 
 async function openPdf(file: CompareFile, isRendition: boolean): Promise<PageSource> {
   const pdfjs = await loadPdfjs()
-  const url = file.versionId ? `${documentFileUrl(file.id)}?versionId=${encodeURIComponent(file.versionId)}` : documentFileUrl(file.id)
+  const url = file.versionId ? documentVersionFileUrl(file.id, file.versionId) : documentFileUrl(file.id)
   const task = pdfjs.getDocument(documentParameters(url))
   let doc: PDFDocumentProxy
   try {
@@ -109,6 +109,7 @@ export function imageSource(image: HTMLImageElement): PageSource {
 }
 
 async function openImage(file: CompareFile): Promise<PageSource> {
+  if (file.versionId) return imageSource(await loadImage(documentVersionFileUrl(file.id, file.versionId)))
   const response = await fetch(`/api/documents/${encodeURIComponent(file.id)}/preview`)
   if (!response.ok) throw new Error(`preview ${response.status}`)
   const body: unknown = await response.json()

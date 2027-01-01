@@ -3004,6 +3004,34 @@
       "when": 1798656400000,
       "tag": "0428_skills_state_no_limits_of_the_code",
       "breakpoints": true
+    },
+    {
+      "idx": 429,
+      "version": "7",
+      "when": 1798720800000,
+      "tag": "0429_task_starts_survive_a_killed_worker",
+      "breakpoints": true
+    },
+    {
+      "idx": 430,
+      "version": "7",
+      "when": 1798725600000,
+      "tag": "0430_download_log_says_copied",
+      "breakpoints": true
+    },
+    {
+      "idx": 431,
+      "version": "7",
+      "when": 1798729200000,
+      "tag": "0431_archicad_scripts_leave_nothing_out",
+      "breakpoints": true
+    },
+    {
+      "idx": 432,
+      "version": "7",
+      "when": 1798786800000,
+      "tag": "0432_knowledge_handed_over_approvals",
+      "breakpoints": true
     }
   ]
 }

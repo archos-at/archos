@@ -151,7 +151,11 @@ beforeEach(async () => {
   )
   vi.spyOn(await import('@/adapters/api/jobs-client'), 'listJobs').mockImplementation(async () => {
     if (failJobsNext) throw new Error('jobs down')
-    return jobs
+    return jobs.map((job) => {
+      const ofJob = tasks.filter((run) => run.taskId === job.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const lastGroundedRun = ofJob.find((run) => run.grounding)
+      return { lastRun: ofJob[0] ?? null, ...(lastGroundedRun && lastGroundedRun !== ofJob[0] ? { lastGroundedRun } : {}), ...job }
+    })
   })
 })
 
@@ -281,6 +285,17 @@ describe('the views', () => {
     expect(states[1]).toMatch(/^Running/)
   })
 
+  test('the board asks for no runs, all runs do', async () => {
+    renderPanel()
+    await settle()
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/runs')).length
+    expect(asked()).toBe(0)
+    await openAllRuns()
+    await settle()
+    expect(asked()).toBe(1)
+    expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
+  })
+
   test('an automation on demand is started from its row, one with a schedule is switched', async () => {
     const update = vi.spyOn(await import('@/adapters/api/jobs-client'), 'updateJob').mockImplementation(async (_project, _id, patch) => jobFixture({ id: 'job-1', ...(patch as Partial<Job>) }))
     jobs = [
@@ -296,6 +311,22 @@ describe('the views', () => {
       fireEvent.click(schedule)
     })
     expect(update).toHaveBeenCalledWith('proj-1', 'job-1', { enabled: false })
+    expect(screen.getByTestId('task-board-toggle')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  test('a list asked for before a switch was pressed does not switch it back', async () => {
+    vi.spyOn(await import('@/adapters/api/jobs-client'), 'updateJob').mockImplementation(async () => jobFixture({ enabled: false }))
+    renderPanel()
+    await settle()
+    let answer = (_jobs: Job[]) => {}
+    vi.mocked((await import('@/adapters/api/jobs-client')).listJobs).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    fireEvent(window, new Event('focus'))
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-board-toggle'))
+    })
+    jobs = [jobFixture({ enabled: false })]
+    await act(async () => answer([jobFixture({ enabled: true })]))
+    await settle()
     expect(screen.getByTestId('task-board-toggle')).toHaveAttribute('aria-checked', 'false')
   })
 
@@ -415,6 +446,23 @@ describe('the task board and the page of a task', () => {
     expect(screen.getAllByTestId('task-board-row').map((entry) => entry.dataset.taskId)).toEqual(['job-2', 'job-1'])
   })
 
+  const pickDelete = async () => {
+    fireEvent.keyDown(screen.getByTestId('task-page-more'), { key: 'Enter' })
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-page-delete'))
+    })
+  }
+
+  test('starting stands first on the page, and deleting waits in the menu', async () => {
+    renderPanel()
+    await settle()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-board-row'))
+    })
+    expect(within(screen.getByTestId('task-header')).getAllByRole('button')[0]).toBe(screen.getByTestId('task-page-run'))
+    expect(screen.queryByTestId('task-page-delete')).not.toBeInTheDocument()
+  })
+
   test('deleting takes the row away at once and is only sent when nobody undoes it', async () => {
     const client = await import('@/adapters/api/jobs-client')
     const deleted = vi.spyOn(client, 'deleteJob').mockResolvedValue(undefined)
@@ -423,7 +471,7 @@ describe('the task board and the page of a task', () => {
       await act(async () => {
         fireEvent.click(screen.getByTestId('task-board-row'))
       })
-      fireEvent.click(screen.getByTestId('task-page-delete'))
+      await pickDelete()
       await act(async () => {
         fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
       })
@@ -453,7 +501,7 @@ describe('the task board and the page of a task', () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId('task-board-row'))
     })
-    fireEvent.click(screen.getByTestId('task-page-delete'))
+    await pickDelete()
     await act(async () => {
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
     })

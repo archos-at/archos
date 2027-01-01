@@ -18,6 +18,7 @@ import type {
   NewerOnServer,
   OfficeServerAnswer,
   OriginNow,
+  ServerCopies,
 } from '@/lib/file-server/wire'
 import { refusalOf } from './api-error'
 
@@ -92,6 +93,8 @@ export async function removeFileServer(serverId: string): Promise<void> {
 export const listFoldersToLink = (serverId: string, path: string, signal?: AbortSignal): Promise<FoldersToLink> =>
   read(`${SERVERS_PATH}/${encodeURIComponent(serverId)}/folders?${new URLSearchParams({ path }).toString()}`, { signal })
 
+export const listServerCopies = (serverId: string, signal?: AbortSignal): Promise<ServerCopies> => read(`${SERVERS_PATH}/${encodeURIComponent(serverId)}/copies`, { signal })
+
 export const listLinkedFolders = (projectId: string, signal?: AbortSignal): Promise<ProjectFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { signal })
 
@@ -132,6 +135,19 @@ export async function findServerFile(projectId: string, path: string, signal?: A
   })
   const wanted = path.normalize('NFC')
   return entries.find((entry) => entry.kind === 'file' && entry.path.normalize('NFC') === wanted) ?? null
+}
+
+export interface ServerFileText {
+  text: string
+  cut: boolean
+}
+
+const TEXT_SHOWN = 20_000
+
+export async function readServerFileText(projectId: string, path: string, signal?: AbortSignal): Promise<ServerFileText | null> {
+  const { files } = await read<{ files: { text?: { text: string }[]; cut?: boolean }[] }>(`${projectPath(projectId)}/server-files/browse`, { method: 'POST', signal, body: { how: 'read', path, max_characters: TEXT_SHOWN } })
+  const text = (files[0]?.text ?? []).map((page) => page.text.trim()).filter(Boolean).join('\n\n')
+  return text ? { text, cut: files[0]?.cut ?? false } : null
 }
 
 /** The document of the project that was copied from this place, whether or not the file still lies there. */

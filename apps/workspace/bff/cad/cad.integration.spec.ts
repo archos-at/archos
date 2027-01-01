@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runAsActingSession } from '@/lib/agent-api/acting-session'
+import { resolvePerson } from '@/lib/auth/person'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { CadCallKind, CadResult, CadSyncRequest } from './wire'
 
@@ -151,6 +152,15 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     await expect(enroll(old.code)).rejects.toMatchObject({ status: 401 })
     const fresh = await connection.createCode(ANNA)
     await expect(connector.requireDevice(new Request('https://office.test', { headers: { authorization: `Bearer ${fresh.code}` } }))).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('names whoever has no name by their address, and keeps the code while nobody can be named', async () => {
+    const enroll = (code: string) => connector.enroll({ code, deviceName: 'X', platform: 'windows', deviceModel: null, connectorVersion: '1', telemetry: 'on' })
+    const { code } = await connection.createCode(ANNA)
+    vi.mocked(resolvePerson).mockRejectedValueOnce(new Error('the directory is away'))
+    await expect(enroll(code)).rejects.toMatchObject({ status: 503 })
+    vi.mocked(resolvePerson).mockResolvedValueOnce({ name: null, email: 'anna@office.test', organizationName: 'Berger Architekten' })
+    expect(await enroll(code)).toMatchObject({ personName: 'anna@office.test', organizationName: 'Berger Architekten' })
   })
 
   it('shows a machine and its model to its own person only', async () => {

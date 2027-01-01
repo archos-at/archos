@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useId, useState, type JSX, type ReactNode } from 'react'
 import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Trash2, Undo2, X, UserRoundPlus } from 'lucide-react'
 import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Arrival } from '@/components/motion/height-arrival'
@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import { isAgentKind } from '@/lib/agent-kind'
 import { useAnnotationPhotos } from '../../hooks/use-annotation-photos'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import type { DraftText } from '../../hooks/use-draft-work'
 import { useFollowEnd } from '../../hooks/use-follow-end'
 import { useSelfAssignee } from '../../hooks/use-self-assignee'
 import { Composer, type ComposerSend } from './composer'
@@ -46,6 +47,7 @@ import { markWordKey } from '../../lib/mark-word'
 import { markInk } from './review-page-layer'
 import { toggleDelegation } from './thread-card/delegation'
 import { useGuestAccess } from './guests/guest-access'
+import { useEditEscape } from './use-edit-escape'
 import { markRef, pinFace } from '../../lib/mark-ref'
 
 export { DraftCard } from './thread-card/draft-card'
@@ -75,6 +77,7 @@ export function ThreadCard({
   const [failed, setFailed] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [editing, setEditing] = useState(false)
+  const editEscape = useEditEscape(() => setEditing(false))
   const [openedWith] = useState(() => new Set(annotation.replies.map((reply) => reply.id)))
   const self = useSelfAssignee(review)
   const replyPhotos = useAnnotationPhotos(review.documentId)
@@ -101,6 +104,10 @@ export function ThreadCard({
     `${annotation.replies.length}:${annotation.pilotiWork?.state ?? ''}:${threadAsk?.id ?? ''}:${threadAsk?.status ?? ''}`
   )
 
+  const { replyTexts } = review
+  const [begunReply] = useState(() => replyTexts.of(annotation.id))
+  const keepReply = useCallback((text: DraftText) => replyTexts.keep(annotation.id, text), [annotation.id, replyTexts])
+
   const sendReply = async (body: string, { piloti: mentioned, mentions, photoIds }: ComposerSend) => {
     const before = annotation.sharedWith ?? []
     const shownTo = annotation.canEdit ? await share.confirm(mentions, before) : before
@@ -111,6 +118,7 @@ export function ThreadCard({
       mentions,
       photoIds,
     })
+    replyTexts.letGo(annotation.id)
     const kept = after.replies.find((reply) => reply.id === replyId)?.mentions
     if (wake !== 'off' || !agent.available) return kept
     agent.ask({
@@ -170,6 +178,7 @@ export function ThreadCard({
             id: 'edit',
             label: t('review.edit'),
             icon: Pencil,
+            movesFocus: true,
             onSelect: () => setEditing(true),
           },
         ]
@@ -377,8 +386,9 @@ export function ThreadCard({
               initialMentions={annotation.mentions}
               describeFailure={() => t('review.saveFailed')}
               onSubmit={saveEdit}
-              onEscape={() => setEditing(false)}
+              onEscape={editEscape.onEscape}
             />
+            {editEscape.question}
             <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditing(false)}>
               {t('review.editCancel')}
             </Button>
@@ -481,6 +491,9 @@ export function ThreadCard({
         {(annotation.canEdit || (guest !== null && review.round.open)) && !isChange(annotation) && (
           <Composer
             testId="thread-reply"
+            initialBody={begunReply?.body}
+            initialMentions={begunReply?.mentions}
+            onDraftChange={keepReply}
             placeholder={t('review.replyPlaceholder')}
             submitLabel={t('review.send')}
             mentionAgent={agent.available}

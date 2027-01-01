@@ -68,6 +68,9 @@ export const onboarding: typeof en.onboarding = {
       body: 'Projekte erscheinen hier, sobald Kolleginnen oder Kollegen Sie hinzufügen. Bis dahin können Sie {productName} hier alles fragen, was kein Projekt braucht.',
     },
   },
+  newcomer: {
+    title: 'Ihre Projekte',
+  },
   success: {
     title: 'Organisation erstellt',
     description: '{name} ist bereit, und Sie sind ihr Administrator.',

@@ -20,10 +20,28 @@ jobs:
     if: >-
       github.event.workflow_run.conclusion == 'success'
       && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'develop'
       && github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
+    environment:
+      name: release-bot
+      deployment: false
     steps:
+      - name: Require the run's commit to be on develop
+        if: ${{ github.event_name == 'workflow_run' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # The branch's own commit: a bare `develop` would name a tag of that name first.
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$HEAD_SHA...$tip" --jq .status)"
+          case "$status" in
+            ahead | identical) ;;
+            *) echo "::error::$HEAD_SHA is not a commit of develop (compare: ${status:-nothing})"; exit 1 ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: develop

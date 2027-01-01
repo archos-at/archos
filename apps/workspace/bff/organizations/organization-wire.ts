@@ -3,7 +3,7 @@ import { locales } from '@/i18n/config'
 import { calendarDaySchema } from '@/lib/calendar-day'
 import { DELETED_FOLDER_CONTENT_POLICIES } from '@/lib/authz/folder-access-rule'
 import { budgetLimitSchema } from '@/lib/budgets/platform-contract'
-import { ACCESS_LOG_MAX_LIMIT, DOWNLOAD_LOG_KINDS } from '@/lib/download-log/kinds'
+import { ACCESS_LOG_MAX_LIMIT, DOWNLOAD_LOG_KINDS, DOWNLOAD_LOG_SOURCES } from '@/lib/download-log/kinds'
 import { AGENT_GROUP_IDS, MODEL_ID_PATTERN } from '@/lib/model-config/agent-groups'
 import { ORG_INSTRUCTIONS_MAX_CHARS } from '@/lib/org-instructions/constants'
 import { CHAT_EFFORT_SETTING, CHAT_EFFORTS, isChatEffort } from '@/lib/reasoning-settings/catalog'
@@ -54,6 +54,7 @@ export const downloadLogQuerySchema = z.object({
   userId: z.string().min(1).max(128).optional(),
   document: z.string().trim().min(1).max(200).optional(),
   kind: z.enum(DOWNLOAD_LOG_KINDS).optional(),
+  source: z.enum(DOWNLOAD_LOG_SOURCES).optional().describe('`server`: only files outside the workspace, on a connected computer of the office.'),
   from: calendarDaySchema.optional(),
   to: calendarDaySchema.optional(),
   cursor: z.string().min(1).max(500).optional(),

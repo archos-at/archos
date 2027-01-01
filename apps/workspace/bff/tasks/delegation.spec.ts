@@ -16,7 +16,7 @@ vi.mock('./repository', () => ({
 vi.mock('./run-moves', () => ({ recordSubmission: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
-vi.mock('@/lib/jobs/service', () => ({
+vi.mock('@/lib/jobs/submit-agent-run', () => ({
   submitAgentRun: vi.fn(),
 }))
 vi.mock('./run-chat', () => ({ openRunChat: vi.fn(async () => 's_run_chat'), discardRunChat: vi.fn(async () => undefined) }))
@@ -39,7 +39,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import { JobSubmitError } from '@/lib/jobs/backend-client'
 import { AGENT_RUN_INPUT_MAX_CHARS } from '@/lib/jobs/types'
-import { submitAgentRun } from '@/lib/jobs/service'
+import { submitAgentRun } from '@/lib/jobs/submit-agent-run'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import * as repository from './repository'
 import { discardRunChat, openRunChat } from './run-chat'
@@ -449,7 +449,7 @@ describe('a cadence turns the delegation into a schedule', () => {
     expect(insertedDefinition).toMatchObject({
       trigger: 'schedule',
       scheduleCron: '0 8 * * 1',
-      scheduleTimezone: 'UTC',
+      scheduleTimezone: 'Europe/Vienna',
       dueAt: null,
     })
     expect(insertedDefinition.nextRunAt).toBeInstanceOf(Date)

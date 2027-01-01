@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { ComponentProps, JSX, ReactNode } from 'react'
 import { MessageSquarePlus, Pencil, Ruler, type LucideIcon } from 'lucide-react'
 import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { RailTool, ToolbarRail } from '@/components/ui/toolbar-rail'
@@ -26,6 +26,7 @@ export function PlanTools({
   refused = {},
   help = {},
   onDraw,
+  run,
 }: {
   offered: ReadonlySet<FileTool>
   view: FileViewState
@@ -33,12 +34,13 @@ export function PlanTools({
   refused?: Partial<Record<BarTool, string>>
   help?: Partial<Record<BarTool, ReactNode>>
   onDraw?: () => void
+  run?: ComponentProps<typeof ToolbarRail>['run']
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const words = WORDS.filter(({ tool }) => offered.has(tool))
   if (words.length === 0) return null
   return (
-    <ToolbarRail label={t('preview.drawingTools.label')} data-testid="plan-tools">
+    <ToolbarRail run={run} label={t('preview.drawingTools.label')} data-testid="plan-tools">
       {words.map(({ tool, copy, icon, testId, attr }) => (
         <RailTool
           key={tool}

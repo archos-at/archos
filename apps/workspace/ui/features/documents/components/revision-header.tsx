@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useCopyStanding } from '@/features/cad'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -32,12 +32,15 @@ export function RevisionHeader({
   modelCopy,
   person,
   headerAct,
+  action,
 }: {
   standing: RevisionStanding
   /** Required, so that a model's copy cannot be told in the words of approval by leaving it out. */
   modelCopy: ModelCopy | null
   person: (userId: string | null) => ReturnType<typeof resolvePerson>
   headerAct: string | null
+  /** The one thing to do with it, in reach while the section is shut. */
+  action?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -55,6 +58,7 @@ export function RevisionHeader({
           </span>
         )}
         {subject && <DocumentVersionStateBadge subject={subject} always className="bg-background" testId="document-lifecycle-state" />}
+        {action && <span className="-my-0.5 ml-auto">{action}</span>}
       </p>
       {copy && (
         <p className="text-foreground text-xs leading-snug" data-testid="revision-model-copy">

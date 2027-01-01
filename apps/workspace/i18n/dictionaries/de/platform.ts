@@ -21,6 +21,7 @@ export const platform: typeof en.platform = {
     disabledBody: 'Länder, ihre Einträge und die Prüfliste sehen Mitglieder der Plattform-Organisation mit der Berechtigung, Plattformwissen zu lesen.',
     approval: {
       single: 'Ohne Zweitprüfung freigegeben',
+      agent: 'Von einem Agenten freigegeben, ohne dass dabei ein Mensch es gelesen hat',
     },
     secondReview: {
       due: 'Zweitprüfung offen',
@@ -1030,14 +1031,20 @@ export const platform: typeof en.platform = {
         },
         knowledge_publish: {
           title: 'Freigegebenes Basiswissen veröffentlichen',
-          hint: 'Nur Änderungsanträge, die ein Mensch freigegeben hat, zuerst in die Vorschau, dann für alle Büros.',
+          hint: 'Nur Änderungsanträge, die freigegeben sind, zuerst in die Vorschau, dann für alle Büros.',
           confirm:
-            'Ihr Agent kann dann freigegebene Änderungsanträge für alle Büros veröffentlichen, ohne dass {productName} Sie vorher fragt. Seine eigene App kann weiterhin fragen. Die Freigabe selbst bleibt bei Ihnen. Sie können das jederzeit zurücknehmen.',
+            'Ihr Agent kann dann freigegebene Änderungsanträge für alle Büros veröffentlichen, ohne dass {productName} Sie vorher fragt. Seine eigene App kann weiterhin fragen. Sie können das jederzeit zurücknehmen.',
+        },
+        knowledge_approve: {
+          title: 'Quellen prüfen und Landesrecht freigeben',
+          hint: 'Nur was die Plattform auf der amtlichen Seite wiederfindet und ein zweites Modell ohne Zweifel gegenliest. Alles andere bleibt offen und wartet auf Sie.',
+          confirm:
+            'Ihr Agent kann dann Rechtsinhalte freigeben, ohne dass {productName} Sie vorher fragt. Die Plattform prüft, ob das Zitat wörtlich auf der amtlichen Seite steht, und ein zweites Modell liest gegen, ob der Eintrag daraus folgt. Zweifelt es, entscheiden Sie. Kein Mensch liest es dann mehr, und auch das zweite Modell kann sich irren. Ist auch das Veröffentlichen übergeben, gilt es ohne Sie für alle Büros. Jeder Eintrag zeigt, dass ein Agent ihn freigegeben hat und womit er verglichen wurde.',
         },
       },
       always: {
         title: 'Das fragt {productName} Sie immer',
-        approve: 'Quellen prüfen und Basiswissen freigeben: Ein Mensch muss gesehen haben, was als Recht gilt.',
+        approve: 'Zweitprüfungen, Ablehnungen und neue Quellen beim Basiswissen, und die Freigabe in der Rolle Recht oder Datenschutz',
         undo: 'Löschen, zurückrollen und alles, was sich nicht rückgängig machen lässt',
         reach: 'Preise, Skills, Quellen-Schlüssel und welches Büro welches Land bekommt',
         handover: 'Diese Übergaben selbst: Sie ändern sich nur hier, nie durch einen Agenten.',

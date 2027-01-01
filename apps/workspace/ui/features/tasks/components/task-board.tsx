@@ -12,9 +12,11 @@ import { useSwapFade } from '@/hooks/use-swap-fade'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime } from '@/lib/format'
+import { formatAbsoluteTime, formatMomentNamingToday } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { newerSinceRun } from '../lib/grounding-diff'
+import { lastGroundedRunOf, lastRunOf } from '../lib/last-run'
+import { hadItsTurn } from '../lib/one-off'
 import { orderTasks } from '../lib/task-order'
 import { taskThreadHref } from '../lib/task-view'
 import { RunState } from './run-state'
@@ -23,12 +25,10 @@ import { useWhenLine } from './use-when-line'
 interface TaskBoardProps {
   projectId: string
   tasks: readonly TaskView[]
-  lastRunOf: (taskId: string) => TaskRunView | null
   loading: boolean
   failed?: boolean
   onRetry?: () => void
   mayManage: (task: TaskView) => boolean
-  groundedRunOf?: (taskId: string) => TaskRunView | null
   startingIds?: ReadonlySet<string>
   onSelect: (task: TaskView) => void
   onRun: (task: TaskView) => void
@@ -56,12 +56,10 @@ export function TaskBoardSkeleton(): JSX.Element {
 export function TaskBoard({
   projectId,
   tasks,
-  lastRunOf,
   loading,
   failed,
   onRetry,
   mayManage,
-  groundedRunOf = lastRunOf,
   startingIds,
   onSelect,
   onRun,
@@ -96,8 +94,8 @@ export function TaskBoard({
                 key={task.id}
                 projectId={projectId}
                 task={task}
-                lastRun={lastRunOf(task.id)}
-                groundedRun={groundedRunOf(task.id)}
+                lastRun={lastRunOf(task)}
+                groundedRun={lastGroundedRunOf(task)}
                 starting={startingIds?.has(task.id) ?? false}
                 manage={mayManage(task)}
                 onSelect={onSelect}
@@ -122,7 +120,7 @@ function LastRun({ projectId, run }: { projectId: string; run: TaskRunView }): J
       <span className="flex min-w-0 flex-1 flex-col">
         <RunState run={run} />
         <time className="text-meta text-muted-foreground truncate pl-4" dateTime={run.createdAt}>
-          <span className="inline-block max-w-full truncate align-bottom">{when}</span>
+          <span className="inline-block max-w-full truncate align-bottom first-letter:uppercase">{formatMomentNamingToday(run.createdAt, locale)}</span>
         </time>
       </span>
       {href && <MessageSquare className="text-muted-foreground size-4 shrink-0" aria-hidden />}
@@ -171,7 +169,7 @@ function TaskBoardRow({
   const t = useTranslations(tasksCopy)
   const newer = newerSinceRun(task.grounding, groundedRun?.grounding ?? null).length
   const when = useWhenLine(task, lastRun)
-  const scheduled = task.scheduleCron !== null || task.dueAt !== null
+  const scheduled = (task.scheduleCron !== null || task.dueAt !== null) && !hadItsTurn(task, lastRun)
 
   return (
     <li ref={ref} className="border-hairline hover:bg-hover relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 border-b px-4 py-3.5 transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none @min-[42rem]/board:grid-cols-[minmax(0,1fr)_16rem_5.5rem]">

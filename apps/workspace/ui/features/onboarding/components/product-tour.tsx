@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { NextStep, NextStepProvider, useNextStep, type CardComponentProps } from 'nextstepjs'
 import { useReducedMotion } from 'motion/react'
 
@@ -16,12 +16,10 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { patchUserPreferences } from '@/lib/user-preferences/client'
 import {
   ARRIVAL_ANCHOR,
-  NO_TOURS,
   TOURS,
   TOUR_HOME,
   TOUR_SEEN_KEYS,
   cardShiftY,
-  isSetupPage,
   placeStops,
   requestedTour,
   tourAnchorSelector,
@@ -29,7 +27,6 @@ import {
   withoutTourRequest,
   type AnchorBox,
   type PlacedTourStop,
-  type TourEligibility,
   type TourFlags,
   type TourId,
 } from '@/lib/onboarding/product-tour'
@@ -47,7 +44,6 @@ const PlacedStopsContext = React.createContext<readonly PlacedTourStop[]>([])
 
 export interface ProductTourProps extends TourFlags {
   children: React.ReactNode
-  eligible?: TourEligibility
   tourAt?: (pathname: string) => TourId | null
 }
 
@@ -76,7 +72,6 @@ function ProductTourRunner({
   canAccessOfficeShelf,
   canAccessInbox,
   canManageOrganization,
-  eligible = NO_TOURS,
   tourAt = tourForPath,
 }: Omit<ProductTourProps, 'children'> & { startRef: React.RefObject<() => void> }): JSX.Element {
   const pathname = usePathname() ?? ''
@@ -121,8 +116,6 @@ function ProductTourRunner({
     startRef.current = start
   }, [start, startRef])
 
-  const search = useSearchParams()?.toString() ?? ''
-  const autoStart = here !== null && eligible[here] && !isSetupPage(pathname, search)
   React.useEffect(() => {
     const replay = pendingReplayRef.current
     if (replay && replay === here) {
@@ -130,12 +123,10 @@ function ProductTourRunner({
       return waitForArrival(replay, () => startHere(replay, false))
     }
     const requested = requestedTour(window.location.search)
-    const handover = requested !== null && requested === here
     if (requested) settleAddress(() => router.replace(withoutTourRequest(pathname, window.location.search), { scroll: false }))
-    const tour = handover ? requested : autoStart ? here : null
-    if (!tour || (!handover && startedRef.current.has(tour))) return
-    return waitForArrival(tour, () => startHere(tour, handover))
-  }, [autoStart, here, pathname, router, startHere])
+    if (!requested || requested !== here) return
+    return waitForArrival(requested, () => startHere(requested, true))
+  }, [here, pathname, router, startHere])
 
   const tours = React.useMemo(
     () =>

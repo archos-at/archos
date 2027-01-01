@@ -543,14 +543,15 @@ export const collaboration = {
         body: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
       },
       fileServerNewerState: {
-        title: 'Newer state on the office server for “{subject}”',
-        titleRedacted: 'Newer state on the office server for a project',
+        title: '“{subject}” has newer files on the office server',
+        titleRedacted: 'A project has newer files on the office server',
         body: 'Files you copied are newer there. Take them over with one click among the project’s files.',
       },
       fileServerFolderRequested: {
         title: '{actor} would like the server folder for “{subject}”',
         titleRedacted: '{actor} would like a server folder for a project',
-        body: 'Assign it in the project’s files. From then on everyone in the project can look into it.',
+        body: 'Look at what is in it, then assign it.',
+        bodyResolved: '{actor} got a message.',
       },
       fileServerProjectFolderLinked: {
         title: '{actor} assigned a server folder to “{subject}”',
@@ -653,6 +654,10 @@ export const collaboration = {
       taskRunFailed: {
         title: '{productName} could not finish “{subject}”',
         body: 'Open it to see what went wrong.',
+        variants: {
+          not_started: { title: '“{subject}” did not start on schedule', body: 'Open it to see why. Until it works again, you get no further notice.' },
+          creator_left: { title: '“{subject}” no longer runs', body: 'Its creator can no longer open this project. Create it again under your name if the project still needs it, or delete it.' },
+        },
       },
       taskRunWaiting: {
         title: '{productName} has a question about “{subject}”',

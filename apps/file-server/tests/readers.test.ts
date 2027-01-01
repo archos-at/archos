@@ -8,7 +8,7 @@ import { extract } from '../src/text/extract.ts'
 import { kindOf } from '../src/text/kinds.ts'
 import { unpackRtf } from '../src/text/mail.ts'
 import { unpackPages } from '../src/text/packed.ts'
-import type { TextState } from '../src/text/store.ts'
+import type { ReadText, TextState } from '../src/text/store.ts'
 import { madeArchive, madeCompoundFile, madePdf, madeWord, wordParagraph } from './made-files.ts'
 import { temporaryFolder } from './office.ts'
 
@@ -20,7 +20,7 @@ interface Read {
 }
 
 async function read(at: string): Promise<Read> {
-  const { state, pages, gaps, original } = await extract({ real: at, identity: identityOf(lstatSync(at)), kind: kindOf(at) as NonNullable<ReturnType<typeof kindOf>> })
+  const { state, pages, gaps, original } = await extract({ real: at, identity: identityOf(lstatSync(at)), kind: kindOf(at) as NonNullable<ReturnType<typeof kindOf>> }) as ReadText
   return { state, pages, gaps, text: original ? unpackPages(original) : [] }
 }
 

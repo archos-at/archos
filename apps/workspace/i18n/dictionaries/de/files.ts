@@ -272,6 +272,7 @@ export const files: typeof en.files = {
       current: 'aktuell',
       open: 'Öffnen',
       compare: 'Vergleichen',
+      compareWith: 'Mit Fassung {number} vergleichen',
       changedSince: 'Was sich gegenüber {name} geändert hat:',
       changedSincePrevious: 'Was sich gegenüber der vorigen Fassung geändert hat:',
       changeHint:
@@ -993,6 +994,8 @@ export const files: typeof en.files = {
   },
   list: {
     indexNamed: 'Index {index}',
+    indexDated: 'Index {index} vom {date}',
+    planDated: 'Stand {date}',
     inPage: 'In „{title}“',
     columns: {
       index: 'Index',
@@ -1214,14 +1217,21 @@ export const files: typeof en.files = {
     copyFailed: 'Nicht kopiert',
     copyAria: '{count, plural, one {Den Pfad kopieren} other {Alle # Pfade kopieren, einen je Zeile}}',
     choiceFor: 'Was mit „{name}“ geschieht',
+    oneCopy: {
+      title: '„{name}“ gibt es schon',
+      description: 'Behalten Sie beide, kommt die Kopie als „{name}“ dazu.',
+      similarTitle: 'Das Projekt hat eine ähnliche Datei',
+      similarDescription: 'Neu kommt „{file}“. Behalten Sie beide, bleibt „{name}“ unverändert.',
+      replace: 'Als neue Fassung',
+    },
     samePlan: {
       replace: 'Neue Fassung',
       keepBoth: 'Beide behalten',
       beside: 'Liegt dann neben „{name}“ im Projekt.',
-      title: '{count, plural, one {Im Projekt liegt schon eine ähnliche Datei} other {Zu # dieser Dateien liegt schon eine ähnliche im Projekt}}',
-      description: 'Beide bleiben, wenn Sie nichts ändern. Wählen Sie „Neue Fassung“ nur, wenn die Kopie die Datei im Projekt ablösen soll.',
-      mixedTitle: 'Zu {count} dieser Dateien hat das Projekt schon gleiche oder ähnliche',
-      mixedDescription: 'Sie heißen gleich oder ähnlich. Wählen Sie für jede, was geschieht; ersetzt wird nichts ohne Sie.',
+      title: '{count, plural, one {Im Projekt liegt schon eine ähnliche Datei} other {# Dateien gibt es im Projekt schon ähnlich}}',
+      description: 'Wenn Sie nichts ändern, bleiben immer beide.',
+      mixedTitle: '{count} Dateien gibt es im Projekt schon gleich oder ähnlich',
+      mixedDescription: 'Wenn Sie nichts ändern, bleiben immer beide.',
     },
     keepBothAs: 'Beide behalten, diese als „{name}“',
     outcome: {
@@ -1714,13 +1724,13 @@ export const files: typeof en.files = {
   },
   lifecycle: {
     title: 'Fassungen und Freigabe',
-    badgeTitle: 'Freigabestatus: {state}',
+    badgeTitle: 'Stand: {state}',
     filter: 'Freigabe ausstehend',
     states: {
       draft: 'Entwurf',
       inReview: 'In Prüfung',
       changesRequested: 'Änderungen angefordert',
-      published: 'Gültig',
+      published: 'Aktuell',
       rejected: 'Abgelehnt',
       discarded: 'Verworfen',
       superseded: 'Ersetzt',

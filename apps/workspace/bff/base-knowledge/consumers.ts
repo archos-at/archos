@@ -74,6 +74,7 @@ const GOLDEN_TURNS = {
   name: 'scores each turn against its own expectations and the case’s must-nots',
 }
 const PLATFORM_STORE = 'apps/workspace/bff/base-knowledge/platform/store.ts'
+const PLATFORM_COMPARISONS = 'apps/workspace/bff/base-knowledge/platform/comparison-store.ts'
 const PLATFORM_RELEASE = 'apps/workspace/bff/base-knowledge/platform/release.ts'
 const PLATFORM_READ = 'apps/workspace/bff/base-knowledge/platform/office-read.ts'
 const RECORD_VISIBILITY = 'apps/workspace/bff/base-knowledge/store/visibility.ts'
@@ -100,6 +101,19 @@ const APPROVED_ALONE = {
   name: 'approves alone with the permission and a reason: audited, marked on the request and its releases, a second review due',
 }
 const EVERY_ROLE = { file: ALONE_SPEC, name: 'owes a second review in every role approved alone, each from somebody holding that role' }
+const COMPARED = {
+  file: 'apps/workspace/bff/base-knowledge/platform/handed-over-approval.integration.spec.ts',
+  name: 'approves a record whose quote the platform fetched itself, and shows for whom and with which page it was compared',
+}
+const WITHDRAWN = {
+  file: 'apps/workspace/bff/base-knowledge/platform/handed-over-approval.integration.spec.ts',
+  name: 'takes a comparison back when its source is rolled back, and counts no source whose second review is due',
+}
+const PLATFORM_READINGS = 'apps/workspace/bff/base-knowledge/platform/reading-store.ts'
+const READ_TWICE = {
+  file: 'apps/workspace/bff/base-knowledge/platform/handed-over-approval.integration.spec.ts',
+  name: 'approves nothing the second reader doubts, keeps the doubt for the person, and asks for no second opinion on the same entry',
+}
 const SECOND_REVIEW_KEPT = { file: ALONE_SPEC, name: 'keeps the author from giving the second review themselves' }
 const CARRY = 'apps/workspace/bff/base-knowledge/platform/carry.ts'
 const CARRIED = { file: 'apps/workspace/bff/base-knowledge/platform/carry.integration.spec.ts', name: 'carries both to stable, decided `carried`, once the right bytes are fetched' }
@@ -310,6 +324,27 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_second_reviews.reviewer', consumer: PLATFORM_STORE, test: EVERY_ROLE },
   { element: 'knowledge_second_reviews.decision_source', consumer: PLATFORM_STORE, test: EVERY_ROLE },
   { element: 'knowledge_second_reviews.decided_at', consumer: PLATFORM_STORE, test: EVERY_ROLE },
+  { element: 'knowledge_source_comparisons.id', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.change_request_id', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.revision_id', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.capture_id', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.source_id', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.source_revision_id', consumer: PLATFORM_COMPARISONS, test: WITHDRAWN },
+  { element: 'knowledge_source_comparisons.url', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.sha256', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.passages', consumer: PLATFORM_COMPARISONS, test: READ_TWICE },
+  { element: 'knowledge_source_comparisons.compared_at', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.created_by', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_comparisons.created_at', consumer: PLATFORM_COMPARISONS, test: COMPARED },
+  { element: 'knowledge_source_readings.revision_id', consumer: PLATFORM_READINGS, test: READ_TWICE },
+  { element: 'knowledge_source_readings.change_request_id', consumer: PLATFORM_READINGS, test: READ_TWICE },
+  { element: 'knowledge_source_readings.content_sha256', consumer: PLATFORM_READINGS, test: READ_TWICE },
+  { element: 'knowledge_source_readings.verdict', consumer: PLATFORM_READINGS, test: READ_TWICE },
+  { element: 'knowledge_source_readings.doubts', consumer: PLATFORM_READINGS, test: READ_TWICE },
+  { element: 'knowledge_source_readings.model', consumer: PLATFORM_READINGS, test: READ_TWICE },
+  { element: 'knowledge_source_readings.trace_id', consumer: PLATFORM_READINGS, test: READ_TWICE },
+  { element: 'knowledge_source_readings.created_by', consumer: PLATFORM_READINGS, test: READ_TWICE },
+  { element: 'knowledge_source_readings.read_at', consumer: PLATFORM_READINGS, test: READ_TWICE },
   { element: 'knowledge_release_moves.seq', consumer: PLATFORM_RELEASE, test: ROUND_TRIP },
   { element: 'knowledge_release_moves.record_id', consumer: PLATFORM_RELEASE, test: ROUND_TRIP },
   { element: 'knowledge_release_moves.channel', consumer: PLATFORM_RELEASE, test: ROUND_TRIP },

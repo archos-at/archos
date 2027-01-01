@@ -132,7 +132,16 @@ class Scenario:
                 self.is_released_tapir(add_ons, version), f"Tapir for {version} is byte-identical to the release"
             )
         self.check(self.stored_address() == "https://office.example.com", "the workspace address is stored")
+        self.check(not (self.support / "earlier-version").exists(), "and nothing of the update itself is left")
         self.updater_installed()
+
+    def kept_for(self, home: Path) -> Path:
+        """What the connector keeps for a person, with a newer version of itself."""
+        product = home / "Library" / "Application Support" / self.setting("product_name").strip("'")
+        staged = product / "Connector" / "versions" / "0.1.0.9" / "verified.json"
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        staged.write_text("{}")
+        return product / "Connector"
 
     def daemon(self) -> Path:
         return self.machine.root / "Library" / "LaunchDaemons" / f"{self.setting('package_id')}.updater.plist"
@@ -170,7 +179,6 @@ class Scenario:
         self.check(self.recorded("archicad_open", "remove"), "and the record says why")
         self.check(self.record()["install"] == self.installed, "of the same installation")
         self.machine.stop()
-        self.machine.write(self.address, "https://Office.example.com/\n")
         self.check(self.machine.uninstall() == 0, "the removal succeeds")
         self.check([one.name for one in self.first.iterdir()] == ["Files"], "nothing of the installation remains in 27")
         self.check(self.tapir(self.second, 29).exists(), "a Tapir changed since then stays")
@@ -194,12 +202,14 @@ class Scenario:
     def renewed_tapir(self, old: dict[str, bytes]) -> None:
         self.machine.write(self.support / "renew-tapir", "")
         released = self.released_tapir(27)
+        folder = (self.first / "Tools").stat().st_ino
         for again in ("", " again"):
             self.check(self.machine.install_unattended() == 0, f"with leave to renew, it succeeds{again}")
             self.check(files_in(self.first / "Tools") == released, "and the older Tapir is the released one now")
             self.check(not self.tapir(self.first, 27).exists(), "and there is no second one")
         self.check(self.machine.uninstall() == 0, "the removal succeeds")
         self.check(files_in(self.first / "Tools") == old, "and puts the older Tapir back")
+        self.check((self.first / "Tools").stat().st_ino == folder, "into the folder it was in, with its owner")
 
     def reported(self) -> str:
         return self.machine.log
@@ -225,6 +235,7 @@ class ScriptedScenario(Scenario):
         connector = self.panel / "cad-connector" / "cad-connector"
         self.check(connector.read_text() == "arm64", "the connector for this processor is beside the add-on")
         self.update()
+        self.broken_off_update()
         self.removal()
         self.foreign_tapir()
         self.waiting()
@@ -283,13 +294,31 @@ class ScriptedScenario(Scenario):
         reason = re.fullmatch(r"postinstall:\d+", report["reason"] or "")
         self.check(report["part"] == "postinstall" and reason is not None, "with the script and its line, no more")
         (self.machine.tools / "ditto-fails").unlink()
+        self.check(self.record()["installed"] is None, "and no version is said to be installed")
+        self.check(self.machine.uninstall() == 0 and not self.support.exists(), "and what is there can be removed")
+        self.machine.write(self.address, f"{ADDRESS}\n")
+
+    def broken_off_update(self) -> None:
+        before = self.setting("package_version")
+        whole = {one: files_in(one) for one in (self.support / "cad-connector", self.panel)}
+        (self.machine.tools / "ditto-fails").touch()
+        self.check(self.machine.install(self.machine.later) != 0, "an update that breaks off fails")
+        (self.machine.tools / "ditto-fails").unlink()
+        self.check(self.recorded("failed") and self.record()["installed"] == before, "and records the version before")
+        self.check(self.setting("package_version") == before, "which stays the installed one, so it is tried again")
+        self.check({one: files_in(one) for one in whole} == whole, "with its connector and its add-on as they were")
+        self.check(not (self.support / "unpacked").exists(), "and nothing half unpacked is left on the disk")
 
     def setting_built(self, name: str) -> str:
         lines = (self.machine.built / "stage" / "scripts" / "settings.sh").read_text(encoding="utf-8").splitlines()
         return next(line.split("=", 1)[1] for line in lines if line.startswith(f"{name}=")).strip("'")
 
     def removal(self) -> None:
+        users = self.machine.root / "Users"
+        own, another = self.kept_for(users / "somebody"), self.kept_for(users / "somebody-else")
         super().removal()
+        self.check(not own.parent.exists(), "what the connector kept for the person at the screen is gone")
+        self.check(another.exists(), "and what it kept for somebody else is theirs")
         address, report = self.report_of(action="remove", outcome="done")
         self.check((report["part"], report["install"]) == ("uninstall", self.installed), "the removal reports itself")
         self.check(address.startswith(ADDRESS), "to the office's address, read before the removal took it away")
@@ -383,7 +412,9 @@ class RealScenario(Scenario):
             reported = subprocess.run([connector, "--version"], check=True, capture_output=True, text=True).stdout
             self.check(reported.strip() == self.setting("package_version"), "and reports the version of its package")
         self.update()
+        kept = self.kept_for(Path.home())
         self.removal()
+        self.check(not kept.exists(), "what the connector kept for the person at the screen is gone")
         self.check(self.settings() == OWN_CONFIG, "and Tapir's online checks are as before")
         self.foreign_tapir()
         self.config.unlink()

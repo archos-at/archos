@@ -47,6 +47,8 @@ export function langfuseStackConfig(): Record<string, string> {
 
 export const CI_RUNNER_TEST_IMAGE = `ghcr.io/archos-at/ci-runner@sha256:${"a".repeat(64)}`;
 
+export const CI_BUILDKIT_TEST_IMAGE = `ghcr.io/archos-at/ci-buildkit@sha256:${"b".repeat(64)}`;
+
 export function ciRunnersStackConfig(): Record<string, string> {
   return {
     "grid-oib:ciRunnersEnabled": "true",
@@ -54,6 +56,27 @@ export function ciRunnersStackConfig(): Record<string, string> {
     "grid-oib:ciRunnersGithubAppInstallationId": "456",
     "grid-oib:ciRunnersGithubAppPrivateKey": "-----BEGIN PRIVATE KEY-----", // pragma: allowlist secret
     "grid-oib:ciRunnersImage": CI_RUNNER_TEST_IMAGE,
+  };
+}
+
+export function ciReleaseRunnersStackConfig(): Record<string, string> {
+  return {
+    "grid-oib:ciReleaseRunnersEnabled": "true",
+    "grid-oib:ciReleaseRunnersGithubAppId": "789",
+    "grid-oib:ciReleaseRunnersGithubAppInstallationId": "1011",
+    "grid-oib:ciReleaseRunnersGithubAppPrivateKey": "-----BEGIN PRIVATE KEY-----", // pragma: allowlist secret
+    "grid-oib:ciReleaseRunnersImage": CI_RUNNER_TEST_IMAGE,
+    "grid-oib:ciReleaseRunnersBuildkitImage": CI_BUILDKIT_TEST_IMAGE,
+    "grid-oib:ciReleaseRunnersNodeGroup": "ci-release",
+    "grid-oib:ciReleaseRunnersRunnerGroup": "release",
+  };
+}
+
+export function otherNodeGroupsStackConfig(): Record<string, string> {
+  return {
+    "grid-oib:nodeGroupApp": "staging",
+    "grid-oib:nodeGroupData": "staging",
+    "grid-oib:nodeGroupBatch": "staging",
   };
 }
 

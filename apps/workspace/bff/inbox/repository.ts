@@ -17,6 +17,7 @@ export {
   findInboxItemForRecipient,
   findLiveInboxGroupKeys,
   findRaisedInboxGroupKeys,
+  holdsUnsettledItemOfMatter,
   listInboxItems,
   listTouchedOfType,
   listUnreadAnchors,

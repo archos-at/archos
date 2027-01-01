@@ -10,7 +10,8 @@ import { type ImagesConfig, loadImages } from "./config/images";
 import { type BrowserRendererConfig, loadBrowserRenderer } from "./config/browser-renderer";
 import { type FilesConfig, loadFiles } from "./config/files";
 import { type CodeRunnerConfig, loadCodeRunner } from "./config/code-runner";
-import { type CiRunnersConfig, loadCiRunners } from "./config/ci-runners";
+import { type CiBuildkitConfig, loadCiBuildkit } from "./config/ci-buildkit";
+import { type CiRunnersConfig, type RunnerSetConfig, loadCiReleaseRunners, loadCiRunners } from "./config/ci-runners";
 import { type LangfuseConfig, loadLangfuse } from "./config/langfuse";
 import { LOG_SHIPPER, type ObservabilityConfig, loadObservability } from "./config/observability";
 import { type PostgresConfig, loadPostgres } from "./config/postgres";
@@ -127,6 +128,8 @@ export interface DeployConfig {
   keda: KedaConfig;
 
   ciRunners: CiRunnersConfig;
+  ciReleaseRunners: RunnerSetConfig;
+  ciBuildkit: CiBuildkitConfig;
 
   providerLimits: ProviderLimitsConfig;
 
@@ -276,6 +279,8 @@ export function loadConfig(): DeployConfig {
   );
 
   const codeRunner = loadCodeRunner(cfg, images);
+  const ciRunners = loadCiRunners(cfg);
+  const ciReleaseRunners = loadCiReleaseRunners(cfg, ciRunners);
   const files = loadFiles(cfg, images);
   const namespace = cfg.get("namespace") ?? objectName("namespace");
   if (namespace === LOG_SHIPPER.namespace) {
@@ -323,7 +328,9 @@ export function loadConfig(): DeployConfig {
     ...loadWorkers(cfg, files, images),
 
     codeRunner,
-    ciRunners: loadCiRunners(cfg),
+    ciRunners,
+    ciReleaseRunners,
+    ciBuildkit: loadCiBuildkit(cfg, ciReleaseRunners),
     browserRenderer: loadBrowserRenderer(cfg, images, codeRunner.enabled),
     files,
 

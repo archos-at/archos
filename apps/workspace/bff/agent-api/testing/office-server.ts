@@ -14,6 +14,7 @@ export const linkedFolder = (over: Partial<LinkedFolder> = {}): LinkedFolder => 
   serverName: 'OFFICE-NAS',
   connected: true,
   awaySince: null,
+  signedOff: false,
   problem: null,
   saves: false,
   linkedAt: '2026-12-01T08:00:00Z',

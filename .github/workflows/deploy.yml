@@ -16,11 +16,22 @@ on:
           sha-<40-hex> tag. Set it to a PREVIOUS build's tag to roll the cluster
           back without reverting code — the rollout is gated exactly like a
           forward deploy (surge, soak, drain). It deploys the CURRENT program
-          with the older images. With target=prod it rolls PRODUCTION back the same way, behind the
-          production reviewers, and the prod branch's next push restores the
+          with the older images. With target=prod it rolls PRODUCTION back the same way,
+          with no approval step once private, and the prod branch's next push restores the
           pin its Pulumi.prod.yaml holds (docs/deployment/rollback.md).
         required: false
         type: string
+      runner:
+        description: >-
+          Where this run deploys from; `ubuntu-latest` overrules RELEASE_RUNNER
+          while the cluster is down (docs/deployment/kubernetes.md)
+        type: choice
+        options: [as-configured, ubuntu-latest]
+        default: as-configured
+      allowStateLoss:
+        description: Apply a plan that replaces or deletes a resource holding data; production only with target=prod
+        type: boolean
+        default: false
       target:
         description: 'Which stacks to deploy'
         type: choice
@@ -79,9 +90,12 @@ jobs:
       (github.event_name == 'workflow_run'
         && github.event.workflow_run.conclusion == 'success'
         && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_branch == 'develop'
         && github.event.workflow_run.head_repository.full_name == github.repository)
       || (github.event_name == 'workflow_dispatch' && (inputs.target == 'staging' || inputs.target == 'both'))
-    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    runs-on: >-
+      ${{ inputs.runner != 'ubuntu-latest' && vars.DEPLOY_RUNNER != 'ubuntu-latest'
+      && github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     environment:
       name: staging
@@ -100,6 +114,21 @@ jobs:
       RUN_ID: ${{ github.event.workflow_run.id }}
       EXPLICIT_TAG: ${{ inputs.imageTag }}
     steps:
+      - name: Require the run's commit to be on develop
+        if: ${{ github.event_name == 'workflow_run' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # The branch's own commit: a bare `develop` would name a tag of that name first.
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$HEAD_SHA...$tip" --jq .status)"
+          case "$status" in
+            ahead | identical) ;;
+            *) echo "::error::$HEAD_SHA is not a commit of develop (compare: ${status:-nothing})"; exit 1 ;;
+          esac
+
       - name: Guard manual dispatch to develop
         if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/develop' }}
         run: |
@@ -159,13 +188,26 @@ jobs:
 
           # A tag missing for one image would roll that service into
           # ImagePullBackOff, so check every tag this deploy pins by name.
+          images_at="$DEPLOY_SHA"
           if [ -n "$RUN_ID" ] || [ -n "$EXPLICIT_TAG" ]; then
             ./scripts/verify-image-tag.sh "$GITHUB_REPOSITORY_OWNER" "$IMAGE_TAG"
+          else
+            # CI never runs on a commit whose message skips it, so the newest commit that ran it holds
+            # the images. Only that one: a failed build there must not fall back to an older one.
+            images_at="$(git log -1 --format=%H --first-parent --fixed-strings --invert-grep \
+              --grep='[skip ci]' --grep='[ci skip]' --grep='[no ci]' \
+              --grep='[skip actions]' --grep='[actions skip]' "$DEPLOY_SHA")"
+            if ! CMS_ENABLED=true CODE_RUNNER_ENABLED=true BROWSER_RENDERER_ENABLED=true \
+                ./scripts/verify-image-tag.sh "$GITHUB_REPOSITORY_OWNER" "sha-$images_at"; then
+              echo "::error::not deployed: sha-$images_at has not published its images. To put older ones under this program on purpose: gh workflow run deploy.yml --ref develop -f imageTag=sha-<40-hex>"
+              exit 1
+            fi
+            echo "IMAGE_TAG=sha-$images_at" >> "$GITHUB_ENV"
           fi
 
           # Captured first, so a failed guard appends nothing to GITHUB_ENV.
           # Digests, so a service whose image did not change does not roll.
-          refs="$(PIN_DIGESTS=1 ./scripts/resolve-image-refs.sh)"
+          refs="$(DEPLOY_SHA="$images_at" PIN_DIGESTS=1 ./scripts/resolve-image-refs.sh)"
           printf '%s\n' "$refs" >> "$GITHUB_ENV"
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
@@ -235,9 +277,14 @@ jobs:
           pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           pulumi preview --policy-pack ./policy --json > .plan.json || bash -ec "$EXPLAIN_FAILED_PREVIEW"
           node scripts/validate-crs.mjs .plan.json
+          node scripts/summarize-plan.mjs .plan.json "$GITHUB_STEP_SUMMARY" || {
+            echo "::error::not applied. If losing that data is meant: gh workflow run deploy.yml --ref develop -f target=staging -f allowStateLoss=true"
+            exit 1
+          }
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
           POSTHOG_RELEASE_ID: ${{ steps.posthog-release.outputs.release-id }}
+          ALLOW_STATE_LOSS: ${{ inputs.allowStateLoss && '1' || '' }}
 
       - name: Remember what is running
         if: ${{ env.ALREADY_DEPLOYED != 'true' }}
@@ -364,7 +411,9 @@ jobs:
   deploy-prod:
     name: Pulumi up (prod)
     if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.target == 'prod' || inputs.target == 'both')) }}
-    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    runs-on: >-
+      ${{ inputs.runner != 'ubuntu-latest' && vars.DEPLOY_RUNNER != 'ubuntu-latest'
+      && (github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/develop') && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     environment:
       name: production
@@ -444,8 +493,13 @@ jobs:
           fi
           pulumi preview --policy-pack ./policy --json > .plan.json || bash -ec "$EXPLAIN_FAILED_PREVIEW"
           node scripts/validate-crs.mjs .plan.json
+          node scripts/summarize-plan.mjs .plan.json "$GITHUB_STEP_SUMMARY" || {
+            echo "::error::not applied. If losing that data is meant: gh workflow run deploy.yml --ref develop -f target=prod -f allowStateLoss=true"
+            exit 1
+          }
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          ALLOW_STATE_LOSS: ${{ inputs.allowStateLoss && inputs.target == 'prod' && '1' || '' }}
 
       - name: Refuse a downgrade
         if: ${{ github.event_name == 'push' }}
@@ -515,7 +569,7 @@ jobs:
             echo "## Rolling back"
             echo
             if [ -n "$PREVIOUS_TAG" ]; then
-              echo "Before this run production ran \`$PREVIOUS_TAG\` on all three services. To put it back (the production reviewers approve it like any deploy):"
+              echo "Before this run production ran \`$PREVIOUS_TAG\` on all three services. To put it back:"
               echo
               echo '```bash'
               echo "gh workflow run deploy.yml --ref develop -f target=prod -f imageTag=$PREVIOUS_TAG"

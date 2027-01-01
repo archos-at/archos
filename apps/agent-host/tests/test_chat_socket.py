@@ -10,6 +10,7 @@ import uuid
 from collections.abc import AsyncIterator
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from datetime import UTC
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -664,7 +665,7 @@ async def test_the_asker_s_stop_cancels_the_run_and_keeps_what_was_read(harness,
     sock = h.connect()
 
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: gate.calls)
+    await until(lambda: gate.calls and "TEXT_MESSAGE_CONTENT" in _types(sock.events()))
     sock.client(type="cancel_turn", turn_id="t1")
     await until(lambda: persisted)
     calls_at_stop = gate.calls
@@ -682,15 +683,15 @@ async def test_the_asker_s_stop_cancels_the_run_and_keeps_what_was_read(harness,
 class Reading:
     SEEN, UNSEEN = "Gesehen [2] bis hier.", " Was der Leser nie sah."
 
-    def __init__(self) -> None:
-        self.streamed = asyncio.Event()
-
     async def turn(self, request):
         yield TextMessageStartBody(message_id="m")
         yield TextMessageContentBody(message_id="m", delta=self.SEEN)
         yield TextMessageContentBody(message_id="m", delta=self.UNSEEN)
-        self.streamed.set()
         await asyncio.sleep(3600)
+
+    @classmethod
+    def all_on_screen(cls, sock: FakeSocket) -> bool:
+        return any(e.get("delta") == cls.UNSEEN for e in sock.events())
 
     @classmethod
     def shown(cls, sock: FakeSocket) -> dict:
@@ -702,8 +703,7 @@ async def test_the_asker_s_stop_keeps_exactly_what_was_on_their_screen(harness, 
     reading = Reading()
     sock = harness(reading.turn).connect()
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(reading.streamed.is_set)
-    await until(lambda: any(e.get("delta") == Reading.UNSEEN for e in sock.events()))
+    await until(lambda: Reading.all_on_screen(sock))
 
     sock.client(type="cancel_turn", turn_id="t1", shown=Reading.shown(sock))
     await until(lambda: persisted)
@@ -718,7 +718,7 @@ async def test_a_stop_that_says_nothing_shown_keeps_everything_streamed(harness,
     reading = Reading()
     sock = harness(reading.turn).connect()
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(reading.streamed.is_set)
+    await until(lambda: Reading.all_on_screen(sock))
 
     sock.client(type="cancel_turn", turn_id="t1")
     await until(lambda: persisted)
@@ -732,7 +732,7 @@ async def test_a_stop_relayed_to_the_owner_keeps_what_the_asker_saw(harness, per
     asker = harness(reading.turn, owner).connect()
     asker_elsewhere = harness(reading.turn, relay).connect()
     asker.client(type="user_message", message_id="t1", text="?")
-    await until(reading.streamed.is_set)
+    await until(lambda: Reading.all_on_screen(asker))
     await asyncio.sleep(0.02)  # the owner's input subscription lands
 
     asker_elsewhere.client(type="cancel_turn", turn_id="t1", shown=Reading.shown(asker))
@@ -952,6 +952,67 @@ async def test_a_typed_message_while_a_question_is_open_is_an_ordinary_turn(harn
 
     assert seen[1]["reply"] is None
     assert seen[1]["request"].text == "Andere Frage"
+
+
+def _keeps_the_write_of_the_question_open(sock: FakeSocket, monkeypatch) -> asyncio.Event:
+    returns = asyncio.Event()
+    send = sock.send_json
+
+    async def send_json(frame: dict) -> None:
+        await send(frame)
+        if frame.get("type") == "RUN_FINISHED" and frame["turn_id"] == "t1":
+            await returns.wait()
+
+    monkeypatch.setattr(sock, "send_json", send_json)
+    return returns
+
+
+@pytest.mark.parametrize(
+    "at_once",
+    [
+        {"type": "interaction_response", "turn_id": "t1", "interaction_id": "ask_01", "answer": {"text": "Castle"}},
+        {"type": "user_message", "message_id": "t2", "text": "Andere Frage"},
+        {"type": "user_message", "message_id": "t2", "text": "@agent?", "if_idle": True},
+    ],
+    ids=["typed answer", "next message", "if_idle message"],
+)
+async def test_what_a_window_sends_as_soon_as_it_has_the_question_runs(harness, persisted, monkeypatch, at_once):
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect()
+    write_returns = _keeps_the_write_of_the_question_open(sock, monkeypatch)
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+    question_seen = datetime.now(UTC)
+
+    sock.client(**at_once)
+    await until(lambda: len(seen) == 2 or bool(sock.rejected()))
+    write_returns.set()
+
+    assert sock.rejected() == []
+    next_turn = seen[1]["request"].message_id
+    await until(lambda: _last(sock, next_turn) == "RUN_FINISHED")
+    assert [e["outcome"] for e in sock.events() if e["type"] == "RUN_FINISHED"] == ["awaiting_input"]
+    await until(lambda: len(persisted) == 2)
+    assert sorted(row["message_type"] for row in persisted) == ["agent_response", "prompt"]
+    question = next(row for row in persisted if row["message_type"] == "prompt")
+    assert datetime.fromisoformat(question["created_at"]) <= question_seen, "the reply would sort above its question"
+
+
+async def test_with_a_shared_bus_a_typed_answer_waits_for_the_ending_turn_s_marker(harness, monkeypatch):
+    seen: list[dict] = []
+    h = harness(_stops_on_a_question(seen), ChatRegistry(force_multi_replica_for_tests(InMemoryTransport())))
+    sock = h.connect()
+    write_returns = _keeps_the_write_of_the_question_open(sock, monkeypatch)
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"text": "Castle"})
+    await until(lambda: CONV in h.registry._newest_waiting or bool(sock.rejected()))
+    write_returns.set()
+    await until(lambda: len(seen) == 2 or bool(sock.rejected()))
+
+    assert sock.rejected() == []
+    assert seen[1]["reply"] == Reply(interaction_id="ask_01", text="Castle", typed=True)
 
 
 async def test_attach_replays_after_the_cursor_and_then_goes_live(harness):
@@ -1281,7 +1342,7 @@ async def test_a_base_exception_group_still_ends_the_turn_and_is_logged(harness,
     sock = h.connect()
     sock.client(type="user_message", message_id="t1", text="?")
     await until(lambda: _last(sock) == "RUN_ERROR")
-    await until(lambda: h.registry.running(CONV) is None)
+    await until(lambda: CONV not in h.registry._turns)
     await asyncio.sleep(0)  # the done-callback runs on the next loop pass
 
     assert [e["type"] for e in sock.events()].count("RUN_ERROR") == 1
@@ -1365,7 +1426,7 @@ async def test_attach_while_the_bus_is_down_is_answered_and_the_socket_stays(har
     on_owner = harness(gate.turn, owner)
     asker = on_owner.connect()
     asker.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: gate.calls)
+    await until(lambda: "TEXT_MESSAGE_CONTENT" in _types(asker.events()))
     _bus_down(monkeypatch, relay_bus, "xrange")
 
     on_relay = harness(gate.turn, relay)
@@ -2398,7 +2459,7 @@ async def test_a_renewal_that_finds_the_marker_gone_fences_the_turn_and_cancels_
     gate = Gate()
     sock = harness(gate.turn, a.registry).connect()
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: gate.calls)
+    await until(lambda: "TEXT_MESSAGE_CONTENT" in _types(sock.events()))
     guard = a.registry.running(CONV).guard
 
     async def lost(conversation_id, turn_id):
@@ -2565,7 +2626,7 @@ async def test_a_note_reaches_the_running_turn_and_is_acknowledged_on_its_seq(ha
     h = harness(steered.turn)
     sock = h.connect()
     sock.client(type="user_message", message_id="t1", text="Markier die Tür.")
-    await until(lambda: sock.events())
+    await until(lambda: _last(sock) == "TEXT_MESSAGE_START")
 
     sock.client(type="steer", turn_id="t1", steer_id="s1", text="nicht die Tür, die Treppe")
     await until(lambda: steered.read)
@@ -3382,7 +3443,7 @@ async def test_a_stopped_turn_sends_answer_finished_aborted_once(harness, persis
     gate = Gate()
     sock = harness(gate.turn).connect()
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: gate.calls)
+    await until(lambda: "TEXT_MESSAGE_CONTENT" in _types(sock.events()))
     sock.client(type="cancel_turn", turn_id="t1")
     await until(lambda: persisted)
     sock.client(type="cancel_turn", turn_id="t1")  # a second Stop finds no turn and sends nothing

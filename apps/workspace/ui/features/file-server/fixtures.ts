@@ -1,6 +1,6 @@
 import type { ServerEntry, ServerListing } from '@/adapters/api/file-server-client'
 import type { KeepRunView } from '@/lib/file-server/keep-runs/types'
-import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, KeptStatus, LinkedFolder, OpenInvitation, ServerUpdate } from '@/lib/file-server/wire'
+import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, KeptStatus, LinkedFolder, OpenInvitation, ServerCopied, ServerUpdate } from '@/lib/file-server/wire'
 
 const HOUR = 3_600_000
 export const ago = (hours: number): string => new Date(Date.now() - hours * HOUR).toISOString()
@@ -28,6 +28,7 @@ export const serverFixture = (more: Partial<FileServerView> = {}): FileServerVie
   connected: true,
   signedOff: false,
   connectedAt: ago(1),
+  connectedBy: 'Anna Berger',
   lastSeenAt: ago(0),
   folders: [
     { name: 'Projekte', saves: true, problem: null },
@@ -38,6 +39,8 @@ export const serverFixture = (more: Partial<FileServerView> = {}): FileServerVie
   links: [],
   ...more,
 })
+
+export const serverCopied = (more: Partial<ServerCopied> = {}): ServerCopied => ({ documentId: 'doc-1', name: 'Brandschutzkonzept.pdf', projectId: 'lindengasse', projectName: 'Wohnhaus Lindengasse', path: 'Projekte/2024_017 Lindengasse/Gutachten/Brandschutzkonzept.pdf', copiedBy: 'Anna Berger', copiedAt: ago(2), ...more })
 
 export const updateFixture = (state: ServerUpdate['state'], more: Partial<ServerUpdate> = {}): ServerUpdate => ({ version: '0.2.0.12', state, problem: null, host: null, ...more })
 
@@ -128,6 +131,7 @@ export const linkedFolder = (more: Partial<LinkedFolder> = {}): LinkedFolder => 
   serverName: 'SRV-BUERO',
   connected: true,
   awaySince: null,
+  signedOff: false,
   problem: null,
   saves: true,
   linkedAt: ago(40),

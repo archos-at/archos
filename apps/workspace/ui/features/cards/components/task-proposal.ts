@@ -2,9 +2,6 @@ import { briefOf } from '@/features/jobs'
 import type { TaskBrief } from '@/lib/tasks/brief'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 
-export const TASK_CREATE_OPERATION = 'task-create'
-export const TASK_UPDATE_OPERATION = 'task-update'
-
 export const TASK_PROPOSAL_ROWS = ['task', 'start', 'basis', 'output', 'rules', 'criteria', 'approval', 'scope'] as const
 export type TaskProposalRow = (typeof TASK_PROPOSAL_ROWS)[number]
 
@@ -46,7 +43,8 @@ const bodyOf = (input: Record<string, unknown>): Record<string, unknown> => (isR
 export function proposedTask(input: Record<string, unknown>, before: TaskView | null, timezone: string): ProposedTask {
   const body = bodyOf(input)
   const moved = text(body.scheduleCron) ? { dueAt: null } : text(body.dueAt) ? { scheduleCron: null } : {}
-  return taskOf({ ...(before ?? {}), ...moved, ...body }, timezone)
+  const zone = text(body.scheduleCron) && !before?.scheduleCron ? { scheduleTimezone: timezone } : {}
+  return taskOf({ ...(before ?? {}), ...moved, ...zone, ...body }, timezone)
 }
 
 const said = (task: ProposedTask): Record<TaskProposalRow, unknown> => ({

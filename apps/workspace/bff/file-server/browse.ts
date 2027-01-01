@@ -47,12 +47,13 @@ const rowsOnMount = <One extends { path: string }>(mounted: Mounted, rows: reado
 const someOnMount = (mounted: Mounted, some: { count: number; paths: string[] } | undefined) => some && { ...some, paths: onMount(mounted, some.paths) }
 
 function writtenOnMount(mounted: Mounted, how: Searching, result: ToolResult<Searching>): Row {
-  const { unopened, without_text, not_read_yet, entries, files, id: _, ...rest } = result as Partial<ToolResult<'list'>> & Partial<ToolResult<'grep'>>
+  const { unopened, without_text, partly_read, not_read_yet, entries, files, id: _, ...rest } = result as Partial<ToolResult<'list'>> & Partial<ToolResult<'grep'>>
   return {
     ...(how === 'list' ? { entries: rowsOnMount(mounted, (entries ?? []).map(({ id: _id, ...entry }) => entry)) } : { files: rowsOnMount(mounted, files ?? []) }),
     ...rest,
     ...(unopened ? { unopened: onMount(mounted, unopened) } : {}),
     ...(without_text ? { without_text: someOnMount(mounted, without_text) } : {}),
+    ...(partly_read ? { partly_read: someOnMount(mounted, partly_read) } : {}),
     ...(not_read_yet ? { not_read_yet: someOnMount(mounted, not_read_yet) } : {}),
   }
 }
@@ -154,8 +155,10 @@ const quotedIn = (rows: readonly Row[], mounted: readonly Mounted[]) =>
     return place === null || place === 'root' ? [] : [asLogged(place)]
   })
 
+export type ReadBy = 'agent' | 'person' | 'page'
+
 /** One question about a project’s folders on the office’s server. Answers records with `/server/…` paths; a server given less time answers with what it has by then. */
-export async function browseServer(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal, withinMs?: number): Promise<Row> {
+export async function browseServer(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal, withinMs?: number, by: ReadBy = 'agent'): Promise<Row> {
   const patience = { signal, withinMs }
   const how = browsingOf(question.how)
   const asked = toolArguments(how, question)
@@ -169,6 +172,9 @@ export async function browseServer(session: AuthorizedSession, projectId: string
   const listed = how === 'list' ? 'entries' : 'files'
   if (!Array.isArray(answer[listed])) return answer
   const rows = answer[listed] as Row[]
-  await recordServerFileAccess(session, quotedIn(rows, mounted), 'text')
+  const quoted = quotedIn(rows, mounted)
+  if (by === 'person') await recordServerFileAccess(session, quoted, 'pdf')
+  else if (by === 'page') await recordServerFileAccess(session, quoted, 'beginning')
+  else await recordServerFileAccess(session, quoted, 'text')
   return { ...answer, [listed]: await withInProject(session, projectId, mounted, rows) }
 }

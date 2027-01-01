@@ -8,7 +8,7 @@ import { badQuestion, notSharedAnyMore } from './errors'
 import { likelyProjects, type NamedProject } from './likely-project'
 import type { OfficeLink } from './link-repository'
 import { folded, joined, lastNameOf, parentOf, stepsOf } from './mount'
-import { isNumbered, isYear, namesProjects, sortsProjects } from './project-folders'
+import { isNumbered, isOfOneProject, isYear, namesProjects, sortsProjects } from './project-folders'
 import { shareOf } from './reach'
 import { FILE_SERVER_LIMITS, type FolderToLink, type HeldProjects } from './wire'
 
@@ -42,6 +42,7 @@ export function placeOnServer(server: FileServer, folder: string): { folder: str
 const LOOKED_INTO_AT_MOST = 24
 const LOOKED_INTO_AT_ONCE = 6
 const LEVELS_OF_SORTING = 3
+const FILES_NAMED = 200
 
 export interface Listing {
   session: AuthorizedSession
@@ -53,14 +54,15 @@ export interface Listing {
 
 export const listingOf = (session: AuthorizedSession, server: FileServer, sight: Sight, signal?: AbortSignal): Listing => ({ session, server, sight, signal, left: LOOKED_INTO_AT_MOST })
 
-export async function foldersIn({ session, server, sight, signal }: Listing, folder: string): Promise<{ folders: FolderToLink[]; unopened: string[]; complete: boolean }> {
+export async function foldersIn({ session, server, sight, signal }: Listing, folder: string): Promise<{ folders: FolderToLink[]; files: string[]; unopened: string[]; complete: boolean }> {
   const { result } = await ask(session, server, { tool: 'list', arguments: { folder, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS }, signal)
   const folders = result.entries.filter(({ kind }) => kind === 'folder').map((entry) => folderToLink(server.id, joined(folder, entry.path), entry, sight))
-  return { folders, unopened: result.unopened ?? [], complete: result.next_offset == null }
+  const files = result.entries.filter(({ kind }) => kind === 'file').map(({ path }) => lastNameOf(path)).slice(0, FILES_NAMED)
+  return { folders, files, unopened: result.unopened ?? [], complete: result.next_offset == null }
 }
 
 const isSure = ({ likely }: FolderToLink): boolean => likely.some(({ sure }) => sure)
-const mayHoldProjects = (folder: FolderToLink): boolean => folder.files !== 0 && folder.linkedTo.length === 0 && !isNumbered(folder.name) && !isSure(folder)
+const mayHoldProjects = (folder: FolderToLink): boolean => folder.files !== 0 && folder.linkedTo.length === 0 && !isOfOneProject(folder.name) && !isSure(folder)
 
 /** The number of folders that can be looked into is limited, so those that most probably sort come first. */
 const promise = ({ name, likely }: FolderToLink): number => (isYear(name) ? 3 : namesProjects(name) ? 2 : likely.length === 0 ? 1 : 0)
@@ -83,6 +85,8 @@ export async function withSortedOut(listing: Listing, folders: readonly FolderTo
     return inside ? [{ ...folder, likely: [], holds: inside.filter(({ holds }) => holds === null).length }, ...inside] : [folder]
   })
 }
+
+export const liesInOneProject = (folder: string): boolean => (stepsOf(folder) ?? []).some(isOfOneProject)
 
 /** Told by names alone, before anything is asked. */
 export function mayHoldMany(serverId: string, folder: string, inside: readonly string[], sight: Sight): boolean {

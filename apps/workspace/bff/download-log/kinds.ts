@@ -1,9 +1,15 @@
-export const DOWNLOAD_LOG_KINDS = ['download', 'preview', 'pdf', 'text', 'version', 'model'] as const
+export const DOWNLOAD_LOG_KINDS = ['download', 'preview', 'pdf', 'text', 'version', 'model', 'copy', 'beginning'] as const
 export type DownloadLogKind = (typeof DOWNLOAD_LOG_KINDS)[number]
 
 export function isOpenKind(kind: DownloadLogKind): boolean {
-  return kind !== 'download'
+  return kind !== 'download' && kind !== 'copy'
 }
+
+/** What can happen to a file on the office’s own server. */
+export const SERVER_LOG_KINDS = ['pdf', 'download', 'copy', 'text', 'beginning'] as const satisfies readonly DownloadLogKind[]
+
+export const DOWNLOAD_LOG_SOURCES = ['server'] as const
+export type DownloadLogSource = (typeof DOWNLOAD_LOG_SOURCES)[number]
 
 export const DOWNLOAD_LOG_SCOPES = ['project', 'office_shelf', 'session', 'personal'] as const
 export type DownloadLogScope = (typeof DOWNLOAD_LOG_SCOPES)[number]

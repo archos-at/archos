@@ -6,22 +6,26 @@ import { bestEffort } from '@/lib/best-effort'
 import { listSharedModels } from '@/lib/cad/states/state-views'
 import { newestFiled } from '@/lib/cad/states/state-wire'
 import { CadOffer } from '@/features/cad'
+import { getProjectBriefing, needsBriefing } from '@/lib/projects/project-briefing'
 import { getProjectStanding } from '@/lib/projects/project-standing'
 import { getProjectStarters } from '@/lib/projects/project-starters'
 import { ModelStart } from '@/features/cards/components/ModelStarters'
 import { ProjectStarters } from '@/features/cards/components/ProjectStarters'
+import { ProjectBriefing } from '@/features/project-briefing/components/project-briefing'
 import { ProjectStanding } from '@/features/projects/components/project-standing'
 
 export async function ProjectStandingSlot({ projectId }: { projectId: string }): Promise<JSX.Element | null> {
   return withPageSession(async (session) => {
-    const [standing, filed] = await Promise.all([
+    const [standing, briefing, filed] = await Promise.all([
       standingOf(session, projectId),
+      bestEffort('project briefing', async () => ((await needsBriefing(session, projectId)) ? getProjectBriefing(session, projectId) : null)),
       isCadConnectorEnabled(session) ? bestEffort('filed model', () => listSharedModels(session, projectId)) : null,
     ])
     return (
-      <div className="arrives">
+      <div className="arrives flex flex-col gap-4">
+        {briefing && <ProjectBriefing briefing={briefing} />}
         <ModelStart projectId={projectId} filed={newestFiled(filed ?? [])}>
-          {standing}
+          {briefing ? standing?.points : standing?.all}
           <CadOffer place="chat" />
         </ModelStart>
       </div>
@@ -29,11 +33,14 @@ export async function ProjectStandingSlot({ projectId }: { projectId: string }):
   })
 }
 
-async function standingOf(session: AuthorizedSession, projectId: string): Promise<JSX.Element | null> {
+/** Beside the newest files only what waits for the reader is said: one list of news is enough. */
+async function standingOf(session: AuthorizedSession, projectId: string): Promise<{ all: JSX.Element | null; points: JSX.Element | null }> {
   const [starters, standing] = await Promise.all([
     bestEffort('project starters', () => getProjectStarters(session, projectId)),
     bestEffort('project standing', () => getProjectStanding(session, projectId)),
   ])
-  if (starters && !standing?.yourPoints) return <ProjectStarters projectId={projectId} starters={starters} />
-  return standing && <ProjectStanding standing={standing} />
+  return {
+    all: starters && !standing?.yourPoints ? <ProjectStarters projectId={projectId} starters={starters} /> : standing && <ProjectStanding standing={standing} />,
+    points: standing && <ProjectStanding standing={{ ...standing, newDocuments: [] }} />,
+  }
 }

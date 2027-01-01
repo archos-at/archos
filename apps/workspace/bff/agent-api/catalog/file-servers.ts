@@ -216,7 +216,7 @@ export const fileServerOperations = [
     summary: 'List the folders of a file server that can be linked to a project',
     description:
       'What an administrator of the office can link: the shared folders of one server or, with `path`, the folders inside one, each with its ' +
-      'number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). `holds`: a folder of many projects with so many folders in it; link the ones in it, not it. Link one with folder-change `act: server-link`.',
+      'number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). `holds`: a folder of many projects with so many folders in it; link the ones in it, not it. `files` names what lies directly in `path`. Link one with folder-change `act: server-link`.',
     method: 'GET',
     path: '/api/organization/file-servers/[serverId]/folders',
     params: serverParams,
@@ -224,6 +224,21 @@ export const fileServerOperations = [
     spansProjects: 'always',
     feature: FEATURE_FLAGS.fileServer,
     load: () => import('@/app/api/organization/file-servers/[serverId]/folders/route'),
+  },
+  {
+    name: 'server-copies-get',
+    domain: 'folders',
+    summary: 'List what was copied from a file server into the office’s projects',
+    description:
+      'Every document of a project that somebody copied from this server: its `path` there, the project, who copied it and when, the newest first. ' +
+      'All other files stay on the server alone. Only documents the person finds in their project themselves are named: say so. Once the server is disconnected, a copy that `stays` was worked on since or is not theirs to delete; the others can go to the bin with file-run-start `kind: bin`, one run per project, after the person has seen how many in which projects and said yes. Needs an administrator of the office.',
+    method: 'GET',
+    path: '/api/organization/file-servers/[serverId]/copies',
+    params: serverParams,
+    spansProjects: 'always',
+    links: 'document',
+    feature: FEATURE_FLAGS.fileServer,
+    load: () => import('@/app/api/organization/file-servers/[serverId]/copies/route'),
   },
   {
     name: 'server-folder-link',
@@ -277,7 +292,7 @@ export const fileServerOperations = [
     domain: 'organization',
     summary: 'List the office’s own file servers that are connected',
     description:
-      'Every file server the office connected: name, system, when it was last seen and whether it is reachable now, the folders it shares, how far ' +
+      'Every file server the office connected: name, system, who connected it, when it was last seen and whether it is reachable now, the folders it shares, how far ' +
       'its files are read, and which folder is linked to which project; and `invitations`, the links that still connect one, with who made each and until when it ' +
       'holds, never the link itself. A person connects a server, with a code or a link from the office’s settings: no agent makes either. Needs an administrator of the office.',
     method: 'GET',

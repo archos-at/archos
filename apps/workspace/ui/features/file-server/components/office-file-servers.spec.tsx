@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 
 const api = vi.hoisted(() => ({
   listFileServers: vi.fn(),
+  listServerCopies: vi.fn(),
   createServerCode: vi.fn(),
   disconnectFileServer: vi.fn(),
   removeFileServer: vi.fn(),
@@ -25,13 +26,15 @@ vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: (changed: () => 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('next/link', () => ({ default: (props: ComponentProps<'a'>) => <a {...props} /> }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), loading: vi.fn(() => 'working') } }))
+const bin = vi.hoisted(() => ({ startDocumentBinRun: vi.fn(), restoreDocumentBinRun: vi.fn(), fetchDocumentBinRun: vi.fn(), fetchDocumentBinTerms: vi.fn() }))
+vi.mock('@/lib/projects/document-bin-runs/client', () => bin)
 
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type { FolderLink } from '@/lib/file-server/folder-links'
 import type { FileServersView } from '@/lib/file-server/wire'
-import { ago, ARCHIVE_FOLDERS, folderToLink, MANY_FOLDERS, openInvitation, PROJECT_FOLDERS, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '../fixtures'
+import { ago, ARCHIVE_FOLDERS, folderToLink, MANY_FOLDERS, openInvitation, PROJECT_FOLDERS, PROJECTS, serverCopied, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '../fixtures'
 import { OfficeFileServers } from './office-file-servers'
 
 const linked = { folder: PROJECT_FOLDERS[0].folder, projectId: PROJECTS[0].id, projectName: PROJECTS[0].name, missing: false }
@@ -56,17 +59,101 @@ beforeEach(() => {
   api.unlinkServerFolder.mockResolvedValue({ folders: [] })
   api.disconnectFileServer.mockResolvedValue(undefined)
   api.removeFileServer.mockResolvedValue(undefined)
+  api.listServerCopies.mockResolvedValue({ copies: [], complete: true })
   api.withdrawInvitation.mockResolvedValue(undefined)
+  bin.fetchDocumentBinTerms.mockResolvedValue({ restorableUntil: '2027-01-30T09:00:00.000Z' })
   api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-    Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : path === 'Archiv' ? ARCHIVE_FOLDERS : [] })
+    Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : path === 'Archiv' ? ARCHIVE_FOLDERS : [] })
   )
 })
 afterEach(() => vi.useRealTimers())
 
+describe('what an office asks about its server', () => {
+  it('lists every copy with who made it, and leads to who opened what', async () => {
+    api.listServerCopies.mockResolvedValue({ copies: [serverCopied(), serverCopied({ documentId: 'doc-2', name: 'Lageplan.pdf', copiedBy: null })], complete: true })
+    show(serversFixture(serverFixture()))
+    const row = await screen.findByRole('button', { name: 'Copies in projects 2' })
+    expect(screen.queryByTestId('file-server-copy')).toBeNull()
+    await userEvent.click(row)
+    const [first, second] = await screen.findAllByTestId('file-server-copy')
+    expect(first).toHaveTextContent(/Wohnhaus Lindengasse · Anna Berger · /)
+    expect(within(first).getByRole('link', { name: 'Brandschutzkonzept.pdf' })).toHaveAttribute('href', expect.stringContaining('/app/projects/lindengasse/files'))
+    expect(second).not.toHaveTextContent('Anna Berger')
+    expect(screen.getByTestId('file-server-log')).toHaveAttribute('href', '/app/organization/download-log?source=server')
+  })
+
+  it('says that nothing was copied', async () => {
+    show(serversFixture(serverFixture()))
+    expect(await screen.findByText('none')).toBeVisible()
+    expect(screen.queryByTestId('file-server-copies-show')).toBeNull()
+  })
+
+  it('offers to ask again when the copies could not be loaded', async () => {
+    api.listServerCopies.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ copies: [serverCopied()], complete: true })
+    show(serversFixture(serverFixture()))
+    await userEvent.click(await screen.findByRole('button', { name: /Load again/ }))
+    expect(await screen.findByRole('button', { name: 'Copies in projects 1' })).toBeVisible()
+  })
+
+  describe('deleting its copies together', () => {
+    const toDelete = { projects: [{ projectId: 'lindengasse', projectName: 'Wohnhaus Lindengasse', documentIds: ['doc-1', 'doc-2'] }, { projectId: 'seestadt', projectName: 'Seestadt', documentIds: ['doc-3'] }], stay: 1 }
+    const ended = (documentIds: readonly string[], more: object = {}) => ({ id: `run-${documentIds[0]}`, status: 'binned', total: documentIds.length, done: documentIds.length, binned: [...documentIds], refused: [], restored: [], restoreFailed: [], restorableUntil: '2027-01-30T09:00:00.000Z', subpages: 0, folders: { binned: [], refused: [], restored: [], restoreFailed: [] }, ...more })
+    const disconnected = serverFixture({ connected: false, signedOff: true })
+
+    it('is offered only for a disconnected server with copies nobody worked on', async () => {
+      api.listServerCopies.mockResolvedValue({ copies: [serverCopied({ stays: true })], complete: true, toDelete: { projects: [], stay: 1 } })
+      show(serversFixture(disconnected))
+      await userEvent.click(await screen.findByRole('button', { name: 'Copies in projects 1' }))
+      expect(await screen.findByTestId('file-server-copy')).toBeVisible()
+      expect(screen.queryByTestId('file-server-copies-delete')).toBeNull()
+    })
+
+    it('says how many files of which projects go and what stays, then bins them project by project, and can undo it', async () => {
+      api.listServerCopies.mockResolvedValue({ copies: [serverCopied()], complete: true, toDelete })
+      bin.startDocumentBinRun.mockImplementation(async (ids: readonly string[]) => ended(ids))
+      bin.restoreDocumentBinRun.mockImplementation(async (id: string) => ended([id], { status: 'restored', restored: [id] }))
+      show(serversFixture(disconnected))
+      await userEvent.click(await screen.findByTestId('file-server-copies-show'))
+      await userEvent.click(await screen.findByTestId('file-server-copies-delete'))
+      const question = await screen.findByRole('dialog', { name: 'Delete 3 copies?' })
+      expect(within(question).getByTestId('file-server-copies-delete-projects')).toHaveTextContent('Wohnhaus Lindengasse2Seestadt1')
+      expect(within(question).getByTestId('file-server-copies-delete-stays')).toHaveTextContent('1 copy stays')
+      expect(bin.startDocumentBinRun).not.toHaveBeenCalled()
+
+      api.listServerCopies.mockResolvedValue({ copies: [], complete: true })
+      await userEvent.click(within(question).getByTestId('file-server-copies-delete-confirm'))
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('3 files'), expect.anything()))
+      expect(bin.startDocumentBinRun.mock.calls).toEqual([[['doc-1', 'doc-2']], [['doc-3']]])
+      expect(await screen.findByText('none')).toBeVisible()
+
+      const [, { action }] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [string, { action: { onClick: () => void } }]
+      act(() => action.onClick())
+      await waitFor(() => expect(bin.restoreDocumentBinRun.mock.calls).toEqual([['run-doc-1'], ['run-doc-3']]))
+    })
+
+    it('says before the server is removed that this is the last chance', async () => {
+      api.listServerCopies.mockResolvedValue({ copies: [serverCopied()], complete: true, toDelete })
+      show(serversFixture(disconnected))
+      await screen.findByRole('button', { name: 'Copies in projects 1' })
+      await userEvent.click(screen.getByTestId('file-server-disconnect'))
+      expect(await screen.findByRole('dialog')).toHaveTextContent('all at once only before this')
+    })
+  })
+
+  it('keeps who connected it, what it shares and what is stored one press away', async () => {
+    show(serversFixture(serverFixture({ reading: { files: 48_210, read: 48_210, withoutText: 2_204, waiting: 0 } })))
+    expect(screen.getByTestId('file-server-reading')).toHaveTextContent(/ · connected by Anna Berger$/)
+    await userEvent.click(screen.getByTestId('file-server-kept'))
+    const about = await screen.findByTestId('file-server-about')
+    for (const words of ['Your files stay on your server.', 'Version 0.1.0.148', 'Shared: Projekte, Archiv.', '2,204 files have no readable text']) expect(about).toHaveTextContent(words)
+    expect(within(about).getByRole('link', { name: 'Providers and countries, the AI’s too' })).toHaveAttribute('href', '/legal/subprocessors')
+  })
+})
+
 describe('before a server is connected', () => {
   it('offers one thing to do, and makes no code until somebody wants to connect', async () => {
     show(serversFixture())
-    expect(screen.getByText(/^Your plans are on the office server/)).toBeVisible()
+    expect(screen.getByText(/^No office server connected yet/)).toBeVisible()
     expect(screen.queryByTestId('file-server-matching')).toBeNull()
     expect(api.createServerCode).not.toHaveBeenCalled()
   })
@@ -93,7 +180,7 @@ describe('before a server is connected', () => {
     await userEvent.click(screen.getByTestId('file-server-connect-start'))
     expect(await screen.findByTestId('file-server-invitation-copy')).toHaveClass('bg-primary')
     const window = screen.getByRole('dialog')
-    expect(window).toHaveTextContent(/Open the link on the server that holds your plans, or send it to your IT/)
+    expect(window).toHaveTextContent(/Open this link on the server that holds your plans, or send it to your IT/)
     expect(within(window).queryByRole('heading', { level: 3 })).toBeNull()
     expect(within(window).queryByTestId('file-server-download')).toBeNull()
   })
@@ -104,7 +191,7 @@ describe('before a server is connected', () => {
     const copy = await screen.findByTestId('file-server-invitation-copy')
     expect(api.createServerCode).not.toHaveBeenCalled()
     await userEvent.click(copy)
-    expect(screen.getByTestId('file-server-waiting')).toHaveTextContent('The link is copied')
+    expect(screen.getByTestId('file-server-waiting')).toHaveTextContent('As soon as the server is connected')
     await userEvent.click(copy)
     expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/connect-server#code=7K3QD-M9XTB-4RWHZ-P2VCE`)
     expect(api.createServerCode.mock.calls).toEqual([[{ asLink: true }]])
@@ -158,7 +245,7 @@ describe('before a server is connected', () => {
     const mail = new URL(opened[0])
     expect([mail.protocol, mail.pathname]).toEqual(['mailto:', ''])
     expect(mail.searchParams.get('body')).toContain(`${window.location.origin}/connect-server#code=7K3QD-M9XTB-4RWHZ-P2VCE\n`)
-    expect(screen.getByTestId('file-server-waiting')).toHaveTextContent('The e-mail is ready to send.')
+    expect(screen.getByTestId('file-server-waiting')).toHaveTextContent('If no mail program opened')
     expect(api.createServerCode).toHaveBeenCalledOnce()
     click.mockRestore()
   })
@@ -227,14 +314,12 @@ describe('the links that are still open', () => {
 })
 
 describe('a connected server', () => {
-  it('says that it answers, what it shares and how far the reading is', async () => {
+  it('says that it answers and how far the reading is', async () => {
     show(serversFixture(serverFixture()))
     const card = screen.getByTestId('file-server')
     expect(within(card).getByTestId('file-server-state')).toHaveTextContent('Connected')
     expect(within(card).getByTestId('file-server-reading')).toHaveTextContent('31,990 of 48,210 files read')
     expect(card).toHaveTextContent('You need not wait.')
-    expect(within(card).getByText(/^Projekte, Archiv/)).toBeVisible()
-    expect(within(card).getByText(/0\.1\.0\.148/)).toBeVisible()
   })
 
   it('says since when it is away, and still shows what is linked', async () => {
@@ -260,18 +345,14 @@ describe('a connected server', () => {
     expect(screen.getByTestId('file-server-arrived')).toHaveTextContent('SRV-BUERO is connected')
   })
 
-  it('says once it is read through how many files are found by name only', () => {
+  it('says once it is read through how many files can be searched', () => {
     show(serversFixture(serverFixture({ reading: { files: 48_210, read: 48_210, withoutText: 2_204, waiting: 0 } })))
-    expect(screen.getByTestId('file-server-reading')).toHaveTextContent('all 48,210 files read')
-    expect(screen.getByTestId('file-server-scans')).toHaveTextContent('2,204 files have no readable text')
+    expect(screen.getByTestId('file-server-reading')).toHaveTextContent('48,210 files searchable')
     expect(screen.getByTestId('file-server')).not.toHaveTextContent('You need not wait.')
   })
 
-  it('says whether its program is up to date, and nothing where nobody knows', () => {
+  it('says nothing about its program while there is nothing to do', () => {
     show(serversFixture(serverFixture(), serverFixture({ id: 'server-2', update: null })))
-    const [known, unknown] = screen.getAllByTestId('file-server')
-    expect(known).toHaveTextContent('Version 0.1.0.148, up to date')
-    expect(unknown).not.toHaveTextContent('up to date')
     expect(screen.queryByTestId('file-server-update')).toBeNull()
   })
 
@@ -308,6 +389,7 @@ describe('a connected server', () => {
 
     it('is asked for in an e-mail that names the server and what it shares so far', async () => {
       show(serversFixture(serverFixture({ reading: null })))
+      await userEvent.click(screen.getByTestId('file-server-kept'))
       const mail = await mailOf('file-server-ask-it-folders')
       expect(mail.get('subject')).toContain('SRV-BUERO')
       expect(mail.get('body')).toContain('So far: Projekte, Archiv\nWanted: ')
@@ -352,7 +434,7 @@ describe('a connected server', () => {
     await userEvent.click(within(window).getByRole('button', { name: 'Remove' }))
     expect(api.removeFileServer).toHaveBeenCalledExactlyOnceWith('server-1')
     expect(api.disconnectFileServer).not.toHaveBeenCalled()
-    expect(await screen.findByText(/^Your plans are on the office server/)).toBeVisible()
+    expect(await screen.findByText(/^No office server connected yet/)).toBeVisible()
   })
 })
 
@@ -389,7 +471,7 @@ describe('matching folders and projects', () => {
       return Promise.resolve({ linked: links, failed: [] })
     })
     await userEvent.click(all)
-    expect(await screen.findByTestId('file-server-ready')).toHaveTextContent('Wohnhaus Lindengasse now has its folder. 2 more projects too.')
+    expect(await screen.findByTestId('file-server-ready')).toHaveTextContent('3 folders assigned')
     const ask = screen.getByTestId('file-server-first-question')
     expect(ask).toHaveFocus()
     expect(ask).toHaveAttribute('href', expect.stringMatching(/^\/app\/projects\/lindengasse\/chat\?new=1&ask=Which%20plans/))
@@ -401,14 +483,17 @@ describe('matching folders and projects', () => {
     expect(rowOf('Projekte/2025_011 KIGA 1210'), 'what is still open stays on screen').toBeVisible()
   })
 
-  it('says what speaks for a project, and takes back what one press linked', async () => {
+  it('asks about a project that is only possible, and takes back what one press linked', async () => {
     show(serversFixture(serverFixture()))
     const all = await screen.findByTestId('file-server-link-all')
-    expect(rowOf('Projekte/2024_017 Lindengasse')).toHaveTextContent('same number')
     const old = rowOf('Archiv/2014_006 Lindengasse Dachausbau')
     expect(within(old).getByTestId('file-server-project-choose'), 'a job that only shares a street name').toHaveTextContent('Choose project')
-    await userEvent.click(within(rowOf('Projekte/2022_041 Lände')).getByRole('button', { name: 'Is it “Bürohaus Lände 3”?' }))
-    expect(rowOf('Projekte/2022_041 Lände')).toHaveTextContent('similar name')
+    const possible = within(rowOf('Projekte/2022_041 Lände')).getByTestId('file-server-project-choose')
+    expect(possible).toHaveTextContent('Is it “Bürohaus Lände 3”?')
+    expect(all, 'a question is no choice').toHaveTextContent('Assign 3 folders')
+    await userEvent.click(possible)
+    await userEvent.click((await screen.findAllByTestId('file-server-project-option'))[0])
+    expect(possible).toHaveTextContent('Bürohaus Lände 3')
     expect(all).toHaveTextContent('Assign 4 folders')
     api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) => {
       api.listFileServers.mockResolvedValue(serversFixture(serverFixture({ links: links.map((link) => ({ ...link, projectName: link.projectId, missing: false })) })))
@@ -428,7 +513,7 @@ describe('matching folders and projects', () => {
   it('lists the projects of a year with their way, and the year itself only for who searches it', async () => {
     const year = folderToLink('Projekte/2024', { holds: 2 })
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [year, folderToLink('Projekte/2024/017 Haus Kogler'), folderToLink('Projekte/2024/018 Zubau')] })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [year, folderToLink('Projekte/2024/017 Haus Kogler'), folderToLink('Projekte/2024/018 Zubau')] })
     )
     show(serversFixture(serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }] })))
     expect(await screen.findByText('017 Haus Kogler')).toBeVisible()
@@ -446,7 +531,7 @@ describe('matching folders and projects', () => {
     const held = { folders: 34, files: 41_020, names: ['2024-07 Lindengasse', '2025-02 Schulzubau', '2023-11 Dachausbau', '2019-01 Altbau'] }
     beforeEach(() => {
       api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-        Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? [folderToLink('Büro')] : path === 'Büro' ? [whole, folderToLink('Büro/Vorlagen')] : [folderToLink('Büro/Projekte/2024-07 Lindengasse')] })
+        Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? [folderToLink('Büro')] : path === 'Büro' ? [whole, folderToLink('Büro/Vorlagen')] : [folderToLink('Büro/Projekte/2024-07 Lindengasse')] })
       )
       api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) =>
         Promise.resolve({ linked: links.filter(({ confirmed }) => confirmed), failed: links.filter(({ confirmed }) => !confirmed).map((one) => ({ ...one, reason: 'holds_projects', held })) })
@@ -466,9 +551,7 @@ describe('matching folders and projects', () => {
     it('is opened only after a yes to what it holds and who will read it', async () => {
       const question = await choose('known')
       expect(question).toHaveTextContent('“Projekte” seems to belong to several projects')
-      expect(question).toHaveTextContent('It holds 34 folders, for example “2024-07 Lindengasse”, “2025-02 Schulzubau”, and “2023-11 Dachausbau”.')
       expect(question).toHaveTextContent(`Everyone in “${PROJECTS[0].name}” could then read all 41,020 files in it, those of the other projects too.`)
-      expect(await within(question).findByTestId('server-folder-whole-people')).toHaveTextContent('That is 6 people at the moment: Anna, Bert, Clara, Dora, and 2 more.')
       expect(api.linkServerFolders).toHaveBeenCalledExactlyOnceWith('server-1', [{ projectId: PROJECTS[0].id, folder: whole.folder }])
       await userEvent.click(within(question).getByTestId('server-folder-whole-confirm'))
       await waitFor(() => expect(api.linkServerFolders).toHaveBeenLastCalledWith('server-1', [{ projectId: PROJECTS[0].id, folder: whole.folder, confirmed: true }]))
@@ -477,7 +560,7 @@ describe('matching folders and projects', () => {
 
     it('stays closed after a no, and is no longer chosen', async () => {
       const question = await choose('known')
-      await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+      await userEvent.click(within(question).getByRole('button', { name: 'Close' }))
       await waitFor(() => expect(screen.queryByTestId('file-server-link-bar')).toBeNull())
       expect(api.linkServerFolders).toHaveBeenCalledOnce()
       expect(toast.error).not.toHaveBeenCalled()
@@ -485,8 +568,6 @@ describe('matching folders and projects', () => {
 
     it('leads to the folders in it instead, and leaves no empty project behind', async () => {
       const question = await choose('new')
-      expect(question).toHaveTextContent('At first only you and the administrators can look into the new project.')
-      expect(members.listPeopleWithAccess).not.toHaveBeenCalled()
       await userEvent.click(within(question).getByTestId('server-folder-whole-inside'))
       await waitFor(() => expect(rowOf('Büro/Projekte/2024-07 Lindengasse')).toBeVisible())
       expect(lifecycle.deleteEmptyProject).toHaveBeenCalledExactlyOnceWith('made-Projekte', 'Projekte')
@@ -541,7 +622,7 @@ describe('matching folders and projects', () => {
   it('makes a project of the folder’s name when nobody has one for it, once, and links it', async () => {
     projects.listProjects.mockResolvedValue([])
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [folderToLink('Projekte/2026_002 Musikschule'), folderToLink('Projekte/2026_004 EFH Hofer')] })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [folderToLink('Projekte/2026_002 Musikschule'), folderToLink('Projekte/2026_004 EFH Hofer')] })
     )
     api.linkServerFolders.mockRejectedValueOnce(new Error('down'))
     show(serversFixture(serverFixture()))
@@ -555,7 +636,7 @@ describe('matching folders and projects', () => {
     expect(await within(rowOf('Projekte/2026_002 Musikschule')).findByRole('alert')).toHaveTextContent('The folder could not be assigned.')
     expect(screen.getByTestId('file-server-link-all')).toHaveTextContent('Assign 1 folder')
     await userEvent.click(screen.getByTestId('file-server-link-all'))
-    expect(await screen.findByTestId('file-server-ready')).toHaveTextContent('2026_002 Musikschule now has its folder.')
+    expect(await screen.findByTestId('file-server-ready')).toHaveTextContent('Folder assigned')
     expect(projects.createProject.mock.calls).toEqual([['2026_002 Musikschule']])
     expect(router.refresh, 'the list of projects beside it').toHaveBeenCalled()
     expect(api.linkServerFolders).toHaveBeenLastCalledWith('server-1', [{ projectId: 'made-2026_002 Musikschule', folder: 'Projekte/2026_002 Musikschule' }])
@@ -594,20 +675,24 @@ describe('matching folders and projects', () => {
 
   it('makes projects folder by folder, only of what was worked on lately, and deletes the new ones when that is taken back', async () => {
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : MANY_FOLDERS })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : MANY_FOLDERS })
     )
     show(serversFixture(serverFixture()))
-    expect(await screen.findByText(/^9 folders were worked on in the last three months/)).toBeVisible()
+    const lately = await screen.findByRole('region', { name: 'Worked on lately' })
     expect(screen.getByTestId('file-server-link-all'), 'nothing new is chosen for them').not.toHaveTextContent('Create')
-    const offers = screen.getAllByTestId('file-server-project-make')
-    expect(offers.length).toBeLessThanOrEqual(9)
-    expect(within(rowOf('Projekte/Buchhaltung')).queryByTestId('file-server-project-make')).toBeNull()
-    const [first, second] = offers.map((offer) => offer.closest('li')!.dataset.folder!)
-    await userEvent.click(within(rowOf(first)).getByTestId('file-server-project-make'))
-    await userEvent.click(within(rowOf(second)).getByTestId('file-server-project-make'))
+    const recent = within(lately).getAllByTestId('file-server-folder').map((row) => row.dataset.folder!)
+    expect(recent).toHaveLength(9)
+    expect(recent).not.toContain('Projekte/Buchhaltung')
+    const [first, second] = recent
+    const picks = async (folder: string, option: string): Promise<void> => {
+      await userEvent.click(within(rowOf(folder)).getByTestId('file-server-project-choose'))
+      await userEvent.click(await screen.findByTestId(option))
+    }
+    await picks(first, 'file-server-project-new')
+    await picks(second, 'file-server-project-new')
     expect(screen.getByTestId('file-server-link-all')).toHaveTextContent('Create 2 projects, assign 3 folders')
     expect(screen.getByTestId('file-server-link-bar')).toHaveTextContent('At first only you and the administrators can look into the new projects.')
-    await userEvent.click(within(rowOf(second)).getByTestId('file-server-project-leave'))
+    await picks(second, 'file-server-project-none')
     expect(screen.getByTestId('file-server-link-all')).toHaveTextContent('Create 1 project, assign 3 folders')
 
     linksAsAsked()
@@ -659,6 +744,6 @@ describe('when the servers cannot be read', () => {
     expect(await screen.findByText('The office server could not be loaded')).toBeVisible()
     api.listFileServers.mockResolvedValue(serversFixture())
     await userEvent.click(screen.getByRole('button', { name: /Try again|Retry/ }))
-    expect(await screen.findByText(/^Your plans are on the office server/)).toBeVisible()
+    expect(await screen.findByText(/^No office server connected yet/)).toBeVisible()
   })
 })

@@ -58,7 +58,6 @@ const shell = (over: Partial<AppShellChromeProps> = {}): JSX.Element => (
     canAccessInbox={false}
     showAutomation={false}
 
-    tours={{ welcome: false, project: false }}
     overlay={null}
     {...over}
   >

@@ -28,6 +28,9 @@ export function approvalSubjectOf(file: FileItem): DocumentVersionBadgeSubject {
 
 export const indexCodeOf = (file: Pick<FileItem, 'revisionFacts'>): string | null => printedRevisionCode(file.revisionFacts?.revision)
 
+/** The day the plan's title block prints, not the day the file arrived. */
+export const planDayOf = (file: Pick<FileItem, 'revisionFacts'>): string | null => file.revisionFacts?.revisionDate ?? null
+
 export function listColumns(files: readonly FileItem[]): FileListColumns {
   return {
     index: files.some((file) => indexCodeOf(file) !== null),

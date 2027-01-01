@@ -13,6 +13,14 @@ Its menu in Archicad starts the lists, the stamps and the check of the model: su
 task from the contract (`places.tasks`), and the workspace asks what the tile of the same name in the chat asks. The
 menu also docks the palette left or right of the plan or lets it float, and reloads the chat.
 
+A proxy's error page (502 and above) loads without an error the DevKit would report. So the same question that asks the
+page whether it is alive also looks at the status it came with, and the palette then shows its own page, which goes on by
+itself. "Reload chat" leaves a page that is none of the workspace and opens what was asked last.
+
+Files are saved by Archicad's own browser: the DevKit's `onBeforeDownload` shows its save dialog unless an add-on says
+otherwise, and this one does not. The browser has no second tab, so a file from another origin is fetched from the page
+itself, and a page of the workspace meant for a second tab opens in the system browser.
+
 On a Mac the palette refuses Bluetooth to every page. Archicad's `Info.plist` has no `NSBluetoothAlwaysUsageDescription`,
 so macOS ends Archicad the moment a page asks, and the hosted sign-in page asks by itself
 (`navigator.bluetooth.getAvailability`, part of its bot detection).
@@ -41,8 +49,20 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build   # the cor
 The add-on itself needs MSVC or Xcode and one DevKit per Archicad version, so
 [`archicad-addon.yml`](../../.github/workflows/archicad-addon.yml) builds it,
 the connector and the installers, and installs the results silently beside a
-stand-in Archicad. No job opens a real Archicad. On macOS the add-on for 25 is
-for Intel only, as its DevKit is; the others hold both processors. The core is C++14 because the DevKits of 25 and 26 are.
+stand-in Archicad. No job opens a real Archicad. On macOS the add-on for 25 is for Intel only, as its DevKit is; the
+others hold both processors. The core is C++14 because the DevKits of 25 and 26 are.
+
+Mac and Windows minutes cost several times a Linux one, so not every run does all of it
+([`ci/native_builds.py`](../../ci/native_builds.py) decides):
+
+- A pull request runs the Linux tests, one Windows job (every version of the add-on, the frozen connector) and, when
+  the change can differ on a Mac, one Mac job (the newest version only). The Windows installer is built and tried
+  when it changed; nothing is installed on a Mac.
+- Once a night on develop, if a file that feeds the build changed since the last run that passed, everything runs:
+  every version, both Mac processors, both installers, their installation tests, signing and the release. A failure
+  opens or updates an issue.
+- Starting the workflow by hand runs everything. On develop it publishes as the night does; on a branch it never
+  does, so use it before merging a change to an installer.
 
 ## Identity and signing
 
@@ -58,11 +78,11 @@ the version on offer from the file's name, so keep the name the build gives it. 
 
 ## Updates that arrive by themselves
 
-Every build signs a `release.json` (`tools/release.py`, the formats in `contracts/cad-release.json`) and uploads it
-with the installers and connector archives as the artifact `release`; a push to develop signs it with the
-`cad-release` environment's `CAD_RELEASE_SIGNING_KEY`, any other build with a key of its own that no workspace
-trusts. With the repository variable `CAD_RELEASE_PUBLISH` set to `true`, a develop build also publishes it as the
-GitHub prerelease `cad-<version>` and as the rolling `cad-develop`. A workspace whose `CAD_RELEASE_URL` names
+Every run of everything signs a `release.json` (`tools/release.py`, the formats in `contracts/cad-release.json`) and
+uploads it with the installers and connector archives as the artifact `release`; the nightly run, or one started by
+hand on develop, signs it with the `cad-release` environment's `CAD_RELEASE_SIGNING_KEY`, any other with a key of its
+own that no workspace trusts. With the repository variable `CAD_RELEASE_PUBLISH` set to `true`, such a develop run
+also publishes it as the GitHub prerelease `cad-<version>` and as the rolling `cad-develop`. A workspace whose `CAD_RELEASE_URL` names
 `https://github.com/<repository>/releases/download/cad-develop/release.json` offers that release in place of the
 `CAD_INSTALLER_*` addresses, and a connector that may update itself takes it, as `contracts/cad-addon-pipe.json`
 says under `versions`.
@@ -185,6 +205,10 @@ by the uninstall entry `{5C0F6B0E-92B7-4B52-8E0F-3A9D1B7E4C26}_is1` and its `Dis
 success, 1618 is "retry" (the default in Intune and Configuration Manager), and every other is a failure. With the
 updater on, a computer runs a later version than the one deployed; detect "this version or later" so that the
 deployment does not take it back.
+
+A removal ends the sign-in and deletes what the connector kept (`dataFolder` in `contracts/cad-addon-pipe.json`) for the
+person who starts it, on macOS for the person at the screen. A removal as SYSTEM reaches no person: their sign-in ends
+when the office ends the connection, and their folder stays.
 
 On macOS, deploy the package with Jamf as it is, and the address as in "Installing silently on macOS". A computer is
 recognised by the receipt `pkgutil --pkg-info <package id>`.

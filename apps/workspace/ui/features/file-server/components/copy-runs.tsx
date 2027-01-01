@@ -6,8 +6,7 @@ import { Check, FolderInput, TriangleAlert, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
-import { Spinner } from '@/components/ui/spinner'
-import { SuggestionActions, SuggestionButton, SuggestionPanel, SuggestionPanelLine, SuggestionPanelSubject } from '@/components/ui/suggestion-panel'
+import { SuggestionActions, SuggestionButton, SuggestionPanel, SuggestionPanelLine } from '@/components/ui/suggestion-panel'
 import { NameConflictDialog, uploadConflictRow, useNameConflictPrompt } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
@@ -18,7 +17,7 @@ import { useCopyRuns } from '../hooks/use-copy-runs'
 import { useTellCopied } from '../hooks/use-tell-copied'
 import { lastStep, stepsBelowMount } from '../lib/address'
 import type { CopyRuns as Store } from '../lib/copy-runs'
-import { byStatus, copiedHref, mayUndoAll, newCopies, problemWord } from '../lib/keeping'
+import { byStatus, copiedHref, hasFailed, mayUndoAll, newCopies, problemWord } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
 
 export interface CopyRunsProps {
@@ -68,10 +67,14 @@ function Going({ run, store }: RunProps): JSX.Element {
   const name = run.folder ? t('run.copyingFolder', { ...progress, name: lastStep(run.folder) }) : t('run.copying', progress)
   return (
     <SuggestionPanelLine>
-      <Spinner size="sm" aria-hidden />
-      <SuggestionPanelSubject name={<span role="status">{name}</span>} detail={t(run.problem ? 'run.waiting' : 'run.goesOn')} />
+      <div className="min-w-0 flex-1">
+        <p role="status" className="text-foreground font-medium [overflow-wrap:anywhere]">
+          {name}
+        </p>
+        <p className="text-muted-foreground mt-0.5">{t(run.problem ? 'run.waiting' : 'run.goesOn')}</p>
+      </div>
       <SuggestionActions>
-        <SuggestionButton variant="secondary" disabled={busy} onClick={() => act(() => store.stop(run.id))} data-attr="copy-run-stop" data-testid="copy-run-stop">
+        <SuggestionButton variant="ghost" disabled={busy} onClick={() => act(() => store.stop(run.id))} data-attr="copy-run-stop" data-testid="copy-run-stop">
           {t('run.stop')}
         </SuggestionButton>
       </SuggestionActions>
@@ -99,8 +102,11 @@ function Ended({ projectId, onFiles, run, store }: RunProps & Required<CopyRunsP
   const kept = newCopies(run.files)
   const taken = run.files.flatMap(({ path, conflict }) => (conflict ? [uploadConflictRow({ key: path, path: stepsBelowMount(path).join('/'), name: conflict.name }, conflict)] : []))
   const why = whyNot(run)
-  const told = say(run.files)
-  const Icon = why || run.counts.failed > 0 ? TriangleAlert : taken.length > 0 ? FolderInput : Check
+  const now = [...plain, ...updated]
+  const told = say(now.length > 0 ? now : run.files)
+  const left = say(run.files.filter(({ status }) => status === 'failed'))
+  const isTrouble = why !== null || hasFailed(run.files)
+  const Icon = isTrouble ? TriangleAlert : taken.length > 0 ? FolderInput : Check
 
   const settleNames = async (): Promise<void> => {
     const answer = await conflicts.ask({ operation: 'copy', folderName: t('place.files'), rows: taken })
@@ -119,10 +125,10 @@ function Ended({ projectId, onFiles, run, store }: RunProps & Required<CopyRunsP
   return (
     <>
       <SuggestionPanelLine>
-        <Icon className={why || run.counts.failed > 0 ? 'text-warning size-3.5 shrink-0' : 'text-muted-foreground size-3.5 shrink-0'} aria-hidden />
+        <Icon className={isTrouble ? 'text-warning size-3.5 shrink-0' : 'text-muted-foreground size-3.5 shrink-0'} aria-hidden />
         <div className="min-w-0 flex-[1_1_14rem]" role="status">
           <p className="text-foreground font-medium [overflow-wrap:anywhere]">{why ? t('run.stopped', { done: count(run.done), total: count(run.total) }) : told || t('run.nothing')}</p>
-          <p className="text-muted-foreground mt-0.5 [overflow-wrap:anywhere]">{[why && t(why), taken.length > 0 && t('run.taken', { count: taken.length }), !why && describe(run.files)].filter(Boolean).join(' ')}</p>
+          <p className="text-muted-foreground mt-0.5 [overflow-wrap:anywhere]">{[why && t(why), taken.length > 0 && t('run.taken', { count: taken.length }), !why && taken.length === 0 && describe(run.files), !why && now.length > 0 && left].filter(Boolean).join(' ')}</p>
         </div>
         <SuggestionActions>
           {run.left > 0 && (
@@ -135,7 +141,7 @@ function Ended({ projectId, onFiles, run, store }: RunProps & Required<CopyRunsP
               {t('run.decide')}
             </SuggestionButton>
           )}
-          {!onFiles && plain.length + updated.length > 0 && (
+          {!onFiles && taken.length === 0 && now.length > 0 && (
             <SuggestionButton variant="secondary" onClick={() => router.push(copiedHref(projectId, run.files, run.folderId))} data-attr="copy-run-show">
               {t('place.show')}
             </SuggestionButton>

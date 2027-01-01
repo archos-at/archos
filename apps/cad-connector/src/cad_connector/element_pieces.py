@@ -51,7 +51,12 @@ def office_properties(properties: Iterable[Property]) -> list[Property]:
     return [one for one in properties if one.custom or one.key in (LAYER_KEY, COMPOSITE_KEY)]
 
 
-def piece_of(row: ElementRow, facts: Mapping[str, Mapping], office: Sequence[Property] = ()) -> dict:
+def piece_of(
+    row: ElementRow,
+    facts: Mapping[str, Mapping],
+    office: Sequence[Property] = (),
+    classified: Sequence[Mapping[str, str]] | None = None,
+) -> dict:
     """What one element is, written so that the same element gives the same bytes at every reading."""
     details = facts["details"].get("details") or {}
     surfaces, bodies = _bodies(facts["geometry"])
@@ -71,6 +76,7 @@ def piece_of(row: ElementRow, facts: Mapping[str, Mapping], office: Sequence[Pro
         "host": _host(facts),
         "surfaces": surfaces,
         "bodies": bodies,
+        **({} if classified is None else {"classifications": sorted(classified, key=canonical)}),
     }
 
 

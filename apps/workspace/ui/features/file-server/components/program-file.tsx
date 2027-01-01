@@ -11,6 +11,8 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { CLAUSE_JOIN, formatBytes, formatDate } from '@/lib/format'
 import { lastStep } from '../lib/address'
 import type { Standing } from '../lib/keeping'
+import { readsHere } from '../lib/shown'
+import { ServerFileText } from './server-file-text'
 import { StandingAction } from './standing-action'
 
 export interface ProgramFileProps {
@@ -46,6 +48,7 @@ export function ProgramFile({ projectId, path, open, entry, standing, passage, o
             {passage}
           </blockquote>
         )}
+        {readsHere(path) && <ServerFileText projectId={projectId} path={path} />}
         <DialogFooter>
           {standing && <StandingAction projectId={projectId} name={name} standing={standing} />}
           <Button type="button" size="sm" onClick={onDownload} data-attr="server-program-file-download">

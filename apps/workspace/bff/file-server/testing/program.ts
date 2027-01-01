@@ -36,7 +36,8 @@ export class FakeProgram {
   /** Runs before a call is answered; what it returns is answered instead. */
   before: (call: FileServerCallRequest) => Promise<CallResult | void> = async () => undefined
   sentAs: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (bytes) => bytes
-  private readonly stopped = new AbortController()
+  private stopped = new AbortController()
+  private listening = false
   private readonly working = new Map<string, Promise<void>>()
   private line: Promise<void> = Promise.resolve()
 
@@ -91,13 +92,20 @@ export class FakeProgram {
   }
 
   async once(over: Partial<SyncRequest> = {}): Promise<SyncResponse> {
-    const response = await this.syncing(over)
-    if (!response.ok) throw new Error(`sync answered ${response.status}`)
-    return (await response.json()) as SyncResponse
+    const { listening } = this
+    if (listening) await this.endReportOnTheLine()
+    try {
+      const response = await this.syncing(over)
+      if (!response.ok) throw new Error(`sync answered ${response.status}`)
+      return (await response.json()) as SyncResponse
+    } finally {
+      if (listening) this.start()
+    }
   }
 
-  /** Works until `stop`, side by side as the real one does. */
+  /** Works until `stop`, as the real one does: one report on the line at a time, the calls side by side. */
   start(): this {
+    this.listening = true
     this.line = (async () => {
       while (!this.stopped.signal.aborted) {
         const response = await this.syncing({ waitSeconds: 5 })
@@ -111,7 +119,14 @@ export class FakeProgram {
     return this
   }
 
+  private async endReportOnTheLine(): Promise<void> {
+    this.stopped.abort()
+    await this.line
+    this.stopped = new AbortController()
+  }
+
   async stop(): Promise<void> {
+    this.listening = false
     this.stopped.abort()
     await Promise.allSettled([this.line, ...this.working.values()])
   }
@@ -185,7 +200,7 @@ export class FakeProgram {
       const holds = all.filter(({ path }) => this.textOf(below(String(asked.folder), path)).includes(String(asked.pattern)))
       const linesOf = (path: string) => (asked.output_mode === 'content' ? { lines: [{ page: 1, text: this.textOf(below(String(asked.folder), path)) }] } : {})
       const { shown, ...page } = this.page(holds.map((file) => ({ ...file, count: 1, pages: [1], ...linesOf(file.path) })), asked)
-      return { files: shown, ...page, searched: all.length, without_text: { count: 1, paths: ['Scan 1972.pdf'] }, not_read_yet: { count: 0, paths: [] } }
+      return { files: shown, ...page, searched: all.length, without_text: { count: 1, paths: ['Scan 1972.pdf'] }, partly_read: { count: 1, paths: ['Plansatz.pdf'] }, not_read_yet: { count: 0, paths: [] } }
     },
     read: (asked) => this.inside(String(asked.folder), undefined) && ({
       files: (asked.paths as string[]).map((path) => {

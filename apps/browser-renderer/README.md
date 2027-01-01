@@ -20,4 +20,6 @@ and `monospace`. Mermaid 12.4 (MIT) is served to pages from the image only.
 ```bash
 task browser:install   # bun install --frozen-lockfile
 task browser:test      # builds browser-renderer:test, then the guard suite and the container suite
+task browser:test:guard                    # the guard suite alone, no container
+NO_DOCKER=true BROWSER_RENDERER_CHROME=… task runner:test   # the code runner's suites against the renderer as a process
 ```

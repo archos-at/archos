@@ -8,7 +8,6 @@ from cad_simulator.archicad import BAD_PARAMETERS, Archicad, CommandError, WallT
 from cad_simulator.attributes import (
     ATTRIBUTES,
     BRICK,
-    COMPOSITE_THICKNESS,
     LAYERS,
     OPENING_LAYER,
     PROFILE_SIZE,
@@ -220,22 +219,27 @@ def _home_story(given: dict) -> Story:
     return next((one for one in STORIES if one.index == given.get("floorIndex")), by_height)
 
 
-def _wall_structure(tool: WallTool, given: dict) -> tuple[str, int]:
+def _wall_structure(archicad: Archicad, given: dict) -> tuple[str, str]:
     """The attribute a new wall is built from: the one named, or the tool's."""
-    for structure, field, kind in WALL_STRUCTURES:
+    for structure, field, _ in WALL_STRUCTURES:
         if field in given:
-            return structure, _attribute_index(kind, given[field])
-    return given.get("structureType", tool.structure), tool.attribute
+            return structure, given[field]["guid"].upper()
+    tool = _wall_settings(archicad, given)
+    structure = given.get("structureType", tool.structure)
+    kind = next(kind for one, _, kind in WALL_STRUCTURES if one == structure)
+    return structure, attribute_guid(kind, tool.attribute)
 
 
 def _wall_size(archicad: Archicad, given: dict) -> tuple[float, float]:
     tool = _wall_settings(archicad, given)
-    structure, index = _wall_structure(tool, given)
+    structure, guid = _wall_structure(archicad, given)
     if structure == "Profile":
-        thickness, height = PROFILE_SIZE[index]
+        thickness, height = PROFILE_SIZE[_attribute_index("Profile", guid)]
         return height, thickness
-    thickness = given.get("thickness", tool.thickness)
-    return given.get("height", tool.height), COMPOSITE_THICKNESS[index] if structure == "Composite" else thickness
+    height = given.get("height", tool.height)
+    if structure == "Composite":
+        return height, composites.of(archicad, guid)["totalThickness"]
+    return height, given.get("thickness", tool.thickness)
 
 
 def _wall_settings(archicad: Archicad, given: dict) -> WallTool:
@@ -248,11 +252,13 @@ def _wall_settings(archicad: Archicad, given: dict) -> WallTool:
 
 
 def _built(details: dict, archicad: Archicad, given: dict) -> dict:
-    structure, index = _wall_structure(_wall_settings(archicad, given), given)
+    structure, guid = _wall_structure(archicad, given)
     field, kind = next((field, kind) for one, field, kind in WALL_STRUCTURES if one == structure)
+    if structure != "Composite":
+        _attribute_index(kind, guid)
     del details["buildingMaterialId"]
     profile = {"profileType": "Poly"} if structure == "Profile" else {}
-    return details | profile | {"structureType": structure, field: {"guid": attribute_guid(kind, index)}}
+    return details | profile | {"structureType": structure, field: {"guid": guid}}
 
 
 def _create_wall(archicad: Archicad, given: dict) -> dict:
@@ -273,9 +279,16 @@ def _create_wall(archicad: Archicad, given: dict) -> dict:
         story.index,
         given.get("layerIndex", WALL_LAYER),
         details,
+        _composite_named(archicad, details),
     )
     archicad.put(wall)
     return {"elementId": {"guid": wall.guid}}
+
+
+def _composite_named(archicad: Archicad, details: dict) -> dict:
+    if "compositeId" not in details:
+        return {}
+    return {properties.MADE_NAME: composites.of(archicad, details["compositeId"]["guid"])["name"]}
 
 
 def modify_walls(archicad: Archicad, given: dict) -> dict:
@@ -302,9 +315,9 @@ def _modify_wall(archicad: Archicad, given: dict) -> dict:
     return SUCCESS
 
 
-def _attribute_index(kind: str, given: dict) -> int:
+def _attribute_index(kind: str, guid: str) -> int:
     for index in ATTRIBUTES[kind]:
-        if attribute_guid(kind, index) == given["guid"].upper():
+        if attribute_guid(kind, index) == guid:
             return index
     raise CommandError(f"The {kind} does not exist.")
 
@@ -314,8 +327,7 @@ def _restructured(archicad: Archicad, element: Element, given: dict) -> Element:
         return element
     details = {key: value for key, value in element.details.items() if key != "buildingMaterialId"}
     details |= {"structureType": "Composite", "compositeId": given["compositeId"]}
-    name = composites.of(archicad, given["compositeId"]["guid"])["name"]
-    return replace(element, details=details, values={**element.values, properties.MADE_NAME: name})
+    return replace(element, details=details, values={**element.values, **_composite_named(archicad, details)})
 
 
 def modify_slabs(archicad: Archicad, given: dict) -> dict:

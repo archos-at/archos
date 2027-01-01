@@ -70,6 +70,7 @@ private:
     void leaveLoadingPage ();
     void openWorkspace ();
     void openAddress (const std::string& address);
+    void reopenPage ();
     void watchLife ();
     void askPage ();
     void goTo (WorkspacePlace place);
@@ -79,6 +80,7 @@ private:
     void showUnreachable ();
     void keepPointerShape ();
     bool openInBrowser (const std::string& path);
+    bool handToBrowser (const std::string& address);
 
     void PanelResized (const DG::PanelResizeEvent& event) override;
     void PanelCloseRequested (const DG::PanelCloseRequestEvent& event, bool* accepted) override;

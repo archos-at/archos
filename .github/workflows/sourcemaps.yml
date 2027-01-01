@@ -21,9 +21,31 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
       && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'merge_group')
       && github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
+    # The run's package.json names the CLI this installs and runs, and a merge queue's is not merged yet.
+    runs-on: >-
+      ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'develop'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
+    environment:
+      name: posthog-upload
+      deployment: false
     steps:
+      - name: Require the run's commit to be on develop
+        if: ${{ github.event.workflow_run.head_branch == 'develop' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # The branch's own commit: a bare `develop` would name a tag of that name first.
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$HEAD_SHA...$tip" --jq .status)"
+          case "$status" in
+            ahead | identical) ;;
+            *) echo "::error::$HEAD_SHA is not a commit of develop (compare: ${status:-nothing})"; exit 1 ;;
+          esac
+
       - name: Did the run export source maps
         id: maps
         env:
@@ -66,6 +88,11 @@ jobs:
           POSTHOG_CLI_VERSION="$(gh api -H "Accept: application/vnd.github.raw" \
             "repos/$GITHUB_REPOSITORY/contents/apps/workspace/package.json?ref=$RELEASE_VERSION" \
             | jq -er '.devDependencies["@posthog/cli"]')"
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+          if ! [[ "$POSTHOG_CLI_VERSION" =~ $semver ]]; then
+            echo "::error::@posthog/cli at $RELEASE_VERSION is not one exact version; nothing installed"
+            exit 1
+          fi
           npm install --prefix "$RUNNER_TEMP/posthog" --no-save --ignore-scripts "@posthog/cli@$POSTHOG_CLI_VERSION"
           "$RUNNER_TEMP/posthog/node_modules/.bin/posthog-cli" sourcemap upload \
             --directory sourcemaps --release-name workspace-ui --release-version "$RELEASE_VERSION"

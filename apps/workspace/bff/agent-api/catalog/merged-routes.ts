@@ -13,6 +13,7 @@ export const MERGED_ROUTES = {
     bin: { project: 'project-folder-bin-list', office: 'office-shelf-folder-bin-list', personal: 'personal-shelf-folder-bin-list' },
     'server-linked': 'server-folders-get',
     'server-choices': 'server-folder-choices',
+    'server-copies': 'server-copies-get',
   },
   'folder-change': {
     create: { project: 'project-folder-create', office: 'office-shelf-folder-create', personal: 'personal-shelf-folder-create' },

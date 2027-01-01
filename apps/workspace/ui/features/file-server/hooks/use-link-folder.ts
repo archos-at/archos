@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { linkServerFolder, unlinkServerFolder } from '@/adapters/api/file-server-client'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FolderToLink, LinkedFolder } from '@/lib/file-server/wire'
 import { forgetLikelyFolders } from './use-likely-folder'
@@ -17,8 +17,9 @@ export interface LinkingOne {
 }
 
 /** Links one folder to a project and offers to take that back, since it is seen by everybody in the project from then on. */
-export function useLinkFolder(project: { id: string; name: string }, onChanged: (now: readonly LinkedFolder[]) => void): LinkingOne {
+export function useLinkFolder(project: { id: string; name: string }, onChanged: (now: readonly LinkedFolder[]) => void, askedBy: readonly string[] = []): LinkingOne {
   const t = useTranslations(fileServerCopy)
+  const { locale } = useLocale()
   const projectId = project.id
   const [busy, setBusy] = useState<string | null>(null)
   const whole = useWholeFolder()
@@ -46,7 +47,8 @@ export function useLinkFolder(project: { id: string; name: string }, onChanged: 
       const { folders } = asked
       forgetLikelyFolders()
       onChanged(folders)
-      toast.success(t('linking.done', { name: folder.name }), replaces ? undefined : { action: { label: t('linking.undo'), onClick: () => void undo(serverId, folder) } })
+      const told = askedBy.length > 0 && t('linking.told', { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(askedBy), count: askedBy.length })
+      toast.success([t('linking.done', { name: folder.name }), told].filter(Boolean).join(' '), replaces ? undefined : { action: { label: t('linking.undo'), onClick: () => void undo(serverId, folder) } })
       return 'linked'
     } catch {
       toast.error(t('linking.failed'))

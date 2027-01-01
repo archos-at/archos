@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label'
 import { Quote } from '@/components/ui/quote'
 import { Textarea } from '@/components/ui/textarea'
+import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
 import { WhileOpen } from '@/components/ui/while-open'
 import {
   confirmTopicAgreement,
@@ -308,6 +309,7 @@ export function QuoteDialog({ open = true, projectId, topicId, mail, client, onC
     }
   }, [client, projectId, topicId, mail.entryId, onClose, t])
 
+  const guard = useUnsavedEditGuard({ dirty: quote.trim() !== '' && !busy, onOpenChange: (next) => !next && onClose() })
   const found = text !== null && quoteOccursIn(text.text, quote)
 
   const keep = async (): Promise<void> => {
@@ -325,53 +327,56 @@ export function QuoteDialog({ open = true, projectId, topicId, mail, client, onC
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-2xl" data-testid="topic-quote-dialog">
-        <DialogHeader>
-          <DialogTitle>{t('agreements.dialogTitle')}</DialogTitle>
-          <DialogDescription>{t('agreements.dialogBody')}</DialogDescription>
-        </DialogHeader>
-        <MailTextFrame shown={text === null ? 'loading' : 'text'}>
-          {text === null ? (
-            <p className="text-muted-foreground text-sm">{t('agreements.loading')}</p>
-          ) : (
-            <div
-              ref={body}
-              className="arrives rounded-surface bg-muted/40 max-h-72 overflow-y-auto whitespace-pre-wrap px-3 py-2 text-sm [overflow-wrap:anywhere]"
-              onMouseUp={() => {
-                const picked = quotedSelection(body.current, window.getSelection())
-                if (picked) setQuote(picked.slice(0, AGREEMENT_QUOTE_MAX))
-              }}
-              data-testid="topic-quote-mail-text"
-            >
-              {text.text}
-            </div>
-          )}
-        </MailTextFrame>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="topic-quote-text">{t('agreements.quote')}</Label>
-          <Textarea
-            id="topic-quote-text"
-            value={quote}
-            onChange={(event) => setQuote(event.target.value)}
-            maxLength={AGREEMENT_QUOTE_MAX}
-            data-testid="topic-quote-text"
-          />
-          {quote.trim() !== '' && text !== null && !found && <p className="text-destructive text-xs">{t('agreements.notInMail')}</p>}
-        </div>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={confirmNow} onCheckedChange={(checked) => setConfirmNow(checked === true)} data-testid="topic-quote-confirm-now" />
-          {t('agreements.confirmNow')}
-        </label>
-        <DialogFooter>
-          <Button variant="secondary" onClick={onClose} data-testid="topic-quote-cancel">
-            {t('cancel')}
-          </Button>
-          <Button disabled={busy || !found} onClick={() => void keep()} data-testid="topic-quote-keep">
-            {t('agreements.keep')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={guard.onOpenChange}>
+        <DialogContent className="sm:max-w-2xl" data-testid="topic-quote-dialog">
+          <DialogHeader>
+            <DialogTitle>{t('agreements.dialogTitle')}</DialogTitle>
+            <DialogDescription>{t('agreements.dialogBody')}</DialogDescription>
+          </DialogHeader>
+          <MailTextFrame shown={text === null ? 'loading' : 'text'}>
+            {text === null ? (
+              <p className="text-muted-foreground text-sm">{t('agreements.loading')}</p>
+            ) : (
+              <div
+                ref={body}
+                className="arrives rounded-surface bg-muted/40 max-h-72 overflow-y-auto whitespace-pre-wrap px-3 py-2 text-sm [overflow-wrap:anywhere]"
+                onMouseUp={() => {
+                  const picked = quotedSelection(body.current, window.getSelection())
+                  if (picked) setQuote(picked.slice(0, AGREEMENT_QUOTE_MAX))
+                }}
+                data-testid="topic-quote-mail-text"
+              >
+                {text.text}
+              </div>
+            )}
+          </MailTextFrame>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="topic-quote-text">{t('agreements.quote')}</Label>
+            <Textarea
+              id="topic-quote-text"
+              value={quote}
+              onChange={(event) => setQuote(event.target.value)}
+              maxLength={AGREEMENT_QUOTE_MAX}
+              data-testid="topic-quote-text"
+            />
+            {quote.trim() !== '' && text !== null && !found && <p className="text-destructive text-xs">{t('agreements.notInMail')}</p>}
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={confirmNow} onCheckedChange={(checked) => setConfirmNow(checked === true)} data-testid="topic-quote-confirm-now" />
+            {t('agreements.confirmNow')}
+          </label>
+          <DialogFooter>
+            <Button variant="secondary" onClick={onClose} data-testid="topic-quote-cancel">
+              {t('cancel')}
+            </Button>
+            <Button disabled={busy || !found} onClick={() => void keep()} data-testid="topic-quote-keep">
+              {t('agreements.keep')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {guard.question}
+    </>
   )
 }

@@ -59,6 +59,7 @@ function reviewWith(peers: RoomPeerState[]): DocumentReview {
     setDraft: () => {},
     hover: () => {},
     unread: new Set(),
+    replyTexts: { of: () => null, keep: () => {}, letGo: () => {} },
     revisions: { isCurrent: true } as unknown as DocumentReview['revisions'],
     revisionChanges: { lensOn: false, changes: null } as unknown as DocumentReview['revisionChanges'],
   }

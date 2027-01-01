@@ -31,7 +31,7 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect(screen.getByTestId('revision-answer')).toHaveTextContent(`${PRODUCT_NAME} antwortet aus dieser Fassung.`)
     const act = screen.getByTestId('revision-header-act')
     expect(act).toHaveTextContent('Hochgeladen von Anna Berger · 01.09.2026, 08:00')
-    expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Gültig')
+    expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Aktuell')
   })
 
   it('tells a model’s copy by its copying and the version answers read, never by approval', async () => {
@@ -54,7 +54,7 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect(screen.getByTestId('revision-answer')).toHaveTextContent(/antwortet aus der Fassung von .+, Anna Berger, bis die neue gelesen ist\./)
     expect(screen.queryByTestId('document-lifecycle-state')).toBeNull()
     expect(screen.queryByTestId('document-lifecycle-track')).toBeNull()
-    expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Gültig')
+    expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Aktuell')
   })
 
   it('says of a page who made it and who changed it last, never that it was uploaded', async () => {
@@ -76,15 +76,15 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
       client: clientOf([reviewed(1, 'published', { approvedBy: 'user_markus', publishedBy: 'user_markus' })]),
     })
 
-    expect(await screen.findByTestId('document-lifecycle-state')).toHaveTextContent('Gültig')
+    expect(await screen.findByTestId('document-lifecycle-state')).toHaveTextContent('Aktuell')
     const track = screen.getByTestId('document-lifecycle-track')
     expect([...track.querySelectorAll('[data-stage-label]')].map((label) => label.textContent)).toEqual([
       'Entwurf',
       'In Prüfung',
-      'Gültig',
+      'Aktuell',
     ])
-    expect(track.querySelector('[data-current]')).toHaveTextContent('Gültig')
-    expect(screen.getByTestId('document-lifecycle-position')).toHaveTextContent('Schritt 3 von 3: Gültig')
+    expect(track.querySelector('[data-current]')).toHaveTextContent('Aktuell')
+    expect(screen.getByTestId('document-lifecycle-position')).toHaveTextContent('Schritt 3 von 3: Aktuell')
   })
 
   it('describes the newest Fassung and names the older one the agent still answers from, so header and rows agree', async () => {

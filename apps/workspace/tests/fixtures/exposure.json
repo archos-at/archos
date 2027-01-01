@@ -1598,6 +1598,20 @@
     "server-folder-choices"
    ]
   },
+  "folder-list#server-copies": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-copies-get"
+   ]
+  },
   "folder-change#create": {
    "kind": "variant",
    "domain": "folders",

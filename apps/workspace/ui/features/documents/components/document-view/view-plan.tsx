@@ -23,7 +23,7 @@ import { PlaceOffView } from './place-off-view'
 import { DrawingsLayer } from '../../plan-drawings/drawings-layer'
 import { DrawingStage } from '../../plan-drawings/drawing-stage'
 import { DrawingsSwitch } from '../../plan-drawings/drawings-switch'
-import { PlanRail } from './plan-rail'
+import { PlanRail, PlanToolRow, toolsAtFoot } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
@@ -305,7 +305,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         stageCorner={
           interactive && drawings.page === null && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
             <div className="flex flex-wrap items-center gap-1">
-              <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+              <IndexChip file={file} review={review} changes={changes} serverOrigin={state.serverOrigin} inProject={state.projectId !== undefined} onOpenDocument={state.onOpenDocument} />
               {review.revisions.isCurrent && (
                 <FileNameIndexNote
                   inName={file.revisionFacts?.fileNameSaysIndex}
@@ -330,7 +330,14 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         onStageMenu={interactive ? (at, fit) => setDesk({ ...at, fit }) : undefined}
         toolbarLead={meeting.bar}
-        toolbarNote={wordsShown && state.layout.device !== 'pointer' ? <TouchHint waiting={fileView.state.wait} /> : null}
+        toolbarNote={
+          wordsShown && state.layout.device !== 'pointer' ? (
+            <>
+              {toolsAtFoot(state) && !stepsThroughChanges && drawings.page === null && <PlanToolRow state={state} />}
+              <TouchHint waiting={fileView.state.wait} />
+            </>
+          ) : null
+        }
         controls="plan"
         searchRequest={state.searchRequest}
         stageHead={

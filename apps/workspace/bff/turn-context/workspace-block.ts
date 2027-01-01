@@ -3,7 +3,7 @@ import type { WorkspaceRead } from '@/lib/conversation-context/types'
 import { cadStandingLines } from './cad-standing'
 import type { CadStanding } from '@/lib/cad/turn-standing'
 import { overviewLines } from './open-model-overview'
-import type { LinkedFolder } from '@/lib/file-server/wire'
+import type { LinkedFolder, MissingFolder } from '@/lib/file-server/wire'
 import type { CadModelNames } from '@/lib/cad/wire'
 import { oneLine, quotedWord } from '@/lib/agent-api/print/cell'
 import { isRecord } from '@/lib/agent-api/json-record'
@@ -48,7 +48,7 @@ export interface WorkspaceFacts {
   inboxWaiting: number | null
   activeRuns: number | null
   connectors?: readonly WorkspaceConnectorFact[] | null
-  serverFolders?: readonly ServerFolderFact[] | null
+  officeServer?: OfficeServerFact | null
   proposals: WorkspaceProposalFact[]
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
@@ -60,6 +60,12 @@ export interface WorkspaceFacts {
 }
 
 export type ServerFolderFact = Pick<LinkedFolder, 'path' | 'connected' | 'problem'>
+
+export interface OfficeServerFact {
+  folders: readonly ServerFolderFact[]
+  missing: MissingFolder | null
+  mayLink: boolean
+}
 
 export interface FiledModelFact {
   name: string
@@ -130,7 +136,24 @@ function connectorsLine(connectors: readonly WorkspaceConnectorFact[]): string {
   )
 }
 
-function serverFoldersLine(folders: readonly ServerFolderFact[]): string {
+const FOLDER_REMEDY: Readonly<Record<MissingFolder, string>> = {
+  may_link: "the asker is an administrator of the office and can link the project's folder in the project's files",
+  may_ask: 'an administrator of the office links it. Offer to ask them, with assignment-change `act: ask-server-folder` once the asker wants that',
+  asked: 'the administrators of the office have already been asked to link it',
+}
+
+const missingFolderLine = (missing: MissingFolder): string =>
+  "the office has its own file server, but no folder of it is linked to this project, so nothing that lies there can be searched here. When the project's " +
+  `documents do not settle a question, never leave it at "nothing found": say that no folder on the server is linked to this project, and that ${FOLDER_REMEDY[missing]}. ` +
+  'Which folders the server holds is not known here: claim none'
+
+const otherProjectsOnServer = (mayLink: boolean): string =>
+  "Only these folders are seen here. When the question is about another project and is not settled, never leave it at \"nothing found\": say that on the office's server only this " +
+  "project's folders were searched, that another project's folder is searched only in a chat of that project, once it is linked there, and that " +
+  (mayLink ? "the asker, an administrator of the office, can link it in that project's files" : "an administrator of the office links it, which the asker can ask for in that project's files") +
+  '. Whether the server holds one is not known here'
+
+function serverFoldersLine({ folders, mayLink }: OfficeServerFact): string {
   const shown = folders
     .slice(0, MAX_SERVER_FOLDERS)
     .map(({ path, connected, problem }) => `${quotedWord(oneLine(path))}${connected && problem === null ? '' : ' (not reachable now)'}`)
@@ -138,7 +161,8 @@ function serverFoldersLine(folders: readonly ServerFolderFact[]): string {
   return (
     `this project has folders on the office's own server: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}. When the project's ` +
     'documents do not settle a question, look there too, with files-browse on these paths: `how: grep` finds wording in files nobody uploaded. ' +
-    'Name such a file as one on the office\'s server, never as a document of the project, unless it was kept with document-upload `as: server`'
+    'Name such a file as one on the office\'s server, never as a document of the project, unless it was kept with document-upload `as: server`. ' +
+    otherProjectsOnServer(mayLink)
   )
 }
 
@@ -153,7 +177,8 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
     audienceLine(facts.conversation),
   ]
   if (facts.connectors && facts.connectors.length > 0) lines.push(connectorsLine(facts.connectors))
-  if (facts.serverFolders && facts.serverFolders.length > 0) lines.push(serverFoldersLine(facts.serverFolders))
+  if (facts.officeServer?.missing) lines.push(missingFolderLine(facts.officeServer.missing))
+  if (facts.officeServer?.folders.length) lines.push(serverFoldersLine(facts.officeServer))
   if (facts.inboxWaiting !== null) lines.push(`inbox: ${facts.inboxWaiting} item(s) wait for the asker`)
   if (facts.activeRuns !== null) lines.push(`runs: ${facts.activeRuns} queued or running in this project`)
   if (facts.conversation) {

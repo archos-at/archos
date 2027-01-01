@@ -70,7 +70,7 @@ export const syncRequestSchema = z.object({
   workingOn: z.array(z.guid()).max(FILE_SERVER_LIMITS.callsAtOnce * 4).default([]),
   folders: sharedFolders,
   reading: readingProgressSchema.nullable().default(null),
-  update: reportedUpdateSchema.nullable().default(null),
+  update: reportedUpdateSchema.nullable().optional(),
 })
 export type SyncRequest = z.infer<typeof syncRequestSchema>
 
@@ -155,6 +155,7 @@ export const toolResultSchemas = {
     ...rows,
     searched: count.optional(),
     without_text: someFiles.optional(),
+    partly_read: someFiles.optional(),
     not_read_yet: someFiles.optional(),
   }),
   read: z.looseObject({
@@ -261,6 +262,7 @@ export interface LinkedFolder {
   serverName: string
   connected: boolean
   awaySince: string | null
+  signedOff: boolean
   problem: FolderProblem | null
   saves: boolean
   linkedAt: string
@@ -271,6 +273,15 @@ export interface LinkedFolders {
 
 export interface FolderRequest {
   asked: boolean
+  askedOf: string[]
+}
+
+export type MissingFolder = 'may_link' | 'may_ask' | 'asked'
+
+export interface ServerInProject {
+  folders: LinkedFolder[]
+  missing: MissingFolder | null
+  mayLink: boolean
 }
 
 export interface ProjectFolders extends LinkedFolders {
@@ -287,6 +298,7 @@ export interface FileServerView {
   connected: boolean
   signedOff: boolean
   connectedAt: string
+  connectedBy: string | null
   lastSeenAt: string
   folders: SharedFolder[]
   reading: ReadingProgress | null
@@ -388,7 +400,8 @@ export interface OriginNow {
   origin: ServerOrigin | null
   standing: ServerStanding | null
   away?: true
-  alike?: { path: string; modified: string; newer: boolean }[]
+  sawEveryAlike?: true
+  alike?: { path: string; modified: string; newer: boolean; perhapsNewer?: true; differs: boolean }[]
 }
 
 export interface OfficeServerHit {
@@ -413,6 +426,26 @@ export interface OfficeServerAnswer {
   unsearched: UnsearchedProject[]
 }
 
+export interface ServerCopied {
+  documentId: string
+  name: string
+  projectId: string
+  projectName: string
+  path: string
+  copiedBy: string | null
+  copiedAt: string
+  stays?: true
+}
+export interface CopiesToDelete {
+  projects: { projectId: string; projectName: string; documentIds: string[] }[]
+  stay: number
+}
+export interface ServerCopies {
+  copies: ServerCopied[]
+  complete: boolean
+  toDelete?: CopiesToDelete
+}
+
 export interface NewerOnServer {
   documentId: string
   name: string
@@ -427,6 +460,7 @@ export interface FoldersToLink {
   serverName: string
   path: string
   folders: FolderToLink[]
+  files: string[]
   missing: string[]
   complete: boolean
 }

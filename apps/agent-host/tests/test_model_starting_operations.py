@@ -30,6 +30,7 @@ READS_THAT_START_IT: dict[str, tuple[str, ...]] = {
     "revision_recheck": ("annotation-recheck",),
     "site_photo_check": (),
     "skill_review": ("skill-review",),
+    "source_reading": (),
 }
 
 

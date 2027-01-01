@@ -23,6 +23,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'server-files-keep-runs-get': { step: 'documents', phrase: 'fileRunRead', card: null },
   'server-files-keep-run-continue': { step: 'documents', phrase: 'serverFilesKeep', card: 'operation_proposal' },
   'server-files-keep-run-stop': { step: 'documents', phrase: 'serverCopyStop', card: 'operation_proposal' },
+  'server-copies-get': { step: 'documents', phrase: 'serverCopiesRead', card: null },
   'server-folder-choices': { step: 'documents', phrase: 'serverFoldersRead', card: null },
   'server-folder-link': { step: 'documents', phrase: 'serverFolderLink', card: 'operation_proposal', destructive: true },
   'server-files-search': { step: 'documents', phrase: 'serverFilesSearch', card: null },

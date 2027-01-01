@@ -10,10 +10,10 @@ import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, showsStatusBadge } from './document-status'
 import { RowCheck } from './row-check'
 import { DocumentVersionStateBadge, documentVersionStateLabel } from './document-version-badge'
-import { NewerOnServerBadge, useNewerOnServer } from './newer-on-server'
+import { NewerOnServerSign, useNewerOnServer } from './newer-on-server'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry, useNewestWords } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
-import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
+import { approvalSubjectOf, indexCodeOf, listColumns, planDayOf, type FileListColumns } from './file-list-columns'
 import { AssignmentFaces } from './assignment-faces'
 import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_DATE_WIDTH, FILE_LIST_END_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_NAME, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
@@ -22,9 +22,8 @@ import { fileExtensionLabel, isPageFile } from '../document-kind'
 import { MarkedSnippet } from './semantic-match'
 import { DEFAULT_FILE_SORT, RELEVANCE_SORT, nextSort, sortFiles, type FileSort, type FileSortKey } from '../lib/file-sort'
 import { useLocale, useTranslations } from '@/i18n'
-import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatRelativeTime } from '@/lib/format'
+import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatCalendarDay, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useStableCallback } from '@/hooks/use-stable-callback'
 import { MailThreadFileFacts, listedFileName, useMailThreadFileFacts } from './mail-thread/mail-thread-file'
@@ -297,17 +296,20 @@ const FileListRowItem = memo(function FileListRowItem({
   const approvalState = documentBadgeState(approvalSubject)
   const older = isOlderRevisionEntry(file)
   const newest = useNewestWords()(file)
-  const newerOnServer = useNewerOnServer(file.id)
-  const serverT = useTranslations(fileServerCopy)
+  const onServer = useNewerOnServer(file.id)
+  const newerOnServer = older ? null : onServer
   const indexCode = indexCodeOf(file)
-  const narrowFacts = [
-    place?.of(file.folderId),
-    parentPage && t('list.inPage', { title: parentPage.title }),
-    indexCode && t('list.indexNamed', { index: indexCode }),
-    older ? t('revisionBadge.older') : newerOnServer ? serverT('origin.newerBadge') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
+  const planDay = planDayOf(file)
+  const planDate = planDay && formatCalendarDay(planDay, locale)
+  const revisionWords = indexCode ? (planDate ? t('list.indexDated', { index: indexCode, date: planDate }) : t('list.indexNamed', { index: indexCode })) : planDate ? t('list.planDated', { date: planDate }) : null
+  const whereItLies = [place?.of(file.folderId), parentPage && t('list.inPage', { title: parentPage.title })]
+  const narrowFacts = newerOnServer ? whereItLies.filter(Boolean) : [
+    ...whereItLies,
+    revisionWords,
+    older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (page ? t('preview.formats.page') : typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
-    !file.modelCopy && formatRelativeTime(date, locale),
-  ]
+    !file.modelCopy && !planDate && formatRelativeTime(date, locale),
+  ].filter(Boolean)
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
   const roving = useRovingItem(rovingKey('file', file.id), listedFileName(file))
@@ -362,6 +364,7 @@ const FileListRowItem = memo(function FileListRowItem({
               <FileName text={listedFileName(file)} className={cn(FILE_LIST_NAME, older ? 'text-muted-foreground font-normal' : 'text-foreground font-medium')} /* room to tell two plans apart first, or the chips take the next line */ />
               {/* A Verlauf's mails beside its name at desk width; a narrow list says them on its second line. */}
               {file.mailThread ? <MailThreadFileFacts file={file} className="hidden shrink-0 font-normal @xl/filelist:inline" /> : <RevisionCount file={file} />}
+              {newerOnServer && <NewerOnServerSign newer={newerOnServer} className="self-center leading-5" />}
               {parentPage && (
                 <span className="text-muted-foreground hidden max-w-[45%] min-w-0 self-center truncate text-xs leading-5 @xl/filelist:block" title={parentPage.title} data-testid="file-list-in-page">
                   {t('list.inPage', { title: parentPage.title })}
@@ -378,13 +381,15 @@ const FileListRowItem = memo(function FileListRowItem({
               <FilingSuggestionSlot documentId={file.id} className="my-0 max-w-[45%] shrink-0 self-center @4xl/filelist:-my-1" />
               {/* The summary on the name's line, in what is left of it (Gmail's snippet): one 40px row, not two lines.
                   A narrow list (a phone) has nothing left of it, so there it is the second line. */}
-              {!semantic && file.summary && <span className="text-meta text-muted-foreground hidden min-w-0 truncate font-normal @4xl/filelist:block @4xl/filelist:flex-1 @4xl/filelist:basis-0" title={file.summary}>{file.summary}</span>}
+              {!semantic && file.summary && !newerOnServer && <span className="text-meta text-muted-foreground hidden min-w-0 truncate font-normal @4xl/filelist:block @4xl/filelist:flex-1 @4xl/filelist:basis-0" title={file.summary}>{file.summary}</span>}
             </span>
             {/* A narrow list's second line: what the columns say at desk width (a phone's 56px row, finding 14). */}
             <span className="flex min-w-0 items-center gap-1.5 @xl/filelist:hidden">
-              <span className={FILE_LIST_META_LINE} data-testid="file-list-meta" suppressHydrationWarning>
-                {narrowFacts.filter(Boolean).join(CLAUSE_JOIN)}
-              </span>
+              {narrowFacts.length > 0 && (
+                <span className={FILE_LIST_META_LINE} data-testid="file-list-meta" suppressHydrationWarning>
+                  {narrowFacts.join(CLAUSE_JOIN)}
+                </span>
+              )}
               {(file.assignees?.length ?? 0) > 0 && <AssignmentFaces assignees={file.assignees} size="xs" className="shrink-0" />}
             </span>
             {file.modelCopy && <ModelCopyNote copy={file.modelCopy} />}
@@ -433,7 +438,7 @@ const FileListRowItem = memo(function FileListRowItem({
       {columns.index && (
         <TableCell
           className={cn(FILE_LIST_INDEX_CELL, CELL, 'truncate text-[13px] tabular-nums', older ? 'text-muted-foreground' : 'text-foreground font-medium')}
-          title={indexCode ?? undefined}
+          title={revisionWords ?? undefined}
           data-testid="file-list-index"
         >
           {indexCode ?? <span className="text-muted-foreground text-xs font-normal">—</span>}
@@ -444,8 +449,6 @@ const FileListRowItem = memo(function FileListRowItem({
           {/* The editorial state in the card badge's words, silent by the same rule; an older Fassung is one badge. */}
           {older ? (
             <OlderRevisionBadge file={file} className="max-w-full truncate" />
-          ) : newerOnServer ? (
-            <NewerOnServerBadge newer={newerOnServer} className="max-w-full truncate" />
           ) : newest ? (
             <UnconfirmedNewerBadge file={file} className="max-w-full truncate" />
           ) : approvalState && !file.mailThread ? (

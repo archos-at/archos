@@ -267,6 +267,7 @@ export const files = {
       current: 'current',
       open: 'Open',
       compare: 'Compare',
+      compareWith: 'Compare with revision {number}',
       changedSince: 'What changed since {name}:',
       changedSincePrevious: 'What changed since the previous revision:',
       changeHint: 'Summarized by {productName} from both revisions. Check dimensions and values in the document itself.',
@@ -982,6 +983,8 @@ export const files = {
   },
   list: {
     indexNamed: 'Index {index}',
+    indexDated: 'Index {index} of {date}',
+    planDated: 'As of {date}',
     inPage: 'In “{title}”',
     columns: {
       index: 'Index',
@@ -1200,14 +1203,21 @@ export const files = {
     copyFailed: 'Not copied',
     copyAria: '{count, plural, one {Copy the path} other {Copy all # paths, one per line}}',
     choiceFor: 'What happens to “{name}”',
+    oneCopy: {
+      title: '“{name}” is already there',
+      description: 'If you keep both, the copy joins it as “{name}”.',
+      similarTitle: 'The project has a similar file',
+      similarDescription: 'The new one is “{file}”. If you keep both, “{name}” stays as it is.',
+      replace: 'As new revision',
+    },
     samePlan: {
       replace: 'New revision',
       keepBoth: 'Keep both',
       beside: 'Then lies beside “{name}” in the project.',
-      title: '{count, plural, one {The project already has a similar file} other {The project already has files similar to # of these}}',
-      description: 'Both stay if you change nothing. Choose “New revision” only if the copy should take the place of the file in the project.',
-      mixedTitle: 'The project already has the same or similar files for {count} of these',
-      mixedDescription: 'They have the same or a similar name. Choose for each what happens; nothing is replaced without your say.',
+      title: '{count, plural, one {The project already has a similar file} other {The project already has files similar to these #}}',
+      description: 'If you change nothing, both stay.',
+      mixedTitle: 'The project already has {count} files like these',
+      mixedDescription: 'If you change nothing, both stay.',
     },
     keepBothAs: 'Keep both, this one as “{name}”',
     outcome: {
@@ -1697,7 +1707,7 @@ export const files = {
   },
   lifecycle: {
     title: 'Revisions and approval',
-    badgeTitle: 'Approval status: {state}',
+    badgeTitle: 'Status: {state}',
     filter: 'Awaiting approval',
     states: {
       draft: 'Draft',

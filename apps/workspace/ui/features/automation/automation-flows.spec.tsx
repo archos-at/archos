@@ -1,5 +1,5 @@
 import { Activity, forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type JSX, type MouseEvent } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { automationFetch, AUTOMATION_PROJECT_ID, FIXTURE_TEMPLATES, fixtureTasks } from '@/app/dev/_fixtures/automation'
 
@@ -253,6 +253,31 @@ describe('setting up a template, and the Tasks tab', () => {
     expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
   })
 
+  const typeAName = (name: string) => fireEvent.change(shownPage().getByLabelText(/^Name/), { target: { value: name } })
+
+  test('what was typed is still there after a look at Recommended', async () => {
+    window.history.replaceState(null, '', editing)
+    render(<PagesKeptMountedWhileHidden />)
+    await editTheTask()
+    typeAName('Halb fertig')
+    fireEvent.click(shownPage().getByRole('link', { name: 'Recommended' }))
+    act(() => route.go(PLACES.tasks, 'push'))
+    expect(shownPage().getByLabelText(/^Name/)).toHaveValue('Halb fertig')
+  })
+
+  test('leaving asks first when something was typed, and keeps it when the person stays', async () => {
+    window.history.replaceState(null, '', setUp)
+    render(<PagesKeptMountedWhileHidden />)
+    await waitFor(() => expect(shownPage().getByTestId('wizard-step-task')).toBeInTheDocument())
+    typeAName('Halb fertig')
+    fireEvent.click(screen.getByTestId('wizard-leave'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }))
+    expect(shownPage().getByLabelText(/^Name/)).toHaveValue('Halb fertig')
+    fireEvent.click(screen.getByTestId('wizard-leave'))
+    fireEvent.click(await screen.findByTestId('unsaved-edit-confirm'))
+    expect(shownPage().getAllByTestId('template-card').length).toBeGreaterThan(0)
+  })
+
   test('Tasks leads to the list out of a task being edited', async () => {
     window.history.replaceState(null, '', editing)
     render(<AutomationRoutes />)
@@ -336,7 +361,7 @@ describe('a run saved as an automation, to its deletion', () => {
 
     fireEvent.click(screen.getByTestId('cadence-once'))
     expect(screen.getByTestId('cadence-once')).toHaveAttribute('aria-checked', 'true')
-    await waitFor(() => expect(within(screen.getByTestId('wizard-upcoming')).getAllByRole('listitem')).toHaveLength(1))
+    expect(screen.queryByTestId('wizard-upcoming')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('cadence-manual'))
     expect(screen.getByTestId('cadence-manual')).toHaveAttribute('aria-checked', 'true')
@@ -355,7 +380,8 @@ describe('a run saved as an automation, to its deletion', () => {
     expect(within(page).getByTestId('task-basis')).toBeInTheDocument()
     expect(within(page).getByRole('region', { name: 'Runs' })).toBeInTheDocument()
 
-    fireEvent.click(within(header).getByTestId('task-page-delete'))
+    fireEvent.keyDown(within(header).getByTestId('task-page-more'), { key: 'Enter' })
+    fireEvent.click(await screen.findByTestId('task-page-delete'))
     const dialog = await screen.findByRole('dialog', { name: 'Delete “Fluchtwege EG prüfen”?' })
     expect(dialog).toHaveTextContent('Fluchtwege EG prüfen')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))

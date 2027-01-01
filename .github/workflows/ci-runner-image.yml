@@ -6,37 +6,76 @@ on:
     paths:
       - deploy/ci-runner/**
       - .github/workflows/ci-runner-image.yml
+  push:
+    branches: [develop]
+    paths:
+      - deploy/ci-runner/**
+      - .github/workflows/ci-runner-image.yml
+      - pyproject.toml
+      - uv.lock
+      - apps/agent-host/pyproject.toml
+      - evals/*/pyproject.toml
+      - packages/*/pyproject.toml
+      - apps/workspace/package.json
+      - apps/workspace/bun.lock
+      - apps/workspace/patches/**
+      - apps/files/rust-toolchain.toml
+  # Weekly, so the commit a checkout starts from stays close to develop.
+  schedule:
+    - cron: "23 3 * * 1"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where the push builds; `ubuntu-latest` repairs the cluster's runners while they are down
+        type: choice
+        options: [as-configured, ubuntu-latest]
+        default: as-configured
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-runner-image-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build the CI runner image
-    if: github.event_name == 'pull_request'
+    if: >-
+      github.event_name == 'pull_request'
+      && (!github.event.repository.private || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The commit a job's checkout starts from
+        run: |
+          git init -q --bare "$RUNNER_TEMP/seed"
+          git -C "$RUNNER_TEMP/seed" fetch -q --no-tags --depth=1 "file://$GITHUB_WORKSPACE" HEAD
+          git -C "$RUNNER_TEMP/seed" update-ref --no-deref HEAD FETCH_HEAD
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: deploy/ci-runner
+          context: .
+          file: deploy/ci-runner/Dockerfile
+          build-contexts: seed=${{ runner.temp }}/seed
+          build-args: REPOSITORY_URL=${{ github.server_url }}/${{ github.repository }}
           push: false
           provenance: false
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/ci-runner:buildcache
 
   push:
     name: Build and push the CI runner image
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    runs-on: >-
+      ${{ inputs.runner != 'ubuntu-latest' && github.ref == 'refs/heads/develop'
+      && vars.IMAGE_BUILDER != '' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    environment:
+      name: image-release
+      deployment: false
     permissions:
       contents: read
       packages: write
@@ -44,20 +83,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The commit a job's checkout starts from
+        run: |
+          git init -q --bare "$RUNNER_TEMP/seed"
+          git -C "$RUNNER_TEMP/seed" fetch -q --no-tags --depth=1 "file://$GITHUB_WORKSPACE" HEAD
+          git -C "$RUNNER_TEMP/seed" update-ref --no-deref HEAD FETCH_HEAD
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        env:
+          BUILDER_NODE_0_AUTH_TLS_CACERT: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_CA || '' }}
+          BUILDER_NODE_0_AUTH_TLS_CERT: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_CERT || '' }}
+          BUILDER_NODE_0_AUTH_TLS_KEY: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_KEY || '' }}
+        with:
+          driver: ${{ runner.environment == 'self-hosted' && 'remote' || 'docker-container' }}
+          endpoint: ${{ runner.environment == 'self-hosted' && vars.IMAGE_BUILDER || '' }}
+          cache-binary: ${{ runner.environment == 'github-hosted' }}
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # zstd: smaller than gzip and quicker to unpack; the registry cache keeps unchanged layers' digests.
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: deploy/ci-runner
-          push: true
+          context: .
+          file: deploy/ci-runner/Dockerfile
+          build-contexts: seed=${{ runner.temp }}/seed
+          build-args: REPOSITORY_URL=${{ github.server_url }}/${{ github.repository }}
           provenance: false
           tags: ghcr.io/${{ github.repository_owner }}/ci-runner:sha-${{ github.sha }}
+          outputs: type=registry,oci-mediatypes=true,compression=zstd,compression-level=10,force-compression=true
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/ci-runner:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/ci-runner:buildcache,mode=max,compression=zstd
       - name: The digest the dev stack pins
         env:
           REF: ghcr.io/${{ github.repository_owner }}/ci-runner@${{ steps.build.outputs.digest }}
-        run: echo "Set \`ciRunnersImage\` in Pulumi.dev.yaml to \`$REF\`" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          line="Set \`grid-oib:ciRunnersImage\` in deploy/pulumi/Pulumi.dev.yaml to \`$REF\`"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=New CI runner image::$line"

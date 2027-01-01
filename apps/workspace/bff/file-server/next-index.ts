@@ -46,6 +46,24 @@ export function samePlan(name: string, other: string): SamePlan | null {
   return isSame ? { own: one.index, other: two.index, isSameSheet: short === long } : null
 }
 
+export function mayBeNextStateInProject(name: string, other: string, projectName: string): boolean {
+  const [own, next] = [read(name), read(other)]
+  if (own.index >= 0 || next.index < 2 || EXTENSION.exec(own.sheet)?.[0] !== EXTENSION.exec(next.sheet)?.[0]) return false
+  const [words, longer, ofProject] = [own.sheet, next.sheet, folded(projectName)].map((text) => text.replace(EXTENSION, '').split(BETWEEN_WORDS).filter(Boolean))
+  return words.length > 0 && words.every((word) => longer.includes(word)) && longer.every((word) => words.includes(word) || ofProject.includes(word))
+}
+
+const LEAST_WORDS = 2
+
+export function mayBeCopyOf(name: string, other: string): boolean {
+  const [one, two] = [read(name), read(other)]
+  if (one.sheet === two.sheet) return one.index === two.index
+  if (one.index !== two.index || EXTENSION.exec(one.sheet)?.[0] !== EXTENSION.exec(two.sheet)?.[0]) return false
+  const [short, long] = [sheetWordsOf(name), sheetWordsOf(other)].toSorted((a, b) => a.length - b.length)
+  if (one.index < 0 || short.length < LEAST_WORDS) return false
+  return short.every((word, at) => word === long[at]) || short.every((word, at) => word === long[long.length - short.length + at])
+}
+
 export const sheetWordsOf = (name: string): string[] => read(name).sheet.replace(EXTENSION, '').split(' ').filter(Boolean)
 
 export const lastWordOf = (name: string): string => sheetWordsOf(name).at(-1) ?? ''

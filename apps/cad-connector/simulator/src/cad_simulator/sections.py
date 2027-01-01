@@ -219,11 +219,12 @@ def mark_detail(archicad: Archicad, section: str, detail: str, sides: tuple[floa
 
 
 FLOOR_JOINT = (
-    ("wall below", BRICK, (1.18, 2.2, 1.43, 2.75)),
-    ("wall above", BRICK, (1.18, 3.0, 1.43, 3.6)),
-    ("slab", CONCRETE, (1.18, 2.75, 2.4, 3.0)),
-    ("facade insulation", WOOL, (0.98, 2.2, 1.18, 3.6)),
+    ("wall below", BRICK, (0.0, 2.2, 0.25, 2.75)),
+    ("wall above", BRICK, (0.0, 3.0, 0.25, 3.6)),
+    ("slab", CONCRETE, (0.0, 2.75, 1.22, 3.0)),
+    ("facade insulation", WOOL, (-0.2, 2.2, 0.0, 3.6)),
 )
+FLOOR_JOINT_MARKER = (-0.28, 2.2, 1.22, 3.6)
 
 
 def draw_floor_joint(archicad: Archicad, number: str = "D-07", name: str = "Deckenanschluss") -> tuple[str, dict]:
@@ -241,14 +242,16 @@ def draw_floor_joint(archicad: Archicad, number: str = "D-07", name: str = "Deck
     archicad.axes = {"A": ((0.0, 0.0), (12.0, 0.0))}
     section = cut_section(archicad, ((5.0, -1.18), (5.0, 12.0)))
     window = open_detail(archicad, number, name)
-    mark_detail(archicad, section, window, (0.9, 2.2, 2.4, 3.6))
+    mark_detail(archicad, section, window, FLOOR_JOINT_MARKER)
+    middle = (FLOOR_JOINT_MARKER[0] + FLOOR_JOINT_MARKER[2]) / 2
     drawn = {}
-    for part, material, sides in FLOOR_JOINT:
+    for part, material, (left, low, right, high) in FLOOR_JOINT:
+        sides = (left - middle, low, right - middle, high)
         material_id = {"guid": attribute_guid("BuildingMaterial", material)}
         drawn[part] = draw(
             archicad, "Hatch", hatch({"coordinates": box(*sides), "buildingMaterialId": material_id}), window
         )
-    end = {"x": 0.7, "y": 3.3}
-    places = {"begCoordinate": {"x": 1.08, "y": 3.3}, "midCoordinate": end, "endCoordinate": end}
+    end = {"x": -0.48 - middle, "y": 3.3}
+    places = {"begCoordinate": {"x": -0.1 - middle, "y": 3.3}, "midCoordinate": end, "endCoordinate": end}
     drawn["label"] = draw(archicad, "Label", label({"text": "Mineralwolle 20 cm", **places}), window)
     return window, drawn

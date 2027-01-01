@@ -1282,7 +1282,7 @@
   ],
   "cad-change-apply#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-change-apply#UpdatedZone": [
@@ -1295,9 +1295,9 @@
     "{",
     "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
     "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
-    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; picture: CadPicture | null;",
-    "  projectId: string; reason: string | null; rehearsed: boolean; revertOf: string | null;",
-    "  revertedBy: string | null; revertible: boolean;",
+    "  missedWithoutValue?: string[]; outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[];",
+    "  picture: CadPicture | null; projectId: string; reason: string | null; rehearsed: boolean;",
+    "  revertOf: string | null; revertedBy: string | null; revertible: boolean;",
     "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
     "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
     "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
@@ -1398,7 +1398,7 @@
   ],
   "cad-change-preview#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-change-preview#UpdatedZone": [
@@ -1514,7 +1514,7 @@
   ],
   "cad-change-revert#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-change-revert#UpdatedZone": [
@@ -1630,7 +1630,7 @@
   ],
   "cad-change-withdraw#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-change-withdraw#UpdatedZone": [
@@ -1793,7 +1793,7 @@
   ],
   "cad-link#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-link#UpdatedZone": [
@@ -2000,7 +2000,7 @@
   ],
   "cad-read#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-read#Unrehearsed": [
@@ -2150,7 +2150,7 @@
   ],
   "cad-unlink#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-unlink#UpdatedZone": [
@@ -4414,9 +4414,9 @@
     "}",
     "OpenInvitation = { id: string; expiresAt: string; madeBy: string | null }",
     "FileServerView = {",
-    "  id: string; connected: boolean; connectedAt: string; folders: Folder[]; lastSeenAt: string; links: Link[];",
-    "  name: string; platform: \"linux\" | \"macos\" | \"windows\"; reading: Reading | null; signedOff: boolean;",
-    "  update: ServerUpdate | null; version: string;",
+    "  id: string; connected: boolean; connectedAt: string; connectedBy: string | null; folders: Folder[];",
+    "  lastSeenAt: string; links: Link[]; name: string; platform: \"linux\" | \"macos\" | \"windows\";",
+    "  reading: Reading | null; signedOff: boolean; update: ServerUpdate | null; version: string;",
     "}",
     "Folder = { name: string; problem: string | null; saves: boolean }",
     "Link = { folder: string; missing: boolean; projectId: string; projectName: string }",
@@ -5496,8 +5496,8 @@
     "DownloadLogEntry = {",
     "  id: string; access: \"download\" | \"open\"; documentId: string | null; documentName: string | null;",
     "  folderId: string | null; folderPath: string | null;",
-    "  kind: \"download\" | \"model\" | \"pdf\" | \"preview\" | \"text\" | \"version\"; nameWithheld: boolean;",
-    "  occurredAt: string; ownList: boolean; person: Person | null; projectId: string | null;",
+    "  kind: \"beginning\" | \"copy\" | \"download\" | \"model\" | \"pdf\" | \"preview\" | (2 more values);",
+    "  nameWithheld: boolean; occurredAt: string; ownList: boolean; person: Person | null; projectId: string | null;",
     "  projectName: string | null; projectStatus: \"active\" | \"closed\" | \"paused\" | null;",
     "  scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\"; serverName: string | null;",
     "  serverPath: string | null; userId: string; versionId: string | null;",
@@ -6255,7 +6255,8 @@
     "  seq: number; toRevisionId: string | null;",
     "}",
     "RevisionView = {",
-    "  citations: Citation {…}[]; claims: ClaimView {…}[]; createdBy: string; recordId: string; revisionId: string;",
+    "  agentApproval?: AgentApprovalView {…} | null; citations: Citation {…}[]; claims: ClaimView {…}[];",
+    "  createdBy: string; readerDoubts?: ReaderDoubt {…}[]; recordId: string; revisionId: string;",
     "  type: \"authority\" | \"edition\" | \"golden_case\" | \"manifestation\" | \"relation\" | \"ruleset\" | (3 more values);",
     "}",
     "SecondReview = { at: string | null; by: string | null; state: \"confirmed\" | \"disputed\" | \"due\" | \"void\" }",
@@ -6267,15 +6268,32 @@
     "  attachedAt: string | null; attachedBy: string | null; bytes: number | null; corpusFile: string;",
     "  countsAsFetched: boolean; editionId: string; origin: \"upload\" | \"url\" | null; pages: number | null;",
     "  recordId: string; revisionId: string; sha256: string | null; sourceId: string | null;",
-    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; url: string | null;",
+    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; sourceRevisionId: string | null; url: string | null;",
     "}",
     "ReleaseWarning = { code: \"country_states_no_coverage\"; detail: string; recordId: string }"
+  ],
+  "platform-knowledge-change-request-get#AgentApprovalView": [
+    "AgentApprovalView = {",
+    "  approvedFor: string | null; comparedWith: ComparedSource {…}[]; readBy: ReadBy {…} | null;",
+    "}"
   ],
   "platform-knowledge-change-request-get#Citation": [
     "Citation = { captureId?: string; note?: string; quote?: string; url?: string }"
   ],
   "platform-knowledge-change-request-get#ClaimView": [
     "ClaimView = { decision: \"accepted\" | \"edited\" | \"rejected\" | null; path: string; value: unknown }"
+  ],
+  "platform-knowledge-change-request-get#ComparedSource": [
+    "ComparedSource = { comparedAt: string; sha256: string; sourceId: string; url: string }"
+  ],
+  "platform-knowledge-change-request-get#ReadBy": [
+    "ReadBy = { model: string; readAt: string }"
+  ],
+  "platform-knowledge-change-request-get#ReaderDoubt": [
+    "ReaderDoubt = {",
+    "  claim: string; detail: string;",
+    "  kind: \"contradicted\" | \"left_out\" | \"no_verdict\" | \"not_stated\" | \"quote_too_little\" | \"words_not_found\";",
+    "}"
   ],
   "platform-knowledge-change-request-list": [
     "{ changeRequests: ChangeRequestSummary[]; nextCursor: string | null }",
@@ -6555,7 +6573,7 @@
     "  attachedAt: string | null; attachedBy: string | null; bytes: number | null; corpusFile: string;",
     "  countsAsFetched: boolean; editionId: string; origin: \"upload\" | \"url\" | null; pages: number | null;",
     "  recordId: string; revisionId: string; sha256: string | null; sourceId: string | null;",
-    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; url: string | null;",
+    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; sourceRevisionId: string | null; url: string | null;",
     "}"
   ],
   "platform-knowledge-text-list": [
@@ -6573,7 +6591,7 @@
     "  attachedAt: string | null; attachedBy: string | null; bytes: number | null; corpusFile: string;",
     "  countsAsFetched: boolean; editionId: string; origin: \"upload\" | \"url\" | null; pages: number | null;",
     "  recordId: string; revisionId: string; sha256: string | null; sourceId: string | null;",
-    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; url: string | null;",
+    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; sourceRevisionId: string | null; url: string | null;",
     "}"
   ],
   "platform-knowledge-title-update": [
@@ -9590,6 +9608,7 @@
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
+    "  timeZone?: string;",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -9701,6 +9720,7 @@
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
+    "  timeZone?: string;",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -9809,6 +9829,7 @@
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
+    "  timeZone?: string;",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -9918,9 +9939,10 @@
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
     "  decidedBy: string | null; decidedByName: string | null; decisions?: Decision[]; kind: \"operation\";",
     "  officeWide?: boolean; onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
-    "  originMessageId: string | null; payload: Payload; projectId: string | null;",
+    "  originMessageId: string | null; payload: Payload {…}; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
+    "  timeZone?: string;",
     "}",
     "Proposal3 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -9944,8 +9966,7 @@
     "  revision: number; saidOver: SaidOver {…} | null; sources: Source {…}[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  withoutProof: boolean;",
-    "}",
-    "Payload = { input: Input {…}; operation: string; summary: string }"
+    "}"
   ],
   "proposal-list#Alongside": [
     "Alongside = {",
@@ -9976,6 +9997,9 @@
     "  member?: string | null; new_display_name?: string | null; parent_folder?: string | null;",
     "  reason?: string | null; source?: \"office\" | \"project\" | null; target_folder?: string | null;",
     "}"
+  ],
+  "proposal-list#Payload": [
+    "Payload = { input: Input {…}; operation: string; summary: string }"
   ],
   "proposal-list#Payload2": [
     "Payload2 = {",
@@ -10582,6 +10606,15 @@
     "  role?: \"architect\" | \"author\" | \"authority\" | \"client\" | \"contractor\" | \"engineer\" | (1 more values);",
     "}"
   ],
+  "server-copies-get": [
+    "{ complete: boolean; copies: ServerCopied[]; toDelete?: CopiesToDelete }",
+    "ServerCopied = {",
+    "  copiedAt: string; copiedBy: string | null; documentId: string; name: string; path: string; projectId: string;",
+    "  projectName: string; stays?: boolean;",
+    "}",
+    "CopiesToDelete = { projects: Project[]; stay: number }",
+    "Project = { documentIds: string[]; projectId: string; projectName: string }"
+  ],
   "server-file-save": [
     "{ modified: string | null; name: string; path: string; size: number }"
   ],
@@ -10600,7 +10633,10 @@
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
   "server-files-keep-plan": [
-    "{ alreadyThere: number; bytes: number; complete: boolean; files: number; most: number; unopened: number }"
+    "{",
+    "  alreadyThere: number; bytes: number; complete: boolean; files: number; most: number; notTaken: number;",
+    "  unopened: number;",
+    "}"
   ],
   "server-files-keep-run-continue": [
     "{",
@@ -10709,8 +10745,8 @@
   ],
   "server-folder-choices": [
     "{",
-    "  complete: boolean; folders: FolderToLink[]; missing: string[]; path: string; serverId: string;",
-    "  serverName: string;",
+    "  complete: boolean; files: string[]; folders: FolderToLink[]; missing: string[]; path: string;",
+    "  serverId: string; serverName: string;",
     "}",
     "FolderToLink = {",
     "  files: number | null; folder: string; holds: number | null; likely: LikelyProject[];",
@@ -10725,18 +10761,18 @@
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "server-folder-request": [
-    "{ asked: boolean }"
+    "{ asked: boolean; askedOf: string[] }"
   ],
   "server-folder-unlink": [
     "{ folders: LinkedFolder[] }",
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "server-folders-get": [
@@ -10744,7 +10780,7 @@
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "session-document-delete": [
@@ -11124,8 +11160,9 @@
     "}",
     "TaskView = {",
     "  id: string; brief?: TaskBriefView | null; createdAt: string; createdBy: string; dataSources: string[] | null;",
-    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null; lastRunAt: string | null;",
-    "  name: string; nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string;",
+    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null;",
+    "  lastGroundedRun?: TaskRunView | null; lastRun?: TaskRunView | null; lastRunAt: string | null; name: string;",
+    "  nextRunAt: string | null; output: \"chat\"; ownerGone?: boolean; pinnedAt: string | null; projectId: string;",
     "  prompt: string; scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
     "  template: TaskTemplateLink | null; templateId: string | null; updatedAt: string;",
     "}",
@@ -11194,8 +11231,9 @@
   "task-get": [
     "{",
     "  id: string; brief?: TaskBriefView | null; createdAt: string; createdBy: string; dataSources: string[] | null;",
-    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null; lastRunAt: string | null;",
-    "  name: string; nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string;",
+    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null;",
+    "  lastGroundedRun?: TaskRunView | null; lastRun?: TaskRunView | null; lastRunAt: string | null; name: string;",
+    "  nextRunAt: string | null; output: \"chat\"; ownerGone?: boolean; pinnedAt: string | null; projectId: string;",
     "  prompt: string; scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
     "  template: TaskTemplateLink | null; templateId: string | null; updatedAt: string;",
     "}",
@@ -11205,22 +11243,65 @@
     "  scope: \"me\" | \"office\" | \"project\";",
     "}",
     "TaskGroundingView = { documents: GroundingDocumentView[]; guidelines: Guideline[]; hiddenDocuments?: number }",
+    "TaskRunView = {",
+    "  id: string; approval?: Approval | null; conversationId: string | null; createdAt: string;",
+    "  error: string | null; filedDocumentId: string | null; finishedAt: string | null; goal: string | null;",
+    "  grounding?: GroundingSnapshotView {…} | null;",
+    "  kind: \"chat\" | \"compliance_check\" | \"deep-research\" | \"document\" | \"revision\" | \"submission_check\";",
+    "  requesterName: string | null; requesterUserId: string; review: \"accepted\" | \"rejected\" | null;",
+    "  reviewReason: string | null; runMessageId: string | null; runSummary?: TaskRunSummary {…} | null;",
+    "  status: \"error\" | \"failed\" | \"interrupted\" | \"queued\" | \"running\" | \"skipped\" | (2 more values);",
+    "  taskId: string | null; title: string; trigger: \"delegated\" | \"manual\" | \"schedule\";",
+    "}",
     "TaskTemplateLink = { id: string; follows: boolean; name: string; source: \"builtin\" | \"office\" }",
     "Output = {",
     "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; structure: string[]; template?: string | null;",
     "}",
-    "GroundingDocumentView = { current: DocumentVersionRef | null; documentId: string; name: string }",
+    "GroundingDocumentView = { current: DocumentVersionRef {…} | null; documentId: string; name: string }",
     "Guideline = { id: string; kind: \"document\" | \"norm\"; label: string }",
+    "Approval = {",
+    "  approverName: string | null; approverUserId: string; folder: string | null;",
+    "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; state: \"filed\" | \"open\" | \"rejected\";",
+    "}"
+  ],
+  "task-get#DocumentVersionRef": [
     "DocumentVersionRef = {",
     "  versionAt: string | null; versionId: string | null; versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-get#GroundingSnapshotView": [
+    "GroundingSnapshotView = {",
+    "  documents: SnapshotDocument {…}[]; guidelines: SnapshotGuideline {…}[]; hiddenDocuments?: number;",
+    "  pinnedFrom?: PinnedOrigin {…} | null;",
+    "}"
+  ],
+  "task-get#PinnedOrigin": [
+    "PinnedOrigin = { runAt: string; runId: string }"
+  ],
+  "task-get#SnapshotDocument": [
+    "SnapshotDocument = {",
+    "  documentId: string; name: string; versionAt: string | null; versionId: string | null;",
+    "  versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-get#SnapshotGuideline": [
+    "SnapshotGuideline = {",
+    "  id: string; kind: \"document\" | \"norm\"; label: string; versionId?: string | null; versionLabel?: string | null;",
+    "}"
+  ],
+  "task-get#TaskRunSummary": [
+    "TaskRunSummary = {",
+    "  docs: number; rounds: number;",
+    "  status: \"cancelled\" | \"created\" | \"done\" | \"failed\" | \"interrupted\" | \"running\" | (1 more values);",
     "}"
   ],
   "task-list": [
     "{ nextCursor: string | null; tasks: TaskView[] }",
     "TaskView = {",
     "  id: string; brief?: TaskBriefView | null; createdAt: string; createdBy: string; dataSources: string[] | null;",
-    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null; lastRunAt: string | null;",
-    "  name: string; nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string;",
+    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null;",
+    "  lastGroundedRun?: TaskRunView | null; lastRun?: TaskRunView | null; lastRunAt: string | null; name: string;",
+    "  nextRunAt: string | null; output: \"chat\"; ownerGone?: boolean; pinnedAt: string | null; projectId: string;",
     "  prompt: string; scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
     "  template: TaskTemplateLink | null; templateId: string | null; updatedAt: string;",
     "}",
@@ -11230,14 +11311,58 @@
     "  scope: \"me\" | \"office\" | \"project\";",
     "}",
     "TaskGroundingView = { documents: GroundingDocumentView[]; guidelines: Guideline[]; hiddenDocuments?: number }",
+    "TaskRunView = {",
+    "  id: string; approval?: Approval {…} | null; conversationId: string | null; createdAt: string;",
+    "  error: string | null; filedDocumentId: string | null; finishedAt: string | null; goal: string | null;",
+    "  grounding?: GroundingSnapshotView {…} | null;",
+    "  kind: \"chat\" | \"compliance_check\" | \"deep-research\" | \"document\" | \"revision\" | \"submission_check\";",
+    "  requesterName: string | null; requesterUserId: string; review: \"accepted\" | \"rejected\" | null;",
+    "  reviewReason: string | null; runMessageId: string | null; runSummary?: TaskRunSummary {…} | null;",
+    "  status: \"error\" | \"failed\" | \"interrupted\" | \"queued\" | \"running\" | \"skipped\" | (2 more values);",
+    "  taskId: string | null; title: string; trigger: \"delegated\" | \"manual\" | \"schedule\";",
+    "}",
     "TaskTemplateLink = { id: string; follows: boolean; name: string; source: \"builtin\" | \"office\" }",
     "Output = {",
     "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; structure: string[]; template?: string | null;",
     "}",
-    "GroundingDocumentView = { current: DocumentVersionRef | null; documentId: string; name: string }",
-    "Guideline = { id: string; kind: \"document\" | \"norm\"; label: string }",
+    "GroundingDocumentView = { current: DocumentVersionRef {…} | null; documentId: string; name: string }",
+    "Guideline = { id: string; kind: \"document\" | \"norm\"; label: string }"
+  ],
+  "task-list#Approval": [
+    "Approval = {",
+    "  approverName: string | null; approverUserId: string; folder: string | null;",
+    "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; state: \"filed\" | \"open\" | \"rejected\";",
+    "}"
+  ],
+  "task-list#DocumentVersionRef": [
     "DocumentVersionRef = {",
     "  versionAt: string | null; versionId: string | null; versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-list#GroundingSnapshotView": [
+    "GroundingSnapshotView = {",
+    "  documents: SnapshotDocument {…}[]; guidelines: SnapshotGuideline {…}[]; hiddenDocuments?: number;",
+    "  pinnedFrom?: PinnedOrigin {…} | null;",
+    "}"
+  ],
+  "task-list#PinnedOrigin": [
+    "PinnedOrigin = { runAt: string; runId: string }"
+  ],
+  "task-list#SnapshotDocument": [
+    "SnapshotDocument = {",
+    "  documentId: string; name: string; versionAt: string | null; versionId: string | null;",
+    "  versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-list#SnapshotGuideline": [
+    "SnapshotGuideline = {",
+    "  id: string; kind: \"document\" | \"norm\"; label: string; versionId?: string | null; versionLabel?: string | null;",
+    "}"
+  ],
+  "task-list#TaskRunSummary": [
+    "TaskRunSummary = {",
+    "  docs: number; rounds: number;",
+    "  status: \"cancelled\" | \"created\" | \"done\" | \"failed\" | \"interrupted\" | \"running\" | (1 more values);",
     "}"
   ],
   "task-run-cancel": [
@@ -11442,8 +11567,9 @@
   "task-update": [
     "{",
     "  id: string; brief?: TaskBriefView | null; createdAt: string; createdBy: string; dataSources: string[] | null;",
-    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null; lastRunAt: string | null;",
-    "  name: string; nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string;",
+    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null;",
+    "  lastGroundedRun?: TaskRunView | null; lastRun?: TaskRunView | null; lastRunAt: string | null; name: string;",
+    "  nextRunAt: string | null; output: \"chat\"; ownerGone?: boolean; pinnedAt: string | null; projectId: string;",
     "  prompt: string; scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
     "  template: TaskTemplateLink | null; templateId: string | null; updatedAt: string;",
     "}",
@@ -11453,14 +11579,56 @@
     "  scope: \"me\" | \"office\" | \"project\";",
     "}",
     "TaskGroundingView = { documents: GroundingDocumentView[]; guidelines: Guideline[]; hiddenDocuments?: number }",
+    "TaskRunView = {",
+    "  id: string; approval?: Approval | null; conversationId: string | null; createdAt: string;",
+    "  error: string | null; filedDocumentId: string | null; finishedAt: string | null; goal: string | null;",
+    "  grounding?: GroundingSnapshotView {…} | null;",
+    "  kind: \"chat\" | \"compliance_check\" | \"deep-research\" | \"document\" | \"revision\" | \"submission_check\";",
+    "  requesterName: string | null; requesterUserId: string; review: \"accepted\" | \"rejected\" | null;",
+    "  reviewReason: string | null; runMessageId: string | null; runSummary?: TaskRunSummary {…} | null;",
+    "  status: \"error\" | \"failed\" | \"interrupted\" | \"queued\" | \"running\" | \"skipped\" | (2 more values);",
+    "  taskId: string | null; title: string; trigger: \"delegated\" | \"manual\" | \"schedule\";",
+    "}",
     "TaskTemplateLink = { id: string; follows: boolean; name: string; source: \"builtin\" | \"office\" }",
     "Output = {",
     "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; structure: string[]; template?: string | null;",
     "}",
-    "GroundingDocumentView = { current: DocumentVersionRef | null; documentId: string; name: string }",
+    "GroundingDocumentView = { current: DocumentVersionRef {…} | null; documentId: string; name: string }",
     "Guideline = { id: string; kind: \"document\" | \"norm\"; label: string }",
+    "Approval = {",
+    "  approverName: string | null; approverUserId: string; folder: string | null;",
+    "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; state: \"filed\" | \"open\" | \"rejected\";",
+    "}"
+  ],
+  "task-update#DocumentVersionRef": [
     "DocumentVersionRef = {",
     "  versionAt: string | null; versionId: string | null; versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-update#GroundingSnapshotView": [
+    "GroundingSnapshotView = {",
+    "  documents: SnapshotDocument {…}[]; guidelines: SnapshotGuideline {…}[]; hiddenDocuments?: number;",
+    "  pinnedFrom?: PinnedOrigin {…} | null;",
+    "}"
+  ],
+  "task-update#PinnedOrigin": [
+    "PinnedOrigin = { runAt: string; runId: string }"
+  ],
+  "task-update#SnapshotDocument": [
+    "SnapshotDocument = {",
+    "  documentId: string; name: string; versionAt: string | null; versionId: string | null;",
+    "  versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-update#SnapshotGuideline": [
+    "SnapshotGuideline = {",
+    "  id: string; kind: \"document\" | \"norm\"; label: string; versionId?: string | null; versionLabel?: string | null;",
+    "}"
+  ],
+  "task-update#TaskRunSummary": [
+    "TaskRunSummary = {",
+    "  docs: number; rounds: number;",
+    "  status: \"cancelled\" | \"created\" | \"done\" | \"failed\" | \"interrupted\" | \"running\" | (1 more values);",
     "}"
   ],
   "upload-arriving-get": [

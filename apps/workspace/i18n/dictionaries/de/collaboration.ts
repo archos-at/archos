@@ -557,7 +557,8 @@ export const collaboration: typeof en.collaboration = {
       fileServerFolderRequested: {
         title: '{actor} hätte gern den Serverordner für „{subject}“',
         titleRedacted: '{actor} hätte gern einen Serverordner für ein Projekt',
-        body: 'Ordnen Sie ihn in den Dateien des Projekts zu. Danach können alle im Projekt hineinsehen.',
+        body: 'Sehen Sie nach, was darin liegt, und ordnen Sie ihn dann zu.',
+        bodyResolved: '{actor} hat eine Nachricht bekommen.',
       },
       fileServerProjectFolderLinked: {
         title: '{actor} hat „{subject}“ einen Serverordner zugeordnet',
@@ -660,6 +661,10 @@ export const collaboration: typeof en.collaboration = {
       taskRunFailed: {
         title: '{productName} konnte „{subject}“ nicht abschließen',
         body: 'Öffnen Sie den Eintrag: Dort steht, woran es lag.',
+        variants: {
+          not_started: { title: '„{subject}“ ist nicht wie geplant gestartet', body: 'Öffnen Sie den Eintrag, um den Grund zu sehen. Bis es wieder klappt, kommt keine weitere Nachricht.' },
+          creator_left: { title: '„{subject}“ läuft nicht mehr', body: 'Wer sie angelegt hat, kann das Projekt nicht mehr öffnen. Legen Sie sie unter Ihrem Namen neu an, wenn das Projekt sie noch braucht, oder löschen Sie sie.' },
+        },
       },
       taskRunWaiting: {
         title: '{productName} hat eine Rückfrage zu „{subject}“',

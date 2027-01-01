@@ -64,16 +64,16 @@ export interface OfferedFolder extends Place {
   saves: boolean
 }
 
-function folderList({ words: { folders: words } }: Look, folders: readonly OfferedFolder[], saved?: string | false): Markup {
+function folderList({ words: { folders: words } }: Look, folders: readonly OfferedFolder[], { asksToSave, saved }: { asksToSave: boolean; saved?: string | false }): Markup {
   return html`<ul class="list">${folders.map(
     ({ name, path, inside, chosen, saves }) => html`<li class="folder"><label class="main"><input class="box" type="checkbox" name="folder" value="${path}"${chosen && html` checked`}><span class="what"><span class="head"><span class="name">${name}</span><span class="note where" title="${path}">${path}</span></span>${inside && html`<span class="note">${words.inside(inside.folders, inside.latest)}</span>`}</span></label>
-<div class="saves"><label class="small"><input class="box" type="checkbox" name="saves" value="${path}"${saves && html` checked`}><span>${words.saves}</span></label></div></li>`,
+${asksToSave ? html`<div class="saves"><label class="small"><input class="box" type="checkbox" name="saves" value="${path}"${saves && html` checked`}><span>${words.saves}</span></label></div>` : saves && html`<input type="hidden" name="saves" value="${path}">`}</li>`,
   )}<li class="add"><button class="text" name="do" value="browse">${PLUS}${words.another}</button></li></ul>${saved && html`<p class="note below" role="status" data-saved>${saved}</p>`}`
 }
 
 export function foldersPage(look: Look, { folders, problem }: { folders: readonly OfferedFolder[]; problem?: Problem | null }): string {
   const { title, lead, next } = look.words.folders
-  const body = html`${onEnter('next')}<div class="stack">${folderList(look, folders)}</div>
+  const body = html`${onEnter('next')}<div class="stack">${folderList(look, folders, { asksToSave: false })}</div>
 <div class="bar"><button class="button" name="do" value="next">${next}</button></div>`
   return page(look, { first: true, title, lead, problem, body: form('folders', body) })
 }
@@ -149,6 +149,7 @@ export interface Doing {
   status: Status | null
   service: Service | null
   overdue: boolean
+  needsOther: boolean
 }
 
 const reported = ({ language }: Look, status: Status | null): Words | null => (status?.problem ? wordsForReported(status.problem, language) : null)
@@ -158,7 +159,7 @@ const AGAIN = html`<span data-again hidden></span>`
 /** How the program is doing. The page asks for this part again and again, as long as something may still change. */
 export const doing = (look: Look, now: Doing): Markup => (now.service ? arrived(look, { ...now, service: now.service }) : managed(look, now))
 
-function arrived(look: Look, { connection, status, service, overdue }: Doing & { service: Service }): Markup {
+function arrived(look: Look, { connection, status, service, overdue, needsOther }: Doing & { service: Service }): Markup {
   const words = look.words.done
   const running = status !== null && status.state !== 'not_connected' && status.state !== 'config'
   const away = status?.state === 'away' ? look.words.manage.states.away() : null
@@ -166,14 +167,17 @@ function arrived(look: Look, { connection, status, service, overdue }: Doing & {
   const settled = running && !away && status.reading?.waiting === 0
   const { wholeMachine, onMac } = service
   return html`<h1>${words.title(connection.organizationName)}</h1><p class="lead">${!running ? (overdue ? words.silent : words.starting) : wholeMachine ? words.service : words.servicePerson}</p>
-${running && !wholeMachine && onMac && html`<p class="small gap">${words.inTerminal} <kbd>${onMac.forEverybody}</kbd></p>`}${fault && faultNotice(fault)}${closedFolders(look, status, onMac)}
+${running && !wholeMachine && onMac && html`<p class="small gap">${words.inTerminal} <kbd>${onMac.forEverybody}</kbd></p>`}${fault && faultNotice(fault)}${closedFolders(look, status, { onMac, needsOther })}
 ${running && !away && progress(look, status)}${!settled && AGAIN}`
 }
 
-function closedFolders({ words: { done: words }, language }: Look, status: Status | null, onMac?: OnMac): Markup | null {
-  const closed = status?.folders.filter(({ problem }) => problem !== null).map(({ name }) => name) ?? []
+const closedNames = (status: Status | null): string[] => status?.folders.filter(({ problem }) => problem !== null).map(({ name }) => name) ?? []
+
+function closedFolders({ words: { done: words }, language }: Look, status: Status | null, { onMac, needsOther }: { onMac?: OnMac; needsOther: boolean }): Markup | null {
+  const closed = closedNames(status)
   if (closed.length === 0) return null
-  return faultNotice({ title: words.unreachable(closed), hint: onMac ? wordsFor(new Problem('volume_closed', { program: onMac.program }), language).hint : words.unreachableHint })
+  const notice = faultNotice({ title: words.unreachable(closed), hint: onMac ? wordsFor(new Problem('volume_closed', { program: onMac.program }), language).hint : words.unreachableHint })
+  return html`${notice}${needsOther && html`<p class="small gap"><a class="text" href="/account">${words.otherAccount}</a></p>`}`
 }
 
 function progress({ words: { done: words } }: Look, { reading }: Status): Markup {
@@ -181,7 +185,7 @@ function progress({ words: { done: words } }: Look, { reading }: Status): Markup
   const { files, waiting } = reading
   if (files === 0) return html`<div class="reading"><p>${words.empty}</p></div>`
   if (waiting === 0) return html`<div class="reading"><p class="done-reading">${words.read(files)}</p><p>${words.readingHere}</p></div>`
-  return html`<div class="reading"><progress max="${files}" value="${files - waiting}"></progress><p>${words.reading(files - waiting, files)}</p><p>${words.noWait}</p><p>${words.readingHere}</p></div>`
+  return html`<div class="reading"><progress max="${files}" value="${files - waiting}"></progress><p>${words.reading(files - waiting, files)}</p><p>${words.readingHere}</p></div>`
 }
 
 export interface DonePage extends Doing {
@@ -202,14 +206,15 @@ export function donePage(look: Look, { opens, ...now }: DonePage): string {
 
 export const matchingPage = ({ workspace }: Connection): string => `${workspace}/app/organization/file-server`
 
-function managed(look: Look, { connection, status }: Doing): Markup {
+function managed(look: Look, { connection, status, needsOther }: Doing): Markup {
   const words = look.words.manage
   const state = status?.state === 'connected' || status?.state === 'away' || status?.state === 'revoked' || status?.state === 'connecting' ? status.state : 'still'
   const fault = reported(look, status)
   const usual = words.states[state](connection.organizationName)
   const { title, lead } = fault ? { title: fault.title, lead: fault.hint } : usual
-  return html`<h1>${title}</h1><p class="lead">${lead}</p>${fault && state === 'away' && html`<p class="small gap muted">${words.keepsTrying}</p>`}
-${state === 'connected' && status && html`${closedFolders(look, status)}${progress(look, status)}`}${state === 'still' && html`<div class="gap">${form('service', html`<button class="button" data-busy="${words.starting}">${words.start}</button>`)}</div>`}
+  const somethingToDo = !fault && state === 'connected' && closedNames(status).length > 0
+  return html`<h1>${title}</h1>${!somethingToDo && html`<p class="lead">${lead}</p>`}${fault && state === 'away' && html`<p class="small gap muted">${words.keepsTrying}</p>`}
+${state === 'connected' && status && html`${closedFolders(look, status, { needsOther })}${progress(look, status)}`}${state === 'still' && html`<div class="gap">${form('service', html`<button class="button" data-busy="${words.starting}">${words.start}</button>`)}</div>`}
 ${state === 'revoked' && html`<p class="gap"><a class="button" href="/code">${words.reconnect}</a></p>`}${AGAIN}`
 }
 
@@ -230,7 +235,7 @@ export function managePage(look: Look, { folders, hidden, saved, ...now }: Manag
   return frame(look, windowTitle, html`<main><div data-later="/doing">${doing(look, now)}</div>
 ${form(
     'folders',
-    html`${onEnter('save')}<h2>${words.folders}</h2>${folderList(look, folders, saved && words.saved)}
+    html`${onEnter('save')}<h2>${words.folders}</h2>${folderList(look, folders, { asksToSave: true, saved: saved && words.saved })}
 <h2>${words.hidden}</h2><p>${hidden.length > 0 ? hidden.join(', ') : html`<span class="muted">${words.noneHidden}</span>`}</p><p><a class="text" href="/hidden">${words.changeHidden}</a></p>
 <p class="settled"><a class="text" href="/looked">${words.looked}</a><a class="text" href="/disconnect">${words.disconnect}</a><a class="text" href="/remove">${words.remove}</a></p>
 <div class="bar" data-changed hidden><button class="button" name="do" value="save" data-busy="…">${words.save}</button></div>`,

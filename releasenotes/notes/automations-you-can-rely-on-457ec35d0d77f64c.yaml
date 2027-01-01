@@ -1,0 +1,28 @@
+---
+# area: tasks
+# date: 2026-12-31
+features:
+  - >
+    When a scheduled automation could not start, its owner now finds that in
+    the inbox, once, until a later run works again.
+improvements:
+  - >
+    An automation's schedule now reads as a sentence, such as Monday to Friday
+    at 08:00, 12:00 and 16:00.
+  - >
+    You can start a paused automation by hand, and it stays paused afterwards.
+  - >
+    An automation set for a single date says it is done once it has run, and
+    you can start it again from the list.
+  - >
+    An automation's page now shows its older runs too, beyond the last 20.
+  - >
+    When a run starts late, the assistant knows for when it was planned and
+    looks at the period you meant.
+fixes:
+  - >
+    An automation set up without a time zone now runs in your office's time.
+    Until now it could run one or two hours later than its card said.
+  - >
+    A scheduled automation no longer starts while its previous run is still
+    working. The skipped run is listed with the reason.

@@ -1,0 +1,20 @@
+---
+# area: tasks
+# date: 2026-12-31
+improvements:
+  - >
+    An automation's page now leads with "Run now". "Delete" has moved into the
+    menu next to it, away from the buttons you use every day.
+  - >
+    Runs show "Today, 08:00" instead of the full date. On a phone a
+    run's time and files are no longer cut off.
+  - >
+    When you choose how often an automation runs, the chosen rhythm and weekday
+    now stand out clearly, in the light and in the dark look.
+  - >
+    When you edit an automation, the last step says that your changes are not
+    saved yet.
+fixes:
+  - >
+    On a phone, small links in automations, such as a run's files, are now easy
+    to press, and the form says which step you are on.

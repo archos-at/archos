@@ -66,6 +66,9 @@ export const onboarding = {
       body: 'Projects appear here as soon as a colleague adds you. Until then you can ask {productName} anything that needs no project.',
     },
   },
+  newcomer: {
+    title: 'Your projects',
+  },
   success: {
     title: 'Organization created',
     description: '{name} is ready, and you’re its admin.',

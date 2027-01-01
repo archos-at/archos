@@ -14,6 +14,7 @@ import type { KeepRunView } from '@/lib/file-server/keep-runs/types'
 import type { KeptFile } from '@/lib/file-server/wire'
 import { copyRun } from '../fixtures'
 import { copyRunsOf, forgetCopyRuns } from '../lib/copy-runs'
+import { hasFailed } from '../lib/keeping'
 import { CopyRuns } from './copy-runs'
 
 const PROJECT = 'lindengasse'
@@ -70,14 +71,22 @@ describe('a copy of many files', () => {
     expect(line).toHaveAttribute('data-status', 'copying')
   })
 
+  it('says calmly which files a project does not take, and warns only of a real failure', async () => {
+    const left = (name: string, problem = 'file_type'): KeptFile => kept(0, { name, path: `/server/L/${name}`, status: 'failed', documentId: null, problem })
+    const line = await shows(copyRun({ status: 'copied', total: 4, done: 4, files: [...SOME, left('plot.log'), left('S-1.bak')] }))
+    expect(line).toHaveTextContent('2 copies are now in the project.2 stay on the server only, projects do not take .bak, .log.')
+    expect(line.querySelector('.text-warning')).toBeNull()
+    expect(hasFailed([left('plot.log')])).toBe(false)
+    expect(hasFailed([left('plot.log'), left('S-2.pdf', 'internal')])).toBe(true)
+  })
+
   it('settles the names the project already has', async () => {
     const conflict = { reason: 'name_conflict' as const, name: '3.pdf', suggestedName: '3 (2).pdf', folderId: null, existingDocumentId: 'old', existingName: '3.pdf' }
     const line = await shows(copyRun({ status: 'copied', total: 3, done: 3, files: [...SOME, kept(3, { status: 'name_taken', documentId: null, conflict })] }))
     await userEvent.click(within(line).getByRole('button', { name: 'Decide' }))
     api.continueKeepRun.mockResolvedValue(copyRun({ total: 3, done: 2 }))
     const asked = await screen.findByRole('dialog')
-    await userEvent.click(within(asked).getByRole('radio', { name: 'Replace' }))
-    await userEvent.click(within(asked).getByTestId('name-conflict-confirm'))
+    await userEvent.click(within(asked).getByTestId('name-conflict-one-replace'))
     await waitFor(() => expect(api.continueKeepRun).toHaveBeenCalledWith(PROJECT, 'copy-run', { choices: [{ path: '/server/L/3.pdf', choice: 'replace' }] }))
   })
 

@@ -186,6 +186,7 @@ updates:
     directories:
       - "/apps/browser-renderer"
       - "/apps/files"
+      - "/deploy/ci-buildkit"
       - "/deploy/ci-runner"
       - "/deploy/gotenberg"
     schedule:

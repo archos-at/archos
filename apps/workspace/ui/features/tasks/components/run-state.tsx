@@ -27,7 +27,9 @@ type Shown = Pick<TaskRunView, 'status' | 'approval'>
 export function RunDot({ run }: { run: Shown }): JSX.Element {
   const dot = DOT[runOutcome(run)]
   return dot === null ? (
-    <Spinner size="sm" className="shrink-0" aria-hidden />
+    <span className="flex size-2 shrink-0 items-center justify-center" aria-hidden>
+      <Spinner size="sm" className="shrink-0" aria-hidden />
+    </span>
   ) : (
     <span className={cn('arrives size-2 shrink-0 rounded-full', dot)} aria-hidden data-testid="run-dot" />
   )

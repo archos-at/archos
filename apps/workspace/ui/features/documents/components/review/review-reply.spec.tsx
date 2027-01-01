@@ -121,6 +121,33 @@ describe('one’s own reply in the thread', () => {
     expect(within(screen.getByTestId('review-thread')).getByTestId('thread-reply-more')).toHaveFocus()
   })
 
+  it('asks before Escape drops a changed answer', async () => {
+    serve([view({ id: 'ann_1', replies: [reply()] })])
+    render(<Harness transport={scriptedRoom().transport} />)
+    await openThread()
+    await userEvent.click(within(screen.getByTestId('review-thread')).getByTestId('thread-reply-more'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    await userEvent.type(within(screen.getByTestId('review-thread')).getByTestId('thread-reply-edit-body'), ' bis Freitag')
+
+    await userEvent.keyboard('{Escape}')
+    const drop = await screen.findByTestId('unsaved-edit-confirm')
+    expect(screen.getByTestId('thread-reply-edit-body')).toHaveValue('@Anna Berger bitte prüfen bis Freitag')
+
+    await userEvent.click(drop)
+    await waitFor(() => expect(screen.queryByTestId('thread-reply-edit')).toBeNull())
+  })
+
+  it('keeps an answer begun but not sent when its card closes', async () => {
+    serve([view({ id: 'ann_1' })])
+    render(<Harness transport={scriptedRoom().transport} />)
+    const thread = await openThread()
+    await userEvent.type(within(thread).getByTestId('thread-reply'), 'Statik hat zugestimmt')
+    await userEvent.click(within(thread).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByTestId('review-thread')).toBeNull())
+
+    expect(within(await openThread()).getByTestId('thread-reply')).toHaveValue('Statik hat zugestimmt')
+  })
+
   it('says a rewording that failed was not saved, and keeps the words', async () => {
     serve([view({ id: 'ann_1', replies: [reply()] })])
     server.use(

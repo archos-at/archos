@@ -12,6 +12,9 @@ export const HOST_STATES = [
 ] as const
 export type HostState = (typeof HOST_STATES)[number]
 
+export const SIGN_IN_REASONS = ['code_refused', 'sign_in_unreachable', 'no_key_store'] as const
+export type SignInReason = (typeof SIGN_IN_REASONS)[number]
+
 const hostStatusSchema = z.object({
   state: z.enum(HOST_STATES),
   organizationName: z.string().nullish(),
@@ -56,6 +59,9 @@ export function readHostStatus(line: unknown): HostStatus | null {
     return null
   }
 }
+
+export const signInReasonOf = (status: HostStatus | null): SignInReason | null =>
+  status?.state === 'problem' ? null : (SIGN_IN_REASONS.find((reason) => reason === status?.reason) ?? null)
 
 /** The bridge takes a path of the workspace's own origin, never another address. */
 export function openOutside(path: string): void {

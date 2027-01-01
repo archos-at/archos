@@ -6,7 +6,7 @@ import { cadChange, cadCheck, cadRead, cadShow } from './cad'
 import { officeReports } from './cad-reports'
 import { cadReleases, officeUpdates } from './cad-updates'
 import { isEmpty, quotedWord, type Row } from './cell'
-import { fileServers, linkedServerFolders, onOfficeServer, serverCopies, serverCopy, serverCopyPlan, serverFolderChoices } from './file-servers'
+import { fileServers, linkedServerFolders, onOfficeServer, serverCopies, serverCopiesInProjects, serverCopy, serverCopyPlan, serverFolderChoices } from './file-servers'
 import { connectedComputers, modelCopies, modelSharing } from './connected-models'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
@@ -483,6 +483,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'file-servers-get': fileServers,
   'server-folders-get': linkedServerFolders,
   'server-folder-choices': serverFolderChoices,
+  'server-copies-get': serverCopiesInProjects,
   'server-files-keep-run-get': serverCopy,
   'server-files-keep-runs-get': serverCopies,
   'server-files-keep-plan': serverCopyPlan,

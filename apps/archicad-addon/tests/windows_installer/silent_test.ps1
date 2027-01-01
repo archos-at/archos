@@ -171,9 +171,50 @@ if ($WithConnector) { Assert (SignedIn) 'and keeps the sign-in of the person' }
 Stop-Process $running -Force
 $running.WaitForExit()
 
+if ($WithConnector) {
+    $remover = (Get-ItemProperty $uninstallKey).UninstallString.Split('"')[1]
+    $rules = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+    $asked = (Get-ItemProperty $rules).ConsentPromptBehaviorUser
+    $secure = ConvertTo-SecureString ([Convert]::ToBase64String((1..18 | ForEach-Object { Get-Random -Maximum 256 })) + 'a1!') -AsPlainText -Force
+    New-LocalUser -Name 'setuptest' -Password $secure -AccountNeverExpires | Out-Null
+    $credential = New-Object Management.Automation.PSCredential 'setuptest', $secure
+    $listed = Join-Path $env:PUBLIC 'setuptest-credentials.txt'
+    function AsPerson([string] $Program, [string[]] $Arguments) {
+        $started = Start-Process $Program -ArgumentList $Arguments -Credential $credential -LoadUserProfile -WorkingDirectory $env:SystemRoot -PassThru
+        $started.Handle | Out-Null
+        if (-not $started.WaitForExit(120000)) { Stop-Process $started -Force; return 'no end' }
+        $started.ExitCode
+    }
+    function PersonSignedIn {
+        AsPerson 'cmd.exe' '/c', "cmdkey.exe /list:cad-connector > `"$listed`"" | Out-Null
+        (Get-Content $listed -Raw) -match 'office\.example\.com'
+    }
+    try {
+        Set-ItemProperty $rules ConsentPromptBehaviorUser 0
+        AsPerson 'cmdkey.exe' '/generic:cad-connector', '/user:https://office.example.com', '/pass:stand-in' | Out-Null
+        Assert (PersonSignedIn) 'a person without the rights of an administrator is signed in'
+        $ended = AsPerson $remover '/VERYSILENT'
+        Assert ($ended -notin 0, 'no end') "their silent removal, which Windows does not let through, fails ($ended)"
+        Assert (Test-Path $apx) 'and removes nothing'
+        Assert (PersonSignedIn) 'and keeps them signed in'
+    } finally {
+        if ($null -eq $asked) { Remove-ItemProperty $rules ConsentPromptBehaviorUser } else { Set-ItemProperty $rules ConsentPromptBehaviorUser $asked }
+        Remove-LocalUser -Name 'setuptest'
+        Remove-Item $listed -ErrorAction SilentlyContinue
+    }
+}
+
 [IO.File]::AppendAllText((Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx'), 'updated')
 $removedInstall = InstallId
+$kept = Join-Path $env:LOCALAPPDATA "$product\Connector\versions\0.1.0.9"
+New-Item -ItemType Directory -Force $kept | Out-Null
+Set-Content (Join-Path $kept 'verified.json') '{}'
+Telemetry 'on'
 Assert ((Uninstall) -eq 0) 'the silent removal ends with 0'
+Assert (Logged 'Reporting to https://office.example.com') 'and reports to the address the panel used, although the panel is gone by then'
+Assert (Logged "Reporting to https://office.example.com as $removedInstall") 'as the installation it removed'
+Telemetry 'off'
+Assert (-not (Test-Path (Join-Path $env:LOCALAPPDATA "$product\Connector"))) 'what the connector kept for the person who removed it is gone'
 if ($WithConnector) { Assert (-not (SignedIn)) 'the sign-in of the person who removed it is gone' }
 Assert (@(Get-ChildItem $first -Recurse).Count -eq 0) 'nothing of the installation remains in 27'
 Assert (Test-Path (Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx')) 'a Tapir changed since then stays'

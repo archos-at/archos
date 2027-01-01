@@ -75,14 +75,14 @@ export function ModelStart({ projectId, filed, children }: { projectId?: string;
 }
 
 const TILE = cn(
-  'bg-sheet hover:bg-sheet-hover rounded-surface flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 px-2 py-3 text-center shadow-sm',
+  'bg-sheet hover:bg-sheet-hover rounded-surface flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 px-1.5 py-3 text-center shadow-sm',
   FOCUS_RING_INSET
 )
 
 const TileFace = ({ icon: Icon, children }: { icon: LucideIcon; children: string }): JSX.Element => (
   <>
     <Icon className="text-brand size-6 shrink-0" strokeWidth={1.75} aria-hidden />
-    <span className="text-xs font-medium text-balance hyphens-auto">{children}</span>
+    <span className="text-xs font-medium text-balance hyphens-auto [hyphenate-limit-chars:10_4_4]">{children}</span>
   </>
 )
 

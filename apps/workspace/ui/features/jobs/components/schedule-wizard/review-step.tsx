@@ -31,6 +31,7 @@ export function ReviewStep({
   effectiveCron,
   effectiveDueAt,
   timezone,
+  editing,
   enabled,
   onEnabledChange,
   locale,
@@ -45,6 +46,7 @@ export function ReviewStep({
   effectiveCron: string | null
   effectiveDueAt: Date | null
   timezone: string
+  editing: boolean
   enabled: boolean
   onEnabledChange: (next: boolean) => void
   locale: string
@@ -81,7 +83,7 @@ export function ReviewStep({
 
   return (
     <section data-testid="wizard-step-review">
-      <StepHeading ref={headingRef} title={t('builder.steps.reviewTitle')} hint={t('builder.steps.reviewHint')} />
+      <StepHeading ref={headingRef} title={t('builder.steps.reviewTitle')} hint={t(editing ? 'builder.steps.reviewHintEditing' : 'builder.steps.reviewHint')} />
 
       <p className="text-foreground text-base leading-relaxed" data-testid="wizard-review-sentence">
         {summary}
@@ -129,7 +131,7 @@ export function ReviewStep({
           aria-expanded={promptOpen}
           aria-controls={promptOpen ? 'wizard-review-prompt' : undefined}
           onClick={() => setPromptOpen((open) => !open)}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md text-sm focus-visible:ring-2"
+          className="touch-target text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md text-sm focus-visible:ring-2"
         >
           <ChevronDown
             className={cn(

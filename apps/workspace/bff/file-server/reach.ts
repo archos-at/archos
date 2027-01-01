@@ -2,6 +2,7 @@ import 'server-only'
 import { ApiError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isFileServerEnabled } from '@/lib/authz/feature-flags'
+import { isOrgAdmin } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { FileServer, FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import type { LoggedServerFile } from '@/lib/download-log/service'
@@ -57,7 +58,7 @@ export function placeIn(mounted: readonly Mounted[], { path, pathKey }: FileServ
 
 export async function requireMounted(session: AuthorizedSession, projectId: string): Promise<Mounted[]> {
   const mounted = await mountedFor(session, projectId)
-  if (mounted.length === 0) throw nothingLinked()
+  if (mounted.length === 0) throw nothingLinked(isOrgAdmin(session))
   return mounted
 }
 
@@ -78,6 +79,7 @@ export function linkedFolderOf(mounted: Mounted, now = new Date()): LinkedFolder
     serverName: server.name,
     connected,
     awaySince: connected ? null : server.lastSeenAt.toISOString(),
+    signedOff: server.credentialSelector === null,
     problem: connected ? problemOf(mounted) : null,
     saves: share?.saves ?? false,
     linkedAt: linkedAt.toISOString(),

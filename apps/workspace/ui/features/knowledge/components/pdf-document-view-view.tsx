@@ -12,7 +12,8 @@ import { REPLAY_BLOCK_CLASS } from '@/lib/analytics/posthog-config'
 import { SIMILAR_PASSAGE_TEXT_MIN } from '@/lib/similar-passages/types'
 
 import { MIN_SEARCH_QUERY, normalizePassage } from '../lib/passage-highlight'
-import { stepZoom } from '../lib/pdf-zoom'
+import { useMediaQuery } from '@/hooks/use-media-query'
+import { stepZoom, thumbStepZoom } from '../lib/pdf-zoom'
 
 import { PageAhead } from './page-ahead'
 import { PdfThumbnailRail, THUMBNAIL_RAIL_WIDTH } from './pdf-thumbnail-rail'
@@ -29,6 +30,7 @@ const RAIL_HIDES = '@max-3xl:hidden phone:hidden'
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
   const { isInPlace, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const coarse = useMediaQuery('(pointer: coarse)')
   if (didNotOpen(loadState) && onLoadError) return null
   if (didNotOpen(loadState) || loadState === 'locked' || loadState === 'wrong-password') {
     return (
@@ -101,7 +103,8 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
             aria-label={title}
             aria-keyshortcuts="Plus - Control+0 Meta+0 Control+F Meta+F"
             className={cn(
-              'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 data-panning:select-none data-panning:**:cursor-grabbing! focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
+              'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 data-panning:select-none data-panning:**:cursor-grabbing! focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
+              coarse && toolbarNote ? 'pb-36' : 'pb-16',
               bleed &&
                 'phone:pt-2 phone:pr-[max(0.25rem,env(safe-area-inset-right))] phone:pl-[max(0.25rem,env(safe-area-inset-left))]',
             )}
@@ -221,7 +224,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               zoom={zoom}
               maxZoom={maxZoom}
               fit={fit}
-              onZoomStep={(direction) => zoomTo(stepZoom(zoomRef.current, direction, maxZoomRef.current))}
+              onZoomStep={(direction) => zoomTo((coarse ? thumbStepZoom : stepZoom)(zoomRef.current, direction, maxZoomRef.current))}
               onResetZoom={fitAgain}
               onToggleFit={() => {
                 setFit(fit === 'width' ? 'page' : 'width')

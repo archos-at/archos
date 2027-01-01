@@ -38,7 +38,20 @@ export const serverFolderChoices = list(
   'folders',
   'folders',
   [column('folder'), column('files'), column('folders of several projects in it', 'holds'), dayColumn('changed', 'modified'), column('linked to', 'linkedTo', ({ linkedTo }) => projectsOf(linkedTo)), column('probably of', 'likely', likely)],
-  (body) => ({ ...(body.complete === false ? { notes: ['Not every folder is listed.'] } : {}), aside: ['name', 'path'] }),
+  (body) => ({ notes: [...(body.complete === false ? ['Not every folder is listed.'] : []), ...(Array.isArray(body.files) && body.files.length > 0 ? [`Files directly in it: ${body.files.join(', ')}`] : [])], aside: ['name', 'path'] }),
+)
+
+export const serverCopiesInProjects = list(
+  'copies',
+  'documents copied from the server',
+  [column('name'), column('documentId'), column('project', 'projectName'), column('projectId'), column('path'), column('copied by', 'copiedBy'), dayColumn('copied', 'copiedAt'), column('stays', 'stays')],
+  ({ complete, toDelete }) => ({
+    notes: [
+      ...(complete === false ? ['There are more, only the newest are listed.'] : []),
+      ...recordsIn(at(toDelete, 'projects')).map(({ projectName, documentIds }) => `Nobody worked on ${Array.isArray(documentIds) ? documentIds.length : 0} copies in ${String(projectName)} since: they can go to the bin.`),
+    ],
+    aside: ['toDelete'],
+  }),
 )
 
 const READING = [['files', 'files'], ['read', 'read'], ['withoutText', 'without text'], ['waiting', 'waiting']] as const
@@ -65,6 +78,7 @@ export const fileServers = list(
     column('its files', 'reading', ({ reading }) => readingOf(reading)),
     column('linked', 'links', ({ links }) => projectsOf(links)),
     dayColumn('connected', 'connectedAt'),
+    column('connected by', 'connectedBy'),
   ],
   ({ invitations }) => ({
     aside: ['installers'],
@@ -94,7 +108,7 @@ export const serverCopyPlan: Chosen = (body) =>
         noun: 'files',
         rows: [],
         columns: [],
-        facts: [`${body.files} files to copy, ${byteSize(Number(body.bytes))}; ${String(body.alreadyThere)} are in the project already.${body.complete === false ? ' There are more than were counted.' : ''} One copy takes at most ${String(body.most)}.`],
-        aside: ['files', 'bytes', 'alreadyThere', 'unopened', 'complete', 'most'],
+        facts: [`${body.files} files to copy, ${byteSize(Number(body.bytes))}; ${String(body.alreadyThere)} are in the project already.${Number(body.notTaken) > 0 ? ` ${String(body.notTaken)} more are of a kind no project takes and stay on the server.` : ''}${body.complete === false ? ' There are more than were counted.' : ''} One copy takes at most ${String(body.most)}.`],
+        aside: ['files', 'bytes', 'alreadyThere', 'notTaken', 'unopened', 'complete', 'most'],
       }
     : null

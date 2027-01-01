@@ -153,16 +153,14 @@ describe('step 2 — the cadence, made checkable', () => {
     expect(screen.queryByTestId('wizard-upcoming')).not.toBeInTheDocument()
   })
 
-  test('a one-shot asks for a date and previews the single run it will do', async () => {
+  test('a one-shot asks for a date and does not repeat it as a preview', async () => {
     const { user } = await toSchedule()
     await user.click(screen.getByTestId('cadence-once'))
 
     expect(screen.queryByTestId('wizard-frequency-daily')).not.toBeInTheDocument()
     const due = screen.getByLabelText(/Date and time/)
     expect(due).toHaveValue()
-
-    const panel = screen.getByTestId('wizard-upcoming')
-    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(1))
+    expect(screen.queryByTestId('wizard-upcoming')).not.toBeInTheDocument()
   })
 })
 
@@ -270,6 +268,34 @@ describe('the rail', () => {
   test('does NOT offer a jump past a question nobody has answered', () => {
     wizard()
     expect(screen.getByRole('button', { name: '3. Review' })).toBeDisabled()
+  })
+})
+
+describe('editing', () => {
+  const edit = (job: TaskView = storedJob) => {
+    render(<ScheduleWizard projectId="p1" job={job} onSaved={vi.fn()} onCancel={vi.fn()} />)
+    return userEvent.setup()
+  }
+
+  test('the last step says that the changes are not saved yet', async () => {
+    const user = edit()
+    await user.click(next())
+    await user.click(next())
+    expect(screen.getByText('Your changes have not been saved yet.')).toBeInTheDocument()
+  })
+
+  test('saves from the first step, and sends only what was changed', async () => {
+    const user = edit()
+    await user.clear(screen.getByLabelText(/^Name/))
+    await user.type(screen.getByLabelText(/^Name/), 'Honorarstand')
+    await user.click(screen.getByTestId('wizard-save'))
+    await waitFor(() => expect(updateJob).toHaveBeenCalledWith('p1', 't1', { name: 'Honorarstand' }))
+  })
+
+  test('opens any step at once', async () => {
+    const user = edit()
+    await user.click(screen.getByRole('button', { name: '2. When' }))
+    expect(screen.getByTestId('wizard-save')).toBeEnabled()
   })
 })
 

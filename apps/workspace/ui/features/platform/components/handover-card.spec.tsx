@@ -10,6 +10,7 @@ const view = (handedOver: boolean): HandoversView => ({
   handovers: [
     { act: 'fleet_settings', handedOver, since: handedOver ? '2026-12-27T14:30:00.000Z' : null },
     { act: 'knowledge_publish', handedOver: false, since: null },
+    { act: 'knowledge_approve', handedOver: false, since: null },
   ],
 })
 
@@ -37,6 +38,15 @@ describe('HandoverCard', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Hand over' }))
     await waitFor(() => expect(models).toBeChecked())
     expect(writes()).toEqual([['/api/platform/handovers/fleet_settings', expect.objectContaining({ body: '{"handedOver":true}' })]])
+  })
+
+  test('says what is lost before approvals of country law are handed over', async () => {
+    fetchMock.mockImplementation(async () => Response.json(view(false)))
+    render(<HandoverCard />)
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'Check sources and approve country law' }))
+    expect(await screen.findByText(/No person reads it any more/)).toBeInTheDocument()
+    expect(writes()).toHaveLength(0)
   })
 
   test('takes it back at once, without a second question', async () => {
