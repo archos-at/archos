@@ -4804,6 +4804,10 @@
     "de": "Aus einer Tabellenkalkulation kopierte Zellen werden als Text in eine Nachricht oder einen Kommentar eingefügt. Bisher wurde stattdessen ein Bild davon angehängt, und der Text fehlte."
   },
   {
+    "en": "Changed your mind about something you added while ARCHOS is still answering? Press the pencil beside it: as long as ARCHOS has not read it, it goes back into your message box, where you can change or delete it.",
+    "de": "Sie haben es sich anders überlegt, während ARCHOS noch antwortet? Klicken Sie auf den Stift daneben: Solange ARCHOS es noch nicht gelesen hat, wird es in Ihr Nachrichtenfeld zurückverschoben, wo Sie es ändern oder löschen können."
+  },
+  {
     "en": "Changes Piloti proposes are filed again in every chat, and a proposed action now shows every value it would set in full and names the project or document it changes, so you never apply text you were not shown.",
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
