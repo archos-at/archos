@@ -1,19 +1,10 @@
-/**
- * Projects the website's house and document sheets (apps/website/src/lib/knowledge-story) onto the flat
- * lines the onboarding draws, so the product's first screens continue the drawing the website showed.
- *
- *   node scripts/generate-onboarding-drawings.mjs          write the files
- *   node scripts/generate-onboarding-drawings.mjs --check  exit 1 when one is out of date
- */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import * as modules from 'node:module'
 import { join } from 'node:path'
 
-/** The website's TypeScript names its neighbours without an extension, which plain Node does not resolve. */
-modules.registerHooks?.({
-  resolve: (specifier, context, next) =>
-    next(context.parentURL?.includes('/knowledge-story/') && /^\.\.?\/[^.]*$/.test(specifier) ? `${specifier}.ts` : specifier, context),
-})
+const resolveWithoutExtension = (specifier, context, next) =>
+  next(context.parentURL?.includes('/knowledge-story/') && /^\.\.?\/[^.]*$/.test(specifier) ? `${specifier}.ts` : specifier, context)
+modules.registerHooks?.({ resolve: resolveWithoutExtension })
 
 const { house, SITE } = await import('../../website/src/lib/knowledge-story/house.ts')
 const { corners, onScreen, seenFrom, tilt, turned } = await import('../../website/src/lib/knowledge-story/space.ts')
@@ -27,8 +18,7 @@ const penOf = ({ weight }) => (weight >= HEAVY.weight ? 'heavy' : weight >= LINE
 const short = (value) => String(Math.round(value * 10) / 10)
 const path = (spots) => spots.map(([x, y], i) => `${i ? 'L' : 'M'}${short(x)} ${short(y)}`).join('')
 
-/** The fewest points that keep a bent line within TOLERANCE of itself (Douglas and Peucker). */
-function needed(spots) {
+function simplifiedByDouglasPeucker(spots) {
   const [first, last] = [spots[0], spots[spots.length - 1]]
   const [dx, dy] = [last[0] - first[0], last[1] - first[1]]
   const length = Math.hypot(dx, dy)
@@ -36,17 +26,16 @@ function needed(spots) {
     length < TOLERANCE ? Math.hypot(x - first[0], y - first[1]) : Math.abs(dx * (y - first[1]) - dy * (x - first[0])) / length
   const furthest = spots.reduce((best, spot, i) => (away(spot) > away(spots[best]) ? i : best), 0)
   if (spots.length < 3 || away(spots[furthest]) <= TOLERANCE) return [first, last]
-  return [...needed(spots.slice(0, furthest + 1)).slice(0, -1), ...needed(spots.slice(furthest))]
+  return [...simplifiedByDouglasPeucker(spots.slice(0, furthest + 1)).slice(0, -1), ...simplifiedByDouglasPeucker(spots.slice(furthest))]
 }
 
 function flatten(project) {
   return {
-    line: (stroke) => ({ pen: penOf(stroke), d: path(needed(stroke.points.map(project))) }),
+    line: (stroke) => ({ pen: penOf(stroke), d: path(simplifiedByDouglasPeucker(stroke.points.map(project))) }),
     face: (at) => `${path(at.map(project))}Z`,
   }
 }
 
-/** Where the website's house has somebody standing in it: a form is filled in beside an empty one. */
 const PEOPLE = [7, 10]
 
 function houseDrawing() {
