@@ -6692,6 +6692,10 @@
     "de": "In einer Liste im Nachrichtenfeld beginnt Shift+Enter den nächsten Eintrag und beendet bei einem leeren Eintrag die Liste."
   },
   {
+    "en": "In a low ARCHOS window inside Archicad there is more room to read the chat, and the message about a lost connection can be read in full.",
+    "de": "In einem niedrigen ARCHOS-Fenster in Archicad ist mehr Platz zum Lesen des Chats, und die Meldung über eine verlorene Verbindung wird vollständig angezeigt."
+  },
+  {
     "en": "In a low ARCHOS window inside Archicad, the buttons of a notice above the message field stay within reach, and the names on the tiles are no longer cut into odd syllables.",
     "de": "In einem niedrigen ARCHOS-Fenster in Archicad bleiben die Schaltflächen eines Hinweises über dem Nachrichtenfeld gut erreichbar, und die Namen auf den Kacheln werden nicht mehr an ungünstigen Stellen getrennt."
   },
@@ -8002,6 +8006,10 @@
   {
     "en": "On the website, the page about comparing plan revisions no longer scrolls sideways on a phone. The round handle of the comparison stays inside the drawing.",
     "de": "Auf der Website lässt sich die Seite zum Vergleichen von Planrevisionen auf dem Smartphone nicht mehr horizontal scrollen. Der runde Schieber für den Vergleich bleibt innerhalb der Zeichnung."
+  },
+  {
+    "en": "Once a change is done, its card still says what it was about, and \"Take back\" stands above the picture instead of below it.",
+    "de": "Nach Abschluss einer Änderung steht auf der zugehörigen Karte weiterhin, worum es ging, und „Zurücknehmen“ steht über dem Bild statt darunter."
   },
   {
     "en": "Once a newer version is published, Piloti stops answering from the replaced one. The older version stays in the version list and can still be opened.",
@@ -10254,6 +10262,10 @@
   {
     "en": "The card for publishing a publisher set now says that files of the same name in the target folder are replaced.",
     "de": "Die Karte zum Veröffentlichen eines Publisher-Sets weist jetzt darauf hin, dass Dateien mit demselben Namen im Zielordner ersetzt werden."
+  },
+  {
+    "en": "The card of a change to your Archicad model now reads from the top: what changes, what speaks against it, then the picture. The button to apply it no longer covers the title or the warnings in a small window.",
+    "de": "Die Karte zu einer Änderung an Ihrem Archicad-Modell ist jetzt von oben nach unten so aufgebaut: Was sich ändert, was dagegen spricht und anschließend das Bild. Die Schaltfläche zum Übernehmen verdeckt in einem kleinen Fenster nicht mehr den Titel oder die Warnungen."
   },
   {
     "en": "The card of a note that was written again later says „Revised since“ and no longer shows or files the newer text under the old title. On the card of a file that can no longer be opened, the picture is no longer a button.",
@@ -12562,6 +12574,10 @@
   {
     "en": "When a building model is too large to measure or the file cannot be read, the assistant now says so and gives the reason, instead of claiming a temporary outage. You can split the model or export it again rather than wait for an outage that was never there.",
     "de": "Wenn ein Gebäudemodell zu groß zum Messen ist oder die Datei nicht gelesen werden kann, weist der Assistent jetzt darauf hin und nennt den Grund, statt eine vorübergehende Störung zu melden. Sie können das Modell aufteilen oder erneut exportieren, anstatt auf eine Störung zu warten, die es gar nicht gibt."
+  },
+  {
+    "en": "When a change never reached the model, its card now offers to work it out anew.",
+    "de": "Wenn eine Änderung nie ins Modell übernommen wurde, können Sie sie jetzt über die Karte neu ausarbeiten."
   },
   {
     "en": "When a chat has loaded, the greeting and the input no longer drop into place: the loading placeholder now lies over the chat instead of above it.",
