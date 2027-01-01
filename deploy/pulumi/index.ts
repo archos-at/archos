@@ -132,7 +132,7 @@ const dragonfly = installDragonfly(cfg, provider, namespace);
 
 const backgroundWorkNs = installHatchetNamespace(provider);
 const backgroundWorkPg = installBackgroundWorkPostgres(cfg, provider, [backgroundWorkNs, postgres.cluster]);
-const rabbitmqOperator = installRabbitmqOperator(provider, [certManager.release]);
+const rabbitmqOperator = installRabbitmqOperator(cfg, provider, [certManager.release]);
 const rabbitmq = installRabbitmq(cfg, provider, [backgroundWorkNs, rabbitmqOperator]);
 const hatchet = installHatchet(cfg, provider, namespace, backgroundWorkPg.ownerDsn, [
   backgroundWorkNs,
@@ -252,7 +252,7 @@ const web = installWeb(cfg, provider, namespace, wiring.imagePullSecrets, [
   ...(webMailSecret ? [webMailSecret] : []),
 ]);
 
-const keda = cfg.keda.install ? installKeda(provider) : undefined;
+const keda = cfg.keda.install ? installKeda(cfg, provider) : undefined;
 
 if (filesBulkPool(cfg.files)) {
   installFilesBulkPool(wiring, cfg, secrets, files, keda ? [keda] : []);

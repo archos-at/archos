@@ -119,17 +119,25 @@ Update such a branch from `develop`.
 
 ## What fits on the machine
 
-| Memory | Limit |
-| --- | --- |
-| three runners, request equal to limit | 18 Gi |
-| BuildKit, request 4 Gi | 32 Gi |
-| kubelet and DaemonSets | 8 Gi |
+Three runners at 6 Gi, BuildKit at 32 Gi and 8 Gi for the system make 58 Gi, and the config refuses a sum over the
+machine's. If it runs out all the same, the kubelet evicts the builder first, and the kernel scores it above a runner
+([`oom_score_adj`](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/#node-out-of-memory-behavior),
+about 940 against 900). The kernel also counts what each process holds, so that order is not a guarantee.
 
-The sum is 58 Gi, and the config refuses more runners, or larger ones, than the machine holds. While the system stays
-within its 8 Gi, no pod that keeps to its limit can run the machine out of memory. Should it run out all the same, the kubelet evicts the
-builder first, the one pod using more than it requested, and the kernel scores it above a runner
-([`oom_score_adj`](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/#node-out-of-memory-behavior)
-is about 940 against 900). The kernel also counts how much each process holds, so that order is not a guarantee.
+## What else can land on the machine
+
+IPAX cannot taint a node group, so a pod stays off only when its own spec says where it goes. Switching the pool on
+names the app nodes for cert-manager and its solver pods, KEDA, the CloudNativePG and RabbitMQ operators and Envoy
+Gateway's controller, which restarts each of them once. These name no node group, and the scheduler may put them on
+the release machine:
+
+- the edge's Envoy pods and the rate limit service, until the change that places them is merged. Merge it first;
+- Hatchet's Caddy proxy and its migration and setup jobs: the chart has no node selector for them;
+- what this program does not install, as seen on the dev cluster on 1 January 2027: `coredns`, `metrics-server`,
+  `cilium-operator`, `hubble-relay`, `hubble-ui`, `snapshot-controller` and `lb-csi-controller` in `kube-system`,
+  `velero`, and the deployments in `victoria`.
+
+They count against the 8 Gi above.
 
 ## What stops a running job
 
@@ -169,7 +177,7 @@ fetch() { in_runner "curl -sk -o /dev/null -w '%{http_code}' --max-time 5 $1"; }
 | `kubectl -n arc-systems get pods -o wide` | controller and both listeners `Running`, none on a `ci-runners` or `ci-release` node |
 | `kubectl -n arc-release get ephemeralrunners` | one, `Running` |
 | `kubectl -n arc-release get pods -o wide; kubectl -n ci-buildkit get pods -o wide` | runner and `buildkitd-0` on the `ci-release` node |
-| `kubectl get pods -A -o wide --field-selector spec.nodeName=<that node>` | besides those, only DaemonSet pods |
+| `kubectl get pods -A -o wide --field-selector spec.nodeName=<that node>` | besides those, only DaemonSet pods and [what else can land](#what-else-can-land-on-the-machine) |
 | the organization's Actions settings, runner group `release` | `dev-release` online, repository `archos` only |
 
 **The runner pod**

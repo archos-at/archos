@@ -6,6 +6,7 @@ import { NODE_GROUP_LABEL, RABBITMQ_CLUSTER } from "../constants";
 import { scrapeAnnotations } from "./scrape";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { moveVolumesToConfigured } from "../data/volume-move";
+import { offReleaseMachine } from "./scheduling";
 
 // Not the Bitnami chart: its images moved behind a paid catalogue in 2025.
 export const RABBITMQ_OPERATOR_VERSION = "2.23.2";
@@ -29,12 +30,28 @@ export const RABBITMQ_DEFAULT_USER_SECRET = `${RABBITMQ.cluster}-default-user`; 
 
 export const RABBITMQ_HOST = `${RABBITMQ.cluster}.${BACKGROUND_WORK.namespace}.svc.cluster.local`;
 
-export function installRabbitmqOperator(provider: k8s.Provider, dependsOn: pulumi.Resource[]): k8s.yaml.v2.ConfigFile {
-  return new k8s.yaml.v2.ConfigFile(
+export function installRabbitmqOperator(
+  cfg: DeployConfig,
+  provider: k8s.Provider,
+  dependsOn: pulumi.Resource[],
+): k8s.yaml.v2.ConfigFile {
+  const operator = new k8s.yaml.v2.ConfigFile(
     "rabbitmq-cluster-operator",
     { file: RABBITMQ_OPERATOR_MANIFEST },
     { provider, dependsOn },
   );
+  const placement = offReleaseMachine(cfg);
+  if (placement) {
+    new k8s.apps.v1.DeploymentPatch(
+      "rabbitmq-cluster-operator-placement",
+      {
+        metadata: { name: "rabbitmq-cluster-operator", namespace: "rabbitmq-system" },
+        spec: { template: { spec: placement } },
+      },
+      { provider, dependsOn: operator },
+    );
+  }
+  return operator;
 }
 
 export function rabbitmqClusterSpec(cfg: DeployConfig) {
