@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -162,8 +164,17 @@ def record(commit: str, *keys: str, expired: bool = False) -> dict:
     return {"name": f"ci-passed-{commit * 40}-{'-'.join(keys)}", "expired": expired}
 
 
-def before(get) -> tuple[set[str], str]:
-    return tiers.passed_before(get, repo=REPO, branches=[("topic", "pull_request")])
+def before(get, trusted=lambda _: True) -> tuple[set[str], str]:
+    return tiers.passed_before(get, repo=REPO, branches=[("topic", "pull_request")], trusted=trusted)
+
+
+def test_a_run_of_a_head_that_is_not_trusted_vouches_for_nothing():
+    get = api(
+        [run(2, conclusion="success", head_sha="clean"), run(1, conclusion="success", head_sha="forged")],
+        {2: [record("b", "bb")], 1: [record("a", "aa")]},
+    )
+
+    assert before(get, trusted="clean".__eq__) == ({"bb"}, "b" * 40)
 
 
 def test_a_failed_run_still_vouches_for_the_tiers_that_passed_but_is_no_reference():
@@ -195,11 +206,114 @@ def test_a_fork_an_unfinished_run_and_other_artifacts_vouch_for_nothing(entry, a
 
 def test_a_merge_looks_only_at_the_pull_request_it_merged():
     def pull(ref, sha, repo=REPO):
-        return {"merge_commit_sha": sha, "head": {"ref": ref, "repo": {"full_name": repo}}}
+        return {"merge_commit_sha": sha, "head": {"ref": ref, "sha": f"{ref}-head", "repo": {"full_name": repo}}}
 
     pulls = [pull("topic", "abc"), pull("other", "def"), pull("fork", "abc", "mallory/grid")]
 
-    assert tiers.merged_branches(lambda _: pulls, repo=REPO, sha="abc") == ["topic"]
+    assert tiers.merged_heads(lambda _: pulls, repo=REPO, sha="abc") == [("topic", "topic-head")]
+
+
+class Repository:
+    def __init__(self, root: Path):
+        self.root = root
+        self.git("init", "-q", "-b", "develop")
+        self.commit(".github/workflows/ci.yml", "jobs: reviewed")
+        self.commit("ci/check.py", "reviewed")
+
+    def git(self, *args: str) -> str:
+        env = os.environ | dict.fromkeys(("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"), "t")
+        env |= dict.fromkeys(("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"), "t@t") | {"GIT_CONFIG_GLOBAL": os.devnull}
+        done = subprocess.run(["git", *args], cwd=self.root, env=env, check=True, capture_output=True, text=True)
+        return done.stdout.strip()
+
+    def commit(self, path: str, content: str | None) -> str:
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        if content is None:
+            (self.root / path).unlink()
+        else:
+            (self.root / path).write_text(content, encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", path)
+        return self.git("rev-parse", "HEAD")
+
+    def branch(self, name: str, *changes: tuple[str, str]) -> list[str]:
+        self.git("checkout", "-q", "-b", name, "develop")
+        commits = [self.commit(path, content) for path, content in changes]
+        self.git("checkout", "-q", "develop")
+        return commits
+
+    def squash(self, branch: str) -> str:
+        self.git("merge", "-q", "--squash", branch)
+        self.git("commit", "-q", "--allow-empty", "-m", f"squash {branch}")
+        return self.git("rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repository(tmp_path, monkeypatch) -> Repository:
+    monkeypatch.setattr(tiers, "ROOT", tmp_path)
+    return Repository(tmp_path)
+
+
+WORKFLOW_EDIT = (".github/workflows/ci.yml", "jobs: forged")
+REVERT = (".github/workflows/ci.yml", "jobs: reviewed")
+CHANGE = ("apps/a.ts", "new")
+
+
+@pytest.mark.parametrize(
+    ("edit", "undo"),
+    [
+        (WORKFLOW_EDIT, REVERT),
+        (("ci/check.py", "forged"), ("ci/check.py", "reviewed")),
+        ((".github/actions/x/action.yml", "forged"), (".github/actions/x/action.yml", None)),
+    ],
+)
+def test_a_commit_with_other_workflows_or_ci_scripts_than_the_head_cannot_vouch(repository, edit, undo):
+    forged, _, head = repository.branch("topic", edit, undo, CHANGE)
+
+    assert not tiers.same_checks(forged, head)
+
+
+def test_an_earlier_commit_with_the_same_checks_vouches_and_a_lost_one_does_not(repository):
+    first, head = repository.branch("topic", CHANGE, ("apps/b.ts", "more"))
+
+    assert tiers.same_checks(first, head)
+    assert not tiers.same_checks("1" * 40, head)
+
+
+@pytest.mark.parametrize(
+    ("changes", "distrusted"),
+    [
+        ([CHANGE], False),
+        ([WORKFLOW_EDIT], True),
+        ([("ci/new.py", "x")], True),
+        ([WORKFLOW_EDIT, REVERT, CHANGE], False),
+    ],
+)
+def test_a_pull_request_that_changed_the_checks_vouches_for_nothing_on_develop(repository, changes, distrusted):
+    head = repository.branch("topic", *changes)[-1]
+
+    assert tiers.changes_checks(repository.squash("topic"), head) is distrusted
+
+
+def test_the_checks_develop_changed_meanwhile_are_not_the_pull_requests(repository):
+    head = repository.branch("topic", CHANGE)[-1]
+    repository.commit("ci/check.py", "develop moved on")
+
+    assert not tiers.changes_checks(repository.squash("topic"), head)
+    assert tiers.changes_checks(repository.git("rev-parse", "HEAD"), "1" * 40)
+
+
+@pytest.mark.parametrize(("edit", "keys"), [([], {"bb"}), ([WORKFLOW_EDIT], set())])
+def test_develop_reads_only_the_run_of_the_merged_final_head(repository, edit, keys):
+    forced_away, head = repository.branch("topic", *edit, CHANGE, ("apps/b.ts", "last"))[-2:]
+    merge = repository.squash("topic")
+    pull = {"merge_commit_sha": merge, "head": {"ref": "topic", "sha": head, "repo": {"full_name": REPO}}}
+    runs = api([run(2, head_sha=head), run(1, head_sha=forced_away)], {2: [record("b", "bb")], 1: [record("a", "aa")]})
+
+    def get(path: str):
+        return [pull] if path.endswith("/pulls") else runs(path)
+
+    assert tiers.passed_by_the_merged_head(get, repo=REPO, merge=merge) == keys
 
 
 def test_the_name_of_the_record_fits_an_artifact():

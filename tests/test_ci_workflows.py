@@ -431,7 +431,7 @@ def test_no_taskfile_declares_a_variable_a_task_takes_from_its_caller():
 def test_the_plan_reads_what_passed_and_a_failed_plan_is_red():
     owed = STEPS["owed"]
 
-    assert owed["run"] == "python3 ci/passed_tiers.py"
+    assert owed["run"].splitlines() == [". ci/git_auth.sh", "python3 ci/passed_tiers.py"]
     assert "continue-on-error" not in owed
     assert PLAN["permissions"] == {
         "contents": "read",
