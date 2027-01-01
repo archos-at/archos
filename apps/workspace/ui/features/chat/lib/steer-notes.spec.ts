@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialTurnView, withSentSteer, withSteerForLater, type TurnView } from '@/lib/turns/turn-fold'
+import { initialTurnView, withSentSteer, withSteerForLater, withSteerWithdrawing, type TurnView } from '@/lib/turns/turn-fold'
 import { steerNotesOf, waitingNotesOf } from './steer-notes'
 
 const running = withSentSteer(initialTurnView('t', 'c'), 's1', 'die Treppe')
@@ -18,6 +18,12 @@ describe('what becomes of a note to a running answer', () => {
 
   it('says that it has not gone out while the connection is away', () => {
     expect(states(running, { offline: true })).toEqual(['unsent'])
+  })
+
+  it('keeps its place while its writer waits to have it back', () => {
+    expect(waitingNotesOf(withSteerWithdrawing(running, 's1'), { answering: false, offline: false })).toEqual([
+      { id: 's1', text: 'die Treppe', state: 'before-next-step', withdrawing: true },
+    ])
   })
 
   it('no longer waits once it was read', () => {

@@ -47,6 +47,7 @@ export type MessagesSlice = {
   keepStoppedAnswer: (turnId: string) => void
   noteSteerSent: (turnId: string, steerId: string, text: string) => void
   deferSteer: (turnId: string, steerId: string) => void
+  noteSteerWithdrawing: (turnId: string, steerId: string) => void
   respondToPrompt: (messageId: string, response: string) => void
   addUserMessage: (
     content: string,
@@ -90,7 +91,7 @@ export type MessagesSlice = {
   getComposerDraft: (conversationId: string) => string
   setComposerMentions: (conversationId: string, mentions: DraftMention[]) => void
   /** Puts a text that was sent but never used back into the message box of its chat, before what is being written there. */
-  returnToComposer: (conversationId: string, text: string) => void
+  returnToComposer: (conversationId: string, text: string, asked?: { byPress: true }) => void
   clearComposerDraft: (conversationId: string) => void
 }
 

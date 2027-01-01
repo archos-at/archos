@@ -7,7 +7,7 @@ export const CHAT_TURN_DEADLINE_SECONDS = 2700.0 as const
 export const STEP_FRAME_TYPES = ["STEP_FINISHED", "STEP_STARTED"] as const
 
 /** The `CUSTOM` frame names it hands over as steps too: `STEP_CUSTOM_NAMES` in `apps/agent-host/src/agent_host/turn_record.py`. */
-export const STEP_CUSTOM_NAMES = ["steer_applied", "steer_received"] as const
+export const STEP_CUSTOM_NAMES = ["steer_applied", "steer_received", "steer_withdrawn"] as const
 
 /** The most step rows the agent host keeps of one turn: `MAX_STEP_ROWS` in `apps/agent-host/src/agent_host/turn_record.py`. */
 export const MAX_STEP_ROWS = 2400 as const

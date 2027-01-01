@@ -16,16 +16,24 @@ namespace PanelSetup
         public static int Main(string[] arguments)
         {
             var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var misfits = new List<string>();
             foreach (bool dark in new[] { false, true })
                 foreach (bool german in new[] { true, false })
                 {
                     string folder = Path.Combine(arguments[0], german ? "de" : "en", dark ? "dark" : "light");
                     Directory.CreateDirectory(folder);
                     Texts texts = german ? Texts.German : Texts.English;
-                    foreach (KeyValuePair<string, Screen> one in Moments(texts)) Draw(texts, dark, one.Value, Path.Combine(folder, one.Key + ".png"));
+                    foreach (KeyValuePair<string, Screen> one in Moments(texts))
+                        foreach (bool unfolded in one.Value.Rows.Count > 0 ? new[] { false, true } : new[] { false })
+                        {
+                            string file = Path.Combine(folder, one.Key + (unfolded ? "-details" : "") + ".png");
+                            string? misfit = Draw(texts, dark, one.Value, unfolded, file);
+                            if (misfit != null) misfits.Add(file + ": " + misfit);
+                        }
                 }
             application.Shutdown();
-            return 0;
+            File.WriteAllLines(Path.Combine(arguments[0], "misfits.txt"), misfits);
+            return misfits.Count == 0 ? 0 : 1;
         }
 
         private static IEnumerable<KeyValuePair<string, Screen>> Moments(Texts texts)
@@ -33,6 +41,7 @@ namespace PanelSetup
             Archicad[] one = { new Archicad(30, "", "") };
             Archicad[] several = { new Archicad(30, "", ""), new Archicad(29, "", ""), new Archicad(27, "", "") };
             KeyValuePair<string, Screen> Moment(string name, Screen screen) => new KeyValuePair<string, Screen>(name, screen);
+            yield return Moment("00-looking", Screen.Looking(texts));
             yield return Moment("01-found", Screen.Ready(texts, one, false, true));
             yield return Moment("02-windows-asks", Screen.Asking(texts));
             yield return Moment("03-installing", Screen.Working(texts, false, 0.62));
@@ -63,12 +72,15 @@ namespace PanelSetup
             yield return Moment("43-removed", Screen.Removed(texts));
         }
 
-        private static void Draw(Texts texts, bool dark, Screen screen, string file)
+        private static string? Draw(Texts texts, bool dark, Screen screen, bool unfolded, string file)
         {
             var window = new SetupWindow(texts, new Look(dark), still: true);
             window.Show(screen, screen.Track == Track.Measured ? 0.62 : 0);
             var stage = (FrameworkElement)window.Content;
             var size = new Size(stage.Width, stage.Height);
+            stage.Measure(size);
+            stage.Arrange(new Rect(size));
+            if (unfolded) window.Unfold(true);
             stage.Measure(size);
             stage.Arrange(new Rect(size));
             stage.UpdateLayout();
@@ -77,7 +89,9 @@ namespace PanelSetup
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(picture));
             using (FileStream stream = File.Create(file)) encoder.Save(stream);
+            string? misfit = window.Misfit();
             window.Close();
+            return misfit;
         }
     }
 }

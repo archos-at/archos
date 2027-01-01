@@ -39,7 +39,7 @@ import { keepAskedArea } from '../asked-area'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { AnswerExcerpt, ChatMessage, Conversation, PendingInteraction } from '../types'
 import { focusShelfOf } from '../composer-types'
-import { createTurnDriver, notAskedYet, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
+import { NO_NOTE_OFFERS, createTurnDriver, notAskedYet, type ConnectionFailure, type DriverHooks, type NoteOffers, type TurnDriver, type UserMessage } from '../lib/turn-driver'
 import { createDriverPool, type DriverPool } from '../lib/turn-driver-pool'
 import type { TurnView } from '@/lib/turns/turn-fold'
 import {
@@ -50,7 +50,7 @@ import {
   type SendMessageOutcome,
 } from '../lib/send-message-result'
 import { discoverBudgetFailureMessage } from '../lib/budget-failure-message'
-import { ownsUnansweredTurnIn } from '../lib/turn-ownership'
+import { ownsRunningTurnIn, ownsUnansweredTurnIn } from '../lib/turn-ownership'
 import { viewerClientTools } from '../lib/viewer-actions'
 import { answerReadIn } from '@/shared/answer-read-in'
 import { askedOnComputer } from '@/shared/asked-on-computer'
@@ -131,6 +131,8 @@ interface UseWebSocketChatReturn {
   pendingInteraction: PendingInteraction | null
   steer: (request: CanvasChatSteer) => boolean
   canSteer: boolean
+  /** Asks for a note back that the running answer has not read; absent where the server cannot give it back. */
+  withdrawNote?: (steerId: string) => void
 }
 
 export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebSocketChatReturn => {
@@ -149,6 +151,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         resumableTurn: s.resumableTurn,
       }))
     )
+  const ownsRunningTurn = useChatStore(ownsRunningTurnIn)
   const projectId = useChatStore((s) => s.projectId) || undefined
   const addUserMessage = useChatStore((s) => s.addUserMessage)
   const addErrorCard = useChatStore((s) => s.addErrorCard)
@@ -190,7 +193,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
   const socketPermitted = socketGateRef.current.open
 
   const [isConnected, setIsConnected] = useState(false)
-  const [steerOffered, setSteerOffered] = useState(false)
+  const [noteOffers, setNoteOffers] = useState(NO_NOTE_OFFERS)
 
   const askNextRef = useRef<(conversationId: string, text: string) => void>(() => undefined)
   const isSessionExpired = authRequired && !user && !authLoading
@@ -235,12 +238,12 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
     return expired ? 'other' : 'network'
   }
 
-  const linksRef = useRef(new Map<string, { connected: boolean; steerOffered: boolean }>())
+  const linksRef = useRef(new Map<string, { connected: boolean; offers: NoteOffers }>())
   const gaveUpRef = useRef(new Set<string>())
   const showLinkOf = useCallback((conversationId: string | undefined): void => {
     const link = conversationId ? linksRef.current.get(conversationId) : undefined
     setIsConnected(link?.connected ?? false)
-    setSteerOffered(link?.steerOffered ?? false)
+    setNoteOffers(link?.offers ?? NO_NOTE_OFFERS)
   }, [])
 
   const [pool] = useState<DriverPool>(() =>
@@ -249,8 +252,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         budgetCheckedRef.current.delete(conversationId)
         const driverHooks: DriverHooks = {
           refreshAuth: () => hooksRef.current.refreshAuth(),
-          onConnected: (connected, offered) => {
-            linksRef.current.set(conversationId, { connected, steerOffered: offered })
+          onConnected: (connected, offers) => {
+            linksRef.current.set(conversationId, { connected, offers })
             if (connected) gaveUpRef.current.delete(conversationId)
             if (isOpenChat(conversationId)) showLinkOf(conversationId)
           },
@@ -557,6 +560,14 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
     },
     [ask, pool]
   )
+  const withdrawNote = useCallback(
+    (steerId: string): void => {
+      const { currentConversation, turns } = useChatStore.getState()
+      const running = runningTurnIn(turns, currentConversation?.id)
+      if (running) pool.get(running.conversationId)?.withdrawSteer(running.turnId, steerId)
+    },
+    [pool]
+  )
   useEffect(() => {
     askNextRef.current = (conversationId, text) => {
       if (!chatInStore(conversationId)) return
@@ -608,6 +619,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
     isLoading,
     pendingInteraction,
     steer,
-    canSteer: steerOffered,
+    canSteer: noteOffers.steer,
+    withdrawNote: noteOffers.withdraw && ownsRunningTurn ? withdrawNote : undefined,
   }
 }

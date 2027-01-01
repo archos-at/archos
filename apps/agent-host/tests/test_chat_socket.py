@@ -1838,6 +1838,7 @@ async def test_the_hello_names_the_canvas_fields(harness):
     assert "user_message.focus_region" in accepts
     assert "user_message.reply_in_thread" in accepts
     assert "steer" in accepts
+    assert "withdraw_steer" in accepts
 
 
 async def test_the_level_the_turn_ran_at_is_on_its_last_frame(persisted):
@@ -2604,8 +2605,8 @@ class Steered:
 
     async def turn(self, request):
         from agent.common.steering import current_steer_inbox
-        from agent.common.wire_v2 import SteerAppliedBody
-        from agent.common.wire_v2 import SteerAppliedValue
+        from agent.common.wire_steer import SteerAppliedBody
+        from agent.common.wire_steer import SteerAppliedValue
 
         inbox = current_steer_inbox()
         try:
@@ -2744,6 +2745,92 @@ async def test_a_note_received_by_another_replica_reaches_the_owner_s_turn(harne
     assert steered.read == ["die Treppe"]
     assert "steer_received" in _types(asker.events())
     assert asker_elsewhere.rejected() == []
+
+
+async def _a_turn_that_reads_when_told(harness, *registry):
+    from agent.common.steering import current_steer_inbox
+
+    gate, read = asyncio.Event(), []
+
+    async def turn(request):
+        inbox = current_steer_inbox()
+        yield TextMessageStartBody(message_id="m")
+        await gate.wait()
+        read.extend(note.text for note in inbox.take())
+        yield _finished(request, text="Die Tür.")
+
+    sock = harness(turn, *registry).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "TEXT_MESSAGE_START")
+    return sock, gate, read
+
+
+async def test_a_note_taken_back_in_time_is_never_read(harness):
+    sock, gate, read = await _a_turn_that_reads_when_told(harness)
+
+    sock.client(type="steer", turn_id="t1", steer_id="s1", text="die Treppe")
+    sock.client(type="withdraw_steer", turn_id="t1", steer_id="s1")
+    sock.client(type="withdraw_steer", turn_id="t1", steer_id="s1")
+    await until(lambda: "steer_withdrawn" in _types(sock.events()))
+    gate.set()
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert read == []
+    assert sock.events()[3]["value"] == {"steer_id": "s1"}
+    assert _types(sock.events()).count("steer_withdrawn") == 1
+    assert sock.rejected() == []
+
+
+async def test_a_note_already_read_is_not_given_back(harness):
+    steered = Steered()
+    sock = harness(steered.turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: sock.events())
+    sock.client(type="steer", turn_id="t1", steer_id="s1", text="die Treppe")
+    await until(lambda: steered.read)
+
+    sock.client(type="withdraw_steer", turn_id="t1", steer_id="s1")
+    await until(lambda: sock.rejected())
+    steered.release.set()
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert sock.rejected() == [{"of": "withdraw_steer", "code": "steer_read"}]
+    assert "steer_withdrawn" not in _types(sock.events())
+
+
+async def test_a_colleague_cannot_take_the_asker_s_note_back(harness):
+    steered = Steered(wanted=2)
+    h = harness(steered.turn)
+    asker = h.connect()
+    asker.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: asker.events())
+    colleague = h.connect(token="tok-colleague")
+
+    colleague.client(type="withdraw_steer", turn_id="t1", steer_id="s1")
+    await until(lambda: colleague.rejected())
+    asker.client(type="steer", turn_id="t1", steer_id="s1", text="die Treppe")
+    await until(lambda: steered.read)
+    steered.release.set()
+    await until(lambda: _last(asker) == "RUN_FINISHED")
+
+    assert colleague.rejected() == [{"of": "withdraw_steer", "code": "not_asker"}]
+
+
+async def test_a_note_is_taken_back_through_another_replica(harness):
+    owner, relay, _ = _replicas()
+    sock, gate, read = await _a_turn_that_reads_when_told(harness, owner)
+    elsewhere = harness(None, relay).connect()
+    await asyncio.sleep(0.02)  # the owner's input subscription lands
+
+    sock.client(type="steer", turn_id="t1", steer_id="s1", text="die Treppe")
+    await until(lambda: "steer_received" in _types(sock.events()))
+    elsewhere.client(type="withdraw_steer", turn_id="t1", steer_id="s1")
+    await until(lambda: "steer_withdrawn" in _types(sock.events()))
+    gate.set()
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert read == []
+    assert elsewhere.rejected() == []
 
 
 async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back_a_write(harness, monkeypatch):

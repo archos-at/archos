@@ -18,8 +18,8 @@ from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
 from agent.common.steering import bind_steer_inbox
 from agent.common.steering import unbind_steer_inbox
+from agent.common.wire_steer import SteerAppliedBody
 from agent.common.wire_v2 import FocusRegion
-from agent.common.wire_v2 import SteerAppliedBody
 from agent.core.answer_pipeline import this_turn
 
 QUESTION = "Markier die Tür im Erdgeschoss."
@@ -157,6 +157,40 @@ class TestTheNextRoundReadsTheNote:
         assert [m.content for m in values["messages"] if is_steer(m)] == [
             f"Notiz {index}" for index in range(MAX_STEERS_PER_TURN)
         ]
+
+
+class TestANoteTakenBack:
+    async def test_the_model_never_sees_it_and_the_answer_stands(self, inbox, emitted):
+        def typed_and_taken_back():
+            inbox.offer(_note())
+            inbox.withdraw("s1")
+
+        model = scripted(AIMessage(content="Die Tür ist markiert."), during={1: typed_and_taken_back})
+
+        values = await run_turn(outer_agent(model, [look, mark]), QUESTION)
+
+        assert len(model.requests) == 1
+        assert _steers(values["messages"]) == []
+        assert not [body for body in emitted if isinstance(body, SteerAppliedBody)]
+
+    async def test_a_write_it_held_back_is_told_that_nothing_may_follow(self, inbox):
+        @tool("look", description="Look at a page of the document.")
+        def look_while_the_note_goes(page: int) -> str:
+            inbox.withdraw("s1")
+            return "Seite 1"
+
+        model = scripted(
+            AIMessage(content="", tool_calls=[call("look", "l1", page=1), call("presence", "m1", target="Tür")]),
+            AIMessage(content="", tool_calls=[call("presence", "m2", target="Tür")]),
+            AIMessage(content="Die Tür ist markiert."),
+            during={1: lambda: inbox.offer(_note())},
+        )
+
+        values = await run_turn(outer_agent(model, [look_while_the_note_goes, mark]), QUESTION)
+
+        assert RAN == ["mark:Tür"]
+        assert _steers(values["messages"]) == []
+        assert "If no addition follows" in HELD_FOR_STEER
 
 
 class TestTheFinalCall:
