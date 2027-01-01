@@ -97,7 +97,7 @@ describe('CreateProjectForm', () => {
     render(<CreateProjectForm />)
 
     expect(submit()).toBeDisabled()
-    expect(screen.queryByRole('radio', { name: /Ongoing/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: /Ongoing/ })).toBeChecked()
     expect(screen.queryByTestId('create-project-closed')).toBeNull()
 
     await user.type(screen.getByLabelText('Project name'), '  Wohnhaus Hauptstraße 12 ')
@@ -112,10 +112,7 @@ describe('CreateProjectForm', () => {
     const user = userEvent.setup()
     render(<CreateProjectForm initial={{ country: 'AT' }} />)
 
-    expect(screen.getByTestId('create-project-site-summary')).toHaveTextContent('Austria, federal state not set yet')
-    await user.click(screen.getByRole('button', { name: 'Change country and federal state' }))
     expect(screen.getByLabelText('Country')).toHaveTextContent('Austria')
-    expect(screen.getByLabelText('Country')).toHaveFocus()
     await user.type(screen.getByLabelText('Project name'), 'Haus am Hang')
     await user.click(submit())
 
@@ -128,7 +125,6 @@ describe('CreateProjectForm', () => {
     render(<CreateProjectForm />)
 
     await user.type(screen.getByLabelText('Project name'), 'Schule Nord')
-    await user.click(screen.getByRole('button', { name: 'More details' }))
     await user.click(screen.getByRole('radio', { name: /Closed/ }))
 
     expect(await screen.findByTestId('create-project-closed')).toBeInTheDocument()
@@ -157,7 +153,6 @@ describe('CreateProjectForm', () => {
     const user = userEvent.setup()
     render(<CreateProjectForm />)
 
-    await user.click(screen.getByRole('button', { name: 'More details' }))
     await user.click(screen.getByRole('radio', { name: /Closed/ }))
     const hints = await screen.findByTestId('create-project-outcome-hint')
     const [completed, cancelled] = Array.from(hints.children)
@@ -175,7 +170,6 @@ describe('CreateProjectForm', () => {
     render(<CreateProjectForm />)
 
     await user.type(screen.getByLabelText('Project name'), 'Halle Süd')
-    await user.click(screen.getByRole('button', { name: 'More details' }))
     await user.click(screen.getByRole('radio', { name: /Closed/ }))
     await user.click(await screen.findByRole('radio', { name: /Completed/ }))
     await pick(user, 'Start, Month', 'June')
@@ -191,7 +185,6 @@ describe('CreateProjectForm', () => {
     render(<CreateProjectForm />)
 
     await user.type(screen.getByLabelText('Project name'), 'Villa K')
-    await user.click(screen.getByRole('button', { name: 'More details' }))
     await user.click(screen.getByRole('radio', { name: /Closed/ }))
     await user.click(await screen.findByRole('radio', { name: /Completed/ }))
     await pick(user, 'Completion, Month', 'December')
@@ -207,7 +200,6 @@ describe('CreateProjectForm', () => {
     render(<CreateProjectForm />)
 
     await user.type(screen.getByLabelText('Project name'), 'Villa K')
-    await user.click(screen.getByRole('button', { name: 'More details' }))
     await user.click(screen.getByRole('radio', { name: /Closed/ }))
     await user.click(await screen.findByRole('radio', { name: /Completed/ }))
     await user.click(submit())
@@ -263,7 +255,7 @@ describe('CreateProjectForm', () => {
 
       await user.type(screen.getByLabelText('Project name'), 'Aufstockung')
       expect(screen.queryByRole('textbox', { name: 'What is it about?' })).toBeNull()
-      await user.click(screen.getByRole('button', { name: 'More details' }))
+      await user.click(screen.getByRole('button', { name: 'Briefly describe what it is about' }))
       await user.type(screen.getByRole('textbox', { name: 'What is it about?' }), 'Zwei Geschoße mehr')
       await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstraße')
       const option = await screen.findByRole('option', { name: /Hauptstraße 12, 1010 Wien/ })

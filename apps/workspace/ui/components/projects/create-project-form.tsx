@@ -15,7 +15,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { AddressField, type AddressFieldProps, type AddressValue } from './address-field'
 import { OutcomeField, PeriodFields, startedOnOf, type AbschlussProblem } from './closed-project-fields'
 import { SegmentedChoice } from './segmented-choice'
-import { EMPTY_SITE_PLACE, SitePlaceSummary, sitePlaceOf } from './site-place-fields'
+import { EMPTY_SITE_PLACE, SitePlaceFields, sitePlaceOf } from './site-place-fields'
 import { toFormData, type CreateProjectState } from './create-project-form-data'
 import { AGENT_SETUP } from '@/lib/projects/create-project-schema'
 import { createProject } from '@/app/app/(shell)/projects/actions'
@@ -80,7 +80,7 @@ export function CreateProjectForm({
   const [serverError, setServerError] = useState<string | null>(null)
   const [serverAbschluss, setServerAbschluss] = useState<AbschlussProblem>(null)
   const [dropped, setDropped] = useState<DroppedFolder | null>(null)
-  const [detailed, setDetailed] = useState(Boolean(initial?.description))
+  const [describing, setDescribing] = useState(Boolean(initial?.description))
   const [dropKey] = useState(newProjectDropKey)
   const [siteClient] = useState(() => addressClients?.siteClient ?? createSiteResolutionClient())
   const holding = useRef(false)
@@ -237,13 +237,73 @@ export function CreateProjectForm({
           )}
         </form.Field>
 
+        {/* A chosen hit knows its Land; the picker is for a typed address. */}
         {!values.address.place && (
           <form.Field name="site">
             {(site) => (
-              <SitePlaceSummary value={site.state.value} onChange={site.handleChange} disabled={isSubmitting} />
+              <SitePlaceFields value={site.state.value} onChange={site.handleChange} disabled={isSubmitting} />
             )}
           </form.Field>
         )}
+
+        {/* The state and what a closed project adds stay one block, so the
+            folded part costs no gap of its own while it is shut. */}
+        <div className="flex flex-col">
+          <form.Field name="state">
+            {(field) => (
+              <Field>
+                <FieldLabel id="create-project-state-label">{t('form.state.label')}</FieldLabel>
+                <SegmentedChoice
+                  value={field.state.value}
+                  onChange={(next) => field.handleChange(next === 'closed' ? 'closed' : 'active')}
+                  labelledBy="create-project-state-label"
+                  disabled={isSubmitting}
+                  options={[
+                    { value: 'active', label: t('form.state.active') },
+                    { value: 'closed', label: t('form.state.closed') },
+                  ]}
+                />
+              </Field>
+            )}
+          </form.Field>
+
+          <Collapsible open={closed}>
+            <CollapsibleContent>
+              <FieldGroup className="gap-[18px] pt-[18px]" data-testid="create-project-closed">
+                <form.Field name="outcome">
+                  {(field) => (
+                    <OutcomeField
+                      value={field.state.value}
+                      onChange={(next) => field.handleChange(next)}
+                      disabled={isSubmitting}
+                    />
+                  )}
+                </form.Field>
+                <PeriodFields
+                  startedOn={values.startedOn}
+                  endedOn={values.endedOn}
+                  thisMonth={thisMonth}
+                  problem={abschlussError}
+                  disabled={isSubmitting}
+                  onStartedOn={(next) => {
+                    setServerAbschluss(null)
+                    form.setFieldValue('startedOn', next)
+                  }}
+                  onEndedOn={(next) => {
+                    setServerAbschluss(null)
+                    form.setFieldValue('endedOn', next)
+                  }}
+                />
+                <p
+                  className="text-muted-foreground text-xs"
+                  data-testid="create-project-closed-note"
+                >
+                  {t('form.closed.readOnlyAgent')}
+                </p>
+              </FieldGroup>
+            </CollapsibleContent>
+          </Collapsible>
+        </div>
 
         <FolderZone
           dropped={dropped}
@@ -253,96 +313,40 @@ export function CreateProjectForm({
           onRemove={forgetDrop}
         />
 
-        <Collapsible open={detailed}>
-          {!detailed && (
+        {/* „Worum geht es?" helps the reading but is never needed to begin:
+            folded behind a line until someone wants to write it. */}
+        <Collapsible open={describing}>
+          {!describing && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setDetailed(true)}
+              onClick={() => setDescribing(true)}
               disabled={isSubmitting}
               className="text-muted-foreground hover:text-foreground -mx-2 h-8 self-start px-2 text-[13px] font-normal hover:bg-transparent"
-              data-testid="create-project-details"
+              data-testid="create-project-describe"
             >
               <Plus className="size-3.5" aria-hidden />
-              {t('form.details.open')}
+              {t('form.description.open')}
             </Button>
           )}
           <CollapsibleContent>
-            <FieldGroup className="gap-[18px]">
-              <form.AppField
-                name="description"
-                validators={{ onChange: z.string().max(MAX_INTAKE_DESCRIPTION_LENGTH) }}
-              >
-                {(field) => (
-                  <field.TextAreaField
-                    label={t('form.description.label')}
-                    description={t('form.description.help')}
-                    placeholder={t('form.description.placeholder')}
-                    maxLength={MAX_INTAKE_DESCRIPTION_LENGTH}
-                    rows={3}
-                    autoFocus={!initial?.description}
-                    disabled={isSubmitting}
-                  />
-                )}
-              </form.AppField>
-              <div className="flex flex-col">
-                <form.Field name="state">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel id="create-project-state-label">{t('form.state.label')}</FieldLabel>
-                      <SegmentedChoice
-                        value={field.state.value}
-                        onChange={(next) => field.handleChange(next === 'closed' ? 'closed' : 'active')}
-                        labelledBy="create-project-state-label"
-                        disabled={isSubmitting}
-                        options={[
-                          { value: 'active', label: t('form.state.active') },
-                          { value: 'closed', label: t('form.state.closed') },
-                        ]}
-                      />
-                    </Field>
-                  )}
-                </form.Field>
-
-                <Collapsible open={closed}>
-                  <CollapsibleContent>
-                    <FieldGroup className="gap-[18px] pt-[18px]" data-testid="create-project-closed">
-                      <form.Field name="outcome">
-                        {(field) => (
-                          <OutcomeField
-                            value={field.state.value}
-                            onChange={(next) => field.handleChange(next)}
-                            disabled={isSubmitting}
-                          />
-                        )}
-                      </form.Field>
-                      <PeriodFields
-                        startedOn={values.startedOn}
-                        endedOn={values.endedOn}
-                        thisMonth={thisMonth}
-                        problem={abschlussError}
-                        disabled={isSubmitting}
-                        onStartedOn={(next) => {
-                          setServerAbschluss(null)
-                          form.setFieldValue('startedOn', next)
-                        }}
-                        onEndedOn={(next) => {
-                          setServerAbschluss(null)
-                          form.setFieldValue('endedOn', next)
-                        }}
-                      />
-                      <p
-                        className="text-muted-foreground text-xs"
-                        data-testid="create-project-closed-note"
-                      >
-                        {t('form.closed.readOnlyAgent')}
-                      </p>
-                    </FieldGroup>
-                  </CollapsibleContent>
-                </Collapsible>
-              </div>
-            </FieldGroup>
+            <form.AppField
+              name="description"
+              validators={{ onChange: z.string().max(MAX_INTAKE_DESCRIPTION_LENGTH) }}
+            >
+              {(field) => (
+                <field.TextAreaField
+                  label={t('form.description.label')}
+                  description={t('form.description.help')}
+                  placeholder={t('form.description.placeholder')}
+                  maxLength={MAX_INTAKE_DESCRIPTION_LENGTH}
+                  rows={3}
+                  autoFocus={!initial?.description}
+                  disabled={isSubmitting}
+                />
+              )}
+            </form.AppField>
           </CollapsibleContent>
         </Collapsible>
 

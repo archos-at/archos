@@ -112,7 +112,8 @@ describe('CreateProjectForm with the address register', () => {
     expect(screen.getByTestId('create-project-address-site')).toHaveTextContent('Checked in the address register')
     expect(screen.getByRole('img', { name: 'Checked in the address register' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Address' })).toHaveAccessibleDescription(/Checked in the address register\. Leoben · Steiermark\. .*Stichtagsdaten/)
-    expect(screen.getByTestId('create-project-site-summary')).toHaveTextContent('Austria, Styria')
+    expect(screen.getByTestId('create-project-country')).toHaveTextContent('Austria')
+    expect(screen.getByTestId('create-project-federal-state')).toHaveTextContent('Styria')
 
     await user.click(screen.getByRole('button', { name: /^Create project$/ }))
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
@@ -191,7 +192,7 @@ describe('CreateProjectForm with the address register', () => {
     const input = screen.getByRole('combobox', { name: 'Address' })
     await user.type(input, 'Hauptplatz 1 Leoben')
     await user.click(await screen.findByRole('option', { name: /Hauptplatz 1, 8700 Leoben/ }))
-    expect(screen.getByTestId('create-project-site-summary')).toHaveTextContent('Austria, Styria')
+    expect(screen.getByTestId('create-project-federal-state')).toHaveTextContent('Styria')
 
     await user.clear(input)
     await user.type(input, 'Neuland')
