@@ -59,3 +59,10 @@ describe('descriptions and schemas name only operations the door offers', () => 
     expect(brokenReferences()).toEqual([...BASELINE].sort())
   })
 })
+
+describe('descriptions and schemas inform and do not shout', () => {
+  it('has no capital letters for emphasis: say when a rule applies and why, or let the interface enforce it', () => {
+    const shouted = ALL.flatMap((op) => textsOf(op).flatMap((text) => (text.match(/\b(?:CRITICAL|IMPORTANT|WARNING|MUST|NEVER|ALWAYS|DO NOT|CANNOT)\b/g) ?? []).map((word) => `${op.name}: ${word}`)))
+    expect(shouted).toEqual([])
+  })
+})
