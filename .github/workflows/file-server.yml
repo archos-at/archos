@@ -461,7 +461,7 @@ jobs:
       - name: Name every file in a signed release
         env:
           SIGNING_KEY: ${{ secrets.FILE_SERVER_RELEASE_SIGNING_KEY }}
-          RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases/download
+          RELEASES: ${{ github.server_url }}/${{ github.repository_owner }}/downloads/releases/download
           COMMIT: ${{ github.sha }}
         run: |
           version="$(jq -r .version dist/programs.json)"
@@ -491,8 +491,9 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
     permissions:
-      contents: write
+      contents: read
       packages: write
     concurrency:
       group: file-server-publish-release
@@ -541,18 +542,17 @@ jobs:
           fi
       - name: Publish it under its version and as the newest develop build
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          COMMIT: ${{ github.sha }}
+          GH_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
+          REPOSITORY: ${{ github.repository_owner }}/downloads
         run: |
           version="$(jq -r .version dist/programs.json)"
           mapfile -t files < <(jq -r .payload dist/release.json | base64 -d | jq -r '.artifacts[].file')
           files=("${files[@]/#/dist/}" dist/LICENSES.txt)
-          gh release create "file-server-$version" --repo "$REPOSITORY" --target "$COMMIT" --prerelease --latest=false \
+          gh release create "file-server-$version" --repo "$REPOSITORY" --prerelease --latest=false \
             --title "File server $version" --notes "Build $version of develop, signed: release.json names every program and script." \
             "${files[@]}" images/* dist/release.json
           if ! gh release view file-server-develop --repo "$REPOSITORY" > /dev/null 2>&1; then
-            gh release create file-server-develop --repo "$REPOSITORY" --target "$COMMIT" --prerelease --latest=false \
+            gh release create file-server-develop --repo "$REPOSITORY" --prerelease --latest=false \
               --title "File server, newest develop build" --notes "Always the newest build of develop; release.json names its files."
           fi
           before="$(gh release view file-server-develop --repo "$REPOSITORY" --json assets --jq '.assets[].name')"

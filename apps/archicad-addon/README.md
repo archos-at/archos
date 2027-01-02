@@ -82,8 +82,8 @@ Every run of everything signs a `release.json` (`tools/release.py`, the formats 
 uploads it with the installers and connector archives as the artifact `release`; the nightly run, or one started by
 hand on develop, signs it with the `cad-release` environment's `CAD_RELEASE_SIGNING_KEY`, any other with a key of its
 own that no workspace trusts. With the repository variable `CAD_RELEASE_PUBLISH` set to `true`, such a develop run
-also publishes it as the GitHub prerelease `cad-<version>` and as the rolling `cad-develop`. A workspace whose `CAD_RELEASE_URL` names
-`https://github.com/<repository>/releases/download/cad-develop/release.json` offers that release in place of the
+also publishes it in the public repository `archos-at/downloads`, with the `DOWNLOADS_TOKEN` of that environment, as the prerelease `cad-<version>` and as the rolling `cad-develop`. A workspace whose `CAD_RELEASE_URL` names
+`https://github.com/archos-at/downloads/releases/download/cad-develop/release.json` offers that release in place of the
 `CAD_INSTALLER_*` addresses, and a connector that may update itself takes it, as `contracts/cad-addon-pipe.json`
 says under `versions`.
 

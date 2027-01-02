@@ -660,8 +660,9 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.CAD_RELEASE_PUBLISH == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && 'cad-release' || '' }}
     permissions:
-      contents: write
+      contents: read
     concurrency:
       group: archicad-addon-publish-release
       cancel-in-progress: false
@@ -682,18 +683,17 @@ jobs:
         run: $RELEASE_TOOL check --folder build/release
       - name: Publish it as a prerelease of its own and as the newest develop build
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          COMMIT: ${{ github.sha }}
+          GH_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
+          REPOSITORY: ${{ github.repository_owner }}/downloads
         run: |
           cd build/release
           version="$(jq -r .payload release.json | base64 -d | jq -r .version)"
           mapfile -t files < <(jq -r .payload release.json | base64 -d | jq -r '.artifacts[].file')
-          gh release create "cad-$version" --repo "$REPOSITORY" --target "$COMMIT" --prerelease --latest=false \
+          gh release create "cad-$version" --repo "$REPOSITORY" --prerelease --latest=false \
             --title "Archicad $version" --notes "Build $version of develop, signed: release.json names every file." \
             "${files[@]}" release.json
           if ! gh release view cad-develop --repo "$REPOSITORY" > /dev/null 2>&1; then
-            gh release create cad-develop --repo "$REPOSITORY" --target "$COMMIT" --prerelease --latest=false \
+            gh release create cad-develop --repo "$REPOSITORY" --prerelease --latest=false \
               --title "Archicad, newest develop build" --notes "Always the newest build of develop; release.json names its files."
           fi
           before="$(gh release view cad-develop --repo "$REPOSITORY" --json assets --jq '.assets[].name')"
