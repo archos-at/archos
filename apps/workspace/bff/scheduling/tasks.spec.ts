@@ -46,6 +46,7 @@ describe('the scheduling tasks', () => {
       'agent-ask-expiry': '*/5 * * * *',
       'schedule-repair': '*/5 * * * *',
       'task-runs-prune': '41 * * * *',
+      'golden-chats-prune': '7 * * * *',
       'usage-export': '*/10 * * * *',
       'office-model-keys': '*/10 * * * *',
       'trace-retention': '17 2 * * *',

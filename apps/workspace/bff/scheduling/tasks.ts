@@ -195,6 +195,12 @@ const SWEEPS: SweepSpec[] = [
     run: sweeps.pruneTaskRuns,
   },
   {
+    name: 'golden-chats-prune',
+    cron: '7 * * * *',
+    reason: "queues the chats of the platform organization's golden runs for deletion a week after the case was asked",
+    run: sweeps.sweepGoldenChats,
+  },
+  {
     name: 'usage-export',
     cron: '*/10 * * * *',
     reason: 'sums the usage ledger of every organization per hour for PostHog; each budget snapshot is read inside its organization',
