@@ -1,10 +1,11 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type FC, type ReactNode, type RefObject } from 'react'
 
 interface Stage {
   /** Where a session is drawn: over the chat it belongs to. */
   host: HTMLElement | null
+  chat: RefObject<HTMLDivElement | null>
   /** The subagent whose session covers the chat, or null once the person is back. */
   setCovering: (runId: string | null) => void
 }
@@ -17,7 +18,8 @@ export const useSubagentStage = (): Stage | null => useContext(StageContext)
 export const SubagentStage: FC<{ children: ReactNode }> = ({ children }) => {
   const [host, setHost] = useState<HTMLElement | null>(null)
   const [covering, setCovering] = useState<string | null>(null)
-  const stage = useMemo(() => ({ host, setCovering }), [host])
+  const chat = useRef<HTMLDivElement>(null)
+  const stage = useMemo(() => ({ host, chat, setCovering }), [host])
   const left = useRef<string | null>(null)
   useEffect(() => {
     if (covering === null && left.current) {
@@ -27,7 +29,7 @@ export const SubagentStage: FC<{ children: ReactNode }> = ({ children }) => {
   }, [covering])
   return (
     <StageContext.Provider value={stage}>
-      <div className="contents" inert={covering !== null}>
+      <div ref={chat} className="flex min-h-0 min-w-0 flex-1 flex-col" inert={covering !== null}>
         {children}
       </div>
       <div ref={setHost} className="contents" />

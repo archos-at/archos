@@ -67,9 +67,9 @@ const Present = ({ frames, entrance, children }: { frames: PresenceFrames; entra
 }
 
 const presenceList = (frames: PresenceFrames) =>
-  function PresenceList({ children }: { children: ReactNode }) {
+  function PresenceList({ children, initial = false }: { children: ReactNode; initial?: boolean }) {
     return (
-      <AnimatePresence initial={false}>
+      <AnimatePresence initial={initial}>
         {Children.toArray(children).map((child) =>
           isValidElement(child) ? (
             <Present key={child.key} frames={frames} entrance={motionBase}>
@@ -81,7 +81,7 @@ const presenceList = (frames: PresenceFrames) =>
     )
   }
 
-/** The rows of a list a person adds to and takes from: each opens and closes in its own height. A row that is a component hands its `ref` on. */
+/** The rows of a list a person adds to and takes from: each opens and closes in its own height. A row that is a component hands its `ref` on. With `initial` the first ones open too. */
 export const PresentRows = presenceList(ROW)
 
 /** The same for what stands side by side: each opens and closes in its own width. */

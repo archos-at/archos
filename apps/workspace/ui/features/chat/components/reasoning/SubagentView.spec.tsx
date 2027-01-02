@@ -69,7 +69,7 @@ describe('the session of a subagent', () => {
     await user.click(row(/^Fluchtwege/))
     expect(session().getByRole('textbox')).toBeInTheDocument()
     rerender(chat(at(13_000), true))
-    expect(session().getByRole('region', { name: 'Report' })).toBeInTheDocument()
+    expect(await session().findByRole('region', { name: 'Report' })).toBeInTheDocument()
     await waitFor(() => expect(session().queryByRole('textbox')).not.toBeInTheDocument())
     expect(session().queryByText('Answer ready')).not.toBeInTheDocument()
     rerender(chat(at(Infinity), false))
@@ -84,7 +84,7 @@ describe('the session of a subagent', () => {
     const { rerender } = render(chat(at(7000, true), true))
     await user.click(row(/^Brandabschnitte/))
     rerender(chat(at(9000, true), true))
-    expect(session().getByText('Ended without a result')).toBeInTheDocument()
+    expect(await session().findByText('Ended without a result')).toBeInTheDocument()
   })
 
   test('a word to it and a stop go to this subagent alone', async () => {
@@ -110,7 +110,7 @@ describe('the session of a subagent', () => {
   })
 
   test('a reload leads back into it', () => {
-    act(() => useOpenSubagent.setState({ runId: 'rails', pressed: false }))
+    act(() => useOpenSubagent.setState({ runId: 'rails' }))
     render(chat(at(Infinity), false))
     expect(session().getByTestId('subagent-brief')).toHaveTextContent(/^Höhe der Geländer/)
   })
