@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2027-01-02
+fixes:
+  - |
+    When you apply or undo an Archicad change while ARCHOS is still reading the model, your click now goes first. Before, it waited until everything asked earlier was answered, and with a lot of reading that could take most of a minute.

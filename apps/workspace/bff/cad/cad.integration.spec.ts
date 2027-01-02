@@ -228,6 +228,81 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     execute(ANNA, sql`UPDATE cad_calls SET created_at = created_at - make_interval(secs => ${seconds}), deadline_at = deadline_at - make_interval(secs => ${seconds}), finished_at = finished_at - make_interval(secs => ${seconds})`)
   const waiting = () => execute<{ id: string }>(ANNA, sql`SELECT id FROM cad_calls`)
 
+  const queued = (kinds: readonly string[]) =>
+    vi.waitFor(async () => expect((await execute<{ kind: string }>(ANNA, sql`SELECT kind FROM cad_calls ORDER BY created_at, id`)).map(({ kind }) => kind)).toEqual(kinds))
+  const applied = { changes: [row], verified: 1, unverified: 0, undoName: 'x', takeBack: 'whole', stays: [] }
+
+  it('takes a click before what agents asked earlier, and answers them afterwards', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
+    const preview = await previewed(machine)
+    const reading = Promise.all([1, 2].map(() => model.readModel(ANNA, projectId, { view: 'overview' })))
+    await queued(['overview', 'overview'])
+    const applying = changing.applyChange(ANNA, projectId, preview.id)
+    await queued(['overview', 'overview', 'apply'])
+    const order = [await machine.work(() => completed(applied)), await machine.work(() => completed({ projectName: 'Haus' })), await machine.work(() => completed({ projectName: 'Haus' }))]
+    expect(order.map(({ kind }) => kind)).toEqual(['apply', 'overview', 'overview'])
+    expect(await applying).toMatchObject({ status: 'applied' })
+    expect(await reading).toEqual([{ projectName: 'Haus' }, { projectName: 'Haus' }])
+  })
+
+  it('takes the look at a smaller selection first too, and keeps it before the change it is for', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
+    const other = { ...row, guid: '22222222-2222-4222-8222-222222222222', elementId: 'T-02' }
+    const two = { ...change, properties: [...change.properties, { ...change.properties[0], guid: other.guid }] }
+    const [preview] = await Promise.all([
+      changing.previewChange(ANNA, projectId, two),
+      machine.work(() => completed({ basis: BASIS, changes: [row, other], unchanged: 0 })),
+    ])
+    const reading = model.readModel(ANNA, projectId, { view: 'overview' })
+    await queued(['overview'])
+    const applying = changing.applyChange(ANNA, projectId, preview.id, { without: [other.guid] })
+    await queued(['overview', 'rehearse'])
+    const order = [await machine.work(() => completed({ basis: BASIS, changes: [row], unchanged: 0 }))]
+    await queued(['overview', 'apply'])
+    order.push(await machine.work(() => completed(applied)), await machine.work(() => completed({ projectName: 'Haus' })))
+    expect(order.map(({ kind }) => kind)).toEqual(['rehearse', 'apply', 'overview'])
+    expect(await applying).toMatchObject({ status: 'applied' })
+    await reading
+  })
+
+  it('lets no undo go before the zones that still follow the change', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
+    const preview = await previewed(machine)
+    const zone = { guid: '33333333-3333-4333-8333-333333333333', elementId: 'Z-01', name: 'Bad', number: '1' }
+    const trail = { name: 'x', steps: ['x'], below: '', before: {}, after: {} }
+    const reading = model.readModel(ANNA, projectId, { view: 'overview' })
+    await queued(['overview'])
+    const applying = changing.applyChange(ANNA, projectId, preview.id)
+    await queued(['overview', 'apply'])
+    await machine.work(() => completed({ ...applied, trail, outdatedZones: [zone], zonesFollow: true }))
+    await applying
+    const undoing = changing.revertChange(ANNA, projectId, preview.id)
+    await queued(['overview', 'zones', 'undo'])
+    const order = []
+    for (let at = 0; at < 3; at += 1) {
+      order.push((await machine.work((kind) => completed(kind === 'zones' ? { updatedZones: [zone], outdatedZones: [] } : kind === 'undo' ? { takenBack: true, why: null, elements: [] } : { projectName: 'Haus' }))).kind)
+    }
+    expect(order).toEqual(['zones', 'undo', 'overview'])
+    expect(await undoing).toMatchObject({ status: 'applied' })
+    await reading
+  })
+
+  it('takes a click even where no further question of an agent is taken', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
+    const preview = await previewed(machine)
+    await execute(ANNA, sql`INSERT INTO cad_calls (device_id, organization_id, user_id, instance_id, kind, input, deadline_at)
+      SELECT id, organization_id, user_id, ${machine.instanceId}::uuid, 'overview', '{}'::jsonb, now() + interval '1 minute' FROM cad_devices, generate_series(1, 100)`)
+    await expect(model.readModel(ANNA, projectId, { view: 'overview' })).rejects.toMatchObject({ status: 409, details: { reason: 'unavailable' } })
+    const applying = changing.applyChange(ANNA, projectId, preview.id)
+    await queued([...Array<string>(100).fill('overview'), 'apply'])
+    expect((await machine.work(() => completed(applied))).kind).toBe('apply')
+    expect(await applying).toMatchObject({ status: 'applied' })
+  })
+
   it('calls an apply unknown by itself when its machine never comes back', async () => {
     const machine = await machineOf(ANNA)
     await connection.linkModel(ANNA, projectId, KEY, { shares: true })
