@@ -162,6 +162,7 @@ describe('AgentResponse', () => {
           />
         )
         const trigger = screen.getByTestId('answer-details-trigger')
+        expect(within(screen.getByTestId('answer-footer-actions')).getAllByRole('button')[0]).toBe(trigger)
         const drawer = screen.getByTestId('answer-footer-drawer')
 
         await user.click(trigger)

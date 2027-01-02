@@ -338,7 +338,6 @@ export const chat = {
   },
   answerActions: {
     more: 'More actions',
-    moreAttention: 'More actions, including notes on this answer',
     copy: 'Copy answer',
     copyWithSources: 'Copy answer with full source references',
     copyMenu: 'Copy',

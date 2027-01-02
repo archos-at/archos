@@ -1,12 +1,11 @@
 'use client'
 
 import { useMemo, useRef, useState, useSyncExternalStore, type FC } from 'react'
-import { Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
+import { Copy, MapPin, MoreHorizontal, Share } from 'lucide-react'
 import { toast } from 'sonner'
 import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
-import { useAnswerFooter } from './agent-response/footer-context'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -94,7 +93,6 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
 }) => {
   const t = useTranslations(chatCopy)
   const phone = useMediaQuery(PHONE_QUERY)
-  const footer = useAnswerFooter()
   const [copiedOn, raiseCopied] = useTransientFlag()
   const [copiedWhich, setCopiedWhich] = useState<Copied>(null)
   const copied = copiedOn ? copiedWhich : null
@@ -196,9 +194,6 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     if (keep.offered) moreEntries.push(...keep.entries)
     if (asAnnotation.offered) {
       moreEntries.push({ type: 'item', id: 'annotation', label: asAnnotationLabel, icon: MapPin, disabled: asAnnotation.busy, movesFocus: true, onSelect: () => void asAnnotation.open(), testId: 'answer-as-annotation', attr: 'answer-as-annotation' })
-    }
-    if (footer?.details) {
-      moreEntries.push({ type: 'item', id: 'details', label: t('answerDetails.trigger'), icon: Info, movesFocus: true, onSelect: () => footer.send({ type: 'open', panel: 'details' }), testId: 'answer-details-open', attr: 'answer-details-trigger' })
     }
   }
 
@@ -312,17 +307,10 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
               data-attr="answer-more"
               data-testid="answer-more"
               type="button"
-              aria-label={t(footer?.details?.needsAttention ? 'answerActions.moreAttention' : 'answerActions.more')}
-              className={cn(COPY_ICON_CLASSES, 'relative')}
+              aria-label={t('answerActions.more')}
+              className={COPY_ICON_CLASSES}
             >
               <MoreHorizontal className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-              {footer?.details?.needsAttention && (
-                <span
-                  aria-hidden="true"
-                  data-testid="answer-more-attention"
-                  className="text-feedback-warning absolute top-2.5 right-2.5 size-1.5 rounded-full bg-current"
-                />
-              )}
             </button>
           }
         />
