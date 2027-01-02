@@ -1377,15 +1377,11 @@
   ],
   "cad-change-preview#CadNotReached": [
     "CadNotReached = {",
-    "  others: { count: number; has: string }[]; property: string; reached: number; stories: number[] | null;",
-    "  total: number; types: string[]; withoutValue: WithoutValue {…} | null;",
+    "  by: string[]; others: Other {…}[]; reached: number; stories: number[] | null; total: number; types: string[];",
     "}"
   ],
   "cad-change-preview#CadTakenOutBefore": [
-    "CadTakenOutBefore = {",
-    "  elementId: string | null; field: string | null; guid: string; times: number; type: string | null;",
-    "  wanted: unknown;",
-    "}"
+    "CadTakenOutBefore = { elementId: string | null; guid: string; times: number; wanted: unknown }"
   ],
   "cad-change-preview#Composite": [
     "Composite = {",
@@ -1420,6 +1416,9 @@
     "  part?: string; section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}"
   ],
+  "cad-change-preview#Other": [
+    "Other = { count: number; has: (string | null)[]; names?: string }"
+  ],
   "cad-change-preview#Plan": [
     "Plan = {",
     "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
@@ -1446,9 +1445,6 @@
     "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
     "  story?: number | null;",
     "}"
-  ],
-  "cad-change-preview#WithoutValue": [
-    "WithoutValue = { count: number; names: string; properties: string[] }"
   ],
   "cad-change-reveal": [
     "{ revealed: boolean }"

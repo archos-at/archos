@@ -247,7 +247,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const { view } = await ask(exterior('EI 90'))
       expect(view).toMatchObject({
         changes: [{ guid: W1 }],
-        findings: { notReached: [{ reached: 1, total: 3, withoutValue: { count: 1, names: 'W-3' }, others: [{ has: 'Category_Position "Interior"', count: 1 }] }] },
+        findings: { notReached: [{ reached: 1, total: 3, others: [{ has: [null], count: 1, names: 'W-3' }, { has: ['Interior'], count: 1 }] }] },
       })
       const leftOut = [W2, W3].map((guid) => ({ guid, what: 'Wand', why: 'innen' }))
       expect((await ask(exterior('EI 90', { leftOut }))).view).not.toHaveProperty('findings')

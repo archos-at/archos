@@ -8,13 +8,12 @@ type Values = CadChangeInput['properties']
 type Searched = Pick<CadChangeProposal, 'sets' | 'numbering' | 'properties' | 'leftOut'>
 
 export interface CadNotReached {
-  property: string
   types: string[]
   stories: number[] | null
+  by: string[]
   reached: number
   total: number
-  withoutValue: { properties: string[]; count: number; names: string } | null
-  others: { has: string; count: number }[]
+  others: { has: (string | null)[]; count: number; names?: string }[]
 }
 
 export interface CadDoubledNumber {
@@ -26,8 +25,6 @@ export interface CadDoubledNumber {
 export interface CadTakenOutBefore {
   guid: string
   elementId: string | null
-  type: string | null
-  field: string | null
   wanted: unknown
   times: number
 }
@@ -47,17 +44,23 @@ const MOST_TAKEN_OUT = 20
 
 const isUnset = (value: unknown): boolean => value === null || value === undefined || value === ''
 
-function countedByValue(rows: readonly Row[], properties: readonly string[]): CadNotReached['others'] {
-  const counts = new Map<string, number>()
-  for (const { values } of rows) {
-    const has = properties.flatMap((property) => (typeof values[property] === 'string' ? [`${property} "${values[property]}"`] : [])).join(', ')
-    if (has) counts.set(has, (counts.get(has) ?? 0) + 1)
+const saidOf = (value: unknown): string | null => (isUnset(value) ? null : typeof value === 'number' ? 'number' : String(value))
+
+function groupedByValue(rows: readonly Row[], by: readonly string[]): CadNotReached['others'] {
+  const groups = new Map<string, { has: (string | null)[]; rows: Row[] }>()
+  for (const row of rows) {
+    const has = by.map((property) => saidOf(row.values[property]))
+    const key = JSON.stringify(has)
+    groups.set(key, { has, rows: [...(groups.get(key)?.rows ?? []), row] })
   }
-  return [...counts].map(([has, count]) => ({ has, count })).sort((one, other) => other.count - one.count).slice(0, MOST_GROUPS)
+  return [...groups.values()]
+    .map(({ has, rows: alike }) => ({ has, count: alike.length, ...(has.includes(null) ? { names: namesOf(alike) } : {}) }))
+    .sort((one, other) => Number(other.has.includes(null)) - Number(one.has.includes(null)) || other.count - one.count)
+    .slice(0, MOST_GROUPS)
 }
 
 interface Search {
-  property: string
+  properties: string[]
   types: string[]
   stories?: number[]
   conditions: string[]
@@ -68,35 +71,26 @@ function searchesOf({ sets, numbering }: Searched): Search[] {
   const found = new Map<string, Search>()
   for (const { property, types, stories, where, guids, ifcGlobalIds, selected } of [...sets, ...numbering]) {
     if (!types?.length || !where?.length || guids || ifcGlobalIds || selected) continue
-    const key = JSON.stringify([property, [...types].sort(), stories && [...stories].sort()])
+    const key = JSON.stringify([[...types].sort(), stories && [...stories].sort()])
     const wantsAValue = new Set(where.filter(({ operator }) => operator === 'notEmpty').map((one) => one.property))
     const compared = where.map((one) => one.property).filter((one) => !wantsAValue.has(one))
-    const conditions = [...(found.get(key)?.conditions ?? []), ...compared]
-    if (conditions.length === 0) continue
-    found.set(key, { property, types, stories, conditions: [...new Set(conditions)] })
+    const known = found.get(key)
+    const conditions = [...new Set([...(known?.conditions ?? []), ...compared])]
+    if (conditions.length > 0) found.set(key, { types, stories, conditions, properties: [...(known?.properties ?? []), property] })
   }
   return [...found.values()]
 }
 
 async function notReachedBy(search: Search, values: Values, leftOut: ReadonlySet<string>, readRows: ReadRows): Promise<CadNotReached | null> {
-  const { property, types, stories, conditions } = search
+  const { properties, types, stories, conditions } = search
   const kind = await everyMatch(readRows, { types, ...(stories ? { stories } : {}), columns: conditions }, CAD_LIMITS.propertyValues)
-  const set = guidSet(values.filter((one) => one.property === property).map(({ guid }) => guid))
+  const set = guidSet(values.filter((one) => properties.includes(one.property)).map(({ guid }) => guid))
   const others = kind.filter(({ guid }) => !set.has(guidKey(guid)) && !leftOut.has(guidKey(guid)))
-  if (others.length === 0) return null
-  const unset = others.filter(({ values: has }) => conditions.some((one) => isUnset(has[one])))
-  const properties = conditions.filter((one) => unset.some(({ values: has }) => isUnset(has[one])))
-  const counted = countedByValue(others.filter((row) => !unset.includes(row)), conditions)
-  if (unset.length + counted.length === 0) return null
-  return {
-    property,
-    types,
-    stories: stories ?? null,
-    reached: kind.filter(({ guid }) => set.has(guidKey(guid))).length,
-    total: kind.length,
-    withoutValue: unset.length > 0 ? { properties, count: unset.length, names: namesOf(unset) } : null,
-    others: counted,
-  }
+  const isMeasured = ({ values: has }: Row, property: string): boolean => typeof has[property] === 'number'
+  const by = conditions.filter((property) => others.some((row) => !isMeasured(row, property)))
+  const unclear = others.filter((row) => by.some((property) => !isMeasured(row, property)))
+  if (unclear.length === 0) return null
+  return { types, stories: stories ?? null, by, reached: kind.filter(({ guid }) => set.has(guidKey(guid))).length, total: kind.length, others: groupedByValue(unclear, by) }
 }
 
 const isRepeated = (rows: readonly Row[]): boolean => rows.length > 1
@@ -121,7 +115,7 @@ async function doubledIn(property: string, values: Values, changes: readonly Cad
   return [...bearers].flatMap(([value, rows]) => {
     const same = colliding(rows, startsAnew)
     if (!isRepeated(same) || !same.some(isGiven)) return []
-    const named = same.map(({ type, elementId, story }) => ({ type, elementId: `${type} ${elementId ?? ''}`.trim() + (story === null ? '' : ` on story ${story}`) }))
+    const named = same.map(({ type, elementId, story }) => ({ type, elementId: `${type} ${elementId ?? ''}`.trim() + (story === null ? '' : ` story ${story}`) }))
     return [{ property, value, names: namesOf(named) }]
   })
 }
@@ -131,11 +125,11 @@ export function takenOutBefore(changes: readonly CadChangeRow[], earlier: readon
   const now = new Set(changes.filter((row) => row.guid !== null && !row.follows).map(place))
   const found = new Map<string, CadTakenOutBefore>()
   for (const rows of earlier) {
-    for (const [key, { guid, elementId, type, field, after }] of new Map(rows.map((row) => [place(row), row]))) {
+    for (const [key, { guid, elementId, after }] of new Map(rows.map((row) => [place(row), row]))) {
       if (guid === null || !now.has(key)) continue
       const known = found.get(key)
       if (known) known.times += 1
-      else found.set(key, { guid, elementId, type, field, wanted: after ?? null, times: 1 })
+      else found.set(key, { guid, elementId, wanted: after ?? null, times: 1 })
     }
   }
   return [...found.values()].sort((one, other) => other.times - one.times).slice(0, MOST_TAKEN_OUT)
