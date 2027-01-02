@@ -174,11 +174,15 @@ async function refusedBeforeAsking(ctx: McpCallContext, { op, input }: Judged): 
     await withTenant({ organizationId: session.organizationId, userId: session.userId }, () => check(session, input))
     return null
   } catch (error) {
-    if (!(error instanceof ApiError)) throw error
-    const { status, code, message } = error
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status, startedAt, problemCode: code })
-    return problemFailure(message, status, code)
+    return refusal(ctx, op, startedAt, error)
   }
+}
+
+function refusal(ctx: McpCallContext, op: AgentOperation, startedAt: number, error: unknown): CallToolResult {
+  if (!(error instanceof ApiError)) throw error
+  const { status, code, message } = error
+  recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status, startedAt, problemCode: code })
+  return problemFailure(message, status, code)
 }
 
 async function namedTargets(principal: AgentPrincipal, op: AgentOperation, input: OperationInput): Promise<string[]> {
@@ -240,8 +244,8 @@ async function decisionMessage(principal: AgentPrincipal, op: AgentOperation, in
   if (!read) return null
   const verb = op.name === 'proposal-dismiss' ? 'discard' : 'apply'
   const proposed = read.proposal.kind === 'operation' ? read.proposal.payload : null
-  const stated = proposed && findOperation(proposed.operation)?.askedInWords
-  if (proposed && stated && verb === 'apply') return askedInWords(principal, stated, proposed.input)
+  const wanted = proposed && findOperation(proposed.operation)
+  if (proposed && wanted?.askedInWords && verb === 'apply') return askedInWords(principal, wanted.askedInWords, asApplied(wanted, proposed.input))
   const where = read.project ? ` In project "${oneLine(read.project, 80)}".` : ''
   const effect = verb === 'discard' ? ' Discarding changes nothing in the workspace.' : ''
   return (
@@ -250,13 +254,16 @@ async function decisionMessage(principal: AgentPrincipal, op: AgentOperation, in
   )
 }
 
+/** What a proposal leaves out is the person's to say when deciding, never the proposal's: applying it drops that too. */
+const asApplied = (op: AgentOperation, proposed: OperationInput): OperationInput => (op.takesWithout ? { ...proposed, body: { without: [] } } : proposed)
+
 async function askedInWords({ session }: AgentPrincipal, words: NonNullable<AgentOperation['askedInWords']>, input: OperationInput): Promise<string | null> {
   return withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => {
-    const what = await words(session, input)
-    if (what === null) return null
+    const asked = await words(session, input)
+    if (asked === null) return null
     const project = typeof input.params?.id === 'string' ? await findProjectName(session.organizationId, input.params.id) : null
     const where = project ? ` in project "${oneLine(project, 80)}"` : ''
-    return `An agent connected to ${PRODUCT_NAME} wants to put this into the decisions${where} as you:\n${what}\nNothing changes unless you confirm.`
+    return `An agent connected to ${PRODUCT_NAME} wants to ${asked.wants}${where} as you:\n${asked.what}\nNothing changes unless you confirm.`
   })
 }
 
@@ -378,11 +385,16 @@ async function ask(
   judged: Judged,
   call: PendingCall,
   why = '',
-): Promise<InputRequiredResult> {
+): Promise<CallToolResult | InputRequiredResult> {
   const startedAt = Date.now()
   const { op, input } = judged
+  let message: string
+  try {
+    message = why + (await confirmationMessage(ctx.principal, op, input))
+  } catch (error) {
+    return refusal(ctx, op, startedAt, error)
+  }
   const requestState = await confirmation.codec.mint({ operation: call.operation, input: call.input, key: `confirmed-${randomUUID()}` }, req)
-  const message = why + (await confirmationMessage(ctx.principal, op, input))
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'confirm', status: 202, startedAt })
   return inputRequired({
     inputRequests: { [CONFIRM_INPUT]: inputRequired.elicit({ message, requestedSchema: confirmSchema() }) },

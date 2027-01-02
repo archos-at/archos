@@ -63,6 +63,7 @@ function Proposal({ response: { proposal } }: { response: ProposalResponse }) {
   })
   if (drawn.kind === 'not-drawn') return <Notice testId="mcp-app-decide-in-workspace">{t('cards.mcpApp.decideInAgent')}</Notice>
   if (drawn.kind === 'connector-call') return <Notice testId="mcp-app-connector-call">{t('cards.mcpApp.connectorCall')}</Notice>
+  if (drawn.kind === 'archicad-change') return <Notice testId="mcp-app-archicad-change">{t('cards.mcpApp.archicadChange')}</Notice>
   if (drawn.kind === 'invalid') return <Unreadable />
   return <A2uiCard card={drawn.card} surfaceKey={`proposal-${proposal.id}`} render={renderProposalCard} />
 }

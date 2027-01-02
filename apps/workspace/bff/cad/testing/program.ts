@@ -84,7 +84,7 @@ export class FakeProgram {
   private search({ types, where = [], offset = 0, limit = 100 }: Fields): Fields {
     const conditions = where as { property: string; value: unknown }[]
     const rows = [...this.elements]
-      .filter(([, { type, properties }]) => (types as string[]).includes(type) && conditions.every(({ property, value }) => properties[property] === value))
+      .filter(([, { type, elementId, properties }]) => (types as string[]).includes(type) && conditions.every(({ property, value }) => (property === 'General_ElementID' ? elementId : properties[property]) === value))
       .map(([guid, { type, elementId, properties }]) => ({ guid, type, elementId, story: 0, values: { ...properties } }))
     return { rows: rows.slice(Number(offset), Number(offset) + Number(limit)), total: rows.length, neIncludesEmpty: true }
   }

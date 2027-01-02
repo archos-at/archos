@@ -1047,6 +1047,7 @@ export const chat: typeof en.chat = {
       memoryTitle: 'Eine Notiz, die {productName} sich merken soll',
       decideInAgent: 'Dieser Vorschlag ändert den Steckbrief. Öffnen Sie das Projekt in {productName}, um ihn mit den aktuellen Werten zu vergleichen und zu entscheiden.',
       connectorCall: 'Dieser Aufruf geht an einen Dienst außerhalb von {productName}. Öffnen Sie {productName}, um zu sehen, was gesendet wird, und dort zu entscheiden.',
+      archicadChange: 'Diese Änderung in Archicad entscheiden Sie in {productName}: Dort sehen Sie das Bild dazu und jeden Wert vorher und nachher.',
       unreadable: 'Dieser Vorschlag konnte nicht angezeigt werden.',
       waiting: 'Der Vorschlag wird geladen …',
       none: 'Keine offenen Vorschläge.',

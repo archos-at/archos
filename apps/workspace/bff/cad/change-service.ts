@@ -1,6 +1,6 @@
 import 'server-only'
-import { requireOwnCard, requirePersonDecision } from '@/lib/agent-api/person-decision'
-import { actingTurn } from '@/lib/agent-api/acting-session'
+import { refuseElsewhere, requireOwnCard, requirePersonDecision } from '@/lib/agent-api/person-decision'
+import { actingDecision, actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { bestEffort, bestEffortInBackground } from '@/lib/best-effort'
@@ -9,6 +9,8 @@ import { withdrawOperationProposals } from '@/lib/proposals/service'
 import { ask, awaitCall, modelOf, personOf, place } from './ask'
 import { withdrawQueuedCall } from './call-repository'
 import { cautionOf, type CadCaution } from './caution-wire'
+import { changeInWords } from './change-in-words'
+import { isEachNamedOnce } from './names-in-model'
 import { noteChangeStep } from './change-journey'
 import {
   closePreview,
@@ -33,7 +35,9 @@ import {
   alreadyDecided,
   cautionNamesOthers,
   changeDismissed,
+  changeRefused,
   changeSuperseded,
+  changeUnknown,
   changeWithdrawn,
   editedMeanwhile,
   noAnswer,
@@ -260,15 +264,20 @@ const drifted = (names: string): CadCallError => ({
 const saysNoValue = (row: CadChangeRow): boolean => row.action === 'modify' && row.field === null
 const reachesOutside = ({ unrehearsed }: CadChange): boolean => unrehearsed?.some(({ touches }) => touches?.length) === true
 
-/** The rest of the change after the person took elements out, rehearsed anew. Null when the model changed since the preview. */
-async function selectionOf(owner: CadOwner, model: LiveModel, change: CadChange, without: readonly string[], endsAt: number): Promise<Writing | null> {
+function rowsWithout(change: CadChange, without: readonly string[]): { guids: ReadonlySet<string>; leftOutRows: CadChangeRow[]; seen: CadChangeRow[] } {
   const guids = guidSet(without)
   const leftOutRows = change.changes.filter((row) => isTouched(row, guids))
   const previewed = guidSet(change.changes.flatMap((row) => row.guid ?? []))
   const strangers = [...guids].filter((guid) => !previewed.has(guid))
   if (strangers.length > 0) throw notInPreview(strangers)
   const seen = change.changes.filter((row) => !isTouched(row, guids))
-  if (seen.length === 0) throw nothingLeft()
+  if (guids.size > 0 && seen.length === 0) throw nothingLeft()
+  return { guids, leftOutRows, seen }
+}
+
+/** The rest of the change after the person took elements out, rehearsed anew. Null when the model changed since the preview. */
+async function selectionOf(owner: CadOwner, model: LiveModel, change: CadChange, without: readonly string[], endsAt: number): Promise<Writing | null> {
+  const { guids, leftOutRows, seen } = rowsWithout(change, without)
   const input = withoutElements(change.input, guids)
   if (input === 'inseparable') throw tiedTogether('', [])
   if (seen.some(saysNoValue) || reachesOutside(change)) {
@@ -319,6 +328,33 @@ async function seenPlainly(owner: CadOwner, model: LiveModel): Promise<void> {
   }
 }
 
+const ON_ITS_CARD = 'A change to the open model that a question cannot tell in full'
+
+function inWords(change: CadChange, without: readonly string[]): string | null {
+  const { seen, leftOutRows } = rowsWithout(change, without)
+  return changeInWords(change, seen, leftOutRows)
+}
+
+export async function applyInWords(session: AuthorizedSession, projectId: string, changeId: string, without: readonly string[]): Promise<string> {
+  await requireCadProject(session, projectId, 'project:edit')
+  const owner = personOf(session)
+  const change = await changeOf(owner, projectId, changeId)
+  requireOpen(change)
+  if (change.status === 'refused') throw changeRefused()
+  if (change.status === 'unknown') throw changeUnknown()
+  if (change.status !== 'previewed') throw alreadyDecided(titleOf(change))
+  const told = inWords(change, without)
+  if (told === null) return refuseElsewhere(ON_ITS_CARD)
+  const model = await modelOfChange(owner, change)
+  const areNamedOnce = await isEachNamedOnce(change.changes, (input) => ask(owner, model, { kind: 'elements', input, timeoutMs: READ_MS }))
+  return areNamedOnce ? told : refuseElsewhere(ON_ITS_CARD)
+}
+
+function requireSeenInFull(change: CadChange, without: readonly string[]): void {
+  if (actingDecision()?.decisionSource === 'elicitation' && inWords(change, without) !== null) return
+  requireOwnCard(ON_ITS_CARD)
+}
+
 export async function applyChange(
   session: AuthorizedSession,
   projectId: string,
@@ -337,7 +373,7 @@ async function applyDecided(session: AuthorizedSession, projectId: string, chang
   const change = await changeOf(owner, projectId, changeId)
   if (change.status !== 'previewed') return viewOf(owner, change)
   requireOpen(change)
-  if (reachesOutside(change)) requireOwnCard('A change that reaches a file, a library or a publisher set')
+  requireSeenInFull(change, without)
   const model = await modelOfChange(owner, change)
   const writing =
     without.length > 0 ? await selectionOf(owner, model, change, without, endsAt) : { input: change.input, basis: change.basis, leftOutRows: [] }
