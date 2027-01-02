@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -113,10 +114,10 @@ async def _announced(instance: Instance, plan: Plan, tried: Tried) -> Rehearsal:
         if len(rows) > CHANGE_ROWS:
             raise CallFailed("invalid", f"The change touches {len(rows)} items, more than {CHANGE_ROWS}. Split it.")
         rows = await with_sections(instance, plan, rows)
-        return Rehearsal(plan, tuple(rows), replace(_seen(instance, plan, gone), tried=tried), tried)
+        return Rehearsal(plan, tuple(rows), replace(_seen(instance, plan, gone, rows), tried=tried), tried)
 
 
-def _seen(instance: Instance, plan: Plan, gone: dict[str, dict]) -> SeenPreview:
+def _seen(instance: Instance, plan: Plan, gone: dict[str, dict], rows: Iterable[AnnouncedRow]) -> SeenPreview:
     """What the change rests on: per element its details where a step reaches it, and the values it replaces."""
     read: dict[str, list] = {}
     for guid, detail in (plan.details | gone).items():
@@ -125,6 +126,9 @@ def _seen(instance: Instance, plan: Plan, gone: dict[str, dict]) -> SeenPreview:
         read.setdefault(one.guid, []).append([one.prop.key, one.before, one.state is not None and one.state.is_default])
     states = {guid: digest(found) for guid, found in read.items()}
     labels = {guid: element_label(plan, guid) for guid in read}
+    for one in (row.standing for row in rows if row.standing):
+        place = f"{one.kind}/{one.key}/{one.field}"
+        states[place], labels[place] = digest([one.before]), one.label
     return SeenPreview(instance.project_key, plan.commands_to_compare(), states, labels)
 
 
@@ -240,7 +244,7 @@ async def _still_as_previewed(
     view: StoryView, plan: Plan, wanted: ApplyInput, previewed: SeenPreview | None, remaining: Remaining
 ) -> tuple[Rehearsal, float]:
     """The change as it was previewed, and the seconds Archicad needs for it. Runs it dry again only for another one."""
-    instance, seen = view.instance, _seen(view.instance, plan, {})
+    instance, seen = view.instance, _seen(view.instance, plan, {}, ())
     _refuse_drift(previewed, seen)
     if previewed and seen.basis == wanted.basis and not any(one.action == "delete" for one in plan.steps):
         return await _announced(instance, plan, previewed.tried), previewed.seconds

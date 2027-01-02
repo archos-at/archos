@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Literal
 
-from cad_connector.change_plan import Plan, Setting, Untold, own_guid
+from cad_connector.change_plan import Plan, PlannedStep, Setting, Untold, own_guid
 from cad_connector.change_stages import Tried
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, read_details, row_of
@@ -15,11 +15,14 @@ from cad_connector.new_attributes import Made
 from cad_connector.object_settings import WRITE, ObjectSettings
 from cad_connector.property_catalogue import UNITS
 from cad_connector.shown_fields import ShownFields, kinds_of
+from cad_connector.standing_settings import COUNTERPARTS, RENAMINGS, Standing, StandingSettings, standing_settings
 from cad_connector.values_after import Computed, says_the_same
 from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, ElementRow
 
 WOULD_CHANGE, WOULD_DELETE = "wouldChange", "wouldDelete"
 STORY, GONE_STORIES = "Story", "wouldDeleteStories"
+TELLING = COUNTERPARTS.keys() | RENAMINGS.keys()
+NOTHING_STANDS = StandingSettings()
 NOTE_MISSING = (
     "{}: Archicad's rehearsal accepts this step but does not say what it changes, so the person would decide on a card "
     "that does not name it. Add `note`: one sentence in the person's language that names what this step changes or "
@@ -38,6 +41,7 @@ class AnnouncedRow:
     creation: Creation | None = None
     made: Made | None = None
     computed: Computed | None = None
+    standing: Standing | None = None
     places: tuple[Place, ...] = ()
     certain: Certainty = "wholly"
 
@@ -52,13 +56,14 @@ async def announced_rows(instance: Instance, plan: Plan, tried: Tried) -> tuple[
     dependents = [guid for guid in _dependents(tried.answers.values()) if guid not in deleted]
     gone = await read_details(instance, dependents)
     settings = await ObjectSettings.reading(instance, _settings_told(plan, tried))
+    standing = await standing_settings(instance, _steps_to_compare(plan))
     rows = [
         *(AnnouncedRow(_made_row(one), made=one) for one in plan.made),
         *(AnnouncedRow(one.row(shown), creation=one, places=((one.step, one.item),)) for one in plan.creations),
         *(AnnouncedRow(element_row(plan.elements.get(one), one, "delete"), places=places[one]) for one in deleted),
         *(AnnouncedRow(element_row(row_of(guid, one), guid, "delete")) for guid, one in gone.items() if exists(one)),
         *(gone_stories := list(_stories_gone(plan, tried, stories))),
-        *_untold_rows(plan, tried, settings, {number for one in gone_stories for number, _ in one.places}),
+        *_untold_rows(plan, tried, settings, standing, {number for one in gone_stories for number, _ in one.places}),
         *(
             AnnouncedRow(_told(plan, shown, one, places.get(one.guid, ())), change=one, places=places.get(one.guid, ()))
             for one in changes
@@ -197,7 +202,11 @@ def _settings_told(plan: Plan, tried: Tried) -> dict[str, list[Mapping[str, Any]
 
 
 def _untold_rows(
-    plan: Plan, tried: Tried, settings: ObjectSettings, told_by_story: Collection[int] = ()
+    plan: Plan,
+    tried: Tried,
+    settings: ObjectSettings,
+    standing: StandingSettings = NOTHING_STANDS,
+    told_by_story: Collection[int] = (),
 ) -> Iterator[AnnouncedRow]:
     for one in plan.untold:
         if one.step.number in told_by_story and one.step.action == "delete":
@@ -214,8 +223,20 @@ def _untold_rows(
             row = element_row(known, one.guid, "modify", field=field, before=before, after=after)
             yield AnnouncedRow(row, places=places, certain="partly")
         if told is None:
+            yield from (_standing_row(each) for each in standing.of(one))
+        if told is None and not standing.says_all_of(one):
             row = element_row(known, one.guid, one.step.action, field=one.step.note or one.step.title)
             yield AnnouncedRow(row, places=places, certain="not")
+
+
+def _steps_to_compare(plan: Plan) -> list[PlannedStep]:
+    return list({one.step.number: one.step for one in plan.untold if one.step.title in TELLING}.values())
+
+
+def _standing_row(one: Standing) -> AnnouncedRow:
+    known = ElementRow(guid="", type=one.kind, element_id=one.name, story=None)
+    row = element_row(known, None, "modify", field=one.field, before=one.before, after=one.after)
+    return AnnouncedRow(row, standing=one, places=((one.step, one.item),))
 
 
 async def still_open(instance: Instance, plan: Plan, tried: Tried) -> dict[Place, dict[str | None, Any]]:
@@ -303,9 +324,9 @@ def element_row(known: ElementRow | None, guid: str | None, action: str, **field
     )
 
 
-def elements_in(rows: Sequence[AnnouncedRow]) -> dict[str | int, list[int]]:
-    found: dict[str | int, list[int]] = {}
+def elements_in(rows: Sequence[AnnouncedRow]) -> dict[str | int | Place, list[int]]:
+    found: dict[str | int | Place, list[int]] = {}
     for at, one in enumerate(rows):
         if one.made is None and one.computed is None:
-            found.setdefault(one.row.guid or at, []).append(at)
+            found.setdefault(one.row.guid or (at if one.standing is None else one.places[0]), []).append(at)
     return found

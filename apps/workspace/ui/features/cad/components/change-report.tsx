@@ -24,14 +24,14 @@ import {
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
-import { elementsIn, guidKey, guidSet } from '@/lib/cad/change-selection'
+import { elementsIn, guidKey, guidSet, isSettingOfAThing } from '@/lib/cad/change-selection'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, saysNothing, writtenFields, writtenRows } from '../lib/change-table'
 import { isToldByCuts, layerChange } from '../lib/composites'
 import { keptTogether } from '../lib/values'
 import { namedNotes, StepNotes, TriedSteps, UnrehearsedSteps } from './change-steps'
 import { AppliedZones, ZonesLine } from './change-zones'
-import { WrittenValues } from './written-values'
+import { WrittenSettings, WrittenValues } from './written-values'
 
 const NAMED_CONFLICTS = 4
 const NAMED_TO_LEAVE_OUT = 2
@@ -118,6 +118,7 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const total = elementsIn(rows)
   const toldAsSteps = new Set(change.unrehearsed.map(({ note }) => note))
   const written = writtenRows(readable(asked)).filter((row) => !(saysNothing(row) && toldAsSteps.has(row.field)))
+  const ofElements = written.filter((row) => !isSettingOfAThing(row))
   const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
   const carried = change.picture?.carried ?? []
   const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
@@ -129,7 +130,10 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
   return (
     <>
       {fields.length > 0 && !isDrawn && (surface === null ? (
-        <WrittenValues rows={written} total={total} />
+        <>
+          {ofElements.length > 0 && <WrittenValues rows={ofElements} total={elementsIn(ofElements)} />}
+          <WrittenSettings rows={written.filter(isSettingOfAThing)} />
+        </>
       ) : (
         <FactLine icon={PencilLine} testId="cad-written-fields">
           {t('change.paints', { fields: fields.join(', '), surface })}

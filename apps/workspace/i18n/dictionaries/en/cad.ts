@@ -336,6 +336,12 @@ export const cad = {
     annotated: 'gets a label',
     left: 'until now',
     arrives: 'new',
+    heights: {
+      lower: 'lower edge {went}',
+      upper: 'upper edge {went}',
+      from: 'Heights above the floor level of the story.',
+      more: '{count, plural, one {# more gets another height.} other {{shown} more get other heights.}}',
+    },
     wall: {
       wasMost: 'For {count} of {total} until now {name}',
       was: 'Until now {name}',

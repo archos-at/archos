@@ -8,7 +8,7 @@ import type { CadMeasuredFrom } from '@/lib/cad/read-wire'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { commonPart, commonReference, commonType, countByType, kindsOf } from '../lib/change-table'
 import type { StoryPlan } from '../lib/plan-shapes'
-import { fieldWordOf, isGuessed, isPlace, isSurface, measureOf, type Measure } from '../lib/field-names'
+import { fieldWordOf, isGuessed, isOnPaper, isPlace, isSurface, measureOf, type FieldWord, type Measure } from '../lib/field-names'
 import { formatPair, type ValueWords } from '../lib/values'
 import { useToldFields } from './told-fields'
 
@@ -98,10 +98,20 @@ export function useElementWords(): ElementWords {
     () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field, measure }),
     [t, field, measure]
   )
+  const paper = (before: unknown, after: unknown, word: FieldWord | null): Pair | null => {
+    if (word !== 'scale' && !isOnPaper(word)) return null
+    const print = (value: unknown): string => {
+      const said = formatPair(null, value, locale, words).after
+      if (typeof value !== 'number') return said
+      return word === 'scale' ? `1:${said}` : `${said}\u00A0mm`
+    }
+    return { before: print(before), after: print(after) }
+  }
   const pair: ElementWords['pair'] = (before, after, field) =>
-    typeof before === 'number' && typeof after === 'number' && isPlace(fieldWordOf(field ?? '', KNOWN_FIELDS))
+    paper(before, after, fieldWordOf(field ?? '', KNOWN_FIELDS)) ??
+    (typeof before === 'number' && typeof after === 'number' && isPlace(fieldWordOf(field ?? '', KNOWN_FIELDS))
       ? { before: '', after: t('change.shifted', { by: formatPair(null, Math.abs(after - before), locale, words, field).after }) }
-      : formatPair(before, after, locale, words, field, largest.get(field ?? ''))
+      : formatPair(before, after, locale, words, field, largest.get(field ?? '')))
   const written = (rows: readonly CadChangeRow[], total?: number): WrittenField[] => {
     const pairs = new Map<string, { said: string; own: Pair[] }>()
     for (const { field: name, before, after, measuredFrom } of rows) {

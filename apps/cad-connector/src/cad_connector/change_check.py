@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from cad_connector.archicad_port import canonical
-from cad_connector.change_plan import Plan
+from cad_connector.change_plan import Plan, PlannedStep
 from cad_connector.change_rows import AnnouncedRow, Place, element_row, elements_in, still_open
 from cad_connector.change_stages import Ran, Tried
 from cad_connector.created_elements import Creation
@@ -15,6 +15,7 @@ from cad_connector.hosted_openings import hosted_openings
 from cad_connector.instances import Instance
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.shown_fields import ShownFields, kinds_of
+from cad_connector.standing_settings import COUNTERPARTS, StandingSettings, standing_settings
 from cad_connector.take_back import Looks, looks_of
 from cad_connector.values_after import Computed, Shown, ValuesAfter, says_the_same
 from cad_connector.wall_sections import section_of
@@ -76,6 +77,7 @@ class Now:
     attributes: frozenset[str]
     still_open: Mapping[Place, Mapping[str | None, Any]]
     shown: Mapping[tuple[str, str], Shown] = field(default_factory=dict)
+    standing: StandingSettings = field(default_factory=StandingSettings)
 
     def leaves(self, guid: str | None) -> dict[str, Any]:
         return leaves_of(self.details.get(guid))
@@ -155,7 +157,8 @@ async def _measured(
     details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
     there = await _attributes_there(instance, plan)
     shown = await ValuesAfter(tuple(one.computed.read for one in rows if one.computed)).now(instance)
-    now = Now(details, states, there, await still_open(instance, plan, tried), shown)
+    standing = await standing_settings(instance, [one for one in plan.steps if _was_compared(one, rows)])
+    now = Now(details, states, there, await still_open(instance, plan, tried), shown, standing)
     besides = _changed_without_pieces(plan, _really_changed(instance, besides, details), details)
     besides = [guid for guid in besides if guid not in _hosts_of(new, details)]
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
@@ -198,6 +201,10 @@ def _judge(
             failed[at] = why_not
     measured.missed = _all_missed(plan, measured.rows, rows, failed)
     return failed
+
+
+def _was_compared(step: PlannedStep, rows: Sequence[AnnouncedRow]) -> bool:
+    return step.title in COUNTERPARTS and any(one.standing and one.standing.step == step.number for one in rows)
 
 
 def _why_not(ran: Ran, row: AnnouncedRow) -> str | None:
@@ -327,6 +334,8 @@ def _came_true(one: AnnouncedRow, plan: Plan, now: Now, created: str | None) -> 
         return one.made.guid in now.attributes
     if one.computed:
         return one.computed.came_true(now.shown.get((one.computed.read.guid, one.computed.read.prop.key)))
+    if one.standing:
+        return now.standing.took(one.standing)
     if one.certain == "partly" and one.places[0] in now.still_open:
         return one.row.field not in now.still_open[one.places[0]]
     if one.certain != "wholly":
@@ -359,7 +368,8 @@ async def _found_instead(
         if one
     }
     dry = {at: now.still_open[one.places[0]][one.row.field] for at, one in failed.items() if one.certain == "partly"}
-    return {at: shown.value(one.path, one.after) for at, one in fields.items()} | values | made | dry
+    standing = {at: now.standing.instead_of(one.standing) for at, one in failed.items() if one.standing}
+    return {at: shown.value(one.path, one.after) for at, one in fields.items()} | values | made | dry | standing
 
 
 def _not_confirmed(row: ChangeRow, found: Any) -> NotConfirmed:

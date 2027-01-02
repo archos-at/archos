@@ -7,6 +7,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { Spinner } from '@/components/ui/spinner'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
+  areUnlikeSettings,
   ChangeBody,
   ChangeDetails,
   ChangeDrawing,
@@ -159,7 +160,7 @@ function ChangeProposal({
             : {
                 label: runs
                   ? t(RUN_LABEL[runs].accept)
-                  : selection.kept.length > 0 && (action === null || selection.elements === 0)
+                  : selection.kept.length > 0 && (action === null || selection.elements === 0 || areUnlikeSettings(selection.kept))
                     ? t(selection.elements > 0 && change.unrehearsed.length === 0 ? 'change.acceptMixed' : 'change.acceptAll', { elements })
                     : t(ACCEPT_LABEL[action ?? 'modify'], { elements }),
                 working: t(runs ? RUN_LABEL[runs].working : 'change.accepting'),

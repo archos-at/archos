@@ -16,7 +16,16 @@ from cad_connector.element_reads import rows_of_story
 from cad_connector.instances import Cached, Instance, Story
 from cad_connector.plan_shapes import Leaves, Outline, Spot, faces_of, lies_on, odd_ones, outline_of, outline_of_box
 from cad_connector.story_elements import DRAWN_TYPES, StoryElements
-from cad_connector.story_heights import UPRIGHT, Rise, rise_of, rise_of_box, silhouettes, storey_height, storeys_under
+from cad_connector.story_heights import (
+    UPRIGHT,
+    Rise,
+    rise_after,
+    rise_of,
+    rise_of_box,
+    silhouettes,
+    storey_height,
+    storeys_under,
+)
 from cad_connector.wall_sections import faces_of_new
 from cad_connector.wire import CallFailed
 
@@ -154,12 +163,20 @@ async def _plan_of(
         one = details[guid]
         return _shape(guid, one["type"], drawn[guid], role, zone_name_or_number(one), rises.get(guid))
 
+    def host_after(guid: str) -> Leaves:
+        host = _owner(details[guid])
+        return {**owned[guid], **afterwards[host]} if host in afterwards else owned[guid]
+
     affected: list[dict | None] = []
     for guid in (one for one in here if one in leaves):
-        there = _at_another_place(guid, details[guid], drawn[guid], afterwards.get(guid), owned[guid], own)
-        affected += (
-            [placed(guid, "left") | {"guid": None, "leftBy": guid}, there] if there else [placed(guid, "changed")]
-        )
+        after = {**leaves[guid], **afterwards[guid]} if guid in afterwards else None
+        there = _at_another_place(guid, details[guid], drawn[guid], after, owned[guid], own)
+        if there:
+            affected += [placed(guid, "left") | {"guid": None, "leftBy": guid}, there]
+            continue
+        here_still, kind = placed(guid, "changed"), details[guid]["type"]
+        becomes = rise_after(kind, leaves[guid], after, host_after(guid), own.elevation) if own and after else None
+        affected.append(_risen(here_still, rises.get(guid), becomes))
     context = [
         placed(one.guid, "context")
         for kind in DRAWN_TYPES
@@ -184,6 +201,12 @@ def _at_another_place(
         return None
     rise = rise_of(kind, after, host, own.elevation) if own else None
     return _shape(guid, kind, outline, "changed", zone_name_or_number(detail), rise)
+
+
+def _risen(shape: dict | None, was: Rise | None, becomes: Rise | None) -> dict | None:
+    if not shape or not was or not becomes or becomes.drawn() == was.drawn():
+        return shape
+    return {**shape, **becomes.drawn(), "was": was.drawn()}
 
 
 async def _building_around(instance: Instance, stories: Sequence[Story], own: Story, shapes: list[dict]) -> dict:
