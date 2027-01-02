@@ -21,7 +21,6 @@ export interface ChangeToTell {
 /** More than this nobody reads in a question before saying yes. */
 export const MOST_CHARS_TOLD = 1_500
 
-/** Each of them is looked up by its name in the open model before the question. */
 export const MOST_ELEMENTS_TOLD = 10
 
 const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').replaceAll('"', "'").trim()
