@@ -1,4 +1,4 @@
-// @disk-inputs: ../../packages/agent/src/agent/common/merged_routes.json, ../cad-connector/src/cad_connector/command_policy.json
+// @disk-inputs: ../../packages/agent/src/agent/common/merged_routes.json, ../../packages/agent/src/agent/common/command_policy.json, ../cad-connector/src/cad_connector/command_policy.json
 /**
  * @vitest-environment node
  */
