@@ -238,16 +238,14 @@ function buildUpFacts(rows: readonly Row[], picture: unknown): string[] {
 
 const saidValue = (value: unknown): string => (isEmpty(value) ? 'no value' : quotedWord(String(valueOf(value))))
 
-function notReachedFacts(fields: Row, notReached: unknown): string[] {
-  return recordsIn(notReached).map(({ property, types, stories, reached, total, others, moreElements }) => {
+function notReachedFacts(notReached: unknown): string[] {
+  return recordsIn(notReached).map(({ property, types, stories, reached, total, withoutValue, others }) => {
     const where = Array.isArray(stories) ? ` on story ${stories.join(', ')}` : ''
-    const groups = recordsIn(others).map(({ has, count, names }) => {
-      const values = Object.entries(isRecord(has) ? has : {}).map(([key, value]) => `${namedIn(fields, key)} ${saidValue(value)}`)
-      return `${String(count)} with ${values.join(' and ')} (${oneLine(String(names))})`
-    })
-    const unsaid = recordsIn(others).some(({ has }) => isRecord(has) && Object.values(has).some(isEmpty))
     const kind = Array.isArray(types) ? types.join(', ') : 'element'
-    return `the search for ${String(property)} reaches ${String(reached)} of ${String(total)} ${kind}${where}. Not reached: ${groups.join('; ')}${Number(moreElements) > 0 ? ` and ${String(moreElements)} more` : ''}${unsaid ? '. An element without a value may belong to them all the same' : ''}`
+    const unset = isRecord(withoutValue) ? withoutValue : null
+    const untold = unset ? ` ${String(unset.count)} have no ${Array.isArray(unset.properties) ? unset.properties.join(' or ') : 'value'}, so the search could not tell: ${oneLine(String(unset.names))}.` : ''
+    const rest = recordsIn(others).map(({ has, count }) => `${String(count)} with ${oneLine(String(has))}`)
+    return `the search for ${String(property)} reaches ${String(reached)} of ${String(total)} ${kind}${where}.${untold}${rest.length > 0 ? ` Outside its condition: ${rest.join('; ')}` : ''}`
   })
 }
 
@@ -265,19 +263,18 @@ function takenOutFacts(takenOut: unknown): string[] {
     return `${String(elementId ?? guid)}${what}${Number(times) > 1 ? `, ${String(times)} times` : ''}`
   })
   const more = before.length - said.length
-  const habit = before.some(({ times }) => Number(times) > 1) ? '. Taken out more than once it may be a rule: ask whether to remember it' : ''
-  return [`the person took these out of an earlier change of the same kind, and they are in this one again: ${said.join('; ')}${more > 0 ? ` and ${more} more` : ''}${habit}`]
+  return [`the person took these out when an earlier change would have done the same to them: ${said.join('; ')}${more > 0 ? ` and ${more} more` : ''}`]
 }
 
-function findingFacts({ findings, picture }: Row): string[] {
+function findingFacts({ findings }: Row): string[] {
   if (!isRecord(findings)) return []
   const { alreadySo, notReached, doubled, takenOutBefore, notCompared } = findings
   return [
     ...(typeof alreadySo === 'number' ? [`already so in the model, and therefore not in the change: ${alreadySo} value(s)`] : []),
-    ...notReachedFacts(fieldsOf(picture), notReached),
+    ...notReachedFacts(notReached),
     ...doubledFacts(doubled),
     ...takenOutFacts(takenOutBefore),
-    ...(typeof notCompared === 'string' ? [`NOT compared with the rest of the model: ${oneLine(notCompared)}`] : []),
+    ...(typeof notCompared === 'string' ? [`not compared with the rest of the model: ${notCompared === 'too_many' ? 'it has too many elements of this kind' : 'Archicad did not answer in time'}`] : []),
   ]
 }
 
@@ -294,9 +291,9 @@ function deviationFacts(outcome: Row, { leftOutByPerson }: Row): string[] {
   const without = Array.isArray(leftOutByPerson) ? leftOutByPerson.map((guid) => ({ guid })) : []
   const field = ({ field: name }: Row): string => (isEmpty(name) ? '' : ` ${String(name)}`)
   return [
-    ...(different.length > 0 ? [`NOT as asked when read back: ${shortList(different, (row) => `${elementOf(row)}${field(row)}, asked ${saidValue(row.after)}, ${isEmpty(row.found) ? 'could not be confirmed' : `found ${saidValue(row.found)}`}`)}`] : []),
+    ...(different.length > 0 ? [`not as asked when read back: ${shortList(different, (row) => `${elementOf(row)}${field(row)}, asked ${saidValue(row.after)}, ${isEmpty(row.found) ? 'could not be confirmed' : `found ${saidValue(row.found)}`}`)}`] : []),
     ...(besides.length > 0 ? [`changed besides what was asked: ${shortList(besides, (row) => `${elementOf(row)} (${String(row.type)}) ${String(row.action)}${field(row)}${isEmpty(row.field) ? '' : ` ${saidValue(row.before)} → ${saidValue(row.after)}`}`)}`] : []),
-    ...(without.length > 0 ? [`left out by the person and NOT changed (${without.length}): ${shortList(without, ({ guid }) => String(guid))}`] : []),
+    ...(without.length > 0 ? [`left out by the person and not changed (${without.length}): ${shortList(without, ({ guid }) => String(guid))}`] : []),
   ]
 }
 

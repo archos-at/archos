@@ -70,7 +70,7 @@ const APPLY_MS = 180_000
 const DECISION_WAIT_MS = 100_000
 const LEAST_WAIT_MS = 10_000
 const EXPLAIN_MS = 20_000
-const COMPARE_MS = 15_000
+const COMPARE_MS = 5_000
 const ELEMENTS_PER_READ = 200
 const MOST_ELEMENTS_REMEMBERED = 1_000
 
@@ -154,13 +154,15 @@ export async function previewChange(
   const { basis, changes, unchanged, picture, rehearsed, unrehearsed, takeBack, stays, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title, changes) }
   const told = cautionsOnElementsToLeaveOut(cautions.map(cautionOf), changes)
+  const compared = AbortSignal.any([AbortSignal.timeout(COMPARE_MS), ...(signal ? [signal] : [])])
   const findings = await previewFindings({
     given,
     values: properties,
     changes,
     alreadySo: unchanged,
     takenOutEarlier: await takenOutOfEachChange(owner, projectId, model.instance.projectKey),
-    readRows: (asked) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: COMPARE_MS }, signal),
+    readRows: (asked) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: COMPARE_MS }, compared),
+    signal,
   })
   const found = { ...missed(), ...(Object.keys(findings).length > 0 ? { findings } : {}) }
   const conversationId = actingTurn()?.conversationId ?? null

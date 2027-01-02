@@ -75,8 +75,7 @@ export const cadOperations = [
       '`attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new ' +
       'name. Rooms beside elements that change keep their outline and area in the rehearsal, which cannot read a room’s new area; ' +
       '`outdatedZones` names them, and after the apply Archicad updates them in an undo step of its own and the read-back names ' +
-      'any it could not update. `findings` compares the preview with the rest of the model and with what the person took out of earlier changes: settle what it ' +
-      'shows with a corrected preview that names this one in `replaces`, or tell the person. No values in the answer means there was nothing to change.',
+      'any it could not update. `findings` says how the change relates to the rest of the model. No values in the answer means there was nothing to change.',
     method: 'POST',
     path: '/api/projects/[id]/cad/changes',
     params,
