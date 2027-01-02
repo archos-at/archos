@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2027-01-02
+improvements:
+  - |
+    Before you approve an Archicad change to settings of the project, such as a storey, a layout, a view, pens or the project notes, the card now shows each setting with its old and its new value.
+  - |
+    When walls, columns, slabs, windows or doors get another height, level or sill, the card shows them from the side, where they stand now and where they will stand.

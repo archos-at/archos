@@ -16,7 +16,16 @@ from cad_connector.element_reads import rows_of_story
 from cad_connector.instances import Cached, Instance, Story
 from cad_connector.plan_shapes import Leaves, Outline, Spot, faces_of, lies_on, odd_ones, outline_of, outline_of_box
 from cad_connector.story_elements import DRAWN_TYPES, StoryElements
-from cad_connector.story_heights import UPRIGHT, Rise, rise_of, rise_of_box, silhouettes, storey_height, storeys_under
+from cad_connector.story_heights import (
+    UPRIGHT,
+    Rise,
+    rise_after,
+    rise_of,
+    rise_of_box,
+    silhouettes,
+    storey_height,
+    storeys_under,
+)
 from cad_connector.wall_sections import faces_of_new
 from cad_connector.wire import CallFailed
 
@@ -65,6 +74,19 @@ class Drawn(NamedTuple):
     plan: dict
     details: Mapping[str, dict]
     whole: bool
+
+
+class Standing(NamedTuple):
+    guid: str
+    detail: dict
+    leaves: Leaves
+    host: Leaves
+    outline: Outline | None
+    rise: Rise | None
+
+    def drawn(self, role: str) -> dict | None:
+        name = zone_name_or_number(self.detail)
+        return _shape(self.guid, self.detail["type"], self.outline, role, name, self.rise)
 
 
 class DrawnStories(NamedTuple):
@@ -150,18 +172,12 @@ async def _plan_of(
     builds = await _builds_of_new(instance, added)
     new = [_drawn_where_it_goes_or_what_it_is_put_to(one, own, stories, details, builds) for one in added]
 
-    def placed(guid: str, role: str) -> dict | None:
-        one = details[guid]
-        return _shape(guid, one["type"], drawn[guid], role, zone_name_or_number(one), rises.get(guid))
+    def standing(guid: str) -> Standing:
+        return Standing(guid, details[guid], leaves[guid], owned[guid], drawn[guid], rises.get(guid))
 
-    affected: list[dict | None] = []
-    for guid in (one for one in here if one in leaves):
-        there = _at_another_place(guid, details[guid], drawn[guid], afterwards.get(guid), owned[guid], own)
-        affected += (
-            [placed(guid, "left") | {"guid": None, "leftBy": guid}, there] if there else [placed(guid, "changed")]
-        )
+    affected = [shape for guid in here if guid in leaves for shape in _now_and_then(standing(guid), afterwards, own)]
     context = [
-        placed(one.guid, "context")
+        standing(one.guid).drawn("context")
         for kind in DRAWN_TYPES
         for one in around.rows
         if one.type == kind and one.guid in around.details and one.guid not in marked
@@ -176,14 +192,29 @@ async def _plan_of(
     return Drawn(plan | around_it, details, whole)
 
 
-def _at_another_place(
-    guid: str, detail: Mapping, here: Outline | None, after: Leaves | None, host: Leaves, own: Story | None
-) -> dict | None:
-    kind, outline = detail["type"], outline_of(detail["type"], after, host) if after else None
-    if outline is None or here is None or outline == here:
+def _now_and_then(one: Standing, afterwards: Mapping[str, Leaves], own: Story | None) -> list[dict | None]:
+    if one.guid not in afterwards:
+        return [one.drawn("changed")]
+    after, carrier = {**one.leaves, **afterwards[one.guid]}, _owner(one.detail)
+    if there := _at_another_place(one, after, own):
+        return [one.drawn("left") | {"guid": None, "leftBy": one.guid}, there]
+    host = {**one.host, **afterwards.get(carrier or "", {})}
+    becomes = rise_after(one.detail["type"], one.leaves, after, host, own.elevation) if own else None
+    return [_risen(one.drawn("changed"), one.rise, becomes)]
+
+
+def _at_another_place(one: Standing, after: Leaves, own: Story | None) -> dict | None:
+    kind, outline = one.detail["type"], outline_of(one.detail["type"], after, one.host)
+    if outline is None or one.outline is None or outline == one.outline:
         return None
-    rise = rise_of(kind, after, host, own.elevation) if own else None
-    return _shape(guid, kind, outline, "changed", zone_name_or_number(detail), rise)
+    rise = rise_of(kind, after, one.host, own.elevation) if own else None
+    return _shape(one.guid, kind, outline, "changed", zone_name_or_number(one.detail), rise)
+
+
+def _risen(shape: dict | None, was: Rise | None, becomes: Rise | None) -> dict | None:
+    if not shape or not was or not becomes or becomes.drawn() == was.drawn():
+        return shape
+    return {**shape, **becomes.drawn(), "was": was.drawn()}
 
 
 async def _building_around(instance: Instance, stories: Sequence[Story], own: Story, shapes: list[dict]) -> dict:

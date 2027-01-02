@@ -10,18 +10,39 @@ import { useElementWords, type WrittenField } from '../hooks/use-element-words'
 import { keptTogether } from '../lib/values'
 
 /** Each field the change writes, with the value it gets beside its name and what stood there. */
-export function WrittenValues({ rows, total }: { rows: readonly CadChangeRow[]; total: number }): JSX.Element {
+export function WrittenValues({ rows, total, of }: { rows: readonly CadChangeRow[]; total: number; of?: string }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   return (
     <div className="arrives flex min-w-0 items-start gap-1.5 text-xs leading-snug" data-testid="cad-written-fields">
       <PencilLine className="text-muted-foreground mt-px size-3.5 shrink-0" aria-hidden />
-      <dl className="flex min-w-0 grow flex-col gap-1.5" aria-label={t('change.written')}>
-        {words.written(rows, total).map((field, index) => (
-          <Written key={`${field.name} ${index}`} field={field} />
-        ))}
-      </dl>
+      <div className="flex min-w-0 grow flex-col gap-1.5">
+        {of && <p className="font-medium [overflow-wrap:anywhere]">{keptTogether(of)}</p>}
+        <dl className="flex min-w-0 flex-col gap-1.5" aria-label={of ?? t('change.written')}>
+          {words.written(rows, total).map((field, index) => (
+            <Written key={`${field.name} ${index}`} field={field} />
+          ))}
+        </dl>
+      </div>
     </div>
+  )
+}
+
+const THINGS_SHOWN = 4
+
+/** What changes at a storey, a layout or another thing of the project that is no element, under its name. */
+export function WrittenSettings({ rows }: { rows: readonly CadChangeRow[] }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const things = [...Map.groupBy(rows, ({ type, elementId }) => [words.place(type, null), elementId].filter(Boolean).join(' '))]
+  const shown = things.length === THINGS_SHOWN + 1 ? things : things.slice(0, THINGS_SHOWN)
+  return (
+    <>
+      {shown.map(([name, own]) => (
+        <WrittenValues key={name} rows={own} total={1} of={name} />
+      ))}
+      {things.length > shown.length && <p className="text-muted-foreground pl-5 text-xs">{t('plan.moreNamed', { count: things.length - shown.length })}</p>}
+    </>
   )
 }
 

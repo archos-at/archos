@@ -5,6 +5,7 @@ import { Plus, Shapes, Trash2 } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { isSettingOfAThing } from '@/lib/cad/change-selection'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { formatCount } from '@/lib/format'
 import { useElementWords } from '../hooks/use-element-words'
@@ -50,7 +51,7 @@ export function ChangeKinds({ rows, isDrawn = true }: { rows: readonly CadChange
   const saidBelow = namesEach && !isMixed && commonAction(rows) !== 'modify'
   return (
     <>
-      {!saidBelow && (kinds.length > 1 || kinds.some(({ part }) => part)) && (
+      {!saidBelow && !rows.every(isSettingOfAThing) && (kinds.length > 1 || kinds.some(({ part }) => part)) && (
         <FactLine icon={Shapes} tone="default" className="text-sm tabular-nums" testId="cad-kinds">
           {keptTogether(t('change.kinds', { kinds: words.byKind(stay) }))}
         </FactLine>

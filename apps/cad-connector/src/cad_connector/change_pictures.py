@@ -5,7 +5,7 @@ from typing import Any
 from cad_connector.attribute_names import COMPOSITE, COMPOSITE_KEY
 from cad_connector.change_plan import Plan
 from cad_connector.change_rows import AnnouncedRow
-from cad_connector.element_details import leaves_of, same
+from cad_connector.element_details import is_number, leaves_of, same
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.hosted_openings import HOSTED, hosted_openings
 from cad_connector.instances import Instance
@@ -26,6 +26,7 @@ SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMa
 THICK = ("thickness", "begThickness", "endThickness", "offsetFromOutside")
 FACES = ("outerFace", "innerFace")
 MOVED = 0.0005
+SILL_PROPERTY = "WindowDoor_SillHeightFromAnchor"
 BEGINS = ("begCoordinate.x", "begCoordinate.y")
 STANDS = (*BEGINS, "endCoordinate.x", "endCoordinate.y", "arcAngle")
 
@@ -159,6 +160,9 @@ async def pictures_of(
         guid: one.after | {name: one.before[name] for name in THICK if name in one.before}
         for guid, one in plan.drafts.items()
     }
+    for one in plan.changing:
+        if one.prop.key == SILL_PROPERTY and is_number(one.after):
+            there[one.guid] = there.get(one.guid, {}) | {"sillHeight": one.after}
     drawn = await read_plans(instance, marked, plan.details, plan.creations, there)
     composites = await unless_it_fails("the composites", _named_composites(instance, plan, rows))
     carried = await unless_it_fails("the openings that go along", _carried(instance, plan, rows))

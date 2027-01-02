@@ -16,6 +16,7 @@ import { alsoChangedOf, canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlik
 import { askedRows, readable, writtenFields } from '../lib/change-table'
 import { changedStories } from '../lib/changed-stories'
 import { layerChange } from '../lib/composites'
+import { heightChanges } from '../lib/heights'
 import { takenOf, valueNowOf } from '../lib/deviations'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
@@ -24,6 +25,7 @@ import { allStoriesOf, roomOf } from '../lib/space'
 import type { PlanElement } from './plan-presses'
 import { firstView, StoryPicture, type StoryView } from './story-picture'
 import { StoryTabs } from './story-tabs'
+import { HeightCuts } from './height-cuts'
 import { WallLayers } from './wall-layers'
 
 type Change = 'changes' | 'removed' | 'added'
@@ -61,11 +63,17 @@ export function ChangePicture({
   const { plan, composites, revertedBy } = decisionOf(change)
   const rows = selection?.kept ?? change.changes
   const layers = useMemo(() => layerChange(rows, composites), [rows, composites])
+  const heights = useMemo(
+    () => (plan ? heightChanges([plan, ...(change.picture?.furtherPlans ?? [])], rows) : []),
+    [change.picture, plan, rows]
+  )
   if (!plan && !layers) return null
+  const isTold = revertedBy === null && change.status !== 'refused'
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {plan && <ChangePlan change={change} plan={plan} selection={selection} action={action} />}
-      {layers && revertedBy === null && change.status !== 'refused' && <WallLayers change={layers} proposed={change.status === 'previewed'} />}
+      {isTold && <HeightCuts changes={heights} />}
+      {layers && isTold && <WallLayers change={layers} proposed={change.status === 'previewed'} />}
     </div>
   )
 }

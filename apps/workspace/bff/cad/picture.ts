@@ -32,6 +32,7 @@ export const cadPlanSchema = z.object({
         name: z.string().max(300).nullish(),
         base: metres.optional(),
         height: metres.optional(),
+        was: z.object({ base: metres, height: metres }).optional(),
       })
     )
     .max(MAX_SHAPES),

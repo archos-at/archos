@@ -317,6 +317,37 @@ export const MOVED_SCENE = {
   },
 } satisfies Scene
 
+const windows = STORY.filter(({ part }) => part === 'window')
+const SILLS = [0.15, 0.3]
+const raisedBy = (index: number): number => SILLS[index % 4 === 3 ? 1 : 0]
+export const SILL_SCENE = {
+  title: 'Die Fenster im 2. OG bekommen höhere Parapete',
+  reason: null,
+  leftOut: [],
+  changes: rowsOf(windows, (_, index) => [{ field: 'sillHeight', before: 0.9, after: 0.9 + raisedBy(index) }], 'modify'),
+  picture: drawnAs({
+    ...planWith(({ part }) => (part === 'window' ? 'changed' : 'context')),
+    shapes: planWith(({ part }) => (part === 'window' ? 'changed' : 'context')).shapes.map((shape): Shape => {
+      const index = windows.findIndex(({ guid }) => guid === shape.guid)
+      if (index < 0) return shape
+      const was = { base: 0.9, height: shape.height ?? 1.4 }
+      return { ...shape, was, height: was.height, base: was.base + raisedBy(index) }
+    }),
+  }),
+} satisfies Scene
+
+const lowered = planWith(({ part }) => (part === 'facade' ? 'changed' : 'context'))
+export const LOWER_WALL_SCENE = {
+  title: '10 Außenwände im 2. OG enden unter der Decke',
+  reason: null,
+  leftOut: [],
+  changes: rowsOf(STORY.filter(({ part }) => part === 'facade'), () => [{ field: 'height', before: 3, after: 2.75 }], 'modify'),
+  picture: drawnAs({
+    ...lowered,
+    shapes: lowered.shapes.map((shape): Shape => (shape.role === 'changed' ? { ...shape, was: { base: 0, height: 3 }, base: 0, height: 2.75 } : shape)),
+  }),
+} satisfies Scene
+
 /** A sentence that does not begin with the number, and no drawing. */
 export const WORDED_SCENE = {
   title: `Außenwände im 2. OG auf ${NEW} setzen`,
