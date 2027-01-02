@@ -138,7 +138,6 @@ function cautionsOnElementsToLeaveOut(cautions: readonly CadCaution[], changes: 
   return cautions.map(({ text, elements }) => ({ text, elements: [...new Set(elements.map(guidKey))] }))
 }
 
-/** A comparison that fails costs its facts and never the preview. */
 async function leftBehindIn(owner: CadOwner, model: LiveModel, changes: readonly CadChangeRow[], signal?: AbortSignal): Promise<CadLeftBehind[]> {
   const compared = AbortSignal.any([AbortSignal.timeout(COMPARE_MS), ...(signal ? [signal] : [])])
   return await readLeftBehind(

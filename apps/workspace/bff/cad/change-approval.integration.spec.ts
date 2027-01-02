@@ -200,7 +200,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     await open()
     const { view } = await ask(fire([W1], 'EI 90', { reason: 'Trennwand zum Stiegenhaus', cautions: ['Zwei Türen bleiben EI 30.'] }))
     expect(await look(view.id)).toMatchObject({ reason: 'Trennwand zum Stiegenhaus', cautions: [{ text: 'Zwei Türen bleiben EI 30.', elements: [] }], status: 'previewed' })
-    expect(program.asked.map(({ input }) => Object.keys(input).sort())).toEqual([['properties', 'steps', 'title']])
+    expect(program.asked.map(({ input }) => Object.keys(input).sort())).toEqual([['properties', 'steps', 'title'], ['limit']])
   })
 
   describe('applying', () => {

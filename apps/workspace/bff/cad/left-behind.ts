@@ -17,7 +17,6 @@ export const cadLeftBehindSchema = z.object({
   othersHave: z.string().max(400),
   othersWithIt: z.number().int().positive(),
   others: z.number().int().positive(),
-  /** The value they share with the others, such as the build-up they get. */
   nowLike: z.string().max(400),
 })
 export type CadLeftBehind = z.infer<typeof cadLeftBehindSchema>
@@ -71,9 +70,7 @@ function goesWith(groups: readonly ModelElement[][], property: string): boolean 
 
 interface Changing {
   key: string
-  /** Every element of the kind as the model has it now. */
   elements: readonly ModelElement[]
-  /** What the change writes, by element. */
   written: ReadonlyMap<string, Values>
 }
 
@@ -118,7 +115,6 @@ interface Reached {
   key: string
 }
 
-/** One value given to several elements of a kind. Numbers given one by one have no others to compare with. */
 function sharedValues(changes: readonly CadChangeRow[]): Reached[] {
   const values = new Map<string, Reached & { guids: Set<string>; after: Set<string> }>()
   for (const { guid, type, field, after, follows } of changes) {
@@ -140,7 +136,6 @@ function writtenBy(changes: readonly CadChangeRow[]): Map<string, Record<string,
   return written
 }
 
-/** What the changed elements keep although it went with what they had before. */
 export async function readLeftBehind(changes: readonly CadChangeRow[], readProperties: () => Promise<unknown>, readRows: ReadRows): Promise<CadLeftBehind[]> {
   const reached = sharedValues(changes)
   if (reached.length === 0) return []
@@ -151,7 +146,6 @@ export async function readLeftBehind(changes: readonly CadChangeRow[], readPrope
   const written = writtenBy(changes)
   const found: CadLeftBehind[] = []
   const said = new Set<string>()
-  /** Two values given together may both point at the same one that stays: it is said once. */
   const unsaid = (one: CadLeftBehind): CadLeftBehind[] => {
     const guids = one.guids.filter((guid) => !said.has(`${guid} ${one.property}`))
     for (const guid of guids) said.add(`${guid} ${one.property}`)
