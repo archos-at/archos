@@ -55,7 +55,7 @@ export function ChangeDeviations({ change }: { change: ChangeOnCard }): JSX.Elem
   )
 }
 
-function whichOf(rows: readonly FoundRow[], namesNow: ReadonlyMap<string, string>, words: ElementWords, more: (count: number) => string): string {
+export function whichOf(rows: readonly FoundRow[], namesNow: ReadonlyMap<string, string>, words: ElementWords, more: (count: number) => string): string {
   const [{ type }] = rows
   const nameOf = ({ guid, elementId }: FoundRow): string | null => (guid && namesNow.get(sameElement(guid))) ?? elementId
   const of = new Map(rows.map((row) => [row.guid ?? row, nameOf(row)]))

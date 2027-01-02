@@ -27,8 +27,8 @@ export const SHORT_ROWS: CadChangeRow[] = [
   row(1, { before: 'EI 60' }),
   row(2, { before: 'EI 60' }),
   row(3, { before: null }),
-  row(4, { type: 'Door', elementId: 'T-014', field: 'Lichte Breite', before: 0.8, after: 0.9 }),
-  row(5, { type: 'Door', elementId: 'T-015', field: 'Lichte Breite', before: 0.8, after: 0.9 }),
+  row(4, { type: 'Door', elementId: 'T-014', field: 'width', before: 0.8, after: 0.9 }),
+  row(5, { type: 'Door', elementId: 'T-015', field: 'width', before: 0.8, after: 0.9 }),
 ]
 
 export const MIXED_ROWS: CadChangeRow[] = [

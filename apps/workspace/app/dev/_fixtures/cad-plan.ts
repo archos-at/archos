@@ -268,8 +268,8 @@ export const SURFACE_SCENE = {
   reason: null,
   leftOut: [],
   changes: rowsOf(STORY.filter(({ part }) => part === 'facade'), () => [
-    { field: 'sideMaterial', before: 'Klinker, rot', after: SURFACE },
-    { field: 'sideMaterial.overridden', before: false, after: true },
+    { field: 'referenceMaterial', before: 'Klinker, rot', after: SURFACE },
+    { field: 'referenceMaterial.overridden', before: false, after: true },
   ]),
   picture: drawnAs(planWith(({ part }) => (part === 'facade' ? 'changed' : 'context'))),
 } satisfies Scene

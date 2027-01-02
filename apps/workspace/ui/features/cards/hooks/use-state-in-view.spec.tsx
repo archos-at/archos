@@ -1,4 +1,5 @@
 import { fireEvent, render } from '@testing-library/react'
+import { useRef } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useStateInView } from './use-state-in-view'
 
@@ -14,9 +15,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 function Card({ state, top }: { state: string; top: number }) {
+  const card = useRef<HTMLDivElement>(null)
+  useStateInView(card, state)
   return (
-    <div style={{ overflowY: 'auto' }} ref={(thread) => void (thread && (thread.getBoundingClientRect = () => new DOMRect(0, 0, 390, 800)))}>
-      <div ref={useStateInView<HTMLDivElement>(state)}>
+    <div data-testid="thread" style={{ overflowY: 'auto' }} ref={(thread) => void (thread && (thread.getBoundingClientRect = () => new DOMRect(0, 0, 390, 800)))}>
+      <div ref={card}>
         <p data-card-state="" ref={(line) => void (line && (line.getBoundingClientRect = () => new DOMRect(0, top, 300, 20)))}>
           {state}
         </p>
@@ -38,9 +41,11 @@ it('glides to the first line once when it left the view, and lets go when the re
 
 function Proposal({ state, drawing }: { state: string | null; drawing: DOMRect }) {
   const at = (rect: DOMRect) => (element: Element | null) => void (element && (element.getBoundingClientRect = () => rect))
+  const card = useRef<HTMLDivElement>(null)
+  useStateInView(card, state)
   return (
     <div style={{ overflowY: 'auto' }} ref={at(new DOMRect(0, 0, 320, 540))}>
-      <div ref={useStateInView<HTMLDivElement>(state)}>
+      <div ref={card}>
         <p data-card-state="" ref={at(new DOMRect(0, 250, 300, 50))} />
         <svg data-card-look="space" ref={at(drawing)} />
         <div data-pinned="" ref={at(new DOMRect(0, 430, 300, 80))} />
@@ -68,4 +73,23 @@ it('leaves the thread alone while the first line stands in view', () => {
   rerender(<Card state="applied" top={120} />)
   vi.runAllTimers()
   expect(glide).not.toHaveBeenCalled()
+})
+
+it('takes the thread back to where it stood when a card that got shorter pulled it up', () => {
+  const shorter = (element: HTMLDivElement | null): void => void (element && (element.parentElement!.scrollTop = 463))
+  const Thread = ({ state }: { state: string }) => {
+    const card = useRef<HTMLDivElement>(null)
+    useStateInView(card, state)
+    return (
+      <div data-testid="thread" style={{ overflowY: 'auto' }}>
+        <div ref={card}>{state === 'applied' && <div ref={(element) => shorter(element && (element.parentElement as HTMLDivElement))} />}</div>
+      </div>
+    )
+  }
+  const { rerender, getByTestId } = render(<Thread state="previewed" />)
+  const thread = getByTestId('thread')
+  thread.scrollTop = 532
+  fireEvent.scroll(thread)
+  rerender(<Thread state="applied" />)
+  expect(thread.scrollTop).toBe(532)
 })

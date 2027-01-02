@@ -37,8 +37,7 @@ function missingOfProposal(line: HTMLElement, scroller: HTMLElement, card: HTMLE
 }
 
 /** When what a card is about changes under the reader's eyes, its first line glides back into view, unless they scroll themselves. */
-export function useStateInView<Element extends HTMLElement>(state: string | null): RefObject<Element | null> {
-  const card = useRef<Element | null>(null)
+export function useStateInView(card: RefObject<HTMLElement | null>, state: string | null): void {
   const last = useRef(state)
   const wasSeen = useRef(true)
   useEffect(() => {
@@ -48,19 +47,31 @@ export function useStateInView<Element extends HTMLElement>(state: string | null
     })
     watch.observe(card.current)
     return () => watch.disconnect()
-  }, [])
+  }, [card])
+  const scrolled = useRef<{ scroller: HTMLElement; top: number } | null>(null)
+  useEffect(() => {
+    const scroller = card.current && scrollerOf(card.current)
+    if (!scroller) return
+    const note = (): void => {
+      scrolled.current = { scroller, top: scroller.scrollTop }
+    }
+    note()
+    scroller.addEventListener('scroll', note, { passive: true })
+    return () => scroller.removeEventListener('scroll', note)
+  }, [card, state])
   const bringBack = useCallback((howFar: typeof missing | typeof missingOfProposal = missing): GlideHandle | null => {
     const line = card.current?.querySelector<HTMLElement>('[data-card-state]')
     const scroller = line && scrollerOf(line)
     if (!line || !scroller) return null
     const by = card.current ? howFar(line, scroller, card.current) : 0
     return Math.abs(by) < 1 ? null : glideScrollTo(scroller, scroller.scrollTop + by, { reducedMotion: prefersReducedMotion() })
-  }, [])
+  }, [card])
   useLayoutEffect(() => {
     const before = last.current
     last.current = state
     if (state === null || before === state || !wasSeen.current) return
     const arrives = before === null
+    if (!arrives && scrolled.current) scrolled.current.scroller.scrollTop = scrolled.current.top
     let glide = arrives ? null : bringBack()
     const settled = setTimeout(() => {
       glide = bringBack(arrives ? missingOfProposal : missing)
@@ -73,5 +84,4 @@ export function useStateInView<Element extends HTMLElement>(state: string | null
     for (const type of READER_EVENTS) window.addEventListener(type, stop, { passive: true })
     return stop
   }, [bringBack, state])
-  return card
 }

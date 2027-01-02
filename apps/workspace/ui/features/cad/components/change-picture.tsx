@@ -126,7 +126,7 @@ function ChangePlan({
   const conflicting = new Set(conflicts.flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
   const toLookAt = (): ReadonlySet<string> => {
     if (status === 'refused') return conflicting
-    return status === 'previewed' ? unlikeHere : revertedBy ? new Set() : taken.not
+    return status === 'previewed' || revertedBy ? new Set() : taken.not
   }
   const settled = status !== 'previewed' && status !== 'applying'
   const unexpected = useMemo(() => (settled && !revertedBy ? alsoChangedOf(change).unexpected : []), [change, revertedBy, settled])
@@ -301,7 +301,7 @@ function ChangePlan({
                     }
                     data-attr="cad-change-leave-out"
                   >
-                    {t('plan.leaveOut')}
+                    {t('plan.leaveOut', { count: unlike.size })}
                   </Button>
                 </span>
               )}

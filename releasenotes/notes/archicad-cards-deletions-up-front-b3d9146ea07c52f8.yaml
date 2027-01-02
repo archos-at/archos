@@ -1,0 +1,15 @@
+---
+# area: bim
+# date: 2027-01-02
+improvements:
+  - >
+    When an Archicad change also deletes or adds elements, the card now says which ones before you approve it. Until now this stood only under Details.
+  - >
+    When Archicad cannot undo a change in one step, the finished card now says so.
+fixes:
+  - >
+    An Archicad card says "Done" only when every value was confirmed. Otherwise it says that not everything is confirmed.
+  - >
+    Values on a card are counted under the value they get, and a storey carries a warning sign only when something needs a look.
+  - >
+    In a small window, the chat no longer jumps when you approve a change.

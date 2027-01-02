@@ -97,6 +97,7 @@ const SHOWN: (DecidedChange & { name: string })[] = [
       changes: UNREHEARSED_ROWS,
       rehearsed: false,
       unrehearsed: UNREHEARSED_STEPS,
+      takeBack: 'partly',
       outcome: { verified: 4, unverified: 1, undoName: '', missed: [{ guid: null, field: null, message: '', note: UNREHEARSED_STEPS[1].note }] },
     }),
     decided: 'applied',

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, type JSX } from 'react'
+import { useEffect, useRef, type JSX } from 'react'
 import { CircleHelp, FolderInput } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -93,8 +93,9 @@ function ChangeProposal({
   const stage = decided && change?.status === 'previewed' ? 'applying' : change?.status
   useHighlightEndsWithCard(projectId, changeId, decided || closed !== null || gone || (change !== null && change.status !== 'previewed'))
   const state = change && (closed ?? `${stage}:${change.revertedBy !== null}`)
-  const card = useStateInView<HTMLDivElement>(state)
+  const card = useRef<HTMLDivElement>(null)
   useHeightGlide(card, state)
+  useStateInView(card, state)
   usePartsGlide(card, state)
   if (closed || gone)
     return (
@@ -159,7 +160,7 @@ function ChangeProposal({
                 label: runs
                   ? t(RUN_LABEL[runs].accept)
                   : selection.kept.length > 0 && (action === null || selection.elements === 0)
-                    ? t('change.acceptAll')
+                    ? t(selection.elements > 0 && change.unrehearsed.length === 0 ? 'change.acceptMixed' : 'change.acceptAll', { elements })
                     : t(ACCEPT_LABEL[action ?? 'modify'], { elements }),
                 working: t(runs ? RUN_LABEL[runs].working : 'change.accepting'),
                 body: selection.takenOut > 0 ? { without: [...selection.without] } : undefined,
