@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { change, drawn, REACHING_ROWS, REACHING_STEPS, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_fixtures/cad'
-import { DOOR_SCENE, NARROWER, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { DOOR_SCENE, LEFT_ZONES, NARROWER, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import { buildSessionRecordingOptions } from '@/lib/analytics/posthog'
 import { elementsIn } from '@/lib/cad/change-selection'
@@ -187,4 +187,12 @@ describe('the card of a change', () => {
     rerender(inOffice(card('refused', 'watched'), own))
     expect(again()?.classList.contains('arrives')).toBe(true)
   })
+})
+
+it('names the rooms whose areas change before the picture, where they are seen without scrolling', () => {
+  const outdatedZones = LEFT_ZONES.map((zone) => ({ ...zone, area: { before: 18.4, after: 17.9 } }))
+  draw(<ChangeBody change={drawn(WALL_SCENE, 'previewed', { id: 'rooms-first', outdatedZones })} />)
+  const rooms = screen.getByTestId('cad-zones-planned')
+  expect(rooms.textContent).toContain('2.03 Wohnküche')
+  expect(follows(rooms, document.querySelector('svg[data-card-look]') as Element)).toBe(true)
 })

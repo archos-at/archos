@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo, type JSX } from 'react'
+import { Fragment, useMemo, type JSX } from 'react'
 import { AlertTriangle, Link2 } from 'lucide-react'
-import { FactLine } from '@/components/ui/fact-line'
+import { FactLine, type FactTone } from '@/components/ui/fact-line'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadOutdatedZone } from '@/lib/cad/wire'
@@ -17,7 +17,7 @@ const AREA = 'General_Area'
 const saidOf = ({ number, name, elementId }: CadOutdatedZone): string =>
   [number, name].filter(Boolean).join(' ') || elementId || ''
 
-function useZoneNames(): (zones: readonly CadOutdatedZone[], unnamed: (zone: CadOutdatedZone) => string) => string {
+function useZoneNames(): (zones: readonly CadOutdatedZone[], unnamed: (zone: CadOutdatedZone) => string) => string[] {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const withArea = (zone: CadOutdatedZone, name: string): string => {
@@ -28,7 +28,7 @@ function useZoneNames(): (zones: readonly CadOutdatedZone[], unnamed: (zone: Cad
   return (zones, unnamed) => {
     const names = zones.slice(0, NAMED_ZONES).map((zone) => withArea(zone, saidOf(zone) || unnamed(zone)))
     const more = zones.length - names.length
-    return more > 0 ? `${names.join(', ')} ${t('change.moreConflicts', { count: more })}` : names.join(', ')
+    return names.map((name, at) => (at < names.length - 1 ? `${name},` : more > 0 ? `${name} ${t('change.moreConflicts', { count: more })}` : name))
   }
 }
 
@@ -37,18 +37,27 @@ export function ZonesLine({
   says,
   zones,
   testId,
+  tone,
 }: {
   says: 'change.zonesPlanned' | 'change.zonesUpdated'
   zones: readonly CadOutdatedZone[]
   testId: string
+  tone?: FactTone
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const nameZones = useZoneNames()
   if (zones.length === 0) return null
   const said = t(says, { count: zones.length })
   return (
-    <FactLine icon={Link2} testId={testId}>
-      {zones.every(saidOf) ? `${said}: ${nameZones(zones, () => '')}` : said}
+    <FactLine icon={Link2} tone={tone} testId={testId}>
+      {zones.every(saidOf) ? `${said}: ` : said}
+      {zones.every(saidOf) &&
+        nameZones(zones, () => '').map((name, at) => (
+          <Fragment key={zones[at].guid}>
+            {at > 0 && ' '}
+            <span className="inline-block max-w-full">{name}</span>
+          </Fragment>
+        ))}
     </FactLine>
   )
 }
@@ -74,7 +83,7 @@ function ZonesLeft({ change, zones }: { change: ChangeOnCard; zones: readonly Ca
   return (
     <div className="flex min-w-0 flex-col items-start gap-1.5" data-testid="cad-zones-left">
       <FactLine icon={AlertTriangle} tone="warning">
-        {t('change.zonesLeft', { count: zones.length, names: nameZones(zones, whereItIs) })}{' '}
+        {t('change.zonesLeft', { count: zones.length, names: nameZones(zones, whereItIs).join(' ') })}{' '}
         <span className="font-normal">{t('change.zonesLeftDo', { count: zones.length })}</span>
       </FactLine>
       <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} view="plan" label={t('shown.showRooms', { count: zones.length })} />
