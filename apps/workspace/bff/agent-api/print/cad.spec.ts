@@ -112,8 +112,10 @@ describe('the change print', () => {
     const wall = { guid: GUID, type: 'Wall', elementId: 'W-12', action: 'set', field: 'Construction_CompositeName', before: 'AW01', after: 'AW03' }
     const leftBehind = [{ property: 'Fire', has: 'EI 30', guids: [GUID.toLowerCase()], othersHave: 'EI 90', othersWithIt: 9, others: 9, nowLike: 'AW03' }]
     const preview = { ...base, status: 'previewed', changes: [wall], leftBehind }
-    expect(said(cadChange(preview))).toContain('left behind: Fire "EI 30" on W-12; 9/9 others with "AW03": "EI 90"')
+    expect(said(cadChange(preview))).toContain('left behind: Fire "EI 30" on W-12; 0/9 others with "AW03" have it, 9 "EI 90"')
     expect(said(cadChange({ ...preview, leftBehind: undefined }))).not.toContain('left behind')
+    const firstOfKind = [{ nowLike: 'AW03', others: 0, changed: 1, kept: [{ property: 'Fire', value: 'EI 30', count: 1 }] }]
+    expect(said(cadChange({ ...preview, leftBehind: undefined, firstOfKind }))).toContain('others with "AW03": 0, too few to compare; kept: Fire "EI 30" 1/1')
   })
 
   it('keeps what Archicad works out along with a change out of what was asked, and never leaves it out by itself', () => {

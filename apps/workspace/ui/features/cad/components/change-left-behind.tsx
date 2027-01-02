@@ -42,12 +42,12 @@ export function LeftBehind({ change, rows, selection, onAsk }: LeftBehindProps):
     return more > 1 ? `${all.slice(0, NAMED_AT_MOST).join(', ')} ${t('plan.moreNamed', { count: more })}` : new Intl.ListFormat(locale).format(all)
   }
   if (named.length === 0) return null
-  const wanted = found.map(({ property, guids, othersHave }) => t('change.leftBehindAskOne', { names: namesOf(guids), field: words.field(property), value: othersHave }))
+  const wanted = found.map(({ property, guids, othersHave }) => t('change.leftBehindAskOne', { names: namesOf(guids), field: words.field(property), value: othersHave ?? t('table.empty') }))
   return (
     <div className="flex min-w-0 flex-col items-start gap-1.5" data-testid="cad-left-behind">
       {found.map(({ property, has, guids, othersHave, othersWithIt, others, nowLike }) => (
         <FactLine key={`${property}:${has}:${nowLike}`} icon={AlertTriangle} tone="warning">
-          {t('change.leftBehind', { names: namesOf(guids), field: words.field(property), has, othersHave, with: othersWithIt, others, like: nowLike })}
+          {t('change.leftBehind', { names: namesOf(guids), field: words.field(property), has: has ?? t('table.empty'), othersHave: othersHave ?? t('table.empty'), with: othersWithIt, others, like: nowLike })}
         </FactLine>
       ))}
       <div className="ml-4 flex flex-wrap items-center gap-x-1">

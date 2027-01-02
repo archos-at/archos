@@ -50,7 +50,7 @@ import {
 import { noteCadStep, type CadJourney, type CadStep } from './journey'
 import { tellPerson, type CadOwner } from './live'
 import { elementSearch } from './older-connector'
-import { readLeftBehind, type CadLeftBehind } from './left-behind'
+import { readLeftBehind, type CadFirstOfKind, type CadLeftBehind } from './left-behind'
 import { pictureOf, withLeftBehind } from './picture'
 import { endEarlierHighlight } from './show-service'
 import { releaseCalls } from './sweep'
@@ -66,7 +66,7 @@ export const APPLY_OPERATION = 'cad-change-apply'
 const noted = <S extends CadStep>(owner: CadOwner, change: Pick<CadChange, 'projectKey'>, step: S, properties: CadJourney[S]): void =>
   bestEffortInBackground(`recording the step ${step}`, () => noteChangeStep(owner, change, step, properties))
 
-const COMPARE_MS = 5_000
+const COMPARE_MS = 20_000
 const REHEARSE_MS = 90_000
 const READ_MS = 45_000
 const APPLY_MS = 180_000
@@ -138,7 +138,7 @@ function cautionsOnElementsToLeaveOut(cautions: readonly CadCaution[], changes: 
   return cautions.map(({ text, elements }) => ({ text, elements: [...new Set(elements.map(guidKey))] }))
 }
 
-async function leftBehindIn(owner: CadOwner, model: LiveModel, changes: readonly CadChangeRow[], signal?: AbortSignal): Promise<CadLeftBehind[]> {
+async function leftBehindIn(owner: CadOwner, model: LiveModel, changes: readonly CadChangeRow[], signal?: AbortSignal): ReturnType<typeof readLeftBehind> {
   const compared = AbortSignal.any([AbortSignal.timeout(COMPARE_MS), ...(signal ? [signal] : [])])
   return await readLeftBehind(
     changes,
@@ -146,7 +146,7 @@ async function leftBehindIn(owner: CadOwner, model: LiveModel, changes: readonly
     (asked) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: COMPARE_MS }, compared)
   ).catch((error: unknown) => {
     if (signal?.aborted) throw error
-    return []
+    return { leftBehind: [], firstOfKind: [] }
   })
 }
 
@@ -155,7 +155,7 @@ export async function previewChange(
   projectId: string,
   { projectKey, reason, cautions, replaces, title, steps, ...given }: CadChangeProposal & { projectKey?: string },
   signal?: AbortSignal
-): Promise<CadChangeView & { missedWithoutValue?: string[]; takenOutBefore?: CadTakenOutBefore[]; leftBehind?: CadLeftBehind[] }> {
+): Promise<CadChangeView & { missedWithoutValue?: string[]; takenOutBefore?: CadTakenOutBefore[]; leftBehind?: CadLeftBehind[]; firstOfKind?: CadFirstOfKind[] }> {
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
   await requireReplaceable(owner, projectId, replaces)
@@ -168,9 +168,9 @@ export async function previewChange(
   const { basis, changes, picture, rehearsed, unrehearsed, takeBack, stays, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title, changes) }
   const told = cautionsOnElementsToLeaveOut(cautions.map(cautionOf), changes)
-  const behind = await leftBehindIn(owner, model, changes, signal)
+  const { leftBehind: behind, firstOfKind } = await leftBehindIn(owner, model, changes, signal)
   const before = takenOutBefore(given, changes, await takenOutOfEachChange(owner, projectId, model.instance.projectKey))
-  const found = { ...missed(), ...(before.length > 0 ? { takenOutBefore: before } : {}), ...(behind.length > 0 ? { leftBehind: behind } : {}) }
+  const found = { ...missed(), ...(before.length > 0 ? { takenOutBefore: before } : {}), ...(behind.length > 0 ? { leftBehind: behind } : {}), ...(firstOfKind.length > 0 ? { firstOfKind } : {}) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
   const said = new Set(same?.cautions.map((one) => JSON.stringify(cautionOf(one))))

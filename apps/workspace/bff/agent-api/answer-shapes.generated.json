@@ -1266,8 +1266,8 @@
   ],
   "cad-change-apply#LeftBehind": [
     "LeftBehind = {",
-    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
-    "  property: string;",
+    "  guids: string[]; has: string | null; nowLike: string; others: number; othersHave: string | null;",
+    "  othersWithIt: number; property: string;",
     "}"
   ],
   "cad-change-apply#Missed": [
@@ -1309,13 +1309,14 @@
   "cad-change-preview": [
     "{",
     "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
-    "  finishedAt: string | null; leftBehind?: LeftBehind[]; leftOut: { guid?: string; what: string; why: string }[];",
-    "  leftOutByPerson: string[]; missedWithoutValue?: string[]; outcome: CadChangeOutcome | null;",
-    "  outdatedZones: OutdatedZone[]; picture: CadPicture | null; projectId: string; reason: string | null;",
-    "  rehearsed: boolean; revertOf: string | null; revertedBy: string | null; revertible: boolean;",
+    "  finishedAt: string | null; firstOfKind?: CadFirstOfKind[]; leftBehind?: LeftBehind[];",
+    "  leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  missedWithoutValue?: string[]; outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[];",
+    "  picture: CadPicture | null; projectId: string; reason: string | null; rehearsed: boolean;",
+    "  revertOf: string | null; revertedBy: string | null; revertible: boolean;",
     "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
     "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\";",
-    "  takenOutBefore?: CadTakenOutBefore[]; title: string; unrehearsed: Unrehearsed[];",
+    "  takenOutBefore?: CadTakenOutBefore {…}[]; title: string; unrehearsed: Unrehearsed {…}[];",
     "  waiting: \"away\" | \"drawing\" | \"question\" | null;",
     "}",
     "Caution = { elements: string[]; text: string }",
@@ -1326,9 +1327,12 @@
     "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
     "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}",
+    "CadFirstOfKind = {",
+    "  changed: number; kept: { count: number; property: string; value: string }[]; nowLike: string; others: number;",
+    "}",
     "LeftBehind = {",
-    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
-    "  property: string;",
+    "  guids: string[]; has: string | null; nowLike: string; others: number; othersHave: string | null;",
+    "  othersWithIt: number; property: string;",
     "}",
     "CadChangeOutcome = {",
     "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
@@ -1345,9 +1349,7 @@
     "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
     "  identities?: Record<string, Record<string, string>>; leftBehind?: LeftBehind[]; plan: Plan {…} | null;",
     "  unlike?: string[]; valuesRead?: { elements: number; of: number };",
-    "}",
-    "CadTakenOutBefore = { elementId: string | null; guid: string; times: number; wanted: unknown }",
-    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }"
+    "}"
   ],
   "cad-change-preview#After": [
     "After = { innerFace?: number; outerFace?: number; thickness: number }"
@@ -1375,6 +1377,9 @@
     "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
     "  type: string | null;",
     "}"
+  ],
+  "cad-change-preview#CadTakenOutBefore": [
+    "CadTakenOutBefore = { elementId: string | null; guid: string; times: number; wanted: unknown }"
   ],
   "cad-change-preview#Composite": [
     "Composite = {",
@@ -1434,6 +1439,9 @@
     "Touche = {",
     "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
+  ],
+  "cad-change-preview#Unrehearsed": [
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }"
   ],
   "cad-change-preview#UpdatedZone": [
     "UpdatedZone = {",
@@ -1535,8 +1543,8 @@
   ],
   "cad-change-revert#LeftBehind": [
     "LeftBehind = {",
-    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
-    "  property: string;",
+    "  guids: string[]; has: string | null; nowLike: string; others: number; othersHave: string | null;",
+    "  othersWithIt: number; property: string;",
     "}"
   ],
   "cad-change-revert#Missed": [
@@ -1666,8 +1674,8 @@
   ],
   "cad-change-withdraw#LeftBehind": [
     "LeftBehind = {",
-    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
-    "  property: string;",
+    "  guids: string[]; has: string | null; nowLike: string; others: number; othersHave: string | null;",
+    "  othersWithIt: number; property: string;",
     "}"
   ],
   "cad-change-withdraw#Missed": [
@@ -2040,8 +2048,8 @@
   ],
   "cad-read#LeftBehind": [
     "LeftBehind = {",
-    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
-    "  property: string;",
+    "  guids: string[]; has: string | null; nowLike: string; others: number; othersHave: string | null;",
+    "  othersWithIt: number; property: string;",
     "}"
   ],
   "cad-read#MeasuredFrom": [

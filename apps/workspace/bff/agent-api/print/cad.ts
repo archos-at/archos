@@ -243,7 +243,14 @@ function leftBehindFacts({ leftBehind, changes }: Row): string[] {
   return recordsIn(leftBehind).map(({ property, has, guids, othersHave, othersWithIt, others, nowLike }) => {
     const own = (Array.isArray(guids) ? guids : []).map((guid) => names.get(String(guid).toLowerCase()) ?? String(guid))
     const named = `${own.slice(0, UNLIKE_NAMED).join(', ')}${own.length > UNLIKE_NAMED ? ` and ${own.length - UNLIKE_NAMED} more` : ''}`
-    return `left behind: ${String(property)} ${saidValue(has)} on ${named}; ${String(othersWithIt)}/${String(others)} others with ${saidValue(nowLike)}: ${saidValue(othersHave)}`
+    return `left behind: ${String(property)} ${saidValue(has)} on ${named}; 0/${String(others)} others with ${saidValue(nowLike)} have it, ${String(othersWithIt)} ${saidValue(othersHave)}`
+  })
+}
+
+function firstOfKindFacts({ firstOfKind }: Row): string[] {
+  return recordsIn(firstOfKind).map(({ nowLike, others, changed, kept }) => {
+    const values = recordsIn(kept).map(({ property, value, count }) => `${String(property)} ${saidValue(value)} ${String(count)}/${String(changed)}`)
+    return `others with ${saidValue(nowLike)}: ${String(others)}, too few to compare; kept: ${values.join(', ')}`
   })
 }
 
@@ -317,6 +324,7 @@ const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...buildUpFacts(rows, body.picture),
   ...unlikeFacts(rows, body.picture),
   ...leftBehindFacts(body),
+  ...firstOfKindFacts(body),
   ...takenOutFacts(body),
   ...carriedFacts(body.picture),
   ...wayBackFacts(body),
