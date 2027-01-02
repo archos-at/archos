@@ -12532,6 +12532,10 @@
     "de": "Beim Einfügen aus Word, Excel, Google Docs, Notion oder einer Mail in eine Seite bleiben Listen, Tabellen, To-dos und Callouts erhalten. Was Sie aus einer Seite kopieren, wird in einer Mail als Klartext angezeigt."
   },
   {
+    "en": "What you type or paste in a chat now lands in the message box, also when you have just pressed something in the answer. The answer stays where you were reading.",
+    "de": "Was Sie jetzt in einen Chat tippen oder einfügen, landet im Nachrichtenfeld – auch wenn Sie gerade auf etwas in der Antwort geklickt haben. Die Antwort bleibt an der Stelle, an der Sie gerade gelesen haben."
+  },
+  {
     "en": "What you type right after \"/Page\" goes into the new page and no longer into the old one.",
     "de": "Was Sie direkt nach „/Page“ eingeben, landet auf der neuen Seite und nicht mehr auf der alten."
   },
