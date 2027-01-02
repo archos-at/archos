@@ -154,6 +154,7 @@ function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
       {status === 'previewed' && (
         <div className="flex flex-col gap-1.5 empty:hidden">
+          <LeftOutList leftOut={decisionOf(change).leftOut} />
           {!isDrawn(change, selection) && <WhatItWrites change={change} rows={rows} />}
           <WhatToWeigh change={change} rows={rows} selection={selection} />
         </div>
@@ -335,12 +336,7 @@ export function ChangeDetails({
               </p>
             )}
             {status !== 'previewed' && change.cautions.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <p className="text-meta text-muted-foreground" aria-hidden>
-                  {t('change.cautions')}
-                </p>
-                <Cautions cautions={change.cautions} />
-              </div>
+              <Cautions cautions={change.cautions} />
             )}
             <ConflictList conflicts={conflicts} />
             {status === 'applied' && !revertedBy && <Measured change={change} />}
@@ -351,7 +347,7 @@ export function ChangeDetails({
               status={status}
               selection={selection}
             />
-            <LeftOutList leftOut={leftOut} />
+            {status !== 'previewed' && <LeftOutList leftOut={leftOut} />}
             {!planned && <ShowChange change={change} selection={selection} />}
             {!groups.every((group) => toldOneByOne(group) && group.rows.length <= EACH_AT_MOST) && (
               <ChangeRows

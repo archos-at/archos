@@ -188,7 +188,7 @@ export const cad = {
       publishes: 'Publishes, replacing files of the same name there:',
     },
     newInProject: 'New in the project: {names}',
-    cautions: 'Warnings before the change',
+    cautions: 'Assessment by ARCHOS',
     approved: 'Approved: {change}',
     cannotTakeBack: 'Cannot be taken back.',
     staysAll: 'Cannot be taken back afterwards.',
