@@ -2,23 +2,25 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FC, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import type { Transition } from 'motion/react'
 import { ArrowLeft, ArrowUp, Square } from 'lucide-react'
 import {
   AnimatePresence,
   motion,
-  motionDeliberateEntrance,
+  motionEntrance,
   motionInstant,
+  motionMove,
   motionQuick,
   motionQuickExit,
-  motionTravel,
+  motionSnapExit,
 } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { PresentChips } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { FIELD_FOCUS_WITHIN_RING, FOCUS_RING } from '@/components/ui/focus-ring'
+import { PRESSABLE } from '@/components/ui/press'
 import { Textarea } from '@/components/ui/textarea'
 import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
-import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useTranslations } from '@/i18n'
@@ -28,13 +30,17 @@ import { openLayer } from '@/shared/navigation/layer-steps'
 import { useSubagentControls } from '../../lib/subagent-controls'
 import { allSubagents, hasSession, type Subagent } from '../../lib/subagents'
 import { useOpenSubagent } from '../../stores/open-subagent'
-import { SubagentGlyph, subagentName } from './SubagentGlyph'
+import { subagentName } from './SubagentGlyph'
+import { SubagentHeader, type Fades } from './SubagentHeader'
 import { SubagentSession, type SessionPlaces } from './SubagentSession'
 import { useSubagentStage } from './subagent-stage'
+import { useTitleTravel } from './title-travel'
 
 const TOUCH_ONLY_QUERY = '(hover: none) and (pointer: coarse)'
 const MAX_NOTE_CHARS = 2_000
 const ASIDE_PX = 24
+const RISE_PX = 8
+const AFTER_TITLE_PASSED_S = 0.12
 
 /** Writes to the subagent while it works, or stops it; the others go on. */
 const SubagentField: FC<{ runId: string }> = ({ runId }) => {
@@ -96,53 +102,28 @@ const SubagentField: FC<{ runId: string }> = ({ runId }) => {
   )
 }
 
-const Tabs: FC<{ agents: readonly Subagent[]; shown: Subagent; onShow: (runId: string) => void }> = ({ agents, shown, onShow }) => {
+/** The whole answer stands in the chat: said where the chat itself says it, and a press leads there. */
+const AnsweredButton: FC<{ onPress: () => void }> = ({ onPress }) => {
   const t = useTranslations(chatCopy)
-  const list = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [shown.runId])
-  const step = (event: KeyboardEvent): void => {
-    const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    const next = agents[agents.indexOf(shown) + by]
-    if (by === 0 || !next) return
-    event.preventDefault()
-    onShow(next.runId)
-    list.current?.querySelector<HTMLElement>(`[data-subagent-tab="${CSS.escape(next.runId)}"]`)?.focus()
-  }
+  const reducedMotion = useReducedMotion()
   return (
-    <div
-      ref={list}
-      role="tablist"
-      aria-label={t('thinking.subagents.heading')}
-      onKeyDown={step}
-      className="scrollbar-hide flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-contain p-1"
+    <motion.div
+      className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center"
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 6 }}
+      transition={reducedMotion ? motionInstant : motionQuick}
     >
-      {agents.map((agent) => {
-        const selected = agent.runId === shown.runId
-        return (
-          <button
-            key={agent.runId}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
-            data-attr="subagent-tab"
-            data-subagent-tab={agent.runId}
-            onClick={() => onShow(agent.runId)}
-            className={cn(
-              'duration-quick flex h-9 max-w-64 shrink-0 cursor-pointer items-center gap-1.5 rounded-control pr-3 pl-2 text-sm font-medium transition-colors ease-out motion-reduce:transition-none pointer-coarse:h-11',
-              selected ? 'bg-selected text-foreground' : 'text-muted-foreground hover:bg-hover hover:text-foreground',
-              FOCUS_RING
-            )}
-          >
-            <SubagentGlyph status={agent.status} />
-            <span className="truncate">{subagentName(agent, t)}</span>
-            <span className="sr-only">{`, ${t(`thinking.subagents.status.${agent.status}`)}`}</span>
-          </button>
-        )
-      })}
-    </div>
+      <button
+        type="button"
+        data-attr="subagent-to-answer"
+        onClick={onPress}
+        className={cn(PRESSABLE, FOCUS_RING, 'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex h-9 items-center gap-1.5 rounded-control px-2.5 text-xs font-medium shadow-md')}
+      >
+        <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+        <span role="status">{t('thinking.subagents.answered')}</span>
+      </button>
+    </motion.div>
   )
 }
 
@@ -155,7 +136,6 @@ interface LayerProps {
 const SubagentLayer: FC<LayerProps> = ({ agents, shown, answered }) => {
   const t = useTranslations(chatCopy)
   const reducedMotion = useReducedMotion()
-  const phone = useMediaQuery(PHONE_QUERY)
   const { pressed, enter, leave } = useOpenSubagent()
   const controls = useSubagentControls()
   const [places] = useState<SessionPlaces>(() => new Map())
@@ -171,7 +151,13 @@ const SubagentLayer: FC<LayerProps> = ({ agents, shown, answered }) => {
   useEffect(() => openLayer(() => leaveByStep()), [])
   useEffect(() => back.current?.focus({ preventScroll: true }), [])
 
-  const away = phone ? { x: '100%', opacity: 1 } : { x: 32, opacity: 0 }
+  const title = useRef<HTMLSpanElement>(null)
+  useTitleTravel({ title, runId: shown.runId, enters: pressed && !reducedMotion, still: reducedMotion })
+  const fades = (enter: Transition, leaves: Transition = motionSnapExit, y = 0): Fades => ({
+    initial: pressed && !reducedMotion ? { opacity: 0, y } : false,
+    animate: { opacity: 1, y: 0, transition: reducedMotion ? motionInstant : enter },
+    exit: { opacity: 0, y, transition: reducedMotion ? motionInstant : leaves },
+  })
   const aside = {
     hidden: (side: number) => ({ opacity: 0, x: side * ASIDE_PX }),
     shown: { opacity: 1, x: 0, transition: reducedMotion ? motionInstant : motionQuick },
@@ -179,14 +165,11 @@ const SubagentLayer: FC<LayerProps> = ({ agents, shown, answered }) => {
   }
   const running = shown.status === 'running'
   return (
-    <motion.div
+    <div
       role="dialog"
       aria-label={subagentName(shown, t)}
       data-testid="subagent-view"
-      className="bg-background @container/chat absolute inset-0 z-30 flex flex-col"
-      initial={pressed && !reducedMotion ? away : false}
-      animate={{ x: 0, opacity: 1, transition: reducedMotion ? motionInstant : phone ? motionTravel : motionDeliberateEntrance }}
-      exit={{ ...away, transition: reducedMotion ? motionInstant : phone ? motionTravel : motionQuickExit }}
+      className="@container/chat absolute inset-0 isolate z-30 flex flex-col"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return
         event.preventDefault()
@@ -194,36 +177,28 @@ const SubagentLayer: FC<LayerProps> = ({ agents, shown, answered }) => {
         leave()
       }}
     >
-      <div className="border-base flex shrink-0 items-center gap-1 border-b px-2 pt-[max(0.375rem,var(--chat-inset-top,env(safe-area-inset-top)))] pb-1.5">
-        <Button ref={back} variant="ghost" data-attr="subagent-leave" onClick={leave} aria-label={t('thinking.subagents.back')} title={t('thinking.subagents.back')} className="h-9 shrink-0 gap-0 px-2.5 pointer-coarse:h-11">
-          <ArrowLeft aria-hidden="true" />
-          <PresentChips>
-            {answered && (
-              <span key="answered" role="status" className="pl-2 whitespace-nowrap">
-                {t('thinking.subagents.answered')}
-              </span>
-            )}
-          </PresentChips>
-        </Button>
-        <Tabs agents={agents} shown={shown} onShow={enter} />
-      </div>
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <motion.div className="bg-background absolute inset-0 -z-10" {...fades(motionQuick, motionMove)} />
+      <SubagentHeader fades={fades(motionQuick)} title={title} agents={agents} shown={shown} onShow={enter} onLeave={leave} back={back} />
+      <motion.div className="relative min-h-0 flex-1 overflow-hidden" {...fades({ ...motionEntrance, delay: AFTER_TITLE_PASSED_S }, motionSnapExit, RISE_PX)}>
         <AnimatePresence initial={false} custom={from.side}>
           <motion.div key={shown.runId} role="tabpanel" aria-label={subagentName(shown, t)} className="absolute inset-0" custom={from.side} variants={aside} initial="hidden" animate="shown" exit="left">
             <SubagentSession agent={shown} places={places} />
           </motion.div>
         </AnimatePresence>
-      </div>
-      <AnimatePresence initial={false}>
-        {running && controls && (
-          <HeightArrival key="field">
-            <div className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pt-2 pb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))]')}>
-              <SubagentField key={shown.runId} runId={shown.runId} />
-            </div>
-          </HeightArrival>
-        )}
-      </AnimatePresence>
-    </motion.div>
+        <AnimatePresence initial={false}>{answered && <AnsweredButton key="answered" onPress={leave} />}</AnimatePresence>
+      </motion.div>
+      <motion.div {...fades(motionQuick)}>
+        <AnimatePresence initial={false}>
+          {running && controls && (
+            <HeightArrival key="field">
+              <div className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pt-2 pb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))]')}>
+                <SubagentField key={shown.runId} runId={shown.runId} />
+              </div>
+            </HeightArrival>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </div>
   )
 }
 

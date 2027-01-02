@@ -32,12 +32,12 @@ const SubagentRow: FC<RowProps> = ({ agent, whole, onEnter }) => {
   const said = saidBy(agent, doing, t)
   const line = (
     <>
-      <span className="mt-0.5">
+      <span className="mt-0.5" data-subagent-mark>
         <SubagentGlyph status={agent.status} />
       </span>
       <span className="flex min-w-0 flex-col gap-x-2 @md:flex-row">
         <span className={cn('text-foreground min-w-0 shrink-0 font-medium @md:max-w-[45%]', !whole && 'truncate')}>
-          {subagentName(agent, t)}
+          <span data-subagent-name>{subagentName(agent, t)}</span>
           <span className="sr-only">{`, ${t(`thinking.subagents.status.${agent.status}`)}`}</span>
         </span>
         {said && (
