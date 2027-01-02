@@ -2016,11 +2016,6 @@ export const chat: typeof en.chat = {
       corpusJoin: ' und ',
       status: {
         documents: {
-          officeShelf: 'Sieht nach, was in der Bürobibliothek liegt …',
-          project: 'Sieht nach, was im Projekt liegt …',
-          session: 'Sieht nach, was in diesem Chat liegt …',
-          several: 'Sieht nach, welche Unterlagen da sind …',
-          openWork: 'Sieht nach, was im Projekt offen ist und welche Unterlagen da sind …',
           waiting: 'Eine neue Datei wird noch gelesen — die Antwort wartet darauf …',
         },
         retrieval: {
@@ -2208,7 +2203,6 @@ export const chat: typeof en.chat = {
         '{count, plural, one {#\u00A0Aussage widerspricht ihrer Quelle} other {#\u00A0Aussagen widersprechen ihrer Quelle}}',
     },
     noResearch: 'Nichts nachgeschlagen',
-    openWorkRead: 'Offene Arbeit im Projekt angesehen',
     noResearchNote: 'Keine Quelle zitiert',
     askedBack: 'R\u00FCckfrage',
     flagged: 'Mit Hinweis',

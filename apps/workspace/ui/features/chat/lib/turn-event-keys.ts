@@ -8,11 +8,6 @@ export const OPEN_WORK_STATUS = 'status.documents.openWork'
 
 export const TURN_EVENT_KEYS: Record<string, string> = {
   ...Object.fromEntries(TOOL_STATUS_KEYS.map((key) => [key, 'thinking.turnStatus.'])),
-  'status.documents.officeShelf': 'thinking.turnStatus.',
-  'status.documents.project': 'thinking.turnStatus.',
-  'status.documents.session': 'thinking.turnStatus.',
-  'status.documents.several': 'thinking.turnStatus.',
-  [OPEN_WORK_STATUS]: 'thinking.turnStatus.',
   'status.documents.waiting': 'thinking.turnStatus.',
   'status.retrieval.withQuery': 'thinking.turnStatus.',
   'status.retrieval.plain': 'thinking.turnStatus.',

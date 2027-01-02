@@ -188,13 +188,11 @@ describe('ChatThinking', () => {
       expect(line.querySelector('.text-warning')).not.toBeNull()
     })
 
-    test('a turn that read the project’s open work says so instead of „nothing looked up“, and claims no missing source', () => {
+    test('a turn that was given the project’s open work says only that it cites no source, never „nothing looked up“', () => {
       const openWork = storedStep({ id: 'status:documents', kind: 'status', slot: 'documents', key: OPEN_WORK_STATUS })
       render(<ChatThinking steps={[openWork]} answerText="Offen ist die Treppe." isThinking={false} userQuestion="Was ist offen?" />)
       const line = screen.getByTestId('derivation-no-research')
-      expect(line).toHaveTextContent(tEn('thinking.openWorkRead'))
-      expect(line).not.toHaveTextContent(tEn('thinking.noResearch'))
-      expect(line).not.toHaveTextContent(tEn('thinking.noResearchNote'))
+      expect(plain(line.textContent)).toBe(tEn('thinking.noResearchNote'))
     })
 
     test('a turn that looked nothing up says it cited no source', () => {

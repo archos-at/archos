@@ -2019,11 +2019,6 @@ export const chat = {
       corpusJoin: ' and ',
       status: {
         documents: {
-          officeShelf: 'Checking what is in the office library …',
-          project: 'Checking what is in the project …',
-          session: 'Checking what is in this conversation …',
-          several: 'Checking which documents there are …',
-          openWork: 'Checking what is open in the project and which documents there are …',
           waiting: 'A new file is still being read — the answer is waiting for it …',
         },
         retrieval: {
@@ -2199,7 +2194,6 @@ export const chat = {
         '{count, plural, one {#\u00A0statement contradicts its source} other {#\u00A0statements contradict their source}}',
     },
     noResearch: 'Nothing looked up',
-    openWorkRead: 'Looked at the project’s open work',
     noResearchNote: 'No source cited',
     askedBack: 'Question for you',
     flagged: 'With a note',

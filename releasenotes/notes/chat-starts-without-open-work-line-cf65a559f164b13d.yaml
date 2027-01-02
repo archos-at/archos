@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2027-01-02
+improvements:
+  - >
+    A chat in a project no longer begins by saying that it checks what is open
+    in the project. The line above an answer now names only what is done for
+    your question.
