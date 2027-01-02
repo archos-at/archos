@@ -166,6 +166,23 @@ export const STAIR_ROWS = [
   ['numberingType', 1, 3],
 ].map(([field, before, after]) => plain({ guid: 'B0000000-0000-4000-8000-000000000077', type: 'Stair', elementId: 'ST-01', story: 0, field: String(field), before, after }))
 
+const settingsOf = (type: string, elementId: string | null, fields: readonly (readonly [string, unknown, unknown])[]) =>
+  fields.map(([field, before, after]) => plain({ type, elementId, field, before, after }))
+
+export const SETTING_ROWS = [
+  ...settingsOf('Story', '1. Obergeschoss', [['name', '1. Obergeschoss', '1. OG'], ['height', 3, 2.8]]),
+  ...settingsOf('Layout', '204 Schnitte', [['horizontalSize', 841, 1189], ['verticalSize', 594, 841], ['customLayoutNumber', '', 'A-204']]),
+  ...settingsOf('View', 'Grundriss EG', [['layerCombination', 'Entwurf', 'Einreichung'], ['drawingScale', 50, 100]]),
+  ...settingsOf('Pen', '12', [['penWidth', 0.18, 0.25], ['penColor', '#000000', '#C0392B']]),
+]
+
+export const SETTING_STEPS = [
+  'Das 1. Obergeschoss heißt „1. OG“ und wird 2,80 m hoch',
+  'Layout 204 wird zum A0-Blatt mit der Nummer A-204',
+  'Der Ausschnitt Grundriss EG zeigt die Einreichung im Maßstab 1:100',
+  'Stift 12 wird rot und dicker',
+].map((note, step) => ({ step, command: 'any', note, reason: '' }))
+
 export const change = (
   status: CadChangeState,
   over: Partial<ChangeOnCard> = {}

@@ -104,6 +104,10 @@ class Archicad:
     gdl_parameters: dict[str, dict] = field(default_factory=dict)
     project_info: dict[str, str] = field(default_factory=dict)
     view_folders: dict[str, str] = field(default_factory=dict)
+    story_changes: dict[int, dict] = field(default_factory=dict)
+    layout_changes: dict[str, dict] = field(default_factory=dict)
+    view_settings: dict[str, dict] = field(default_factory=dict)
+    project_notes: dict[str, str] = field(default_factory=dict)
     layer_combination: str | None = None
     office_files: Any = None
     undo_steps: list[UndoStep] = field(default_factory=list)

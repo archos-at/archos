@@ -70,6 +70,15 @@ const WORDS: Record<Thing, readonly [string, string, string]> = {
   AnalyticalLoadCase: ['Lastfall', 'Lastfälle', 'Lastfällen'],
   AnalyticalLoadGroup: ['Lastgruppe', 'Lastgruppen', 'Lastgruppen'],
   AnalyticalLoadCombination: ['Lastkombination', 'Lastkombinationen', 'Lastkombinationen'],
+  Project: ['Projekt', 'Projekte', 'Projekten'],
+  LayoutSubset: ['Layout-Untergruppe', 'Layout-Untergruppen', 'Layout-Untergruppen'],
+  Pen: ['Stift', 'Stifte', 'Stiften'],
+  ElementDefault: ['Werkzeugeinstellung', 'Werkzeugeinstellungen', 'Werkzeugeinstellungen'],
+  ClassificationSystem: ['Klassifizierungssystem', 'Klassifizierungssysteme', 'Klassifizierungssystemen'],
+  DesignOptionSet: ['Entwurfsoptionen-Set', 'Entwurfsoptionen-Sets', 'Entwurfsoptionen-Sets'],
+  RevisionIssue: ['Planausgabe', 'Planausgaben', 'Planausgaben'],
+  GraphicOverrideRuleGroup: ['Regelgruppe', 'Regelgruppen', 'Regelgruppen'],
+  FavoriteFolder: ['Favoritenordner', 'Favoritenordner', 'Favoritenordnern'],
   AnalyticalSupport: ['Auflager', 'Auflager', 'Auflagern'],
 }
 

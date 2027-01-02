@@ -1,4 +1,4 @@
-import { countedRows, elementsIn, followsFromTheChange } from '@/lib/cad/change-selection'
+import { countedRows, elementsIn, followsFromTheChange, isSettingOfAThing } from '@/lib/cad/change-selection'
 import type { CadMeasuredFrom } from '@/lib/cad/read-wire'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { fieldBehindFlag, isFlagBeside } from './field-names'
@@ -97,6 +97,8 @@ export const typeOfGroup = ({ rows }: ChangeGroup): string | null => commonType(
 export const commonType = (rows: readonly CadChangeRow[]): string | null => common(rows, 'type')
 
 export const commonPart = (rows: readonly CadChangeRow[]): string | null => common(rows, 'part') ?? null
+
+export const areUnlikeSettings = (rows: readonly CadChangeRow[]): boolean => rows.length > 0 && rows.every(isSettingOfAThing) && commonType(rows) === null
 
 const referenceOf = ({ measuredFrom }: CadChangeRow): string => JSON.stringify(measuredFrom ?? null)
 

@@ -19,10 +19,17 @@ export function countedRows(rows: readonly CadChangeRow[]): CadChangeRow[] {
   return elements.length > 0 ? elements : named
 }
 
+const thingOf = (row: CadChangeRow, at: number): string => {
+  if (row.guid) return guidKey(row.guid)
+  return isSettingOfAThing(row) ? JSON.stringify([row.type, row.elementId]) : String(at)
+}
+
+export const isSettingOfAThing = ({ guid, type, action, field }: CadChangeRow): boolean =>
+  guid === null && type !== null && field !== null && (action === 'modify' || action === 'set')
+
 /** The one number of a change, on the card, in its title and in Archicad's undo list. */
 export function elementsIn(rows: readonly CadChangeRow[]): number {
-  const counted = countedRows(rows)
-  return guidSet(counted.flatMap((row) => row.guid ?? [])).size + counted.filter((row) => row.guid === null).length
+  return new Set(countedRows(rows).map(thingOf)).size
 }
 
 const NAMES_ITS_ELEMENT = ['elementId', 'parentElementId', 'navigatorItemId'] as const

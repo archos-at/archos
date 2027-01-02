@@ -18,6 +18,8 @@ import {
   REACHING_ROWS,
   REACHING_STEPS,
   SCENES,
+  SETTING_ROWS,
+  SETTING_STEPS,
   STAIR_ROWS,
   UNREHEARSED_ROWS,
   UNREHEARSED_STEPS,
@@ -25,9 +27,11 @@ import {
 import {
   DOOR_SCENE,
   LEFT_ZONES,
+  LOWER_WALL_SCENE,
   MOVED_SCENE,
   NARROWER,
   ROOM_SCENE,
+  SILL_SCENE,
   SURFACE_SCENE,
   STORIES_SCENE,
   WALL_SCENE,
@@ -52,6 +56,8 @@ const SHOWN: (DecidedChange & { name: string })[] = [
   },
   { name: 'doors', change: drawn(DOOR_SCENE, 'previewed', { id: 'doors' }), decided: 'proposed' },
   { name: 'moved', change: drawn(MOVED_SCENE, 'previewed', { id: 'moved' }), decided: 'proposed' },
+  { name: 'sills', change: drawn(SILL_SCENE, 'previewed', { id: 'sills' }), decided: 'proposed' },
+  { name: 'lower-walls', change: drawn(LOWER_WALL_SCENE, 'previewed', { id: 'lower-walls' }), decided: 'proposed' },
   { name: 'surfaces', change: drawn(SURFACE_SCENE, 'previewed', { id: 'surfaces' }), decided: 'proposed' },
   {
     name: 'unrehearsed',
@@ -110,6 +116,16 @@ const SHOWN: (DecidedChange & { name: string })[] = [
   {
     name: 'plans-made',
     change: change('previewed', { id: 'plans-made', title: 'Schnitt C-C anlegen und auf ein neues Layout setzen', changes: PLAN_ROWS, rehearsed: false, unrehearsed: PLAN_STEPS, takeBack: 'not', stays: PLAN_STEPS.map(({ note }) => note) }),
+    decided: 'proposed',
+  },
+  {
+    name: 'settings',
+    change: change('previewed', { id: 'settings', title: 'Geschoss, Layout und Ausschnitt für die Einreichung einstellen', changes: SETTING_ROWS, rehearsed: false, unrehearsed: SETTING_STEPS, takeBack: 'not', stays: SETTING_STEPS.map(({ note }) => note) }),
+    decided: 'proposed',
+  },
+  {
+    name: 'one-setting',
+    change: change('previewed', { id: 'one-setting', title: 'Das 1. Obergeschoss auf 2,80 m Höhe setzen', changes: SETTING_ROWS.slice(1, 2), rehearsed: false, unrehearsed: SETTING_STEPS.slice(0, 1), takeBack: 'not' }),
     decided: 'proposed',
   },
   { name: 'stair', change: change('previewed', { id: 'stair', title: 'Die Treppe im Erdgeschoss breiter und flacher machen', changes: STAIR_ROWS }), decided: 'proposed' },

@@ -298,6 +298,7 @@ def stories(archicad: Archicad, given: dict) -> dict:
                 "level": one.level,
                 "height": 3.0,
                 "name": one.name,
+                **archicad.story_changes.get(one.index, {}),
             }
             for one in STORIES
         ],

@@ -350,6 +350,12 @@ export const cad: typeof en.cad = {
     annotated: 'wird beschriftet',
     left: 'bisher',
     arrives: 'neu',
+    heights: {
+      lower: 'Unterkante {went}',
+      upper: 'Oberkante {went}',
+      from: 'Höhen über der Geschossebene.',
+      more: '{count, plural, one {# weiteres bekommt eine andere Höhe.} other {{shown} weitere bekommen andere Höhen.}}',
+    },
     wall: {
       wasMost: 'Bei {count} von {total} bisher {name}',
       was: 'Bisher {name}',

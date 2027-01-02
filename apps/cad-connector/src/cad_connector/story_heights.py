@@ -7,6 +7,7 @@ from cad_connector.instances import Story
 from cad_connector.plan_shapes import OPENINGS, Leaves, Outline, Spot
 
 UPRIGHT = ("Wall", "Column")
+ANCHORED, SILL, TOP_STORY = "verticalLink", "Sill", "relativeTopStory"
 type Box = tuple[float, float, float, float]
 SMOOTHED = 0.5
 SILHOUETTE_POINTS = 40
@@ -36,6 +37,29 @@ def rise_of(kind: str, leaves: Leaves, host: Leaves | None, floor: float) -> Ris
     if kind in UPRIGHT:
         return _from(leaves.get("zCoordinate"), 0.0, leaves.get("height"), floor)
     return None
+
+
+def rise_after(kind: str, before: Leaves, after: Leaves, host: Leaves | None, floor: float) -> Rise | None:
+    if kind in OPENINGS and str(before.get(ANCHORED, SILL)).startswith(SILL):
+        return rise_of(kind, after, host, floor)
+    if kind in UPRIGHT:
+        return rise_of(kind, _standing_after(before, after), host, floor)
+    return rise_of(kind, after, host, floor) if kind == "Slab" else None
+
+
+def _standing_after(before: Leaves, after: Leaves) -> Leaves:
+    if before.get(TOP_STORY) != after.get(TOP_STORY):
+        return {}
+    is_linked = bool(after.get(TOP_STORY))
+    lifted = 0.0 if _step("zCoordinate", before, after) else _step("bottomOffset", before, after)
+    grown = _step("topOffset", before, after) - lifted if is_linked else 0.0
+    sizes = {"zCoordinate": lifted, "height": 0.0 if _step("height", before, after) else grown}
+    return {**after, **{one: after[one] + by for one, by in sizes.items() if is_number(after.get(one))}}
+
+
+def _step(name: str, before: Leaves, after: Leaves) -> float:
+    was, becomes = before.get(name), after.get(name)
+    return becomes - was if is_number(was) and is_number(becomes) else 0.0
 
 
 def rise_of_box(box: Mapping[str, float], floor: float) -> Rise | None:

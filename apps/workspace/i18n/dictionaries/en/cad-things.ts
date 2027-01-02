@@ -65,6 +65,15 @@ const WORDS = {
   AnalyticalLoadCase: ['load case', 'load cases'],
   AnalyticalLoadGroup: ['load group', 'load groups'],
   AnalyticalLoadCombination: ['load combination', 'load combinations'],
+  Project: ['project', 'projects'],
+  LayoutSubset: ['layout subset', 'layout subsets'],
+  Pen: ['pen', 'pens'],
+  ElementDefault: ['tool setting', 'tool settings'],
+  ClassificationSystem: ['classification system', 'classification systems'],
+  DesignOptionSet: ['design option set', 'design option sets'],
+  RevisionIssue: ['issue of plans', 'issues of plans'],
+  GraphicOverrideRuleGroup: ['graphic override rule group', 'graphic override rule groups'],
+  FavoriteFolder: ['favorite folder', 'favorite folders'],
   AnalyticalSupport: ['support', 'supports'],
 } as const
 

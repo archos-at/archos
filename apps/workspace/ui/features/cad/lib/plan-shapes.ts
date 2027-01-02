@@ -2,6 +2,11 @@ export type Point = readonly [x: number, y: number]
 
 export type PlanRole = 'changed' | 'context' | 'left'
 
+export interface Rise {
+  base: number
+  height: number
+}
+
 export interface PlanShape {
   guid: string | null
   type: string
@@ -13,6 +18,7 @@ export interface PlanShape {
   name?: string | null
   base?: number
   height?: number
+  was?: Rise
 }
 
 export interface StoryBelow {
@@ -48,7 +54,8 @@ export function onlyWhereItStays(shapes: readonly PlanShape[], stays: (guid: str
   const back = new Set(shapes.flatMap(({ leftBy }) => (leftBy && stays(leftBy) ? [leftBy] : [])))
   return shapes.flatMap((shape): PlanShape[] => {
     if (shape.leftBy && back.has(shape.leftBy)) return [{ ...shape, guid: shape.leftBy, role: 'changed' }]
-    return shape.guid && back.has(shape.guid) ? [] : [shape]
+    if (shape.guid && back.has(shape.guid)) return []
+    return [shape.guid && shape.was && stays(shape.guid) ? { ...shape, ...shape.was, was: undefined } : shape]
   })
 }
 

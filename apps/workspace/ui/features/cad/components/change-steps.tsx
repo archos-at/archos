@@ -7,8 +7,10 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CAD_REACHES, type CadTouched, type CadUnrehearsed } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
+import { isSettingOfAThing } from '@/lib/cad/change-selection'
 import { decisionOf, reachedBy, type ChangeOnCard } from '../lib/change-decision'
 import { saidByStep } from '../lib/change-table'
+import { fieldWordOf } from '../lib/field-names'
 import { keptTogether } from '../lib/values'
 
 const NAMED_STEPS = 3
@@ -24,11 +26,17 @@ const staysOf = (change: ChangeOnCard): ReadonlySet<string> => {
 
 export function namedNotes(change: ChangeOnCard): readonly string[] {
   const { rehearsed, unrehearsed } = decisionOf(change)
+  if (isToldByValues(change)) return []
   const steps = stepsOf(unrehearsed)
   const tried = triedNotes(change)
   if (isToldStepByStep(steps)) return [...namedOf(tried), ...notesOf(steps)]
   return [...namedOf(tried), ...(rehearsed ? [] : namedOf(notesOf(steps)))]
 }
+
+const KNOWN_FIELDS = new Set(Object.keys(cadCopy.messages.en.fields))
+const hasAWord = (field: string | null): boolean => field !== null && fieldWordOf(field, KNOWN_FIELDS) !== 'other'
+
+const isToldByValues = ({ changes }: ChangeOnCard): boolean => changes.length > 0 && changes.every((row) => isSettingOfAThing(row) && hasAWord(row.field))
 
 function triedNotes(change: ChangeOnCard): string[] {
   const untried = new Set(change.unrehearsed.map(({ note }) => note))
@@ -80,10 +88,12 @@ export function UnrehearsedSteps({ change }: { change: ChangeOnCard }): JSX.Elem
         {!rehearsed && <FactLine icon={EyeOff}>{t('change.notRehearsedAbove')}</FactLine>}
       </div>
     )
+  const isTold = isToldByValues(change)
   const notes = notesOf(steps)
   return (
     <>
-      {!rehearsed && (
+      {!rehearsed && isTold && <FactLine icon={EyeOff} testId="cad-unrehearsed">{t('change.notRehearsedAbove')}</FactLine>}
+      {!rehearsed && !isTold && (
         <div className="flex flex-col gap-1" data-testid="cad-unrehearsed">
           <FactLine icon={EyeOff}>{t(notes.length > 0 ? 'change.notRehearsedSteps' : 'change.notRehearsed')}</FactLine>
           <StepNotes notes={notes} staying={staysOf(change)} />
