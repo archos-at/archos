@@ -16,7 +16,7 @@ import { useChatStore } from '../../store'
 import { SourceCard } from './SourceCard'
 import { WorkRowView } from './WorkList'
 
-const AT_END_PX = 48
+const AT_END_PX = 8
 const REPORT_BELOW_EDGE_PX = 24
 
 /** Where the reader was in each session, so that going to another and back loses no place. */
