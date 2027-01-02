@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type ReactNode, type Ref, type RefObject } from 'react'
-import { useFlightFrom } from '@/components/motion/flight'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type ReactNode, type RefObject } from 'react'
 import { PresentRows } from '@/components/motion/presence-list'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ShimmerText } from '@/components/ui/shimmer-text'
@@ -21,8 +20,6 @@ import { useChatStore } from '../../store'
 import { SourceCard } from './SourceCard'
 import { WorkRowView } from './WorkList'
 
-export const NOTE_IS_WRITTEN_HERE = 'data-subagent-draft'
-
 const ONE_CHANGE_OPENS_MS = 260
 const AT_END_PX = 8
 const SCROLLS_ON_FOR_MS = 1500
@@ -31,9 +28,8 @@ const REPORT_BELOW_EDGE_PX = 24
 /** Where the reader was in each session, so that going to another and back loses no place. */
 export type SessionPlaces = Map<string, { top: number; atEnd: boolean }>
 
-const Bubble: FC<{ children: ReactNode; pending?: boolean; testId: string; ref?: Ref<HTMLParagraphElement> }> = ({ children, pending, testId, ref }) => (
+const Bubble: FC<{ children: ReactNode; pending?: boolean; testId: string }> = ({ children, pending, testId }) => (
   <p
-    ref={ref}
     data-testid={testId}
     className={cn(
       'bg-card text-default rounded-bubble duration-quick w-fit max-w-[min(36rem,85%)] self-end rounded-tr-[4px] px-[14px] py-2 text-sm leading-[1.55] [overflow-wrap:anywhere] whitespace-pre-line shadow-xs transition-opacity motion-reduce:transition-none',
@@ -43,13 +39,6 @@ const Bubble: FC<{ children: ReactNode; pending?: boolean; testId: string; ref?:
     {children}
   </p>
 )
-
-const Note: FC<{ note: SteerNote; pending: boolean; carried: boolean }> = ({ note, pending, carried }) => {
-  const bubble = useRef<HTMLParagraphElement>(null)
-  const [origin] = useState(carried ? `[${NOTE_IS_WRITTEN_HERE}]` : null)
-  useFlightFrom(bubble, origin)
-  return <Bubble ref={bubble} testId="subagent-note" pending={pending}>{note.text}</Bubble>
-}
 
 const FADES_IN = 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none'
 
@@ -81,7 +70,6 @@ export const SubagentSession: FC<{ agent: Subagent; places: SessionPlaces }> = (
   const live = useRef<HTMLLIElement>(null)
   const worked = useMemo(() => sessionEntries(agent), [agent])
   const entries = [...worked, ...useSentNotes(agent).map((note) => ({ kind: 'note' as const, note }))]
-  const [stood] = useState(() => new Set(entries.flatMap((entry) => (entry.kind === 'note' ? [entry.note.id] : []))))
   const sources = useMemo(
     () => buildCitationModel({ traceLanes: deriveTraceLanes(agent.steps) }),
     [agent.steps]
@@ -156,7 +144,7 @@ export const SubagentSession: FC<{ agent: Subagent; places: SessionPlaces }> = (
                 <WorkRowView key={entry.row.id} row={entry.row} compact />
               ) : (
                 <li key={entry.note.id} className="flex flex-col py-2">
-                  <Note note={entry.note} pending={!entry.note.read && running} carried={!stood.has(entry.note.id)} />
+                  <Bubble testId="subagent-note" pending={!entry.note.read && running}>{entry.note.text}</Bubble>
                 </li>
               )
             )}

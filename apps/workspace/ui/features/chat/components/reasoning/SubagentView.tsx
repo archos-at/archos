@@ -29,7 +29,7 @@ import { useOpenSubagent } from '../../stores/open-subagent'
 import { subagentName } from './SubagentGlyph'
 import { usePush } from './push'
 import { SubagentHeader } from './SubagentHeader'
-import { NOTE_IS_WRITTEN_HERE, SubagentSession, type SessionPlaces } from './SubagentSession'
+import { SubagentSession, type SessionPlaces } from './SubagentSession'
 import { useSubagentStage } from './subagent-stage'
 
 const TOUCH_ONLY_QUERY = '(hover: none) and (pointer: coarse)'
@@ -56,8 +56,7 @@ const SubagentField: FC<{ runId: string }> = ({ runId }) => {
     send()
   }
   return (
-    <div className={cn('bg-card relative flex items-end gap-1.5 rounded-xl px-3 py-2 shadow-md', FIELD_FOCUS_WITHIN_RING)}>
-      <span {...{ [NOTE_IS_WRITTEN_HERE]: '' }} aria-hidden="true" className="absolute top-3.5 left-4" />
+    <div className={cn('bg-card flex items-end gap-1.5 rounded-xl px-3 py-2 shadow-md', FIELD_FOCUS_WITHIN_RING)}>
       <Textarea
         value={text}
         rows={1}
