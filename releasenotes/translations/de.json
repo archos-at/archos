@@ -3544,6 +3544,10 @@
     "de": "Eine Archicad-Karte zeigt nur dann „Erledigt“ an, wenn alle Werte bestätigt sind. Andernfalls zeigt sie an, dass nicht alle Werte bestätigt sind."
   },
   {
+    "en": "An Archicad change that no plan can show now says what it is about before you approve it. A storey that is deleted is named with the number of elements on it, and new sections, layouts, drawings, layers and properties are listed by name.",
+    "de": "Eine Archicad-Änderung, die in keinem Plan sichtbar ist, beschreibt jetzt vor der Freigabe, worum es geht. Ein gelöschtes Geschoss wird mit der Anzahl der darauf enthaltenen Elemente angegeben, neue Schnitte, Layouts, Zeichnungen, Ebenen und Eigenschaften werden namentlich aufgelistet."
+  },
+  {
     "en": "An Archicad update on a Mac that breaks off keeps the version you had working and is tried again. Removing it now also ends your sign-in there and deletes what the connection program had stored for you.",
     "de": "Ein abgebrochenes Archicad-Update auf dem Mac lässt die bisher funktionierende Version bestehen und wird erneut gestartet. Wenn Sie es jetzt entfernen, werden Sie dort ebenfalls abgemeldet und die vom Verbindungsprogramm für Sie gespeicherten Daten werden gelöscht."
   },
@@ -9328,6 +9332,10 @@
     "de": "Legen Sie für Ihre Dateien eine von vier neuen Schriftarten fest: Archivo, IBM Plex Sans, Source Serif 4 oder EB Garamond. Wählen Sie eine unter Appearance aus; Ihre eigenen Schriftdateien funktionieren weiterhin."
   },
   {
+    "en": "Setting one property value on several elements in one step is now shown and carried out. Before, the card said there was nothing to change.",
+    "de": "Das Festlegen eines Eigenschaftswerts für mehrere Elemente in einem Schritt wird nun angezeigt und ausgeführt. Zuvor zeigte die Karte an, dass nichts zu ändern war."
+  },
+  {
     "en": "Setting up Archicad for the whole office now asks you to decide whether models are copied into their projects, shows what is set now and has the switch right there. The text for your IT says what you decided.",
     "de": "Bei der büroweiten Einrichtung von Archicad legen Sie jetzt fest, ob Modelle in ihre Projekte kopiert werden. Die aktuelle Einstellung wird angezeigt und lässt sich direkt dort ändern. Der Text für Ihre IT gibt Ihre Entscheidung wieder."
   },
@@ -9350,6 +9358,10 @@
   {
     "en": "Setting up your office now has a picture beside it, the evening house the Archicad installer shows. The first steps and your first projects are easier to take in at a glance.",
     "de": "Beim Einrichten Ihres Büros wird jetzt daneben das Haus in Abendstimmung angezeigt, das auch im Archicad-Installer zu sehen ist. So lassen sich die ersten Schritte und Ihre ersten Projekte auf einen Blick leichter erfassen."
+  },
+  {
+    "en": "Settings of different kinds no longer appear as one line on the card, and a step that Archicad cannot preview is no longer said twice.",
+    "de": "Einstellungen unterschiedlicher Art erscheinen nicht mehr in einer Zeile auf der Karte, und ein Schritt, den Archicad nicht in der Vorschau anzeigen kann, wird nicht mehr doppelt erwähnt."
   },
   {
     "en": "Settings, platform and project panels that fail to load now say what failed and offer the same Try again button, which keeps its place and focus while it works instead of greying out.",
@@ -10378,6 +10390,10 @@
   {
     "en": "The card for publishing a publisher set now says that files of the same name in the target folder are replaced.",
     "de": "Die Karte zum Veröffentlichen eines Publisher-Sets weist jetzt darauf hin, dass Dateien mit demselben Namen im Zielordner ersetzt werden."
+  },
+  {
+    "en": "The card names the measures of a stair, such as flight width, risers and tread depth, each with its old and its new value.",
+    "de": "Die Karte führt die Maße einer Treppe auf, etwa Laufbreite, Steigungshöhe und Auftrittstiefe, jeweils mit altem und neuem Wert."
   },
   {
     "en": "The card of a change to your Archicad model now reads from the top: what changes, what speaks against it, then the picture. The button to apply it no longer covers the title or the warnings in a small window.",
