@@ -155,7 +155,8 @@ async def pictures_of(
     marked = {one.row.guid: one.row.story for one in rows if one.row.guid}
     identities = values.identities(marked)
     shown = [one.computed.read.prop for one in rows if one.computed]
-    shown += [one.prop for one in values.reads if one.prop.key in {key for own in identities.values() for key in own}]
+    named = {key for own in identities.values() for key in own}
+    shown += [one.prop for one in values.reads if one.prop.key in named]
     there = {
         guid: one.after | {name: one.before[name] for name in THICK if name in one.before}
         for guid, one in plan.drafts.items()
