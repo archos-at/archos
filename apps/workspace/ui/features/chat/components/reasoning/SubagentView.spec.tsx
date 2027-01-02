@@ -15,7 +15,7 @@ const chat = (steps: StoredThinkingStep[], live: boolean) => (
     <ChatThinking steps={steps} isThinking={live} citations={live ? undefined : subagentCitations()} />
   </SubagentStage>
 )
-const row = (name: RegExp) => screen.getByRole('button', { name, hidden: true })
+const row = (name: RegExp) => within(screen.getByTestId('subagent-list')).getByRole('button', { name, hidden: true })
 const session = () => within(screen.getByRole('dialog'))
 const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
@@ -38,21 +38,28 @@ describe('the session of a subagent', () => {
     expect(row(/^Absturzsicherungen/).closest('[inert]')).toBeNull()
   })
 
-  test('the others stand beside it with what has become of them, one arrow key away', async () => {
+  test('its name is the title, and the title leads to the others with what has become of them', async () => {
     const user = userEvent.setup()
     render(chat(at(8500), true))
     await user.click(row(/^Fluchtwege/))
-    expect(session().getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    await user.click(session().getByRole('button', { name: /^Fluchtwege ?, working$/ }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Fluchtwege, working',
       'Absturzsicherungen, done',
       'Brandabschnitte, working',
     ])
-    act(() => session().getByRole('tab', { selected: true }).focus())
-    await user.keyboard('{ArrowRight}')
-    expect(session().getByRole('tab', { selected: true })).toHaveTextContent('Absturzsicherungen')
-    expect(session().getByRole('tab', { selected: true })).toHaveFocus()
+    expect(screen.getByRole('menuitem', { current: true })).toHaveTextContent('Fluchtwege')
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    expect(session().getByRole('button', { name: /^Fluchtwege ?, working$/ })).toBeInTheDocument()
+
+    await user.click(session().getByRole('button', { name: /^Fluchtwege ?, working$/ }))
+    await user.click(screen.getByRole('menuitem', { name: /^Absturzsicherungen/ }))
+    expect(session().getByRole('button', { name: /^Absturzsicherungen ?, done$/ })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     await gone()
+    expect(row(/^Absturzsicherungen/)).toHaveFocus()
   })
 
   test('goes on while somebody is in it: the report arrives, the field leaves, and the answer is announced', async () => {
@@ -66,8 +73,7 @@ describe('the session of a subagent', () => {
     await waitFor(() => expect(session().queryByRole('textbox')).not.toBeInTheDocument())
     expect(session().queryByText('Answer ready')).not.toBeInTheDocument()
     rerender(chat(at(Infinity), false))
-    expect(session().getByText('Answer ready')).toBeInTheDocument()
-    await user.keyboard('{Escape}')
+    await user.click(session().getByRole('button', { name: 'Answer ready' }))
     await gone()
     expect(row(/^Fluchtwege/)).toHaveFocus()
     withdraw()
