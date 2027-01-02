@@ -1,19 +1,14 @@
 'use client'
 
-import { useRef } from 'react'
 import { AnimatePresence } from '@/components/motion'
-import { useFlightFrom } from '@/components/motion/flight'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { SteerNote } from '../lib/steer-notes'
 
-function NoteBubble({ id, text }: { id: string; text: string }) {
-  const bubble = useRef<HTMLParagraphElement>(null)
-  useFlightFrom(bubble, `[data-waiting-note="${CSS.escape(id)}"]`)
+function NoteBubble({ text }: { text: string }) {
   return (
     <p
-      ref={bubble}
       className="bg-card text-default rounded-bubble w-fit max-w-[min(400px,100%)] rounded-tr-[4px] px-[14px] py-2 text-sm leading-[1.55] break-words whitespace-pre-line shadow-xs"
     >
       {text}
@@ -30,7 +25,7 @@ export function SteerNotes({ notes, onTake }: { notes: readonly SteerNote[]; onT
         {notes.map(({ id, text, read }, index) => (
           <HeightArrival key={id} testId="steer-note">
             <div className="flex flex-col items-end pt-2 pb-px">
-              <NoteBubble id={id} text={text} />
+              <NoteBubble text={text} />
               {(!read || !notes[index + 1]?.read) && (
               <span className={read ? 'sr-only' : 'text-subtle mt-1 mr-[14px] flex items-center gap-2 text-xs'}>
                 {t(read ? 'notes.read' : 'notes.unread')}
