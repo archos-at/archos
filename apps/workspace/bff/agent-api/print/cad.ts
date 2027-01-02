@@ -238,50 +238,10 @@ function buildUpFacts(rows: readonly Row[], picture: unknown): string[] {
 
 const saidValue = (value: unknown): string => (isEmpty(value) ? 'no value' : quotedWord(String(valueOf(value))))
 
-function notReachedFacts(notReached: unknown): string[] {
-  return recordsIn(notReached).map(({ types, stories, by, reached, total, others }) => {
-    const groups = recordsIn(others).map(({ has, count, names }) => {
-      const values = (Array.isArray(has) ? has : []).map((one) => (one === null ? 'no value' : quotedWord(String(one)))).join(' + ')
-      return `${String(count)} ${values}${isEmpty(names) ? '' : ` (${oneLine(String(names))})`}`
-    })
-    const where = Array.isArray(stories) ? ` on story ${stories.join(', ')}` : ''
-    return `${String(reached)} of ${String(total)} ${Array.isArray(types) ? types.join(', ') : ''}${where}; others by ${Array.isArray(by) ? by.join(' + ') : ''}: ${groups.join(', ')}`
-  })
-}
-
-const NOT_COMPARED: Record<string, string> = { too_many: 'too many elements', no_answer: 'no answer in time' }
-
-function findingFacts({ findings }: Row): string[] {
-  if (!isRecord(findings)) return []
-  const { alreadySo, notReached, doubled, takenOutBefore, notCompared } = findings
-  const twice = recordsIn(doubled).map(({ value, names }) => `${quotedWord(String(value))} ${oneLine(String(names))}`)
-  const takenOut = recordsIn(takenOutBefore)
-  return [
-    ...(typeof alreadySo === 'number' ? [`already so: ${alreadySo}`] : []),
-    ...notReachedFacts(notReached),
-    ...(twice.length > 0 ? [`doubled: ${twice.join('; ')}`] : []),
-    ...(takenOut.length > 0 ? [`person took out before: ${shortList(takenOut, ({ elementId, guid, wanted, times }) => `${String(elementId ?? guid)} ${saidValue(wanted)}${Number(times) > 1 ? ` ${String(times)}×` : ''}`)}`] : []),
-    ...(typeof notCompared === 'string' ? [`rest of model not compared: ${NOT_COMPARED[notCompared] ?? notCompared}`] : []),
-  ]
-}
-
-const elementOf = ({ elementId, type, guid }: Row): string => String(elementId ?? type ?? guid ?? 'an element')
-
-function shortList(rows: readonly Row[], said: (row: Row) => string): string {
-  const more = rows.length - UNLIKE_NAMED
-  return `${rows.slice(0, UNLIKE_NAMED).map(said).join('; ')}${more > 0 ? ` and ${more} more` : ''}`
-}
-
-function deviationFacts(outcome: Row, { leftOutByPerson }: Row): string[] {
-  const different = recordsIn(outcome.notConfirmed)
-  const besides = recordsIn(outcome.alsoChanged)
-  const without = Array.isArray(leftOutByPerson) ? leftOutByPerson.map((guid) => ({ guid })) : []
-  const field = ({ field: name }: Row): string => (isEmpty(name) ? '' : ` ${String(name)}`)
-  return [
-    ...(different.length > 0 ? [`read back: ${shortList(different, (row) => `${elementOf(row)}${field(row)} ${isEmpty(row.found) ? 'unconfirmed' : saidValue(row.found)}, asked ${saidValue(row.after)}`)}`] : []),
-    ...(besides.length > 0 ? [`also changed: ${shortList(besides, (row) => `${String(row.type)} ${elementOf(row)}${field(row)} ${isEmpty(row.field) ? String(row.action) : `${saidValue(row.before)} → ${saidValue(row.after)}`}`)}`] : []),
-    ...(without.length > 0 ? [`person left out ${without.length}: ${shortList(without, ({ guid }) => String(guid))}`] : []),
-  ]
+function takenOutFacts({ takenOutBefore }: Row): string[] {
+  const rows = recordsIn(takenOutBefore)
+  const named = rows.slice(0, UNLIKE_NAMED).map(({ elementId, guid, wanted, times }) => `${String(elementId ?? guid)} ${saidValue(wanted)}${Number(times) > 1 ? ` ${String(times)}×` : ''}`)
+  return rows.length > 0 ? [`person took out before: ${named.join('; ')}${rows.length > UNLIKE_NAMED ? ` and ${rows.length - UNLIKE_NAMED} more` : ''}`] : []
 }
 
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
@@ -347,7 +307,7 @@ const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...thicknessFacts(rows),
   ...buildUpFacts(rows, body.picture),
   ...unlikeFacts(rows, body.picture),
-  ...findingFacts(body),
+  ...takenOutFacts(body),
   ...carriedFacts(body.picture),
   ...wayBackFacts(body),
 ]
@@ -376,7 +336,6 @@ export function cadChange(body: Row): Layout | null {
       ...(body.status === 'previewed' ? previewFacts(asked, body) : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...(Number(outcome.answered ?? 0) > 0 ? [`carried out by Archicad's own word, which cannot be read back: ${String(outcome.answered)} step(s)`] : []),
-      ...(body.status === 'applied' ? deviationFacts(outcome, body) : []),
       ...recordsIn(outcome.missed).slice(0, UNLIKE_NAMED).map(({ message }) => `not done: ${oneLine(String(message))}`),
       ...zoneFacts(body, outcome),
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
