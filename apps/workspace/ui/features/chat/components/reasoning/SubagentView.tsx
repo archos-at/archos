@@ -40,9 +40,7 @@ const TOUCH_ONLY_QUERY = '(hover: none) and (pointer: coarse)'
 const MAX_NOTE_CHARS = 2_000
 const ASIDE_PX = 24
 const RISE_PX = 8
-
-/** The session appears once the title has passed its place. */
-const BEHIND_TITLE_S = 0.12
+const AFTER_TITLE_PASSED_S = 0.12
 
 /** Writes to the subagent while it works, or stops it; the others go on. */
 const SubagentField: FC<{ runId: string }> = ({ runId }) => {
@@ -181,7 +179,7 @@ const SubagentLayer: FC<LayerProps> = ({ agents, shown, answered }) => {
     >
       <motion.div className="bg-background absolute inset-0 -z-10" {...fades(motionQuick, motionMove)} />
       <SubagentHeader fades={fades(motionQuick)} title={title} agents={agents} shown={shown} onShow={enter} onLeave={leave} back={back} />
-      <motion.div className="relative min-h-0 flex-1 overflow-hidden" {...fades({ ...motionEntrance, delay: BEHIND_TITLE_S }, motionSnapExit, RISE_PX)}>
+      <motion.div className="relative min-h-0 flex-1 overflow-hidden" {...fades({ ...motionEntrance, delay: AFTER_TITLE_PASSED_S }, motionSnapExit, RISE_PX)}>
         <AnimatePresence initial={false} custom={from.side}>
           <motion.div key={shown.runId} role="tabpanel" aria-label={subagentName(shown, t)} className="absolute inset-0" custom={from.side} variants={aside} initial="hidden" animate="shown" exit="left">
             <SubagentSession agent={shown} places={places} />
