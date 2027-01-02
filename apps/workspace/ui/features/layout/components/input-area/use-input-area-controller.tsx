@@ -6,7 +6,6 @@ import {
   useCallback,
   useRef,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useId,
 } from 'react'
@@ -48,6 +47,8 @@ import { useAnswerLater } from '@/features/runs'
 import { useComposerQuestions } from '../../hooks/use-composer-questions'
 import { useComposerApproval } from '../../hooks/use-composer-approval'
 import { useComposerFocus } from '../../hooks/use-composer-focus'
+import { useSendControlSwappedAt } from '../../hooks/use-send-control-swap'
+import { useTypeIntoComposer } from '../../hooks/use-type-into-composer'
 import { useComposerSubmit } from '../../hooks/use-composer-submit'
 import { useComposerKeyboard } from '../../hooks/use-composer-keyboard'
 import { useComposerAttachments } from '../../hooks/use-composer-attachments'
@@ -138,6 +139,7 @@ export function useInputAreaController({
   const clearComposerExcerpt = useCallback(() => setComposerExcerpt(null), [setComposerExcerpt])
   useComposerFocus(textareaRef, composerExcerpt)
   const previewFileId = useFilePreviewStore((state) => state.file?.id ?? null)
+  const fileBeside = useFilePreviewStore((state) => state.file !== null && !state.hidden)
   const previewExpanded = useFilePreviewStore((state) => state.mode === 'expanded' && !state.hidden)
   const peekBesideChat = useFilePeekBesideChat()
   const fileDockVisible =
@@ -200,13 +202,7 @@ export function useInputAreaController({
   const addsNote = showStop && Boolean(canSteer) && chatMessage.trim() !== ''
   const sendStops = showStop && !addsNote
   const sendGlyph: 'stop' | 'sending' | 'send' = sendStops ? 'stop' : isLoading ? 'sending' : 'send'
-  const sendControlJobRef = useRef(sendStops)
-  const sendControlSwappedAtRef = useRef(Number.NEGATIVE_INFINITY)
-  useLayoutEffect(() => {
-    if (sendControlJobRef.current === sendStops) return
-    sendControlJobRef.current = sendStops
-    sendControlSwappedAtRef.current = performance.now()
-  }, [sendStops])
+  const sendControlSwappedAtRef = useSendControlSwappedAt(sendStops)
   const { enter: glyphEnter, exit: glyphExit } = useIconSwapTransition()
 
   const otherPersonsTurn = useTurnActor(canCollaborate ? currentSessionId : null)
@@ -549,6 +545,13 @@ export function useInputAreaController({
     questions,
     upload,
     setComposerNote,
+  })
+  useTypeIntoComposer({
+    textareaRef,
+    composerRootRef,
+    enabled: !cannotContribute,
+    fileBeside,
+    attachFiles: (files) => void attachments.handleFilesSelected(files),
   })
 
   const composerHint = renderComposerHint({
