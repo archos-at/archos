@@ -153,7 +153,7 @@ function ChangePlan({
   const notDrawn = shownStory?.plan === null ? shownStory : null
   const plan = showsAll ? together : (shownStory?.plan ?? busiest)
   const room = useMemo(
-    () => Math.max(...[busiest, ...(change.picture?.furtherPlans ?? []), ...(together ? [together] : [])].filter(({ shapes }) => shapes.length > 0).map(roomOf)),
+    () => roomOf([busiest, ...(change.picture?.furtherPlans ?? []), ...(together ? [together] : [])].filter(({ shapes }) => shapes.length > 0)),
     [busiest, change.picture, together]
   )
   const turn = useStoryTurn(notDrawn ? notDrawn.story : plan.story, !notDrawn)
@@ -259,7 +259,7 @@ function ChangePlan({
         label={showsAll ? t('plan.allStories') : words.plan(plan)}
         toneOf={toneOf}
         words={revertedBy || status === 'refused' ? undefined : atElements}
-        confirmed={showsAll || taken.not.size + unannounced.size === 0 ? undefined : confirmed}
+        confirmed={showsAll ? undefined : confirmed}
         pointed={pointed}
         elements={elements}
         onToggle={(guid) =>

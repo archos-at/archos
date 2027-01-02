@@ -28,6 +28,7 @@ it('tells one step in one line, and of how many elements it speaks', () => {
   expect(fields([['Klasse', 'A', 'B'], ['Name', 'x', 'y']], 2)).toEqual(['Klasse (1 von 2) # A → B', 'Name (1 von 2) # x → y'])
 })
 
-it('lists the steps to different values, and counts those it does not show', () => {
-  expect(fields([1, 2, 3, 4, 5, 6].map((at) => ['Nummer', `T-${at}`, `T${at}`] as const))).toEqual(['Nummer # T-1 → T1 | T-2 → T2 | T-3 → T3 | T-4 → T4 | 2 weitere mit anderen Werten'])
+it('lists the old values beside what each becomes, and counts those it does not show', () => {
+  expect(fields([1, 2, 3, 4, 5, 6].map((at) => ['Nummer', `T-${at}`, `T${at}`] as const))).toEqual(['Nummer # T-1→T1 | T-2→T2 | T-3→T3 | T-4→T4 | 2 weitere mit anderen Werten'])
+  expect(fields([['Schall', null, '37 dB'], ['Schall', null, '37 dB'], ['Schall', '32 dB', '37 dB'], ['Schall', '32 dB', '42 dB']])).toEqual(['Schall # 2 × leer, 1 × 32 dB→37 dB | 1 × 32 dB→42 dB'])
 })

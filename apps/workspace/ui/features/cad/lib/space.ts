@@ -392,9 +392,16 @@ export function allStoriesOf(plans: readonly StoryPlan[], isTold: (shape: PlanSh
   return { ...highest, story: null, storyName: null, shapes }
 }
 
-export function roomOf(plan: StoryPlan): number {
-  const flat = frameOf(plan.shapes)?.height ?? 0
-  if (!hasHeights(plan)) return flat
-  const stage = stageOf(plan)
-  return Math.max(flat, cameraAt(stage, bestYaw(plan, stage)).height)
+export interface Room {
+  flat: number
+  tall: number
+}
+
+export function roomOf(plans: readonly StoryPlan[]): Room {
+  const flats = plans.map((plan) => frameOf(plan.shapes)?.height ?? 0)
+  const talls = plans.filter(hasHeights).map((plan) => {
+    const stage = stageOf(plan)
+    return cameraAt(stage, bestYaw(plan, stage)).height
+  })
+  return { flat: Math.max(0, ...flats), tall: Math.max(0, ...flats, ...talls) }
 }

@@ -28,33 +28,39 @@ export function WrittenValues({ rows, total }: { rows: readonly CadChangeRow[]; 
 function Written({ field: { name, some, becomes, steps, more } }: { field: WrittenField }): JSX.Element {
   const t = useTranslations(cadCopy)
   const isOne = steps.length === 1
-  const counted = steps.some(({ shown }) => shown !== null)
-  const times = (shown: string | null): string => (shown ? `${t('change.times', { count: shown })} ` : '')
+  const hadBefore = (had: WrittenField['steps']): string =>
+    keptTogether(had.map(({ said, shown }) => [shown && t('change.times', { count: shown }), said.before].filter(Boolean).join(' ')).join(', '))
   return (
-    <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-0.5">
-      <dt className="text-muted-foreground min-w-0 [overflow-wrap:anywhere]">
+    <div className={ROW}>
+      <dt className={cn(OLD, becomes === null && 'basis-full')}>
         {name}
         {some && ` ${t('change.ofAll', some)}`}
       </dt>
-      {becomes !== null && (
-        <dd className="min-w-0 font-medium tabular-nums [overflow-wrap:anywhere]">{isOne ? went(steps[0].said) : keptTogether(becomes)}</dd>
-      )}
-      {!isOne && steps.length > 0 && (
-        <dd className="text-muted-foreground min-w-0 basis-full tabular-nums [overflow-wrap:anywhere]">
-          {becomes !== null ? (
-            keptTogether(`${t('change.was')} ${[...steps.map(({ said, shown }) => `${times(shown)}${said.before}`), ...(more ? [more] : [])].join(', ')}`)
-          ) : (
-            <ul className={cn('flex gap-y-0.5', counted ? 'flex-col' : 'flex-wrap gap-x-3')}>
-              {steps.map(({ said, shown }, index) => (
-                <li key={index}>{keptTogether(times(shown)) + went(said)}</li>
-              ))}
-              {more && <li>{more}</li>}
-            </ul>
-          )}
+      {becomes !== null && <dd className={NEW}>{isOne ? went(steps[0].said) : keptTogether(becomes)}</dd>}
+      {becomes !== null && !isOne && <dd className={cn(OLD, 'basis-full')}>{[`${t('change.was')} ${hadBefore(steps)}`, more].filter(Boolean).join(', ')}</dd>}
+      {becomes === null && steps.length > 0 && (
+        <dd className="basis-full">
+          <ul className="flex flex-col gap-0.5">
+            {byWhatItBecomes(steps).map(([after, had]) => (
+              <li key={after} className={ROW}>
+                <span className={OLD}>{hadBefore(had)}</span>
+                <span className="sr-only">→</span>
+                <span className={NEW}>{keptTogether(after)}</span>
+              </li>
+            ))}
+            {more && <li className={OLD}>{more}</li>}
+          </ul>
         </dd>
       )}
     </div>
   )
 }
+
+const ROW = 'flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-0.5'
+const OLD = 'text-muted-foreground min-w-0 tabular-nums [overflow-wrap:anywhere]'
+const NEW = 'min-w-0 font-medium tabular-nums [overflow-wrap:anywhere]'
+
+const byWhatItBecomes = (steps: WrittenField['steps']): [string, WrittenField['steps']][] =>
+  [...new Set(steps.map(({ said }) => said.after))].map((after) => [after, steps.filter(({ said }) => said.after === after)])
 
 const went = ({ before, after }: { before: string; after: string }): string => keptTogether(before ? `${before} → ${after}` : after)

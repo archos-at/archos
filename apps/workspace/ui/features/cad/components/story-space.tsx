@@ -28,8 +28,8 @@ import {
   type Camera,
   type Face,
 } from '../lib/space'
-import { Pointed, Presses, Ticks, ticksOf } from './plan-presses'
-import { elementsOf, type StoryPlanProps } from './story-plan'
+import { Pointed, Presses, Rings, ringsOf } from './plan-presses'
+import { elementsOf, NO_ROOM, type StoryPlanProps } from './story-plan'
 
 const TURN_PER_PIXEL = 0.009
 const IS_DRAG = 5
@@ -54,7 +54,7 @@ export function StorySpace({
   yaw,
   risen,
   still = false,
-  room = 0,
+  room = NO_ROOM,
   framedBy = plan.shapes,
   children,
 }: StorySpaceProps): JSX.Element | null {
@@ -92,14 +92,14 @@ export function StorySpace({
     [onToggle, turned]
   )
   if (!flat) return null
-  const ticks = confirmed ? ticksOf(elementsOf(shapes, toneOf), confirmed, outlineOf) : []
+  const rings = confirmed ? ringsOf(elementsOf(shapes, toneOf), confirmed, outlineOf) : []
   const rooms = shapes.filter((shape) => shape.type === 'Zone' && toneOf(shape) !== null)
   return (
     <div className="mx-auto w-full max-w-[26rem]">
       <div className="relative">
       <svg
         ref={ref}
-        viewBox={viewBoxIn(room, flat.width, page)}
+        viewBox={viewBoxIn(room.flat + (room.tall - room.flat) * risen, flat.width, page)}
         className={cn('block h-auto w-full overflow-visible select-none max-sm:[@media(height<=42rem)]:max-h-[26dvh]', !still && 'cursor-grab touch-pan-y active:cursor-grabbing')}
         role="group"
         aria-label={label}
@@ -143,7 +143,7 @@ export function StorySpace({
             strokeLinejoin="round"
             data-testid="cad-hidden-ones"
           />
-          <Ticks ticks={ticks} />
+          <Rings rings={rings} />
           {pointed && <Pointed shapes={shapes} outlineOf={outlineOf} pointed={pointed} />}
         </g>
         {elements && onToggle && risen === 1 && (
