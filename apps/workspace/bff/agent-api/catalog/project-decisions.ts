@@ -20,8 +20,10 @@ const decisionParams = projectParams.extend({ decisionId: z.guid().describe('The
 
 const inWords =
   (operation: DecisionOperation | typeof MOVE_FOLDER_OPERATION): NonNullable<AgentOperation['askedInWords']> =>
-  async (session, input) =>
-    (await import('@/lib/project-decisions/asked-in-words')).decisionChangeInWords(session, operation, input)
+  async (session, input) => {
+    const what = await (await import('@/lib/project-decisions/asked-in-words')).decisionChangeInWords(session, operation, input)
+    return what === null ? null : { wants: 'put this into the decisions', what }
+  }
 /** Read before the person is asked as well: a decision that moved on, or that they may not read, is refused and not put to them. */
 const readFirst = (operation: DecisionOperation) => ({ askedInWords: inWords(operation), checkBeforeAsking: inWords(operation) })
 

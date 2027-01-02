@@ -13,6 +13,8 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { AgentPrincipal } from '@/lib/agent-api/principal'
+import { doorScript } from '@/lib/agent-api/testing/platform-door-script'
 import { FakeProgram } from './testing/program'
 import type { CadCallKind, CadChangeProposal, CadSyncRequest } from './wire'
 
@@ -286,6 +288,74 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const elsewhere = <T>(run: () => Promise<T>) => acting.runAsActingSession(ANNA, run, 'agent', { decisionSource: 'app' })
       await expect(elsewhere(() => click(proposal.id))).rejects.toMatchObject({ status: 403, code: 'OWN_CARD' })
       await expect(elsewhere(() => changing.applyChange(ANNA, projectId, view.id))).rejects.toMatchObject({ code: 'OWN_CARD_REQUIRED' })
+      expect(program.writes).toEqual([])
+      expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
+    })
+  })
+
+  describe('a yes given in another program', () => {
+    const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'client_other', scopes: [], session: ANNA }
+    let door: ReturnType<typeof doorScript>
+
+    beforeAll(async () => {
+      vi.stubEnv('INTERNAL_API_TOKEN', 'a-real-internal-token-for-the-approval-spec')
+      const handler = (await import('@/lib/agent-api/mcp-server')).createAgentDoorHandler(() => undefined)
+      door = doorScript(() => handler)
+    })
+
+    const asked = async (name: string, input: Record<string, unknown>): Promise<string> => {
+      const { result } = await door.rpc(outside, 'tools/call', { name: 'call-operation', arguments: { name, input } })
+      const question = result?.inputRequests as { confirm: { params: { message: string } } } | undefined
+      return question?.confirm.params.message ?? `not asked: ${JSON.stringify(result?.structuredContent)}`
+    }
+    const applying = (changeId: string, without: string[] = []) => ['cad-change', { act: 'apply', id: projectId, changeId, without }] as const
+    const accepting = (id: string) => ['proposal-change', { act: 'apply', id }] as const
+
+    it('is asked for with every value and every element the agent leaves out, and writes exactly that', async () => {
+      await open()
+      const { view } = await ask(fire([W1, W2, W3], 'EI 90', { title: '{count} Wände auf EI 90', cautions: ['Zwei Türen bleiben EI 30.'] }))
+      const said = [
+        '"2 Wände auf EI 90", in the model "Haus".',
+        `- ${FIRE}: from "EI 60" to "EI 90", on 2 element(s): W-1, W-3`,
+        'Left out by the agent and NOT changed: 1 element(s): W-2',
+        'Caution: Zwei Türen bleiben EI 30.',
+      ].join('\n')
+      expect(await asked(...applying(view.id, [W2]))).toContain(said)
+      expect(await asked(...applying(view.id))).not.toContain('Left out')
+      expect(program.writes).toEqual([])
+      expect(await door.door(outside, ...applying(view.id, [W2]), { person: 'yes' })).toMatchObject({ ok: true, body: { status: 'applied' } })
+      expect([fireOf(W1), fireOf(W2), fireOf(W3)]).toEqual(['EI 90', 'EI 60', 'EI 90'])
+      expect(await asked(...applying(view.id))).toContain('already applied')
+    })
+
+    it('names through the proposal what accepting it writes, whatever the proposal itself wants left out', async () => {
+      await open()
+      const { view } = await ask(fire([W1, W2]))
+      const proposal = await propose('cad-change-apply', view.id, { without: [W2] })
+      const question = await asked(...accepting(proposal.id))
+      expect(question).toContain('on 2 element(s): W-1, W-2')
+      expect(question).not.toContain('Left out')
+      expect(await door.door(outside, ...accepting(proposal.id), { person: 'yes' })).toMatchObject({ ok: true })
+      expect([fireOf(W1), fireOf(W2)]).toEqual(['EI 90', 'EI 90'])
+    })
+
+    it('is not asked for where only the card shows the change, which stays open there', async () => {
+      await open()
+      const command = 'elements_delete_elements'
+      const { view, proposal } = await ask(fire([], '', { title: 'Wand entfernen', steps: [{ command, params: { elements: [{ elementId: { guid: W1 } }] }, note: 'Wand entfernen' }] }))
+      expect(await asked(...applying(view.id))).toMatch(/not asked: .*OWN_CARD_REQUIRED/)
+      expect(await asked(...accepting(proposal.id))).toMatch(/not asked: .*OWN_CARD_REQUIRED/)
+      const agreed = <T>(run: () => Promise<T>) => acting.runAsActingSession(ANNA, run, 'agent', { decisionSource: 'elicitation' })
+      await expect(agreed(() => changing.applyChange(ANNA, projectId, view.id))).rejects.toMatchObject({ code: 'OWN_CARD_REQUIRED' })
+      expect(program.writes).toEqual([])
+      expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
+    })
+
+    it('does not count on a card of that program, which shows only the title', async () => {
+      await open()
+      const { proposal } = await ask(fire([W1]))
+      const pressed = acting.runAsActingSession(ANNA, () => click(proposal.id), 'agent', { decisionSource: 'app' })
+      await expect(pressed).rejects.toMatchObject({ status: 403, code: 'OWN_CARD' })
       expect(program.writes).toEqual([])
       expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
     })

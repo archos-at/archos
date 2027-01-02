@@ -36,6 +36,11 @@ export const AGENT_DOMAINS = [
 
 export type AgentDomain = (typeof AGENT_DOMAINS)[number]
 
+export interface AskedInWords {
+  readonly wants: string
+  readonly what: string
+}
+
 export interface AgentOperation {
   readonly name: string
   readonly domain: AgentDomain
@@ -71,7 +76,7 @@ export interface AgentOperation {
   readonly keepsAnswerOnProposal?: true
   readonly needsYes?: (session: AuthorizedSession, input: OperationInput) => Promise<string | null>
   readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
-  readonly askedInWords?: (session: AuthorizedSession, input: OperationInput) => Promise<string | null>
+  readonly askedInWords?: (session: AuthorizedSession, input: OperationInput) => Promise<AskedInWords | null>
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true
   readonly examples?: readonly OperationExample[]

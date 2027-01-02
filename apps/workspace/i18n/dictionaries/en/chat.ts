@@ -1033,6 +1033,7 @@ export const chat = {
       memoryTitle: 'A note for {productName} to remember',
       decideInAgent: 'This proposal changes the project profile. Open the project in {productName} to compare it with the current values and decide.',
       connectorCall: 'This call goes to a service outside {productName}. Open {productName} to see what is sent and decide there.',
+      archicadChange: 'You decide this Archicad change in {productName}: there you see its picture and every value before and after.',
       unreadable: 'This proposal could not be shown.',
       waiting: 'Loading the proposal…',
       none: 'No open proposals.',

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { CONNECTOR_CALL_OPERATION } from '@/shared/cards/connector-call'
+import { CAD_CHANGE_APPLY } from '@/shared/cards/model-change'
 import { answerCardSchema, type AnswerCard } from '@/shared/cards/schemas'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import type { CardRenderer } from '@/features/a2ui/catalog'
@@ -14,10 +15,11 @@ export interface ProposalTitles {
   memory: string
 }
 
-export type DrawnProposal = { kind: 'card'; card: AnswerCard } | { kind: 'not-drawn' } | { kind: 'connector-call' } | { kind: 'invalid' }
+export type DrawnProposal = { kind: 'card'; card: AnswerCard } | { kind: 'not-drawn' } | { kind: 'connector-call' } | { kind: 'archicad-change' } | { kind: 'invalid' }
 
 export function cardOfProposal(proposal: ProposedChangeView, titles: ProposalTitles): DrawnProposal {
   if (proposal.kind === 'operation' && proposal.payload.operation === CONNECTOR_CALL_OPERATION) return { kind: 'connector-call' }
+  if (proposal.kind === 'operation' && proposal.payload.operation === CAD_CHANGE_APPLY) return { kind: 'archicad-change' }
   const raw = rawCardOf(proposal, titles)
   if (!raw) return { kind: 'not-drawn' }
   const parsed = answerCardSchema.safeParse(raw)

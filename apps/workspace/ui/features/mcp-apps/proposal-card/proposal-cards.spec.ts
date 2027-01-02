@@ -40,4 +40,8 @@ describe('cardOfProposal', () => {
   it('leaves a call to a connector to the workspace, whose card shows where it goes and what is sent', () => {
     expect(cardOfProposal(operation('connector-call'), TITLES)).toEqual({ kind: 'connector-call' })
   })
+
+  it('sends the person to the workspace for an Archicad change, whose values and picture this card cannot show', () => {
+    expect(cardOfProposal(operation('cad-change-apply'), TITLES)).toEqual({ kind: 'archicad-change' })
+  })
 })
