@@ -1308,6 +1308,10 @@
     "de": "Eine erledigte Aufgabe, die kein Dokument abgelegt und keinen Chat geöffnet hat, öffnet jetzt den Bericht ihres Laufs, eine fehlgeschlagene ihre Überlegungen."
   },
   {
+    "en": "A floor plan on an Archicad card no longer leaves an empty gap below it. The switch between plan and 3D stays under your finger while the picture changes its height.",
+    "de": "Ein Grundriss auf einer Archicad-Karte lässt darunter keinen Leerraum mehr. Beim Wechsel zwischen Grundriss und 3D bleibt der Schalter unter Ihrem Finger, während sich die Bildhöhe ändert."
+  },
+  {
     "en": "A floor plan saved as DXF or PDF while only some elements are shown holds only those elements. Until now it held the whole model.",
     "de": "Ein Grundriss, der als DXF oder PDF gespeichert wird, während nur einige Elemente angezeigt werden, enthält nur diese Elemente. Bisher enthielt er das gesamte Modell."
   },
@@ -11388,6 +11392,10 @@
     "de": "Die Berechtigungsübersicht im Tab Zugriff führt keine Berechtigungen für Skill-Zeitpläne mehr auf, die keine Rolle jemals haben konnte. Wer einen Zeitplan ausführen und ändern darf, wird wie bisher durch das Projekt festgelegt."
   },
   {
+    "en": "The picture of a finished Archicad change now marks only the elements that went differently. The rest is told by its colour.",
+    "de": "Die Darstellung einer abgeschlossenen Archicad-Änderung markiert jetzt nur noch die Elemente, die anders ausgeführt wurden. Die Farbe verrät den Rest."
+  },
+  {
     "en": "The picture on the card of an Archicad change now stands right under the title and keeps its size from one story to the next. Stories that change but are not drawn have a tab of their own, which says so.",
     "de": "Das Bild auf der Karte einer Archicad-Änderung befindet sich jetzt direkt unter dem Titel und behält von einem Geschoss zum nächsten seine Größe bei. Geänderte, aber nicht gezeichnete Geschosse haben einen eigenen Tab, der darauf hinweist."
   },
@@ -12798,6 +12806,10 @@
   {
     "en": "When a feature is not switched on for your office or its storage is full, ARCHOS now says that the provider of your workspace decides it, and how to reach them.",
     "de": "Wenn eine Funktion für Ihr Büro nicht aktiviert ist oder der Speicher voll ist, informiert ARCHOS Sie jetzt darüber, dass der Anbieter Ihres Workspace darüber entscheidet und wie Sie ihn erreichen."
+  },
+  {
+    "en": "When a field gets several new values, each old value stands beside the new one it becomes.",
+    "de": "Wenn ein Feld mehrere neue Werte erhält, steht jeder alte Wert neben dem neuen Wert, in den er übergeht."
   },
   {
     "en": "When a file cannot be deleted, for example under a legal hold, the message now says why.",
