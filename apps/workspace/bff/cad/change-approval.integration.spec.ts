@@ -316,9 +316,9 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const { view } = await ask(fire([W1, W2, W3], 'EI 90', { title: '{count} Wände auf EI 90', cautions: ['Zwei Türen bleiben EI 30.'] }))
       const said = [
         '"2 Wände auf EI 90", in the model "Haus".',
-        `- ${FIRE}: from "EI 60" to "EI 90", on 2 element(s): W-1, W-3`,
-        'Left out by the agent and NOT changed: 1 element(s): W-2',
-        'Caution: Zwei Türen bleiben EI 30.',
+        `- ${FIRE}: from "EI 60" to "EI 90", on 2 element(s): "W-1", "W-3"`,
+        'Left out by the agent and NOT changed: 1 element(s): "W-2"',
+        'Caution: "Zwei Türen bleiben EI 30."',
       ].join('\n')
       expect(await asked(...applying(view.id, [W2]))).toContain(said)
       expect(await asked(...applying(view.id))).not.toContain('Left out')
@@ -333,7 +333,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const { view } = await ask(fire([W1, W2]))
       const proposal = await propose('cad-change-apply', view.id, { without: [W2] })
       const question = await asked(...accepting(proposal.id))
-      expect(question).toContain('on 2 element(s): W-1, W-2')
+      expect(question).toContain('on 2 element(s): "W-1", "W-2"')
       expect(question).not.toContain('Left out')
       expect(await door.door(outside, ...accepting(proposal.id), { person: 'yes' })).toMatchObject({ ok: true })
       expect([fireOf(W1), fireOf(W2)]).toEqual(['EI 90', 'EI 90'])

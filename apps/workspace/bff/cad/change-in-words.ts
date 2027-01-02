@@ -1,7 +1,8 @@
-import { elementName, elementsIn } from './change-selection'
+import { elementName, elementsIn, guidSet } from './change-selection'
 import { cautionOf, type CadCaution } from './caution-wire'
 import { titleOf } from './change-title'
-import type { CadChangeInput, CadChangeRow, CadOutdatedZone, CadTakeBack } from './wire'
+import type { CadPicture } from './picture'
+import type { CadChangeInput, CadChangeRow, CadLeftOut, CadOutdatedZone, CadTakeBack } from './wire'
 
 export interface ChangeToTell {
   cadProjectName: string
@@ -11,44 +12,67 @@ export interface ChangeToTell {
   unrehearsed: readonly unknown[] | null
   outdatedZones: readonly CadOutdatedZone[] | null
   takeBack: CadTakeBack
+  stays: readonly string[]
   cautions: readonly (string | CadCaution)[]
+  leftOut: readonly CadLeftOut[]
+  picture: Pick<CadPicture, 'unlike' | 'carried' | 'valuesRead'> | null
 }
 
 /** More than this nobody reads in a question before saying yes. */
 export const MOST_CHARS_TOLD = 1_500
 
-const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
+const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').replaceAll('"', "'").trim()
+const quoted = (text: string): string => `"${onOneLine(text)}"`
+
+/** A question cannot show a hidden character, and a quote inside a value would seem to end it. */
+const isToldExactly = (text: string): boolean => onOneLine(text) === text
 
 function valueInWords(value: unknown, unit: string | undefined): string | null {
   if (value === null || value === undefined) return 'nothing'
-  if (typeof value === 'string') return `"${onOneLine(value)}"`
+  if (typeof value === 'string') return isToldExactly(value) ? quoted(value) : null
   if (typeof value === 'number' || typeof value === 'boolean') return unit ? `${value} ${unit}` : String(value)
   return null
 }
 
-const isPlainValue = ({ action, guid, field, follows, kept, section, part, measuredFrom }: CadChangeRow): boolean =>
-  action === 'set' && guid !== null && field !== null && !follows && !kept && !section && !part && !measuredFrom
+const replacesFormulaOrDefault = ({ beforeStatus, afterStatus }: CadChangeRow): boolean => beforeStatus === 'calculated' || (afterStatus ?? 'own') !== 'own'
 
-const names = (rows: readonly CadChangeRow[]): string => [...new Set(rows.map(elementName))].map(onOneLine).join(', ')
-const elements = (rows: readonly CadChangeRow[]): string => `${elementsIn(rows)} element(s): ${names(rows)}`
+const isPlainValue = (row: CadChangeRow): boolean =>
+  row.action === 'set' && row.guid !== null && row.field !== null && isToldExactly(row.field) && !replacesFormulaOrDefault(row) &&
+  !row.follows && !row.kept && !row.section && !row.part && !row.measuredFrom
 
-/** The whole change as a question can tell it. Null where it takes the card: what has a shape, what Archicad cannot rehearse, and what is too long to read. */
+function areToldApartByName(rows: readonly CadChangeRow[]): boolean {
+  const names = new Set(rows.map(({ elementId }) => elementId))
+  return [...names].every((name) => name !== null && name !== '' && isToldExactly(name)) && names.size === guidSet(rows.flatMap(({ guid }) => guid ?? [])).size
+}
+
+const cardSaysMore = ({ rehearsed, unrehearsed, outdatedZones, picture }: ChangeToTell): boolean =>
+  !rehearsed || [unrehearsed, outdatedZones, picture?.unlike, picture?.carried].some((some) => some?.length) || Boolean(picture?.valuesRead)
+
+const elements = (rows: readonly CadChangeRow[]): string => `${elementsIn(rows)} element(s): ${[...new Set(rows.map(elementName))].map(quoted).join(', ')}`
+
+const wayBack = ({ takeBack, stays }: ChangeToTell): string[] => {
+  if (takeBack === 'whole') return []
+  return [takeBack === 'not' ? 'It cannot be taken back afterwards.' : `Part of it cannot be taken back afterwards${stays.length > 0 ? `: ${stays.map(quoted).join(', ')}` : ''}.`]
+}
+
+/** The whole change as a question can tell it. Null where it takes the card: what has a shape, elements their names do not tell apart, what the card warns of, and what is too long to read. */
 export function changeInWords(change: ChangeToTell, written: readonly CadChangeRow[], leftOutRows: readonly CadChangeRow[]): string | null {
-  if (!change.rehearsed || change.unrehearsed?.length || change.outdatedZones?.length) return null
-  if (written.length === 0 || !change.changes.every(isPlainValue)) return null
+  if (cardSaysMore(change) || written.length === 0) return null
+  if (!change.changes.every(isPlainValue) || !areToldApartByName(change.changes)) return null
   const alike = new Map<string, CadChangeRow[]>()
   for (const row of written) {
     const [before, after] = [valueInWords(row.before, row.unit), valueInWords(row.after, row.unit)]
     if (before === null || after === null) return null
-    const what = `${onOneLine(row.field ?? '')}: from ${before} to ${after}`
+    const what = `${row.field}: from ${before} to ${after}`
     alike.set(what, [...(alike.get(what) ?? []), row])
   }
   const told = [
-    `"${onOneLine(titleOf({ ...change, leftOutRows }))}", in the model "${onOneLine(change.cadProjectName)}".`,
+    `${quoted(titleOf({ ...change, leftOutRows }))}, in the model ${quoted(change.cadProjectName)}.`,
     ...[...alike].map(([what, rows]) => `- ${what}, on ${elements(rows)}`),
     ...(leftOutRows.length > 0 ? [`Left out by the agent and NOT changed: ${elements(leftOutRows)}`] : []),
-    ...change.cautions.map((one) => `Caution: ${onOneLine(cautionOf(one).text)}`),
-    ...(change.takeBack === 'whole' ? [] : ['Archicad may not be able to take all of it back.']),
+    ...change.leftOut.map(({ what, why }) => `Not in the change, says the agent: ${quoted(what)}, because ${quoted(why)}`),
+    ...change.cautions.map((one) => `Caution: ${quoted(cautionOf(one).text)}`),
+    ...wayBack(change),
   ].join('\n')
   return told.length > MOST_CHARS_TOLD ? null : told
 }
