@@ -2216,6 +2216,10 @@
     "de": "Ein Vorschlag, dessen Datei gelöscht wurde, kann verworfen werden."
   },
   {
+    "en": "A proposed Archicad change now lists each changed value as a small table, with the new value beside its name and the old one below.",
+    "de": "Ein Änderungsvorschlag in Archicad zeigt nun jeden geänderten Wert in einer kleinen Tabelle an: Der neue Wert steht neben seiner Bezeichnung, der alte darunter."
+  },
+  {
     "en": "A proposed action's card in the chat now names each input in words, such as Folder or Project, instead of its technical name, in German and English.",
     "de": "Die Karte einer vorgeschlagenen Aktion im Chat benennt nun jede Eingabe auf Deutsch und Englisch ausgeschrieben, etwa als Ordner oder Projekt, statt mit ihrem technischen Namen."
   },
@@ -2892,6 +2896,10 @@
     "de": "Ein Standard, den Sie entfernen, oder eine neue Ausgabe, die Sie hinzufügen, wird sofort in den Quellen eines geöffneten Chats berücksichtigt."
   },
   {
+    "en": "A step that stays after taking a change back is named once, with a note beside it, and no longer twice.",
+    "de": "Ein Schritt, der nach dem Rückgängigmachen einer Änderung bestehen bleibt, wird nur noch einmal statt zweimal benannt; ein Hinweis steht daneben."
+  },
+  {
     "en": "A stopped run is called \"Stopped\" on the automation's page and in its chat.",
     "de": "Ein gestoppter Lauf wird auf der Automatisierungsseite und in ihrem Chat als „Gestoppt“ angezeigt."
   },
@@ -3434,6 +3442,10 @@
   {
     "en": "After you answered a question from the agent, the chat only said “Thinking …” until the answer was there. You now see each step again, also after a reload or in a second tab.",
     "de": "Nachdem Sie eine Frage des Agenten beantwortet haben, zeigte der Chat bis zur Antwort nur „Thinking …“ an. Jetzt sehen Sie jeden Schritt wieder, auch nach einem Reload oder in einem zweiten Tab."
+  },
+  {
+    "en": "After you approve a change, the text below folds together with the card, so the card no longer jumps.",
+    "de": "Wenn Sie eine Änderung genehmigen, wird der Text darunter zusammen mit der Karte eingeklappt, sodass die Karte nicht mehr springt."
   },
   {
     "en": "After you choose an option in a question, the answer now comes into view by itself, and lists of short values stay a table in a narrow window.",
@@ -13110,6 +13122,10 @@
   {
     "en": "When copying is switched off for a model from Archicad, its file, the 3D viewer and the start of the project chat now call its version the last one, and say since when copying is off and who switched it off.",
     "de": "Wenn das Kopieren für ein Modell aus Archicad deaktiviert ist, wird dessen Version in der Datei, im 3D-Viewer und beim Start des Projekt-Chats nun als letzte Version gekennzeichnet; außerdem wird angezeigt, seit wann das Kopieren deaktiviert ist und wer es deaktiviert hat."
+  },
+  {
+    "en": "When every element was changed as agreed, the building no longer carries a tick on each of them. Marks appear only where something went differently.",
+    "de": "Wenn alle Elemente wie vereinbart geändert wurden, ist am Gebäude nicht mehr jedes einzelne mit einem Häkchen versehen. Markierungen erscheinen nur dort, wo etwas anders gelaufen ist."
   },
   {
     "en": "When every step of an answer failed, the answer's header showed a green tick. It now shows a warning sign.",
