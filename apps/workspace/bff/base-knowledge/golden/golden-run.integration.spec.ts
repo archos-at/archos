@@ -31,10 +31,12 @@
 
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
+import postgres from 'postgres'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AskView } from '@/lib/agent-asks/ask-wire'
 import type { UserSession } from '@/lib/auth/types'
 import { approvedRequest, publishedRequest } from '../platform/testing/lifecycle'
+import { queueOldGoldenChats } from '../../../workers/maintenance-sql.js'
 
 const fixed = vi.hoisted(() => ({ platformOrg: `org_platform_golden_${Date.now().toString(36)}` }))
 const askSwitch = vi.hoisted(() => ({ on: true }))
@@ -213,6 +215,35 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     await expect(run.advanceGoldenRun(expert, started.runId, 0)).rejects.toMatchObject({ status: 403 })
     expect((await run.advanceGoldenRun(operator, started.runId, 0)).summary).toEqual(done.summary)
     await expect(run.getGoldenRun(viewer, 'not-a-run')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('hands the chats of a run past the week to the purger, keeping the verdicts, a recent run and a held chat', async () => {
+    const asPlatform = <T>(query: ReturnType<typeof sql>) => context.withPlatformAccess('golden spec', () => db.execute<T & Record<string, unknown>>(query))
+    const runOf = async (daysAgo: number) => {
+      const started = await run.startGoldenRun(operator, { countryId: COUNTRY })
+      const chats = started.cases.map((entry) => String((asks.byId.get(entry.askId!) as { conversationId: string }).conversationId))
+      for (const id of chats) {
+        await asPlatform(sql`INSERT INTO conversations (id, organization_id, created_by, title, started_by_agent) VALUES (${id}, ${fixed.platformOrg}, ${operator.userId}, 'Golden', true)`)
+      }
+      await asPlatform(sql`UPDATE knowledge_golden_runs SET started_at = now() - make_interval(days => ${daysAgo}) WHERE id = ${started.runId}`)
+      return { runId: started.runId, chats }
+    }
+    const [old, recent] = [await runOf(8), await runOf(6)]
+    const [erased, held] = old.chats
+    await asPlatform(sql`INSERT INTO legal_holds (entity_type, entity_id, organization_id, reason, created_by) VALUES ('conversation', ${held}, ${fixed.platformOrg}, 'golden spec', ${expert.userId})`)
+    const maintenance = postgres(url as string, { prepare: false, max: 1 })
+    try {
+      await queueOldGoldenChats(maintenance)
+    } finally {
+      await maintenance.end()
+    }
+
+    const marked = await asPlatform<{ id: string }>(sql`SELECT id FROM conversations WHERE organization_id = ${fixed.platformOrg} AND deleted_at IS NOT NULL`)
+    expect(marked.map((row) => row.id)).toEqual([erased])
+    const queued = await asPlatform<{ entity_id: string; status: string }>(sql`SELECT entity_id, status FROM deletion_queue WHERE organization_id = ${fixed.platformOrg} AND entity_type = 'conversation'`)
+    expect(queued.map((row) => [row.entity_id, row.status])).toEqual([[erased, 'pending']])
+    expect((await run.getGoldenRun(viewer, old.runId)).cases).toHaveLength(2)
+    expect(recent.chats).toHaveLength(2)
   })
 
   it('settles a case the answer path refused as unanswered, with why and no verdict', async () => {

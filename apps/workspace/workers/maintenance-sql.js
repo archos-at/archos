@@ -180,6 +180,49 @@ async function markConversationTracesErased(sql, queueId) {
   })
 }
 
+const GOLDEN_CHAT_RETENTION_DAYS = 7
+const GOLDEN_CHAT_BATCH = 200
+
+/**
+ * Hand the chats of golden runs older than the window to the purger. Each asks
+ * the law anew and keeps its own copy of every text it read: on 2027-01-02, 104
+ * copies of one building code were in dev's search index. A run's verdicts live
+ * on `knowledge_golden_run_cases` and stay.
+ *
+ * @param {object} sql
+ * @param {number} [limit]
+ * @returns {Promise<number>}
+ */
+async function queueOldGoldenChats(sql, limit = GOLDEN_CHAT_BATCH) {
+  const queued = await sql.begin(async (tx) => {
+    await enterPlatformScope(tx)
+    return tx`
+      WITH marked AS (
+        UPDATE conversations SET deleted_at = now(), updated_at = now()
+        WHERE id IN (
+          SELECT c.id
+          FROM knowledge_golden_run_cases g
+          JOIN knowledge_golden_runs r ON r.id = g.run_id
+          JOIN conversations c ON c.id = g.conversation_id AND c.organization_id = r.asked_in
+          WHERE r.started_at < now() - make_interval(days => ${GOLDEN_CHAT_RETENTION_DAYS})
+            AND c.started_by_agent
+            AND c.deleted_at IS NULL
+            AND NOT legal_hold_blocks('conversation', c.id, c.organization_id)
+          ORDER BY r.started_at
+          LIMIT ${limit}
+        )
+        RETURNING id, title, organization_id, created_by
+      )
+      INSERT INTO deletion_queue (entity_type, entity_id, display_name, organization_id, requested_by, purge_after)
+      SELECT 'conversation', id, COALESCE(NULLIF(btrim(title), ''), 'Chat'), organization_id, created_by, now()
+      FROM marked
+      ON CONFLICT DO NOTHING
+      RETURNING id
+    `
+  })
+  return queued.length
+}
+
 /**
  * The download log's retention (migration 0114, `lib/download-log/kinds.ts`):
  * twelve months at most, whatever anyone stored, and an organization may choose
@@ -278,6 +321,7 @@ module.exports = {
   DOWNLOAD_LOG_MAX_DAYS,
   DOWNLOAD_LOG_MIN_DAYS,
   pruneOldRuns,
+  queueOldGoldenChats,
   findConversationsAwaitingTraceErasure,
   conversationExists,
   conversationIsHeld,
