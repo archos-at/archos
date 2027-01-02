@@ -31,6 +31,7 @@ import {
   markConversationTracesErased,
   pruneDownloadLog,
   pruneOldRuns,
+  queueOldGoldenChats,
 } from '../../workers/maintenance-sql.js'
 import { report } from './log'
 import { runSourceMonitor } from '@/lib/base-knowledge/platform/monitor'
@@ -137,6 +138,11 @@ export async function pruneTaskRuns(env: NodeJS.ProcessEnv = process.env): Promi
   const days = Number.isFinite(parsed) && parsed > 0 ? parsed : 90
   const pruned = await pruneOldRuns(maintenanceSql(), days)
   if (pruned > 0) report(`pruned ${pruned} task_runs older than ${days} days`)
+}
+
+export async function sweepGoldenChats(): Promise<void> {
+  const queued = await queueOldGoldenChats(maintenanceSql())
+  if (queued > 0) report(`golden runs: queued ${queued} old chat(s) for deletion`)
 }
 
 export async function sweepTraceRetention(env: NodeJS.ProcessEnv = process.env, now: Date = new Date()): Promise<void> {

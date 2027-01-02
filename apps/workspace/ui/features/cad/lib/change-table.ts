@@ -1,4 +1,4 @@
-import { countedRows, elementsIn, followsFromTheChange } from '@/lib/cad/change-selection'
+import { countedRows, elementsIn, followsFromTheChange, isSettingOfAThing } from '@/lib/cad/change-selection'
 import type { CadMeasuredFrom } from '@/lib/cad/read-wire'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { fieldBehindFlag, isFlagBeside } from './field-names'
@@ -98,6 +98,8 @@ export const commonType = (rows: readonly CadChangeRow[]): string | null => comm
 
 export const commonPart = (rows: readonly CadChangeRow[]): string | null => common(rows, 'part') ?? null
 
+export const areUnlikeSettings = (rows: readonly CadChangeRow[]): boolean => rows.length > 0 && rows.every(isSettingOfAThing) && commonType(rows) === null
+
 const referenceOf = ({ measuredFrom }: CadChangeRow): string => JSON.stringify(measuredFrom ?? null)
 
 export function commonReference(rows: readonly CadChangeRow[]): CadMeasuredFrom | undefined {
@@ -139,6 +141,12 @@ function common<Key extends keyof CadChangeRow>(rows: readonly CadChangeRow[], k
 /** A change the CAD program reports without saying what it was and what it becomes. */
 export const saysNothing = ({ before, after }: CadChangeRow): boolean =>
   (before ?? null) === null && (after ?? null) === null
+
+const COMMAND_NAME = /^[A-Z]\w*$/
+
+export const saidByStep = (rows: readonly CadChangeRow[]): string[] => [
+  ...new Set(rows.filter((row) => row.guid === null && row.type === null && saysNothing(row)).flatMap(({ field }) => (field && !COMMAND_NAME.test(field) ? [field] : []))),
+]
 
 const NAMED_VALUES = 2
 

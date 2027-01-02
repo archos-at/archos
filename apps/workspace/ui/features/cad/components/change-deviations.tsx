@@ -7,7 +7,7 @@ import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { deviationsOf, namesNowOf, type FoundRow } from '../lib/deviations'
 import { sameElement } from '../lib/plan-labels'
-import { withUnitsBeside } from '../lib/values'
+import { keptTogether } from '../lib/values'
 
 const NAMED = 3
 
@@ -27,7 +27,7 @@ export function ChangeDeviations({ change }: { change: ChangeOnCard }): JSX.Elem
       ? field && value.after
         ? t('change.shouldRead', { which: which(rows), field: words.field(field), after: value.after })
         : which(rows)
-      : t('change.reads', { which: which(rows), field: words.field(field ?? ''), found: value.before || String(found), after: value.after })
+      : t(field ? 'change.reads' : 'change.readsWhole', { which: which(rows), field: words.field(field ?? ''), found: value.before || String(found), after: value.after })
   }
   const unplanned = (rows: readonly FoundRow[]): string => {
     const [{ action, field, before, after }] = rows
@@ -55,7 +55,7 @@ export function ChangeDeviations({ change }: { change: ChangeOnCard }): JSX.Elem
   )
 }
 
-function whichOf(rows: readonly FoundRow[], namesNow: ReadonlyMap<string, string>, words: ElementWords, more: (count: number) => string): string {
+export function whichOf(rows: readonly FoundRow[], namesNow: ReadonlyMap<string, string>, words: ElementWords, more: (count: number) => string): string {
   const [{ type }] = rows
   const nameOf = ({ guid, elementId }: FoundRow): string | null => (guid && namesNow.get(sameElement(guid))) ?? elementId
   const of = new Map(rows.map((row) => [row.guid ?? row, nameOf(row)]))
@@ -78,7 +78,7 @@ function Group({ lead, told, testId }: { lead: string; told: readonly string[]; 
       <ul className="flex flex-col gap-0.5 text-sm">
         {shown.map((one) => (
           <li key={one} className="text-pretty [overflow-wrap:anywhere]">
-            {withUnitsBeside(one)}
+            {keptTogether(one)}
           </li>
         ))}
         {more > 0 && <li className="text-muted-foreground">{t('plan.moreNamed', { count: more })}</li>}

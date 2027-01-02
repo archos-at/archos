@@ -27,8 +27,8 @@ export const SHORT_ROWS: CadChangeRow[] = [
   row(1, { before: 'EI 60' }),
   row(2, { before: 'EI 60' }),
   row(3, { before: null }),
-  row(4, { type: 'Door', elementId: 'T-014', field: 'Lichte Breite', before: 0.8, after: 0.9 }),
-  row(5, { type: 'Door', elementId: 'T-015', field: 'Lichte Breite', before: 0.8, after: 0.9 }),
+  row(4, { type: 'Door', elementId: 'T-014', field: 'width', before: 0.8, after: 0.9 }),
+  row(5, { type: 'Door', elementId: 'T-015', field: 'width', before: 0.8, after: 0.9 }),
 ]
 
 export const MIXED_ROWS: CadChangeRow[] = [
@@ -71,28 +71,28 @@ export const REACHING_STEPS: ChangeOnCard['unrehearsed'] = [
   {
     step: 0,
     command: 'library_set_library_part_scripts',
-    note: 'Das Geländer bekommt einen Handlauf auf 90 cm.',
+    note: 'Handlauf des Geländers auf 90 cm setzen',
     reason: 'Archicad cannot rehearse this command.',
     touches: [{ does: 'changes', what: '\\\\buero-server\\bibliothek\\Geländer Büro.gsm' }],
   },
   {
     step: 1,
     command: 'favorites_import_favorites',
-    note: 'Die Türfavoriten des Büros kommen dazu.',
+    note: 'Türfavoriten des Büros laden',
     reason: 'Archicad cannot rehearse this command.',
     touches: [{ does: 'reads', what: '\\\\buero-server\\favoriten\\Türen 2026.prf' }],
   },
   {
     step: 2,
     command: 'navigator_publish_publisher_set',
-    note: 'Die Einreichpläne werden ausgegeben.',
+    note: 'Einreichpläne ausgeben',
     reason: 'Archicad cannot rehearse this command.',
     touches: [{ does: 'publishes', what: 'Einreichung → \\\\buero-server\\ausgang\\Lindengasse 12\\Einreichung' }],
   },
   {
     step: 3,
     command: 'ifc_ifc_file_operation',
-    note: 'Die Statik bekommt den neuen Stand als IFC.',
+    note: 'Neuen Stand als IFC für die Statik ablegen',
     reason: 'Archicad cannot rehearse this command.',
     touches: [{ does: 'replaces', what: '\\\\buero-server\\austausch\\Statik\\Lindengasse 12.ifc' }],
   },
@@ -137,6 +137,51 @@ export function drawn(
     ...over,
   })
 }
+
+const plain = (over: Partial<CadChangeRow>): CadChangeRow => ({ guid: null, type: null, elementId: null, story: null, action: 'modify', field: null, before: null, after: null, ...over })
+
+export const GONE_ROWS = [
+  plain({ type: 'Story', elementId: 'Dachgeschoss', action: 'delete', before: { elements: 34 } }),
+  plain({ action: 'delete', field: 'Die Klassifizierung „ÖNORM B 1801 alt“ wird mit ihren 12 Einträgen gelöscht.' }),
+]
+
+export const PLAN_ROWS = [
+  plain({ type: 'Section', elementId: 'C-C', action: 'create' }),
+  plain({ type: 'Layout', elementId: '204 Schnitte', action: 'create' }),
+  plain({ type: 'Drawing', elementId: 'Schnitt C-C 1:50', action: 'create' }),
+]
+
+export const PLAN_STEPS = [
+  'Schnitt C-C durch das Stiegenhaus anlegen',
+  'Layout 204 im Format A1 anlegen',
+  'Schnitt C-C im Maßstab 1:50 auf Layout 204 setzen',
+].map((note, step) => ({ step, command: 'any', note, reason: '' }))
+
+export const STAIR_ROWS = [
+  ['flightWidth', 1.1, 1.2],
+  ['stepNum', 17, 18],
+  ['riserHeight', 0.176, 0.167],
+  ['treadDepth', 0.27, 0.29],
+  ['fixPoint', 1, 2],
+  ['numberingType', 1, 3],
+].map(([field, before, after]) => plain({ guid: 'B0000000-0000-4000-8000-000000000077', type: 'Stair', elementId: 'ST-01', story: 0, field: String(field), before, after }))
+
+const settingsOf = (type: string, elementId: string | null, fields: readonly (readonly [string, unknown, unknown])[]) =>
+  fields.map(([field, before, after]) => plain({ type, elementId, field, before, after }))
+
+export const SETTING_ROWS = [
+  ...settingsOf('Story', '1. Obergeschoss', [['name', '1. Obergeschoss', '1. OG'], ['height', 3, 2.8]]),
+  ...settingsOf('Layout', '204 Schnitte', [['horizontalSize', 841, 1189], ['verticalSize', 594, 841], ['customLayoutNumber', '', 'A-204']]),
+  ...settingsOf('View', 'Grundriss EG', [['layerCombination', 'Entwurf', 'Einreichung'], ['drawingScale', 50, 100]]),
+  ...settingsOf('Pen', '12', [['penWidth', 0.18, 0.25], ['penColor', '#000000', '#C0392B']]),
+]
+
+export const SETTING_STEPS = [
+  'Das 1. Obergeschoss heißt „1. OG“ und wird 2,80 m hoch',
+  'Layout 204 wird zum A0-Blatt mit der Nummer A-204',
+  'Der Ausschnitt Grundriss EG zeigt die Einreichung im Maßstab 1:100',
+  'Stift 12 wird rot und dicker',
+].map((note, step) => ({ step, command: 'any', note, reason: '' }))
 
 export const change = (
   status: CadChangeState,
@@ -226,6 +271,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
       showing = mode !== 'clear'
       return soon({ shown: scene.show === 'missing' ? 0 : 1, notFound: 0 }, 250)
     },
+    reveal: (_project, id) => (id.includes('away') ? refuse('no_model') : soon(undefined, 500)),
     revert: (_project, id) => {
       const at = changes.findIndex((entry) => entry.id === id)
       const found = changes[at]

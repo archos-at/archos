@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { ReceiptWord } from '@/components/motion/swap'
 import { useAuth } from '@/adapters/auth'
 import { Button } from '@/components/ui/button'
+import { startsText } from '@/components/ui/typing-target'
 import { useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { cn } from '@/lib/utils'
@@ -28,13 +29,6 @@ export const GIVES_UP_AFTER_MS = 10_000
 export const SHOWN_AFTER_MS = 700
 
 const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="menu"]'
-
-const startsText = (event: KeyboardEvent): boolean =>
-  !event.ctrlKey &&
-  !event.metaKey &&
-  !event.defaultPrevented &&
-  event.key !== ' ' &&
-  (event.key.length === 1 || event.key === 'Dead' || event.key === 'Process')
 
 export function WaitingTextField(): JSX.Element {
   const t = useTranslations(researchCopy)

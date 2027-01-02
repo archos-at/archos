@@ -30,7 +30,7 @@ export function WallLayers({ change, proposed }: { change: LayerChange; proposed
       <div className="flex flex-col gap-1 text-xs">
         {change.before && (
           <p className="text-muted-foreground text-pretty [overflow-wrap:anywhere]" aria-hidden>
-            {t('plan.wall.was', { name: change.before.name })}
+            {t(change.had.count < change.had.total ? 'plan.wall.wasMost' : 'plan.wall.was', { name: change.before.name, ...change.had })}
           </p>
         )}
         <WallCuts change={change} centimetres={centimetres} />

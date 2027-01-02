@@ -788,7 +788,7 @@ export const chat = {
       dismissed: 'Discarded. Nothing was changed.',
       notStored: 'Could not be created as a proposal. Ask {productName} to propose the change again.',
     },
-    textBeforeDecision: 'What {productName} wrote before that:',
+    textBeforeDecision: 'What {productName} wrote before that',
     proposalReceipt: {
       prompt: 'Apply this?',
       accept: 'Apply',
@@ -1602,6 +1602,7 @@ export const chat = {
         modelRead: { doing: 'Reads the building model', done: 'Building model read', name: 'Read the building model' },
         openModelRead: { doing: 'Reads the open model', done: 'Open model read', name: 'Read the open model' },
         openModelPreview: { doing: 'Creates the preview in Archicad', done: 'Preview created in Archicad', name: 'Create a preview in Archicad' },
+        openModelReveal: { doing: 'Shows the export on the computer', done: 'Export shown on the computer', name: 'Show the export on the computer' },
         openModelWithdraw: { doing: 'Withdraws the proposal', done: 'Proposal withdrawn', name: 'Withdraw the proposal' },
         openModelRevert: { doing: 'Takes the change back', done: 'Change taken back', name: 'Take the change back' },
         openModelChange: { doing: 'Changes the open model', done: 'Open model changed', name: 'Change the open model' },

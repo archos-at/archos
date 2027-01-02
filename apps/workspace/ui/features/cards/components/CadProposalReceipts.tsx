@@ -1,17 +1,18 @@
 'use client'
 
-import { useEffect, type JSX } from 'react'
-import { FolderInput } from 'lucide-react'
+import { useEffect, useRef, type JSX } from 'react'
+import { CircleHelp, FolderInput } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
 import { SectionLabel } from '@/components/ui/section-label'
+import { Spinner } from '@/components/ui/spinner'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
+  areUnlikeSettings,
   ChangeBody,
   ChangeDetails,
   ChangeDrawing,
   ChangeLead,
   FiledCoverage,
-  NextStep,
   NotPictured,
   STATE_LINE,
   commonAction,
@@ -23,7 +24,7 @@ import {
   useChangeSelection,
   useElementWords,
   useHighlightEndsWithCard,
-  type AskAgent,
+  useMarkPressed,
   type ChangeOnCard,
 } from '@/features/cad'
 import { useChatStore } from '@/features/chat/store'
@@ -37,6 +38,8 @@ import { cn } from '@/lib/utils'
 import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { usePartsGlide } from '../hooks/use-parts-glide'
+import { usePressedUntilRead } from '../hooks/use-pressed-until-read'
 import { useStateInView } from '../hooks/use-state-in-view'
 import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
 import type { OperationReceiptProps } from './operation-receipts'
@@ -45,7 +48,7 @@ import { OperationReceipt } from './ProposalReceipts'
 import { ProposalShell } from './ProposalShell'
 
 const CARD_WIDTH =
-  'max-w-[29rem] max-sm:in-data-answer-body:-mx-4 max-sm:in-data-answer-body:max-w-none max-sm:in-data-answer-body:*:data-[slot=card]:rounded-none max-sm:in-data-answer-body:*:data-[slot=card]:bg-transparent max-sm:in-data-answer-body:*:data-[slot=card]:py-0'
+  'relative max-w-[29rem] max-sm:in-data-answer-body:-mx-4 max-sm:in-data-answer-body:max-w-none max-sm:in-data-answer-body:*:data-[slot=card]:rounded-none max-sm:in-data-answer-body:*:data-[slot=card]:bg-transparent max-sm:in-data-answer-body:*:data-[slot=card]:py-0'
 const ACCEPT_LABEL = {
   create: 'change.acceptCreate',
   modify: 'change.accept',
@@ -70,7 +73,9 @@ function ChangeProposal({
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const { change, problem, reload } = useCadChange(projectId, changeId)
-  const server = useServerProposal(proposalId, 'operation', () => void reload())
+  const live = useServerProposal(proposalId, 'operation', () => void reload())
+  const server = usePressedUntilRead(live, change?.status !== 'previewed')
+  useMarkPressed(changeId, server.busy?.action === 'apply')
   const selection = useChangeSelection(changeId, change)
   const inChat = useHtmlViewAsk() !== null
   const sendInChat = useChatStore((state) => state.sendOrPrefill)
@@ -89,8 +94,10 @@ function ChangeProposal({
   const stage = decided && change?.status === 'previewed' ? 'applying' : change?.status
   useHighlightEndsWithCard(projectId, changeId, decided || closed !== null || gone || (change !== null && change.status !== 'previewed'))
   const state = change && (closed ?? `${stage}:${change.revertedBy !== null}`)
-  const card = useStateInView<HTMLDivElement>(state)
+  const card = useRef<HTMLDivElement>(null)
   useHeightGlide(card, state)
+  useStateInView(card, state)
+  usePartsGlide(card, state)
   if (closed || gone)
     return (
       <div ref={card} className={CARD_WIDTH}>
@@ -100,20 +107,16 @@ function ChangeProposal({
 
   if (change && (decided || change.status !== 'previewed')) {
     const told =
-      change.status === 'previewed'
-        ? { ...change, status: 'applying' as const, changes: selection.kept, leftOutByPerson: [...selection.without] }
-        : change
+      change.status !== 'previewed'
+        ? change
+        : status === 'failed'
+          ? { ...change, status: 'refused' as const, outcome: NOT_STARTED }
+          : { ...change, status: 'applying' as const, changes: selection.kept, leftOutByPerson: [...selection.without] }
     return (
       <div ref={card} className={CARD_WIDTH}>
         <ProposalShell tone="pending">
-          {status === 'failed' && change.status === 'previewed' ? (
-            <NotStarted change={change} onAsk={inChat ? sendInChat : undefined} />
-          ) : (
-            <>
-              <ChangeBody change={told} onAsk={inChat ? sendInChat : undefined} onChanged={reload} />
-              <ChangeDetails change={told} />
-            </>
-          )}
+          <ChangeBody change={told} onAsk={inChat ? sendInChat : undefined} onChanged={reload} />
+          <ChangeDetails change={told} />
         </ProposalShell>
       </div>
     )
@@ -157,8 +160,8 @@ function ChangeProposal({
             : {
                 label: runs
                   ? t(RUN_LABEL[runs].accept)
-                  : selection.kept.length > 0 && (action === null || selection.elements === 0)
-                    ? t('change.acceptAll')
+                  : selection.kept.length > 0 && (action === null || selection.elements === 0 || areUnlikeSettings(selection.kept))
+                    ? t(selection.elements > 0 && change.unrehearsed.length === 0 ? 'change.acceptMixed' : 'change.acceptAll', { elements })
                     : t(ACCEPT_LABEL[action ?? 'modify'], { elements }),
                 working: t(runs ? RUN_LABEL[runs].working : 'change.accepting'),
                 body: selection.takenOut > 0 ? { without: [...selection.without] } : undefined,
@@ -177,23 +180,20 @@ function ChangeProposal({
   )
 }
 
+const NOT_STARTED = { error: { code: 'unavailable', message: '', changed: 'none' } } satisfies ChangeOnCard['outcome']
+
+const FILING_GLYPH = {
+  incomplete: <CircleHelp className="text-warning mt-0.5 size-4 shrink-0" aria-hidden />,
+  running: <Spinner size="sm" className="text-muted-foreground mt-0.5 shrink-0" aria-hidden />,
+  failed: undefined,
+  filed: undefined,
+} as const
+
 const ClosedLine = ({ children }: { children: string }): JSX.Element => (
   <p className={cn(STATE_LINE, 'text-muted-foreground text-sm')} role="status" data-card-state="" data-testid="cad-change-closed">
     {children}
   </p>
 )
-
-function NotStarted({ change, onAsk }: { change: ChangeOnCard; onAsk?: AskAgent }): JSX.Element {
-  const t = useTranslations(cadCopy)
-  return (
-    <div role="status" className="flex flex-col gap-1 text-sm">
-      <p className="font-medium">{t('change.states.refused')}</p>
-      <p className="text-muted-foreground">{change.title}</p>
-      <p>{t('change.untouched')}</p>
-      <NextStep change={{ ...change, status: 'refused' }} onAsk={onAsk} />
-    </div>
-  )
-}
 
 export function CadPublishReceipt({ proposalId, input }: OperationReceiptProps): JSX.Element {
   const t = useTranslations(cadCopy)
@@ -240,6 +240,7 @@ export function CadPublishReceipt({ proposalId, input }: OperationReceiptProps):
             : 'pending'
           : undefined
       }
+      leadingIcon={proposal?.status === 'applied' ? FILING_GLYPH[state] : undefined}
       decidedBody={() =>
         filed ? (
           <FiledCoverage coverage={filed.coverage} />

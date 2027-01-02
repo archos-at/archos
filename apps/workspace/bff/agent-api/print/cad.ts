@@ -520,3 +520,6 @@ export function cadShow(body: Row): Layout | null {
     facts: [...missedWithoutValue(body), ...matchedNothing(body.matchedNothing), ...foundAndNotShown(body), ...howItEnds(body.endedBy)],
   }
 }
+
+export const cadReveal = (body: Row): Layout | null =>
+  body.revealed === true ? { noun: 'exports', rows: [], columns: [plainColumn('id')], head: ['The export is shown in its folder on the computer where the person’s Archicad runs.'] } : null

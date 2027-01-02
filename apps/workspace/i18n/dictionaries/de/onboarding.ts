@@ -87,7 +87,7 @@ export const onboarding: typeof en.onboarding = {
   },
   success: {
     title: 'Organisation erstellt',
-    description: '{name} ist bereit, und Sie sind ihr Administrator.',
+    description: 'Alles ist bereit, und Sie sind Administrator.',
     redirecting: 'Ihr Arbeitsbereich wird geöffnet …',
   },
   tour: {

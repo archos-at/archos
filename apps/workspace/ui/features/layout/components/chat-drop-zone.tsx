@@ -66,7 +66,7 @@ export function ChatDropZone({
 
   return (
     <ChatDropContext.Provider value={setTarget}>
-      <div className={cn('relative', className)} style={style} {...dragHandlers} data-testid="chat-drop-zone">
+      <div className={cn('relative', className)} style={style} {...dragHandlers} data-chat-column data-testid="chat-drop-zone">
         {children}
         <FileDropOverlay
           show={isDragging}

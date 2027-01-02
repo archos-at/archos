@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2027-01-02
+improvements:
+  - >
+    Before you approve an Archicad change, the rooms whose areas change now stand right below its title, with the old and the new area. Until now they stood below the picture, where you could miss them.

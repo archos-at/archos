@@ -1308,6 +1308,10 @@
     "de": "Eine erledigte Aufgabe, die kein Dokument abgelegt und keinen Chat geöffnet hat, öffnet jetzt den Bericht ihres Laufs, eine fehlgeschlagene ihre Überlegungen."
   },
   {
+    "en": "A floor plan on an Archicad card no longer leaves an empty gap below it. The switch between plan and 3D stays under your finger while the picture changes its height.",
+    "de": "Ein Grundriss auf einer Archicad-Karte lässt darunter keinen Leerraum mehr. Beim Wechsel zwischen Grundriss und 3D bleibt der Schalter unter Ihrem Finger, während sich die Bildhöhe ändert."
+  },
+  {
     "en": "A floor plan saved as DXF or PDF while only some elements are shown holds only those elements. Until now it held the whole model.",
     "de": "Ein Grundriss, der als DXF oder PDF gespeichert wird, während nur einige Elemente angezeigt werden, enthält nur diese Elemente. Bisher enthielt er das gesamte Modell."
   },
@@ -2216,6 +2220,10 @@
     "de": "Ein Vorschlag, dessen Datei gelöscht wurde, kann verworfen werden."
   },
   {
+    "en": "A proposed Archicad change now lists each changed value as a small table, with the new value beside its name and the old one below.",
+    "de": "Ein Änderungsvorschlag in Archicad zeigt nun jeden geänderten Wert in einer kleinen Tabelle an: Der neue Wert steht neben seiner Bezeichnung, der alte darunter."
+  },
+  {
     "en": "A proposed action's card in the chat now names each input in words, such as Folder or Project, instead of its technical name, in German and English.",
     "de": "Die Karte einer vorgeschlagenen Aktion im Chat benennt nun jede Eingabe auf Deutsch und Englisch ausgeschrieben, etwa als Ordner oder Projekt, statt mit ihrem technischen Namen."
   },
@@ -2892,6 +2900,10 @@
     "de": "Ein Standard, den Sie entfernen, oder eine neue Ausgabe, die Sie hinzufügen, wird sofort in den Quellen eines geöffneten Chats berücksichtigt."
   },
   {
+    "en": "A step that stays after taking a change back is named once, with a note beside it, and no longer twice.",
+    "de": "Ein Schritt, der nach dem Rückgängigmachen einer Änderung bestehen bleibt, wird nur noch einmal statt zweimal benannt; ein Hinweis steht daneben."
+  },
+  {
     "en": "A stopped run is called \"Stopped\" on the automation's page and in its chat.",
     "de": "Ein gestoppter Lauf wird auf der Automatisierungsseite und in ihrem Chat als „Gestoppt“ angezeigt."
   },
@@ -3348,6 +3360,10 @@
     "de": "Wenn ARCHOS eine Rückfrage stellt, bleiben die Tabellen und Quellen aus der vorherigen Antwort in der fertigen Antwort erhalten."
   },
   {
+    "en": "After Archicad wrote a file, the finished card has the button \"Open folder\". It opens the folder on the computer where your Archicad runs, with the file selected.",
+    "de": "Nachdem Archicad eine Datei geschrieben hat, enthält die fertige Karte die Schaltfläche „Ordner öffnen“. Sie öffnet den Ordner auf dem Computer, auf dem Ihr Archicad läuft, und markiert die Datei."
+  },
+  {
     "en": "After a change was applied in Archicad, your view could jump back to the floor it showed before. ARCHOS now leaves your view alone unless you ask it to.",
     "de": "Nach einer Änderung in Archicad konnte Ihre Ansicht zum zuvor angezeigten Geschoss zurückspringen. ARCHOS ändert Ihre Ansicht jetzt nur, wenn Sie es dazu auffordern."
   },
@@ -3436,6 +3452,10 @@
     "de": "Nachdem Sie eine Frage des Agenten beantwortet haben, zeigte der Chat bis zur Antwort nur „Thinking …“ an. Jetzt sehen Sie jeden Schritt wieder, auch nach einem Reload oder in einem zweiten Tab."
   },
   {
+    "en": "After you approve a change, the text below folds together with the card, so the card no longer jumps.",
+    "de": "Wenn Sie eine Änderung genehmigen, wird der Text darunter zusammen mit der Karte eingeklappt, sodass die Karte nicht mehr springt."
+  },
+  {
     "en": "After you choose an option in a question, the answer now comes into view by itself, and lists of short values stay a table in a narrow window.",
     "de": "Wenn Sie in einer Frage eine Option auswählen, wird die Antwort jetzt automatisch eingeblendet, und Listen mit kurzen Werten bleiben auch in schmalen Fenstern als Tabellen formatiert."
   },
@@ -3522,6 +3542,14 @@
   {
     "en": "An Anmerkung saved just as you move to another document stays on its own document instead of appearing, selected, on the next one.",
     "de": "Eine Anmerkung, die genau beim Wechsel zu einem anderen Dokument gespeichert wird, bleibt im ursprünglichen Dokument, statt im nächsten Dokument ausgewählt zu werden."
+  },
+  {
+    "en": "An Archicad card says \"Done\" only when every value was confirmed. Otherwise it says that not everything is confirmed.",
+    "de": "Eine Archicad-Karte zeigt nur dann „Erledigt“ an, wenn alle Werte bestätigt sind. Andernfalls zeigt sie an, dass nicht alle Werte bestätigt sind."
+  },
+  {
+    "en": "An Archicad change that no plan can show now says what it is about before you approve it. A storey that is deleted is named with the number of elements on it, and new sections, layouts, drawings, layers and properties are listed by name.",
+    "de": "Eine Archicad-Änderung, die in keinem Plan sichtbar ist, beschreibt jetzt vor der Freigabe, worum es geht. Ein gelöschtes Geschoss wird mit der Anzahl der darauf enthaltenen Elemente angegeben, neue Schnitte, Layouts, Zeichnungen, Ebenen und Eigenschaften werden namentlich aufgelistet."
   },
   {
     "en": "An Archicad update on a Mac that breaks off keeps the version you had working and is tried again. Removing it now also ends your sign-in there and deletes what the connection program had stored for you.",
@@ -4670,6 +4698,14 @@
   {
     "en": "Before you accept a change to the open Archicad model, its card now shows what Archicad works out along with it, such as the head height that rises with a sill, and names the elements by their library part. The number on the card, in its title and in Archicad's undo list is the same, and only counts the elements the change asks for.",
     "de": "Bevor Sie eine Änderung am geöffneten Archicad-Modell übernehmen, zeigt die Karte jetzt, was Archicad dabei berechnet, etwa eine mit der Fensterbank steigende Sturzhöhe, und benennt die Elemente nach ihrem Bibliotheksteil. Die Nummer auf der Karte, in ihrem Titel und in Archicads Rückgängig-Liste ist identisch und zählt nur die Elemente, die die Änderung umfasst."
+  },
+  {
+    "en": "Before you approve an Archicad change to settings of the project, such as a storey, a layout, a view, pens or the project notes, the card now shows each setting with its old and its new value.",
+    "de": "Bevor Sie eine Archicad-Änderung an Projekteinstellungen wie einem Geschoss, einem Layout, einer Ansicht, den Stiften oder den Projektnotizen genehmigen, zeigt die Karte nun jede Einstellung mit ihrem alten und neuen Wert."
+  },
+  {
+    "en": "Before you approve an Archicad change, the rooms whose areas change now stand right below its title, with the old and the new area. Until now they stood below the picture, where you could miss them.",
+    "de": "Bevor Sie eine Änderung in Archicad genehmigen, stehen die Räume, deren Flächen sich ändern, jetzt direkt unter dem Titel – jeweils mit alter und neuer Fläche. Bislang stehen sie unter dem Bild, wo Sie sie leicht übersehen können."
   },
   {
     "en": "Before you assign a server folder to a project, you can look at the files in it. You also see the names of everyone who will be able to look in, and that whoever asked for the folder gets a message.",
@@ -6836,6 +6872,14 @@
     "de": "In einer geteilten Unterhaltung stört die Nachricht eines Kollegen nicht mehr eine laufende Antwort oder die Schaltflächen einer offenen Frage."
   },
   {
+    "en": "In a small Archicad window, a proposed change now shows its drawing and its button together without scrolling.",
+    "de": "In einem kleinen Archicad-Fenster werden bei einem Änderungsvorschlag jetzt Zeichnung und Schaltfläche gemeinsam ohne Scrollen angezeigt."
+  },
+  {
+    "en": "In a small window, the chat no longer jumps when you approve a change.",
+    "de": "In einem kleinen Fenster springt der Chat nicht mehr, wenn Sie eine Änderung freigeben."
+  },
+  {
     "en": "In a table of a PDF, right-aligned and centred numbers now stay on the row they belong to.",
     "de": "In PDF-Tabellen bleiben rechtsbündige und zentrierte Zahlen jetzt in der Zeile, zu der sie gehören."
   },
@@ -8672,6 +8716,10 @@
     "de": "Stellen, auf die ARCHOS im Plan zeigt, sind stets mit einem ausgefüllten dunklen Punkt markiert. Eine Anmerkung bleibt immer tropfenförmig, wobei ihre Spitze auf die jeweilige Stelle zeigt."
   },
   {
+    "en": "Plans of a finished change no longer draw marks over door numbers, and a moved wall is shown only where it stands now.",
+    "de": "Pläne abgeschlossener Änderungen zeigen keine Markierungen mehr über Türnummern, und eine verschobene Wand wird nur noch an ihrer aktuellen Position angezeigt."
+  },
+  {
     "en": "Plans, sources and the building model are now also offered as views to assistants that do not say whether they show views. Buttons that change something stay in ARCHOS there.",
     "de": "Pläne, Quellen und das Gebäudemodell werden nun auch Assistenten als Ansichten bereitgestellt, die nicht angeben, ob sie Ansichten anzeigen. Schaltflächen, die Änderungen bewirken, bleiben dort in ARCHOS."
   },
@@ -9292,6 +9340,10 @@
     "de": "Legen Sie für Ihre Dateien eine von vier neuen Schriftarten fest: Archivo, IBM Plex Sans, Source Serif 4 oder EB Garamond. Wählen Sie eine unter Appearance aus; Ihre eigenen Schriftdateien funktionieren weiterhin."
   },
   {
+    "en": "Setting one property value on several elements in one step is now shown and carried out. Before, the card said there was nothing to change.",
+    "de": "Das Festlegen eines Eigenschaftswerts für mehrere Elemente in einem Schritt wird nun angezeigt und ausgeführt. Zuvor zeigte die Karte an, dass nichts zu ändern war."
+  },
+  {
     "en": "Setting up Archicad for the whole office now asks you to decide whether models are copied into their projects, shows what is set now and has the switch right there. The text for your IT says what you decided.",
     "de": "Bei der büroweiten Einrichtung von Archicad legen Sie jetzt fest, ob Modelle in ihre Projekte kopiert werden. Die aktuelle Einstellung wird angezeigt und lässt sich direkt dort ändern. Der Text für Ihre IT gibt Ihre Entscheidung wieder."
   },
@@ -9300,12 +9352,24 @@
     "de": "Beim Einrichten einer neuen Automation wird jetzt ein neuer Chat geöffnet. Bisher konnte der zuletzt im Projekt verwendete Chat geöffnet und die Anfrage dorthin gesendet werden."
   },
   {
+    "en": "Setting up a new organization suggests the country your device is set to, so the name is all you type. A missing entry is named when you press the button, and a lost connection or an expired sign-in says so and keeps what you entered.",
+    "de": "Beim Anlegen einer neuen Organisation wird das Land vorgeschlagen, auf das Ihr Gerät eingestellt ist, sodass Sie nur noch den Namen eingeben müssen. Wenn Sie auf die Schaltfläche drücken, wird das fehlende Feld benannt. Bei einer unterbrochenen Verbindung oder einem abgelaufenen Login wird dies angezeigt und Ihre Eingaben bleiben erhalten."
+  },
+  {
     "en": "Setting up a project tells you in the same window which files it did not take, instead of behind it.",
     "de": "Beim Anlegen eines Projekts sehen Sie im selben Fenster, welche Dateien nicht übernommen wurden, statt in einem Fenster dahinter."
   },
   {
     "en": "Setting up a recommended template opens its form at once. Before, the list of automations flashed up first.",
     "de": "Beim Einrichten einer empfohlenen Vorlage öffnet sich jetzt sofort das zugehörige Formular, statt dass zuerst kurz die Liste der Automatisierungen angezeigt wird."
+  },
+  {
+    "en": "Setting up your office now has a picture beside it, the evening house the Archicad installer shows. The first steps and your first projects are easier to take in at a glance.",
+    "de": "Beim Einrichten Ihres Büros wird jetzt daneben das Haus in Abendstimmung angezeigt, das auch im Archicad-Installer zu sehen ist. So lassen sich die ersten Schritte und Ihre ersten Projekte auf einen Blick leichter erfassen."
+  },
+  {
+    "en": "Settings of different kinds no longer appear as one line on the card, and a step that Archicad cannot preview is no longer said twice.",
+    "de": "Einstellungen unterschiedlicher Art erscheinen nicht mehr in einer Zeile auf der Karte, und ein Schritt, den Archicad nicht in der Vorschau anzeigen kann, wird nicht mehr doppelt erwähnt."
   },
   {
     "en": "Settings, platform and project panels that fail to load now say what failed and offer the same Try again button, which keeps its place and focus while it works instead of greying out.",
@@ -10184,6 +10248,10 @@
     "de": "Der Pfeil nach unten zur neuesten Antwort verdeckt keinen Text mehr, und „Kollegin oder Kollegen erwähnen“ sieht nicht mehr wie ein Link aus."
   },
   {
+    "en": "The arrow to the latest message no longer covers buttons in the chat.",
+    "de": "Der Pfeil zur neuesten Nachricht verdeckt keine Schaltflächen im Chat mehr."
+  },
+  {
     "en": "The assistant can now measure a PDF drawing between points it places freely, as you do with Ctrl held, and can keep a measurement on the sheet for you.",
     "de": "Der Assistent kann jetzt in einer PDF-Zeichnung zwischen frei platzierten Punkten messen – wie beim Messen mit gedrückter Strg-Taste – und eine Messung für Sie am Planblatt belassen."
   },
@@ -10330,6 +10398,10 @@
   {
     "en": "The card for publishing a publisher set now says that files of the same name in the target folder are replaced.",
     "de": "Die Karte zum Veröffentlichen eines Publisher-Sets weist jetzt darauf hin, dass Dateien mit demselben Namen im Zielordner ersetzt werden."
+  },
+  {
+    "en": "The card names the measures of a stair, such as flight width, risers and tread depth, each with its old and its new value.",
+    "de": "Die Karte führt die Maße einer Treppe auf, etwa Laufbreite, Steigungshöhe und Auftrittstiefe, jeweils mit altem und neuem Wert."
   },
   {
     "en": "The card of a change to your Archicad model now reads from the top: what changes, what speaks against it, then the picture. The button to apply it no longer covers the title or the warnings in a small window.",
@@ -11356,6 +11428,10 @@
     "de": "Die Berechtigungsübersicht im Tab Zugriff führt keine Berechtigungen für Skill-Zeitpläne mehr auf, die keine Rolle jemals haben konnte. Wer einen Zeitplan ausführen und ändern darf, wird wie bisher durch das Projekt festgelegt."
   },
   {
+    "en": "The picture of a finished Archicad change now marks only the elements that went differently. The rest is told by its colour.",
+    "de": "Die Darstellung einer abgeschlossenen Archicad-Änderung markiert jetzt nur noch die Elemente, die anders ausgeführt wurden. Die Farbe verrät den Rest."
+  },
+  {
     "en": "The picture on the card of an Archicad change now stands right under the title and keeps its size from one story to the next. Stories that change but are not drawn have a tab of their own, which says so.",
     "de": "Das Bild auf der Karte einer Archicad-Änderung befindet sich jetzt direkt unter dem Titel und behält von einem Geschoss zum nächsten seine Größe bei. Geänderte, aber nicht gezeichnete Geschosse haben einen eigenen Tab, der darauf hinweist."
   },
@@ -11522,6 +11598,10 @@
   {
     "en": "The project setup no longer says that it checks whether an environmental impact assessment is needed, or that its answers are prefilled. It did neither.",
     "de": "Beim Projekt-Setup wird nicht mehr angegeben, dass geprüft wird, ob eine Umweltverträglichkeitsprüfung erforderlich ist oder dass die Antworten vorausgefüllt sind. Beides war nicht der Fall."
+  },
+  {
+    "en": "The project setup no longer says that your documents state everything, or ticks off contradictions, when the reading broke off or the country data is missing.",
+    "de": "Die Projekteinstellungen geben nicht mehr an, dass Ihre Dokumente alle Informationen enthalten, und haken Widersprüche nicht mehr ab, wenn das Auslesen abgebrochen wurde oder Länderdaten fehlen."
   },
   {
     "en": "The project setup now follows where the project is: an Austrian project is set up as before, while a project elsewhere gets no Austrian documents, building class or OIB model check. Until a project's location is set, the model check leaves the OIB rules open instead of judging them.",
@@ -12108,6 +12188,10 @@
     "de": "Die What-if-Karte für einen U-Wert, eine Treppe, einen Fluchtweg oder Tageslicht stuft einen Wert nicht mehr als eingehalten oder nicht eingehalten ein, wenn am Projektstandort eine andere Ausgabe der Richtlinie gilt oder noch unklar ist, welche Ausgabe gilt. Stattdessen zeigt sie den Wert im Verhältnis zum Grenzwert als Hinweis an und nennt den Grund, zum Beispiel „am Standort gilt Ausgabe September 2025“."
   },
   {
+    "en": "The window for a new project is shorter: it asks for name, address and folder, and everything else stands under \"More details\". One line under the address shows the country and federal state it assumes, with a way to change them.",
+    "de": "Das Fenster für ein neues Projekt ist kompakter: Es fragt nach Name, Adresse und Ordner; alles Weitere finden Sie unter „Weitere Details“. Eine Zeile unter der Adresse zeigt das angenommene Land und Bundesland an, die Sie ändern können."
+  },
+  {
     "en": "The words for memory are the same everywhere now: \"Projektgedächtnis\" for a project's notes, and one name for each kind of note.",
     "de": "Die Bezeichnungen für das Gedächtnis sind jetzt überall einheitlich: „Projektgedächtnis“ für die Notizen eines Projekts und jeweils eine Bezeichnung pro Notizart."
   },
@@ -12138,6 +12222,10 @@
   {
     "en": "Theme and language moved into their own submenus under your account menu — click Theme or Language to see the choices, instead of scrolling past all of them every time. The menu is shorter, and the current choice is always shown next to its name.",
     "de": "Theme und Sprache befinden sich jetzt in eigenen Untermenüs in Ihrem Kontomenü – klicken Sie auf Theme oder Sprache, um die Optionen zu sehen, statt jedes Mal an ihnen vorbeizuscrollen. Das Menü ist kürzer, und die aktuelle Auswahl wird immer neben dem jeweiligen Menüpunkt angezeigt."
+  },
+  {
+    "en": "There is less to read while ARCHOS answers: you see only the current step, and how many steps it took once the answer begins. Notes you add no longer carry a caption.",
+    "de": "Während ARCHOS antwortet, gibt es weniger zu lesen: Sie sehen nur den aktuellen Schritt und, sobald die Antwort beginnt, wie viele Schritte sie umfasst. Notizen, die Sie hinzufügen, haben keine Beschriftung mehr."
   },
   {
     "en": "Three empty places in the app now show a small print from the Piloti picture series instead of an icon: the project overview before your first project, a project's documents before the first upload, and the page for an address that does not exist.",
@@ -12388,6 +12476,10 @@
     "de": "Werte aus den Tabellen der OIB-Richtlinien, etwa Tabelle 3 zu Treppenhäusern, werden jetzt richtig gelesen und mit der Seite der Tabelle zitiert; bisher verwechselte die Suche die Spalten der Gebäudeklassen."
   },
   {
+    "en": "Values on a card are counted under the value they get, and a storey carries a warning sign only when something needs a look.",
+    "de": "Werte auf einer Karte werden unter dem ihnen zugewiesenen Wert gezählt, und ein Geschoss erhält nur dann ein Warnsymbol, wenn etwas überprüft werden muss."
+  },
+  {
     "en": "Variants you compare, such as two design options, two provinces or existing and converted, appear as tabs, each with its own table; the Word export lists them one after another.",
     "de": "Varianten, die Sie vergleichen, etwa zwei Entwurfslösungen, zwei Bundesländer oder Bestand und Umbau, erscheinen als Reiter mit je eigener Tabelle; im Word-Export stehen sie untereinander."
   },
@@ -12480,6 +12572,10 @@
     "de": "Beim Einfügen aus Word, Excel, Google Docs, Notion oder einer Mail in eine Seite bleiben Listen, Tabellen, To-dos und Callouts erhalten. Was Sie aus einer Seite kopieren, wird in einer Mail als Klartext angezeigt."
   },
   {
+    "en": "What you type or paste in a chat now lands in the message box, also when you have just pressed something in the answer. The answer stays where you were reading.",
+    "de": "Was Sie jetzt in einen Chat tippen oder einfügen, landet im Nachrichtenfeld – auch wenn Sie gerade auf etwas in der Antwort geklickt haben. Die Antwort bleibt an der Stelle, an der Sie gerade gelesen haben."
+  },
+  {
     "en": "What you type right after \"/Page\" goes into the new page and no longer into the old one.",
     "de": "Was Sie direkt nach „/Page“ eingeben, landet auf der neuen Seite und nicht mehr auf der alten."
   },
@@ -12554,6 +12650,14 @@
   {
     "en": "When ARCHOS tells you what a new revision changed, the document view, the change list and the answer now say the same thing, and say so while the comparison is still running. Work ARCHOS hands off to a background run can read the project's files again.",
     "de": "Wenn ARCHOS Ihnen mitteilt, was sich in einer neuen Revision geändert hat, zeigen Dokumentansicht, Änderungsliste und Antwort jetzt dasselbe an – schon während der Vergleich noch läuft. Aufgaben, die ARCHOS an einen Hintergrundlauf übergibt, können wieder die Projektdateien lesen."
+  },
+  {
+    "en": "When Archicad cannot undo a change in one step, the finished card now says so.",
+    "de": "Wenn Archicad eine Änderung nicht in einem Schritt rückgängig machen kann, wird dies jetzt auf der abgeschlossenen Karte angezeigt."
+  },
+  {
+    "en": "When Archicad refuses a change, the reason stands right above the button. It was hidden behind it before.",
+    "de": "Wenn Archicad eine Änderung ablehnt, steht der Grund direkt über der Schaltfläche. Bisher war er dahinter verborgen."
   },
   {
     "en": "When Piloti compares two Fassungen of a plan in the chat, you now see the same page of both side by side, with the changes boxed on each, and the changes written out beneath. Pressing a page opens that Fassung with every change marked.",
@@ -12752,6 +12856,10 @@
     "de": "Wenn eine Funktion für Ihr Büro nicht aktiviert ist oder der Speicher voll ist, informiert ARCHOS Sie jetzt darüber, dass der Anbieter Ihres Workspace darüber entscheidet und wie Sie ihn erreichen."
   },
   {
+    "en": "When a field gets several new values, each old value stands beside the new one it becomes.",
+    "de": "Wenn ein Feld mehrere neue Werte erhält, steht jeder alte Wert neben dem neuen Wert, in den er übergeht."
+  },
+  {
     "en": "When a file cannot be deleted, for example under a legal hold, the message now says why.",
     "de": "Wenn eine Datei beispielsweise aufgrund einer rechtlichen Aufbewahrungssperre nicht gelöscht werden kann, nennt die Meldung jetzt den Grund."
   },
@@ -12948,6 +13056,10 @@
     "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
   },
   {
+    "en": "When an Archicad change also deletes or adds elements, the card now says which ones before you approve it. Until now this stood only under Details.",
+    "de": "Wenn eine Archicad-Änderung auch Elemente löscht oder hinzufügt, zeigt die Karte jetzt vor Ihrer Freigabe an, um welche es sich handelt. Bisher stand das nur unter Details."
+  },
+  {
     "en": "When an Archicad change reaches several stories, its card can now show all of them in one picture of the building. Each story still has its own tab.",
     "de": "Wenn eine Archicad-Änderung mehrere Geschosse betrifft, kann die zugehörige Karte jetzt alle Geschosse in einem Bild des Gebäudes anzeigen. Jedes Geschoss hat weiterhin einen eigenen Tab."
   },
@@ -13074,6 +13186,10 @@
   {
     "en": "When copying is switched off for a model from Archicad, its file, the 3D viewer and the start of the project chat now call its version the last one, and say since when copying is off and who switched it off.",
     "de": "Wenn das Kopieren für ein Modell aus Archicad deaktiviert ist, wird dessen Version in der Datei, im 3D-Viewer und beim Start des Projekt-Chats nun als letzte Version gekennzeichnet; außerdem wird angezeigt, seit wann das Kopieren deaktiviert ist und wer es deaktiviert hat."
+  },
+  {
+    "en": "When every element was changed as agreed, the building no longer carries a tick on each of them. Marks appear only where something went differently.",
+    "de": "Wenn alle Elemente wie vereinbart geändert wurden, ist am Gebäude nicht mehr jedes einzelne mit einem Häkchen versehen. Markierungen erscheinen nur dort, wo etwas anders gelaufen ist."
   },
   {
     "en": "When every step of an answer failed, the answer's header showed a green tick. It now shows a warning sign.",
@@ -13468,6 +13584,10 @@
     "de": "Widersprechen sich zwei Quellen, zeigt Piloti den Unterschied jetzt an, nennt beide mit Fundstelle und sagt, welche Regel den Vorrang entscheidet, oder dass sich der Widerspruch aus den Quellen nicht auflösen lässt."
   },
   {
+    "en": "When walls, columns, slabs, windows or doors get another height, level or sill, the card shows them from the side, where they stand now and where they will stand.",
+    "de": "Wenn Wände, Stützen, Decken, Fenster oder Türen eine andere Höhe, Ebene oder Brüstungshöhe erhalten, zeigt die Karte sie in der Seitenansicht – an ihrer aktuellen und künftigen Position."
+  },
+  {
     "en": "When you accept a project fact ARCHOS proposes, such as a building's escape level, it now goes into the project's facts as confirmed by you. Before, some of these changes failed on accepting or were filed under a name the project does not read.",
     "de": "Wenn Sie einen von ARCHOS vorgeschlagenen Projektfakt wie das Fluchtniveau eines Gebäudes übernehmen, wird er jetzt als von Ihnen bestätigt in die Projektfakten übernommen. Bisher schlug die Übernahme mancher dieser Änderungen fehl oder sie wurden unter einem Namen gespeichert, den das Projekt nicht erkennt."
   },
@@ -13582,6 +13702,10 @@
   {
     "en": "When you assign folders of your office server to projects, only a folder with the project's own number or exact name is chosen for you, with the reason beside it; a folder that is merely similar is asked about, never ticked.",
     "de": "Wenn Sie Ordner Ihres Büroservers Projekten zuweisen, wird nur ein Ordner mit der Projektnummer oder dem exakten Projektnamen vorausgewählt und der Grund daneben angezeigt; bei einem lediglich ähnlichen Ordner werden Sie gefragt, er wird nie angehakt."
+  },
+  {
+    "en": "When you choose a storey or approve an Archicad change, the chat no longer jumps: the card glides to its result, and \"Take back\" appears in its place. A finished change says what was approved, ticks off its steps and says when it cannot be taken back.",
+    "de": "Wenn Sie ein Geschoss auswählen oder eine Archicad-Änderung genehmigen, springt der Chat nicht mehr: Die Karte gleitet zum Ergebnis, und an ihrer Stelle erscheint „Zurücknehmen“. Eine abgeschlossene Änderung zeigt, was genehmigt wurde, hakt ihre Schritte ab und weist darauf hin, wenn sie nicht zurückgenommen werden kann."
   },
   {
     "en": "When you choose another story on the card of a change, its picture comes in from above or below, as the story lies in the building, and the card glides to its new height after you approve. With reduced motion switched on, nothing moves.",

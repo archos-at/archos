@@ -45,6 +45,7 @@ Kind = Literal[
     "zones",
     "undo",
     "publish",
+    "reveal",
 ]
 Telemetry = Literal["on", "errors", "off"]
 InstallOutcome = Literal[
@@ -361,6 +362,10 @@ class ZonesInput(Wire):
 class PublishInput(Wire):
     file_name: str = Field(min_length=1)
     translator: str | None = None
+
+
+class RevealInput(Wire):
+    path: str = Field(min_length=1, max_length=1000)
 
 
 class SaysWhatItKnows(Wire):

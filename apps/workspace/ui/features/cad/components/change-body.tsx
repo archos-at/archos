@@ -38,6 +38,7 @@ import {
 import { ChangeDeviations } from './change-deviations'
 import { ChangeGroups } from './change-groups'
 import { deviationsOf, takenOf } from '../lib/deviations'
+import { keptTogether } from '../lib/values'
 import { ChangeKinds } from './change-kinds'
 import { ChangePicture, hasPicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
@@ -95,7 +96,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
       {(change.status === 'applying' || change.status === 'applied') && !change.revertedBy && <StepsThatRan change={change} />}
       <Outcome change={change} onChanged={onChanged} onAsk={onAsk} />
       {change.status !== 'applied' && <NextStep change={change} onAsk={onAsk} />}
-      <Drawing change={change} selection={selection} />
+      <Part name="picture"><Drawing change={change} selection={selection} /></Part>
     </ChangeFrame>
   )
 }
@@ -113,10 +114,18 @@ export function ChangeDrawing({ change, selection }: Pick<ChangeBodyProps, 'chan
   if (!isDrawn(change, selection)) return null
   return (
     <ToldFieldsProvider value={told}>
-      <div className="flex min-w-0 flex-col gap-3" {...MODEL_CONTENT}>
+      <div className="flex min-w-0 flex-col gap-3" data-card-part="picture" {...MODEL_CONTENT}>
         <Drawing change={change} selection={selection} />
       </div>
     </ToldFieldsProvider>
+  )
+}
+
+function Part({ name, children }: { name: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="flex min-w-0 flex-col gap-3 empty:hidden" data-card-part={name}>
+      {children}
+    </div>
   )
 }
 
@@ -140,7 +149,7 @@ function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection
       <ChangeHeadline change={change} selection={selection} />
       {status !== 'previewed' && <WhatItWas change={change} />}
       {status === 'applied' && !change.revertedBy && <ChangeDeviations change={change} />}
-      {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={rows} />}
+      {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={rows} isDrawn={isDrawn(change, selection)} />}
       <WaitingForPerson change={change} />
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
       {status === 'previewed' && (
@@ -172,9 +181,11 @@ function Drawing({ change, selection }: Pick<ChangeBodyProps, 'change' | 'select
 }
 
 function WhatItWas({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element {
-  const { title, changes, leftOutByPerson } = change
-  const said = leftOutByPerson.length > 0 ? withoutCount(title, elementsIn(changes) + leftOutByPerson.length) : title
-  return <p className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto">{said}</p>
+  const t = useTranslations(cadCopy)
+  const { title, changes, leftOutByPerson, status, revertedBy } = change
+  const sentence = withoutCount(title, elementsIn(changes) + leftOutByPerson.length)
+  const said = status === 'applied' && !revertedBy ? t('change.approved', { change: sentence }) : leftOutByPerson.length > 0 ? sentence : title
+  return <p data-card-part={`about ${status}`} className="text-muted-foreground -mt-2 text-sm [overflow-wrap:anywhere] text-pretty hyphens-auto [hyphenate-limit-chars:8_4_4]">{keptTogether(said)}</p>
 }
 
 function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
@@ -222,13 +233,13 @@ function ChangeHeadline({
   const counted = sentence !== title
   if (status === 'previewed')
     return (
-      <div role="status" data-card-state="" className={cn(STATE_LINE, 'text-section [overflow-wrap:anywhere] text-pretty hyphens-auto')}>
+      <div role="status" data-card-state="" data-card-look="title" className={cn(STATE_LINE, 'text-section [overflow-wrap:anywhere] text-pretty hyphens-auto [hyphenate-limit-chars:8_4_4]')}>
         {counted && (
           <span className="mr-1.5 text-3xl leading-none font-semibold tabular-nums">
             {formatCount(count, locale)}
           </span>
         )}
-        {sentence}
+        {keptTogether(sentence)}
       </div>
     )
   const named = countedRows(changes)
@@ -241,14 +252,16 @@ function ChangeHeadline({
         ? t('change.donePart', { elements: words.countedPart(named, taken, total) })
         : outcome?.missed?.length
           ? t('change.donePartly')
-          : total === 0
+          : (outcome?.unverified ?? 0) > 0
+            ? t('change.doneUnconfirmed')
+          : total === 0 || !words.countable(named)
             ? t('change.doneAll')
             : t('change.done', { elements: words.counted(named, total) })
       : t(`change.states.${status}`)
   const said = unannounced > 0 ? t('change.andUnannounced', { planned, count: unannounced }) : planned
   return (
     <>
-    <div className={cn(STATE_LINE, 'flex min-w-0 items-start gap-2')} role="status" data-card-state="">
+    <div className={cn(STATE_LINE, 'flex min-w-0 items-start gap-2')} role="status" data-card-state="" data-card-part={`state ${revertedBy ? 'reverted' : status}`}>
       <GlyphSwap name={revertedBy ? 'reverted' : status} className="h-[1lh] items-center text-section">
         {revertedBy ? (
           <Undo2 className="text-muted-foreground size-5 shrink-0" aria-hidden />
@@ -298,7 +311,7 @@ export function ChangeDetails({
   if (changes.length === 0) return null
   return (
     <ToldFieldsProvider value={told}>
-      <Collapsible className="group/details flex min-w-0 flex-col" data-testid="cad-change-details" {...MODEL_CONTENT}>
+      <Collapsible className="group/details flex min-w-0 flex-col" data-card-part={`details ${status}`} data-testid="cad-change-details" {...MODEL_CONTENT}>
         <CollapsibleTrigger asChild>
           <Button
             type="button"
@@ -443,7 +456,7 @@ function Outcome({
       <div className={cn(turned && 'arrives', 'flex flex-col gap-1 text-sm')}>
         {drift && conflicts.length > 0 ? (
           <ConflictNames conflicts={conflicts} />
-        ) : (
+        ) : outcome?.error?.code !== 'unavailable' && (
           <p>{t(drift ? 'change.drift' : 'change.refusedOther')}</p>
         )}
         <p className="text-muted-foreground">

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { change, drawn, REACHING_ROWS, REACHING_STEPS, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_fixtures/cad'
-import { DOOR_SCENE, NARROWER, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { DOOR_SCENE, LEFT_ZONES, NARROWER, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import { buildSessionRecordingOptions } from '@/lib/analytics/posthog'
 import { elementsIn } from '@/lib/cad/change-selection'
@@ -12,7 +12,7 @@ import { CadClientProvider } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
-import { withUnitsBeside } from '../lib/values'
+import { keptTogether } from '../lib/values'
 import { ChangeBody, ChangeDetails } from './change-body'
 import { hasPicture } from './change-picture'
 
@@ -48,7 +48,7 @@ describe('the card of a change', () => {
     draw(<ChangeBody change={change('previewed', { id: 'open', changes: UNREHEARSED_ROWS, rehearsed: false, unrehearsed: UNREHEARSED_STEPS })} />)
     const told = screen.getByTestId('cad-unrehearsed').textContent
     for (const { note, command } of UNREHEARSED_STEPS) {
-      expect(told).toContain(withUnitsBeside(note))
+      expect(told).toContain(keptTogether(note))
       expect(document.body.textContent).not.toContain(command)
     }
   })
@@ -78,7 +78,7 @@ describe('the card of a change', () => {
     const { unmount } = draw(<ChangeBody change={change('previewed', { id: 'steps', ...steps })} />)
     expect(told()).toHaveLength(REACHING_STEPS.length)
     for (const { note, touches = [] } of REACHING_STEPS)
-      expect(told().find((one) => one.includes(withUnitsBeside(note ?? '')))).toContain(touches[0].what)
+      expect(told().find((one) => one.includes(keptTogether(note ?? '')))).toContain(touches[0].what)
     unmount()
     const running = draw(<ChangeBody change={change('applying', { id: 'steps-run', ...steps })} />)
     expect(told()).toHaveLength(REACHING_STEPS.length)
@@ -100,7 +100,7 @@ describe('the card of a change', () => {
     for (const { touches } of many) expect(screen.getByTestId('cad-steps').textContent).toContain(touches[0].what)
     unmount()
     ran('fileless-ran', UNREHEARSED_STEPS)
-    for (const { note } of UNREHEARSED_STEPS) expect(screen.getByTestId('cad-steps').textContent).toContain(withUnitsBeside(note))
+    for (const { note } of UNREHEARSED_STEPS) expect(screen.getByTestId('cad-steps').textContent).toContain(keptTogether(note))
   })
 
   it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {
@@ -115,6 +115,14 @@ describe('the card of a change', () => {
     expect(told('previewed', { takeBack: 'partly', stays: [folder] })).toBe(`Bleibt, auch wenn Sie die Änderung zurücknehmen:${folder}`)
     expect(told('previewed', { takeBack: 'not', stays: [folder] })).toBe('Lässt sich danach nicht zurücknehmen.')
     expect(told('applied', { takeBack: 'partly', stays: [folder], revertedBy: 'back' })).toBe(`Geblieben ist:${folder}`)
+  })
+
+  it('names a step that stays only once, where the card already tells it', () => {
+    const [folder] = UNREHEARSED_STEPS.slice(-1).map(({ note }) => note)
+    draw(<ChangeBody change={change('previewed', { id: 'stays-once', changes: UNREHEARSED_ROWS, rehearsed: false, unrehearsed: UNREHEARSED_STEPS, takeBack: 'partly', stays: [folder, 'Ein Plan bleibt.'] })} />)
+    expect(screen.getAllByText((_, element) => element?.tagName === 'LI' && element.textContent?.includes(keptTogether(folder)) === true)).toHaveLength(1)
+    expect(screen.getByTestId('cad-step-stays').closest('li')?.textContent).toContain(keptTogether(folder))
+    expect(screen.getByTestId('cad-stays').textContent).toBe('Bleibt, auch wenn Sie die Änderung zurücknehmen:Ein Plan bleibt.')
   })
 
   it('warns before the drawing of what the change runs into, and keeps it under Details once it is decided', () => {
@@ -135,12 +143,12 @@ describe('the card of a change', () => {
   it('says above its drawing what a settled change was about, without a number the person has changed', () => {
     const title = '15 Außenwände bekommen AW 38'
     const { unmount } = draw(<ChangeBody change={drawn(WALL_SCENE, 'applied', { id: 'about', title })} />)
-    expect(follows(screen.getByText(title), screen.getByTestId('cad-story-picture'))).toBe(true)
+    expect(follows(screen.getByText('Freigegeben: Außenwände bekommen AW 38'), screen.getByTestId('cad-story-picture'))).toBe(true)
     unmount()
     const applied = drawn(WALL_SCENE, 'applied', { id: 'about-fewer' })
     const before = elementsIn(applied.changes) + 1
     draw(<ChangeBody change={{ ...applied, title: `${before} Außenwände bekommen AW 38`, leftOutByPerson: ['x'] }} />)
-    expect(screen.getByText('Außenwände bekommen AW 38')).toBeTruthy()
+    expect(screen.getByText('Freigegeben: Außenwände bekommen AW 38')).toBeTruthy()
   })
 
   it('has a drawing without a plan as soon as the elements still ticked all become one and the same', () => {
@@ -179,4 +187,12 @@ describe('the card of a change', () => {
     rerender(inOffice(card('refused', 'watched'), own))
     expect(again()?.classList.contains('arrives')).toBe(true)
   })
+})
+
+it('names the rooms whose areas change before the picture, where they are seen without scrolling', () => {
+  const outdatedZones = LEFT_ZONES.map((zone) => ({ ...zone, area: { before: 18.4, after: 17.9 } }))
+  draw(<ChangeBody change={drawn(WALL_SCENE, 'previewed', { id: 'rooms-first', outdatedZones })} />)
+  const rooms = screen.getByTestId('cad-zones-planned')
+  expect(rooms.textContent).toContain('2.03 Wohnküche')
+  expect(follows(rooms, document.querySelector('svg[data-card-look]') as Element)).toBe(true)
 })

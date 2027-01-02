@@ -8,9 +8,10 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
 import { useRenderedWidth } from '../hooks/use-rendered-width'
 import { anchorsOf, LINE, placeLabels, sameElement } from '../lib/plan-labels'
+import type { Room } from '../lib/space'
 import { frameOf, joinCorners, pathOf, viewBoxIn, WIDTH, type Frame, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import { FADE, INK, isHollow, type PlanTone } from '../lib/plan-tones'
-import { Pointed, Presses, Ticks, ticksOf, type PlanElement } from './plan-presses'
+import { Pointed, Presses, Rings, ringsOf, type PlanElement } from './plan-presses'
 
 const THINNEST_WALL = 5
 const CLOSER = 2.2
@@ -27,10 +28,13 @@ export interface StoryPlanProps {
   elements?: ReadonlyMap<string, PlanElement>
   onToggle?: (guid: string) => void
   onRest?: (guid: string | null) => void
-  room?: number
+  room?: Room
+  framedBy?: readonly PlanShape[]
   /** One line under the plan. */
   children?: ReactNode
 }
+
+export const NO_ROOM: Room = { flat: 0, tall: 0 }
 
 const SMALLEST_WRITING = 2.2
 const unitOf = (width: number | null): number =>
@@ -49,29 +53,25 @@ export function StoryPlan({
   elements,
   onToggle,
   onRest,
-  room = 0,
+  room = NO_ROOM,
+  framedBy = plan.shapes,
   children,
 }: StoryPlanProps): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const [closer, setCloser] = useState(false)
   const shapes = useMemo(() => joinCorners(plan.shapes), [plan.shapes])
-  const frame = useMemo(() => frameOf(plan.shapes, closer ? CLOSER : 1), [closer, plan.shapes])
+  const frame = useMemo(() => frameOf(framedBy, closer ? CLOSER : 1), [closer, framedBy])
   const rendered = useRenderedWidth()
   const unit = unitOf(rendered.width)
   const placed = useMemo(
-    () => (frame ? placeLabels(shapes, words, frame, unit) : { labels: [], dots: [] }),
-    [frame, shapes, unit, words]
+    () => (frame ? placeLabels(shapes, words, frame, unit, (guid) => confirmed?.has(sameElement(guid)) === false) : { labels: [], dots: [] }),
+    [confirmed, frame, shapes, unit, words]
   )
   const outlineOf = useCallback((shape: PlanShape) => (frame ? shape.points.map(frame.at) : []), [frame])
   if (!frame) return null
   const pressable = elements?.size ?? 0
-  const labelled = new Set(placed.labels.map(({ guid }) => sameElement(guid)))
-  const ticks = confirmed
-    ? ticksOf(elementsOf(plan.shapes, toneOf), confirmed, outlineOf).filter(
-        ({ guid, room, known }) => room || !known || !labelled.has(guid)
-      )
-    : []
-  const anchors = anchorsOf(shapes, { ...placed, dots: [...placed.dots, ...ticks] }, frame, unit)
+  const rings = confirmed ? ringsOf(elementsOf(plan.shapes, toneOf), confirmed, outlineOf) : []
+  const anchors = anchorsOf(shapes, { ...placed, dots: [...placed.dots, ...rings] }, frame, unit)
   const zooms = closer || placed.dots.length > 0 || pressable > EASY_TO_HIT
   const toned = shapes.map((shape) => ({ shape, tone: toneOf(shape) }))
   const toneAt = new Map(toned.map(({ shape, tone }) => [sameElement(shape.guid ?? ''), tone]))
@@ -83,12 +83,13 @@ export function StoryPlan({
         className={cn(closer && 'max-h-[19rem] overflow-auto overscroll-contain')}
       >
         <svg
-          viewBox={viewBoxIn(closer ? 0 : room, frame.width, frame.height)}
+          viewBox={viewBoxIn(closer ? 0 : room.flat, frame.width, frame.height)}
           className="block h-auto"
           style={{ width: closer ? `${CLOSER * 100}%` : '100%' }}
           role="group"
           aria-label={label}
           data-testid="cad-story-plan"
+          data-card-look="plan"
         >
           <g aria-hidden>
             <Outlines toned={toned} frame={frame} />
@@ -157,7 +158,7 @@ export function StoryPlan({
                 ))}
               </text>
             ))}
-            <Ticks ticks={ticks} />
+            <Rings rings={rings} />
             {pointed && <Pointed shapes={shapes} outlineOf={outlineOf} pointed={pointed} />}
           </g>
           {elements && onToggle && (
@@ -172,7 +173,7 @@ export function StoryPlan({
         </svg>
       </div>
       {(zooms || children) && (
-        <div className="text-meta text-muted-foreground mt-1 flex min-h-8 flex-wrap items-center justify-center gap-x-[16px] pr-[36px]">
+        <div className={cn('text-meta text-muted-foreground mt-1 flex flex-wrap items-center justify-center gap-x-[16px]', zooms && 'min-h-8 pr-[36px]')}>
           {children}
         </div>
       )}

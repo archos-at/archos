@@ -1,6 +1,7 @@
 import { cadHighlight } from './cad-highlight'
 import { cadInstall } from './cad-install'
 import { cadFields } from './cad-fields'
+import { things } from './cad-things'
 
 const problems = {
   no_model: 'No model of this project is open in Archicad. Open it, then try again.',
@@ -46,6 +47,7 @@ export const cad = {
   },
   fields: cadFields,
   types: {
+    ...things.types,
     Label: 'Label',
     Dimension: 'Dimension',
     Wall: 'Wall',
@@ -72,6 +74,7 @@ export const cad = {
     HotlinkNode: 'Hotlink module',
   },
   counts: {
+    ...things.counts,
     Label: '{count, plural, one {# label} other {{shown} labels}}',
     Dimension: '{count, plural, one {# dimension} other {{shown} dimensions}}',
     Wall: '{count, plural, one {# wall} other {{shown} walls}}',
@@ -98,6 +101,7 @@ export const cad = {
     HotlinkNode: '{count, plural, one {# hotlink module} other {{shown} hotlink modules}}',
   },
   parts: {
+    ...things.parts,
     Label: '{part} of {count, plural, one {# label} other {{shown} labels}}',
     Dimension: '{part} of {count, plural, one {# dimension} other {{shown} dimensions}}',
     Wall: '{part} of {count, plural, one {# wall} other {{shown} walls}}',
@@ -125,12 +129,18 @@ export const cad = {
     elements: '{part} of {count, plural, one {# element} other {{shown} elements}}',
   },
   change: {
-    writes: 'Changes: {fields}',
+    written: 'Changed values',
     shifted: 'moved by {by}',
     valueStep: '{shown} × {step}',
     otherValues: '{shown} more with other values',
+    otherBefore: '{shown} × other',
     someOf: '{field} for {part} of {shown}',
+    ofAll: '({part} of {shown})',
     kinds: 'Affects: {kinds}',
+    removes: 'Will be deleted: {which}',
+    adds: 'Will be added: {which}',
+    storyWithElements: '{count, plural, one {{story} with # element} other {{story} with {shown} elements}}',
+    emptyStory: '{story} without elements',
     otherKinds: '{count, plural, one {# more element} other {{shown} more elements}}',
     carried: '{count, plural, one {{elements} moves along} other {{elements} move along}}',
     paints: '{fields}: now {surface}',
@@ -154,6 +164,9 @@ export const cad = {
     notRehearsedAbove: 'Archicad cannot show this beforehand.',
     notRehearsedSteps: 'Archicad cannot create a preview of this beforehand. This is what happens:',
     moreSteps: '{count, plural, one {and # more step} other {and # more steps}}',
+    reveal: 'Open folder',
+    revealing: 'Opening',
+    notRevealed: 'The folder could not be opened. The file is on the computer where Archicad runs.',
     touched: {
       reads: 'Read:',
       writes: 'Wrote a new file to:',
@@ -176,11 +189,14 @@ export const cad = {
     },
     newInProject: 'New in the project: {names}',
     cautions: 'Warnings before the change',
+    approved: 'Approved: {change}',
+    cannotTakeBack: 'Cannot be taken back.',
     staysAll: 'Cannot be taken back afterwards.',
     staysSome: 'Stays even when you take the change back:',
+    staysStep: 'Stays even after you take the change back.',
     stayed: 'What stayed:',
-    answered:
-      '{count, plural, one {# step was confirmed by Archicad and cannot be measured.} other {# steps were confirmed by Archicad and cannot be measured.}}',
+    answered: 'Archicad confirmed this. It cannot be measured.',
+    answeredPart: 'Archicad only confirmed part of this. That part cannot be measured.',
     times: '{count} ×',
     was: 'was',
     states: {
@@ -194,7 +210,7 @@ export const cad = {
     },
     verified: '{verified} of {total} values measured again.',
     unverified:
-      '{count, plural, one {# value could not be confirmed. Look at it in Archicad.} other {# values could not be confirmed. Look at them in Archicad.}}',
+      '{count, plural, one {# value could not be confirmed.} other {# values could not be confirmed.}}',
     notDoneCount:
       '{count, plural, one {# part of the change was not carried out.} other {# parts of the change were not carried out.}}',
     details: 'Details',
@@ -202,10 +218,12 @@ export const cad = {
     donePart: '{elements} applied',
     shouldRead: '{which}: {field} should be {after}',
     andUnannounced: '{planned}, {count, plural, one {# element} other {# elements}} changed unannounced',
+    doneUnconfirmed: 'Applied, but not everything is confirmed',
     done: 'Done, {elements}',
     doneAll: 'Done',
     undo: 'Undo in Archicad with {keys}',
     undoWithZones: 'Undo in Archicad with {keys} twice: first the zones, then the change',
+    undoInSteps: 'You can only undo this in Archicad, in several steps.',
     undoName: 'Step in the undo list: “{name}”',
     alsoChangedHead: 'Also changed',
     drift: 'The model has changed since this was proposed, so the change no longer fits.',
@@ -225,6 +243,7 @@ export const cad = {
       'Not all of the change “{title}” was carried out. Please propose what is still missing.',
     accept: 'Change {elements}',
     acceptAll: 'Apply',
+    acceptMixed: 'Apply to {elements}',
     acceptSteps: 'Run',
     acceptPublish: 'Publish',
     acceptCreate: 'Add {elements}',
@@ -240,6 +259,7 @@ export const cad = {
     notDoneHead: 'Not carried out:',
     readsHead: 'Archicad shows something else:',
     reads: '{which}, {field}: {found} instead of {after}',
+    readsWhole: '{which}: {found} instead of {after}',
     notConfirmedHead: 'Please look at in Archicad:',
     unannounced: {
       head: 'Changed unannounced:',
@@ -309,7 +329,9 @@ export const cad = {
       name: '{count, plural, one {# is named differently: {example}} other {# are named differently, such as {example}}}',
       unsaid: '{count, plural, one {# has another build-up or name} other {# have another build-up or name}}',
     },
-    leaveOut: 'Leave these out',
+    leaveOut: '{count, plural, one {Leave this one out} other {Leave these # out}}',
+    leaveOutNamed: 'Leave out {names}',
+    takeInNamed: 'Include {names}',
     moreNamed: '{count, plural, one {and # more} other {and # more}}',
     unlikeWhich: '{unlike}: {which}',
     deleted: 'will be deleted',
@@ -317,7 +339,14 @@ export const cad = {
     annotated: 'gets a label',
     left: 'until now',
     arrives: 'new',
+    heights: {
+      lower: 'lower edge {went}',
+      upper: 'upper edge {went}',
+      from: 'Heights above the floor level of the story.',
+      more: '{count, plural, one {# more gets another height.} other {{shown} more get other heights.}}',
+    },
     wall: {
+      wasMost: 'For {count} of {total} until now {name}',
       was: 'Until now {name}',
       becomes: 'New {name}',
       before: 'Build-up until now: {name}, {thickness}',

@@ -29,7 +29,8 @@ which must be entitled to the country and have the switch for asking from anothe
 that organization's model budget. Step it with `-golden-run-advance` until it
 is finished. The verdicts are on the run (`-golden-run-get`) and in Langfuse,
 under the dataset `golden-cases`, one dataset run per golden run, so two runs
-compare case by case. A conversation is asked one turn at a time in one
+compare case by case for a week: then the chats go, and their traces and scores
+in Langfuse with them, while the verdicts stay on the run. A conversation is asked one turn at a time in one
 conversation, each turn once the answer before it settled; it passes when every
 turn does, and its result keeps each turn's verdict, trace, seconds and cost.
 Publishing does not wait for a run: read it before you ask for the publish.

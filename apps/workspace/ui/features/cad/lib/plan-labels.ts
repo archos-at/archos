@@ -26,6 +26,7 @@ const DIRECTIONS: readonly Point[] = [
 const RINGS = [2, 12, 24, 38] as const
 const LED_FROM = 12
 const MARK = 9
+const RING = 16
 
 const overlap = (a: Box, b: Box): boolean =>
   a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top
@@ -87,7 +88,8 @@ export function placeLabels(
   shapes: readonly PlanShape[],
   words: ReadonlyMap<string, readonly string[]>,
   frame: Frame,
-  unit = 1
+  unit = 1,
+  isRinged: (guid: string) => boolean = () => false
 ): PlacedLabels {
   const worded = shapes.flatMap((shape) => {
     const lines = shape.guid ? words.get(sameElement(shape.guid)) : undefined
@@ -95,7 +97,8 @@ export function placeLabels(
       ? [{ guid: shape.guid, lines, room: shape.type === 'Zone', ...centreOf(shape.points, frame) }]
       : []
   })
-  const marks = worded.flatMap(({ guid, room, centre }) => (room ? [] : [{ guid, box: around(centre, MARK, MARK) }]))
+  const sizeOfMark = (guid: string): number => (isRinged(guid) ? RING : MARK)
+  const marks = worded.flatMap(({ guid, room, centre }) => (room ? [] : [{ guid, box: around(centre, sizeOfMark(guid), sizeOfMark(guid)) }]))
   const taken: Box[] = []
   const labels: PlanLabel[] = []
   const dots: PlacedLabels['dots'] = []
@@ -108,15 +111,18 @@ export function placeLabels(
     !marks.some((mark) => mark.guid !== guid && overlap(box, mark.box))
   for (const { guid, lines, room, box: own, centre } of worded) {
     const { width, height } = sizeOf(lines, unit)
+    const ring = isRinged(guid) ? RING : 0
+    const wide = Math.max(own.right - own.left, ring)
+    const high = Math.max(own.top - own.bottom, ring)
     const places: { at: Point; led: boolean }[] = room
       ? [{ at: centre, led: false }]
-      : RINGS.flatMap((ring) =>
+      : RINGS.flatMap((away) =>
           DIRECTIONS.map(([dx, dy]) => ({
             at: [
-              centre[0] + dx * ((own.right - own.left + width) / 2 + ring),
-              centre[1] + dy * ((own.top - own.bottom + height) / 2 + ring),
+              centre[0] + dx * ((wide + width) / 2 + away),
+              centre[1] + dy * ((high + height) / 2 + away),
             ] as Point,
-            led: ring >= LED_FROM,
+            led: away >= LED_FROM,
           }))
         )
     const place = places.find(({ at }) => isFree(around(at, width, height), guid))

@@ -85,7 +85,7 @@ export const onboarding = {
   },
   success: {
     title: 'Organization created',
-    description: '{name} is ready, and you’re its admin.',
+    description: 'Ready to work in, and you’re its admin.',
     redirecting: 'Opening your workspace…',
   },
   tour: {

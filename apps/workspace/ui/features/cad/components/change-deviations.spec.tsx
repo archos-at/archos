@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { drawn } from '@/app/dev/_fixtures/cad'
-import { DOOR_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { DOOR_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import type { ChangeOnCard } from '../lib/change-decision'
@@ -51,6 +51,23 @@ describe('where an applied change went otherwise than agreed', () => {
     show({ unverified: 4, notConfirmed: [door(1, 'x')], missed: [{ guid: null, field: null, message: 'no', note: 'Ein Ordner.' }] })
     expect(plain(screen.getByTestId('cad-not-done').textContent)).toBe('Nicht ausgeführt:Ein Ordner.')
     expect(screen.getByText(/^2 Werte ließen sich nicht bestätigen/)).toBeTruthy()
+  })
+
+  it('rings in the picture only what went otherwise, and nothing that went as agreed', () => {
+    const rings = (alsoChanged: CadChangeRow[]): number => {
+      const change = drawn(WALL_SCENE, 'applied', { outcome: { verified: 15, unverified: 0, undoName: '', alsoChanged } })
+      const { unmount } = render(
+        <I18nProvider initialLocale="de">
+          <ChangeBody change={change} />
+        </I18nProvider>
+      )
+      const found = screen.queryAllByTestId('cad-plan-unconfirmed').length
+      unmount()
+      return found
+    }
+    expect(rings([])).toBe(0)
+    const [{ guid }] = WALL_SCENE.picture.plan.shapes.filter((shape) => shape.role === 'context' && shape.guid)
+    expect(rings([{ ...other('modify', 'Wall', 'W-25', 'offset', 0, 0.1), guid }])).toBe(1)
   })
 
   it('calls a door in the list what the plan calls it: by its number now', () => {
@@ -122,16 +139,16 @@ describe('a change that makes an entry of the project, which has no guid', () =>
   }
 
   it('is done once it is made, whether the connector counts or not', () => {
-    expect(headline({ elements: 1, confirmedElements: 1 })).toBe('Fertig, 1 Element')
+    expect(headline({ elements: 1, confirmedElements: 1 })).toBe('Fertig, 1 Mehrschichtaufbau')
   })
   it('is done without a count from an older connector', () => {
-    expect(headline({})).toBe('Fertig, 1 Element')
+    expect(headline({})).toBe('Fertig, 1 Mehrschichtaufbau')
   })
   it('is not done where it could not be made', () => {
-    expect(headline({ verified: 0, unverified: 1, elements: 1, confirmedElements: 0, notConfirmed: [{ ...made, found: null }] })).toBe('0 von 1 Element übernommen')
+    expect(headline({ verified: 0, unverified: 1, elements: 1, confirmedElements: 0, notConfirmed: [{ ...made, found: null }] })).toBe('0 von 1 Mehrschichtaufbau übernommen')
   })
-  it('takes nothing from the count of the doors it stands beside', () => {
-    expect(headline({ unverified: 1, notConfirmed: [{ ...made, found: null }] }, [made, ...DOOR_SCENE.changes])).toBe('Fertig, 12 Türen')
+  it('is not called finished beside the doors that took it', () => {
+    expect(headline({ unverified: 1, notConfirmed: [{ ...made, found: null }] }, [made, ...DOOR_SCENE.changes])).toBe('Übernommen, aber nicht alles bestätigt')
   })
 })
 

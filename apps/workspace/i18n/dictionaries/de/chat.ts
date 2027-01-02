@@ -796,7 +796,7 @@ export const chat: typeof en.chat = {
       notStored:
         'Konnte nicht als Vorschlag angelegt werden. Bitten Sie {productName}, die Änderung noch einmal vorzuschlagen.',
     },
-    textBeforeDecision: 'Das schrieb {productName} davor:',
+    textBeforeDecision: 'Das schrieb {productName} davor',
     proposalReceipt: {
       prompt: 'Übernehmen?',
       accept: 'Übernehmen',
@@ -1611,6 +1611,7 @@ export const chat: typeof en.chat = {
         modelRead: { doing: 'Liest das Gebäudemodell', done: 'Gebäudemodell gelesen', name: 'Gebäudemodell lesen' },
         openModelRead: { doing: 'Liest das offene Modell', done: 'Offenes Modell gelesen', name: 'Offenes Modell lesen' },
         openModelPreview: { doing: 'Erstellt die Vorschau in Archicad', done: 'Vorschau in Archicad erstellt', name: 'Vorschau in Archicad erstellen' },
+        openModelReveal: { doing: 'Zeigt den Export am Rechner', done: 'Export am Rechner gezeigt', name: 'Export am Rechner zeigen' },
         openModelWithdraw: { doing: 'Zieht den Vorschlag zurück', done: 'Vorschlag zurückgezogen', name: 'Vorschlag zurückziehen' },
         openModelRevert: { doing: 'Nimmt die Änderung zurück', done: 'Änderung zurückgenommen', name: 'Änderung zurücknehmen' },
         openModelChange: { doing: 'Ändert das offene Modell', done: 'Offenes Modell geändert', name: 'Offenes Modell ändern' },

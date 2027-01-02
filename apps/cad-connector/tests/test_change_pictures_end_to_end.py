@@ -98,3 +98,22 @@ def test_a_change_over_several_stories_draws_each_of_them(open_office):
 
 def test_a_change_on_one_story_names_no_other(open_office):
     assert "furtherPlans" not in open_office.workspace.result("rehearse", rebuilt(*outer_walls(open_office)))
+
+
+def test_a_height_that_changes_is_told_beside_the_one_until_now(open_office):
+    wall = outer_walls(open_office)[0]
+    lower = {"wallsWithDetails": [{"elementId": {"guid": wall.guid}, "height": 2.5}]}
+    plan = open_office.workspace.result(
+        "rehearse", change(steps=({"command": "elements_modify_walls", "params": lower},))
+    )
+    shape = shapes(plan, "changed")[wall.guid]
+    assert (shape["height"], shape["was"]) == (2.5, {"base": shape["base"], "height": wall.details["height"]})
+    assert not any("was" in one for one in shapes(plan, "context").values())
+
+
+def test_a_sill_written_as_a_property_is_told_as_a_height(open_office):
+    window = of_kind(open_office, "Window")[0]
+    sill = setting(1.25, "WindowDoor_SillHeightFromAnchor", window.guid)
+    shape = shapes(open_office.workspace.result("rehearse", change(sill)), "changed")[window.guid]
+    assert shape["base"] - shape["was"]["base"] == pytest.approx(1.25 - window.details["sillHeight"])
+    assert shape["height"] == shape["was"]["height"]

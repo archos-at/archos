@@ -55,7 +55,7 @@ def databases_of_items(archicad: Archicad, given: dict) -> dict:
 
 
 def layout_settings(archicad: Archicad, given: dict) -> dict:
-    found = [archicad.layouts[one["databaseId"]["guid"].upper()] for one in given["layoutDatabaseIds"]]
+    guids = [(one.get("databaseId") or one["navigatorItemId"])["guid"].upper() for one in given["layoutDatabaseIds"]]
     return {
         "layoutSettings": [
             {
@@ -64,7 +64,9 @@ def layout_settings(archicad: Archicad, given: dict) -> dict:
                 "customLayoutNumber": one.number if one.numbered_by_hand else "",
                 **SHEET,
                 **MARGINS,
+                **archicad.layout_changes.get(guid, {}),
             }
-            for one in found
+            for guid in guids
+            for one in [archicad.layouts[guid]]
         ]
     }

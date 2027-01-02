@@ -1,0 +1,13 @@
+---
+# area: bim
+# date: 2027-01-02
+improvements:
+  - >
+    A proposed Archicad change now lists each changed value as a small table, with the new value beside its name and the old one below.
+  - >
+    When every element was changed as agreed, the building no longer carries a tick on each of them. Marks appear only where something went differently.
+fixes:
+  - >
+    After you approve a change, the text below folds together with the card, so the card no longer jumps.
+  - >
+    A step that stays after taking a change back is named once, with a note beside it, and no longer twice.

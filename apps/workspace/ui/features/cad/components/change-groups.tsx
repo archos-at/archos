@@ -207,10 +207,13 @@ function Before({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const pairs = rows.map((row) => words.pair(row.before, row.after, row.field))
+  const names = rows.flatMap(({ elementId }) => elementId ?? [])
+  const told = withAfter || pairs.some(({ before }) => before)
   return (
     <>
       <span className="shrink-0 tabular-nums">{t('change.times', { count: rows.length })}</span>
       <span className="flex min-w-0 flex-wrap items-start gap-x-1.5">
+        {!told && names.length > 0 && <Values {...commonest(names)} className="text-muted-foreground" />}
         {pairs.some(({ before }) => before) && (
           <span className="text-muted-foreground flex min-w-0 gap-x-1">
             <span className="shrink-0">{t('change.was')}</span>

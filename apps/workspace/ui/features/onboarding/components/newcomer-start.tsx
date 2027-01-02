@@ -13,14 +13,21 @@ import { cn } from '@/lib/utils'
 export function NewcomerStart({ projects }: Start): JSX.Element {
   const t = useTranslations(onboardingCopy, 'newcomer')
   return (
-    <section aria-labelledby="newcomer-start" className="mx-auto w-full max-w-md" data-testid="newcomer-start">
-      <h2 id="newcomer-start" className="text-muted-foreground px-2 text-xs">
+    <section aria-labelledby="newcomer-start" className="mx-auto mt-1 w-full max-w-2xl" data-testid="newcomer-start">
+      <h2 id="newcomer-start" className="text-[15px] font-medium">
         {t('title')}
       </h2>
-      <ul className="mt-1">
+      <ul className={cn('mt-3 grid gap-2', projects.length > 1 && 'md:grid-cols-2')}>
         {projects.map(({ id, name }) => (
           <li key={id}>
-            <Link href={`/app/projects/${encodeURIComponent(id)}/chat`} className={cn('hover:bg-hover rounded-control duration-snap flex min-h-9 items-center gap-2 px-2 text-sm transition-colors ease-out motion-reduce:transition-none pointer-coarse:min-h-11', FOCUS_RING)} data-attr="newcomer-project-open">
+            <Link
+              href={`/app/projects/${encodeURIComponent(id)}/chat`}
+              className={cn(
+                'bg-card hover:bg-sheet-hover rounded-surface duration-snap flex min-h-12 items-center gap-3 px-4 py-2 text-sm font-medium shadow-xs transition-colors ease-out motion-reduce:transition-none',
+                FOCUS_RING
+              )}
+              data-attr="newcomer-project-open"
+            >
               <span className="min-w-0 flex-1 truncate" title={name}>
                 {name}
               </span>

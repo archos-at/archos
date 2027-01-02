@@ -2,6 +2,7 @@ import { cadHighlight } from './cad-highlight'
 import { cadInstall } from './cad-install'
 import type { en } from '../en'
 import { cadFields } from './cad-fields'
+import { things } from './cad-things'
 
 const problems = {
   no_model:
@@ -54,6 +55,7 @@ export const cad: typeof en.cad = {
   },
   fields: cadFields,
   types: {
+    ...things.types,
     Label: 'Etikett',
     Dimension: 'Bemaßung',
     Wall: 'Wand',
@@ -80,6 +82,7 @@ export const cad: typeof en.cad = {
     HotlinkNode: 'Hotlink-Modul',
   },
   counts: {
+    ...things.counts,
     Label: '{count, plural, one {# Etikett} other {{shown} Etiketten}}',
     Dimension: '{count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
     Wall: '{count, plural, one {# Wand} other {{shown} Wände}}',
@@ -106,6 +109,7 @@ export const cad: typeof en.cad = {
     HotlinkNode: '{count, plural, one {# Hotlink-Modul} other {{shown} Hotlink-Module}}',
   },
   parts: {
+    ...things.parts,
     Label: '{part} von {count, plural, one {# Etikett} other {{shown} Etiketten}}',
     Dimension: '{part} von {count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
     Wall: '{part} von {count, plural, one {# Wand} other {{shown} Wänden}}',
@@ -133,12 +137,18 @@ export const cad: typeof en.cad = {
     elements: '{part} von {count, plural, one {# Element} other {{shown} Elementen}}',
   },
   change: {
-    writes: 'Ändert: {fields}',
+    written: 'Geänderte Werte',
     shifted: 'um {by} verschoben',
     valueStep: '{shown} × {step}',
     otherValues: '{shown} weitere mit anderen Werten',
+    otherBefore: '{shown} × andere',
     someOf: '{field} bei {part} der {shown}',
+    ofAll: '({part} von {shown})',
     kinds: 'Betrifft: {kinds}',
+    removes: 'Wird gelöscht: {which}',
+    adds: 'Kommt neu dazu: {which}',
+    storyWithElements: '{count, plural, one {{story} mit # Element} other {{story} mit {shown} Elementen}}',
+    emptyStory: '{story} ohne Elemente',
     otherKinds: '{count, plural, one {# weiteres Element} other {{shown} weitere Elemente}}',
     carried: '{count, plural, one {{elements} geht mit} other {{elements} gehen mit}}',
     paints: '{fields}: neu {surface}',
@@ -163,6 +173,9 @@ export const cad: typeof en.cad = {
     notRehearsedAbove: 'Archicad kann das vorab nicht zeigen.',
     notRehearsedSteps: 'Dafür kann Archicad vorab keine Vorschau erstellen. Es passiert Folgendes:',
     moreSteps: '{count, plural, one {und # weiterer Schritt} other {und # weitere Schritte}}',
+    reveal: 'Ordner öffnen',
+    revealing: 'Wird geöffnet',
+    notRevealed: 'Der Ordner ließ sich nicht öffnen. Die Datei liegt auf dem Computer, auf dem Archicad läuft.',
     touched: {
       reads: 'Gelesen:',
       writes: 'Neue Datei geschrieben nach:',
@@ -185,11 +198,14 @@ export const cad: typeof en.cad = {
     },
     newInProject: 'Neu im Projekt: {names}',
     cautions: 'Hinweise vor der Änderung',
+    approved: 'Freigegeben: {change}',
+    cannotTakeBack: 'Lässt sich nicht zurücknehmen.',
     staysAll: 'Lässt sich danach nicht zurücknehmen.',
     staysSome: 'Bleibt, auch wenn Sie die Änderung zurücknehmen:',
+    staysStep: 'Bleibt auch nach dem Zurücknehmen.',
     stayed: 'Geblieben ist:',
-    answered:
-      '{count, plural, one {# Schritt hat Archicad bestätigt, nachmessen lässt er sich nicht.} other {# Schritte hat Archicad bestätigt, nachmessen lassen sie sich nicht.}}',
+    answered: 'Archicad hat das bestätigt, nachmessen lässt es sich nicht.',
+    answeredPart: 'Einen Teil davon hat Archicad nur bestätigt, nachmessen lässt er sich nicht.',
     times: '{count} ×',
     was: 'bisher',
     states: {
@@ -203,7 +219,7 @@ export const cad: typeof en.cad = {
     },
     verified: '{verified} von {total} Werten nachgemessen.',
     unverified:
-      '{count, plural, one {# Wert ließ sich nicht bestätigen. Sehen Sie ihn in Archicad an.} other {# Werte ließen sich nicht bestätigen. Sehen Sie sie in Archicad an.}}',
+      '{count, plural, one {# Wert ließ sich nicht bestätigen.} other {# Werte ließen sich nicht bestätigen.}}',
     notDoneCount:
       '{count, plural, one {# Teil der Änderung wurde nicht ausgeführt.} other {# Teile der Änderung wurden nicht ausgeführt.}}',
     details: 'Details',
@@ -211,10 +227,12 @@ export const cad: typeof en.cad = {
     donePart: '{elements} übernommen',
     shouldRead: '{which}: {field} sollte {after} sein',
     andUnannounced: '{planned}, {count, plural, one {# Element} other {# Elemente}} unangekündigt geändert',
+    doneUnconfirmed: 'Übernommen, aber nicht alles bestätigt',
     done: 'Fertig, {elements}',
     doneAll: 'Fertig',
     undo: 'Rückgängig in Archicad mit {keys}',
     undoWithZones: 'Rückgängig in Archicad mit zweimal {keys}: zuerst die Räume, dann die Änderung',
+    undoInSteps: 'Zurücknehmen geht nur in Archicad, in mehreren Schritten.',
     undoName: 'Schritt in der Rückgängig-Liste: „{name}“',
     alsoChangedHead: 'Außerdem geändert',
     drift:
@@ -237,6 +255,7 @@ export const cad: typeof en.cad = {
       'Bei der Änderung „{title}“ wurde nicht alles ausgeführt. Bitte schlage vor, was noch fehlt.',
     accept: '{elements} ändern',
     acceptAll: 'Übernehmen',
+    acceptMixed: '{elements} übernehmen',
     acceptSteps: 'Ausführen',
     acceptPublish: 'Ausgeben',
     acceptCreate: '{elements} anlegen',
@@ -252,6 +271,7 @@ export const cad: typeof en.cad = {
     notDoneHead: 'Nicht ausgeführt:',
     readsHead: 'In Archicad steht etwas anderes:',
     reads: '{which}, {field}: {found} statt {after}',
+    readsWhole: '{which}: {found} statt {after}',
     notConfirmedHead: 'Bitte in Archicad ansehen:',
     unannounced: {
       head: 'Unangekündigt geändert:',
@@ -323,7 +343,9 @@ export const cad: typeof en.cad = {
       name: '{count, plural, one {# heißt anders: {example}} other {# heißen anders, etwa {example}}}',
       unsaid: '{count, plural, one {# hat einen anderen Aufbau oder Namen} other {# haben einen anderen Aufbau oder Namen}}',
     },
-    leaveOut: 'Diese auslassen',
+    leaveOut: '{count, plural, one {Dieses auslassen} other {Diese # auslassen}}',
+    leaveOutNamed: '{names} auslassen',
+    takeInNamed: '{names} dazunehmen',
     moreNamed: '{count, plural, one {und # weiteres} other {und # weitere}}',
     unlikeWhich: '{unlike}: {which}',
     deleted: 'wird gelöscht',
@@ -331,7 +353,14 @@ export const cad: typeof en.cad = {
     annotated: 'wird beschriftet',
     left: 'bisher',
     arrives: 'neu',
+    heights: {
+      lower: 'Unterkante {went}',
+      upper: 'Oberkante {went}',
+      from: 'Höhen über der Geschossebene.',
+      more: '{count, plural, one {# weiteres bekommt eine andere Höhe.} other {{shown} weitere bekommen andere Höhen.}}',
+    },
     wall: {
+      wasMost: 'Bei {count} von {total} bisher {name}',
       was: 'Bisher {name}',
       becomes: 'Neu {name}',
       before: 'Aufbau bisher: {name}, {thickness}',

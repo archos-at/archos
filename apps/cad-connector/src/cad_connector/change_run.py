@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -6,7 +7,7 @@ from typing import Any
 from cad_connector.change_check import Baseline, Measured, forget, left_something, measure, take_baseline
 from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
 from cad_connector.change_plan import Plan, element_label, make_plan
-from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in
+from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in, refuse_unsaid_steps
 from cad_connector.change_stages import SPARE_SECONDS, Ran, Remaining, Tried, rehearse_steps, run_steps
 from cad_connector.change_stories import refuse_hidden_stories, show_changing_story
 from cad_connector.columns_in_place import put_columns_back
@@ -72,7 +73,9 @@ async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining
         with phase("plan"):
             plan = await make_plan(instance, wanted, new)
             await refuse_hidden_stories(instance, plan)
-        return await _previewed(instance, plan, wanted.title, remaining)
+        rehearsal = await _previewed(instance, plan, wanted.title, remaining)
+        refuse_unsaid_steps(plan, rehearsal.rows)
+        return rehearsal
 
 
 async def _previewed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:
@@ -111,10 +114,10 @@ async def _announced(instance: Instance, plan: Plan, tried: Tried) -> Rehearsal:
         if len(rows) > CHANGE_ROWS:
             raise CallFailed("invalid", f"The change touches {len(rows)} items, more than {CHANGE_ROWS}. Split it.")
         rows = await with_sections(instance, plan, rows)
-        return Rehearsal(plan, tuple(rows), replace(_seen(instance, plan, gone), tried=tried), tried)
+        return Rehearsal(plan, tuple(rows), replace(_seen(instance, plan, gone, rows), tried=tried), tried)
 
 
-def _seen(instance: Instance, plan: Plan, gone: dict[str, dict]) -> SeenPreview:
+def _seen(instance: Instance, plan: Plan, gone: dict[str, dict], rows: Iterable[AnnouncedRow]) -> SeenPreview:
     """What the change rests on: per element its details where a step reaches it, and the values it replaces."""
     read: dict[str, list] = {}
     for guid, detail in (plan.details | gone).items():
@@ -123,6 +126,9 @@ def _seen(instance: Instance, plan: Plan, gone: dict[str, dict]) -> SeenPreview:
         read.setdefault(one.guid, []).append([one.prop.key, one.before, one.state is not None and one.state.is_default])
     states = {guid: digest(found) for guid, found in read.items()}
     labels = {guid: element_label(plan, guid) for guid in read}
+    for one in (row.standing for row in rows if row.standing):
+        place = f"{one.kind}/{one.key}/{one.field}"
+        states[place], labels[place] = digest([one.before]), one.label
     return SeenPreview(instance.project_key, plan.commands_to_compare(), states, labels)
 
 
@@ -238,7 +244,7 @@ async def _still_as_previewed(
     view: StoryView, plan: Plan, wanted: ApplyInput, previewed: SeenPreview | None, remaining: Remaining
 ) -> tuple[Rehearsal, float]:
     """The change as it was previewed, and the seconds Archicad needs for it. Runs it dry again only for another one."""
-    instance, seen = view.instance, _seen(view.instance, plan, {})
+    instance, seen = view.instance, _seen(view.instance, plan, {}, ())
     _refuse_drift(previewed, seen)
     if previewed and seen.basis == wanted.basis and not any(one.action == "delete" for one in plan.steps):
         return await _announced(instance, plan, previewed.tried), previewed.seconds

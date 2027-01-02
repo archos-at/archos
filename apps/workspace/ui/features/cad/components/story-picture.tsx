@@ -1,11 +1,12 @@
 'use client'
 
-import { useMemo, useState, type JSX, type ReactNode, type RefObject } from 'react'
+import { useMemo, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useGlide } from '../hooks/use-glide'
+import { useHeldInPlace } from '../hooks/use-held-in-place'
 import type { StoryPlan as Plan } from '../lib/plan-shapes'
 import { bestYaw, hasHeights, stageOf } from '../lib/space'
 import { StoryPlan, type StoryPlanProps } from './story-plan'
@@ -31,21 +32,25 @@ export function StoryPicture({
   action,
   drawing,
   onlyInSpace = false,
+  opensIn,
   seenFrom,
   ...picture
 }: StoryPlanProps & {
   belongsTo: string
   drawing?: RefObject<HTMLDivElement | null>
   onlyInSpace?: boolean
+  opensIn?: StoryView
   seenFrom?: Plan
   /** Beside the switch. A view in space takes a large model long, so it is only named once the person chose it. */
   action?: (view: StoryView) => ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { plan } = picture
-  const [view, setView] = useState<StoryView>(() => onlyInSpace ? 'space' : chosenViews.get(belongsTo) ?? firstView(plan, picture.words))
+  const [view, setView] = useState<StoryView>(() => onlyInSpace ? 'space' : chosenViews.get(belongsTo) ?? opensIn ?? firstView(plan, picture.words))
   const rises = hasHeights(plan)
   const risen = useGlide(view === 'space' ? 1 : 0)
+  const controls = useRef<HTMLDivElement>(null)
+  const { hold } = useHeldInPlace(controls, risen.value)
   const yaw = useGlide(useMemo(() => (rises ? bestYaw(seenFrom ?? plan, stageOf(seenFrom ?? plan)) : 0), [plan, rises, seenFrom]))
   if (!rises)
     return (
@@ -65,8 +70,8 @@ export function StoryPicture({
           <StorySpace {...picture} yaw={yaw} risen={risen.value} />
         )}
       </div>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-2">
-      <div className="min-w-0">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
+      <div ref={controls} className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-2">
+      <div className="min-w-0 grow basis-[8.5rem]">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
       {!onlyInSpace && <ToggleGroup
         type="single"
         segmented
@@ -75,6 +80,7 @@ export function StoryPicture({
         value={view}
         onValueChange={(next) => {
           if (next !== 'plan' && next !== 'space') return
+          hold(next === 'space' ? 1 : 0)
           setView(next)
           chosenViews.set(belongsTo, next)
           risen.to(next === 'space' ? 1 : 0)

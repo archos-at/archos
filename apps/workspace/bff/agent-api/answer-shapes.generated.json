@@ -1286,6 +1286,7 @@
     "Shape = {",
     "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
     "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "  was?: { base: number; height: number };",
     "}"
   ],
   "cad-change-apply#Touche": [
@@ -1410,6 +1411,7 @@
     "Shape = {",
     "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
     "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "  was?: { base: number; height: number };",
     "}"
   ],
   "cad-change-preview#Touche": [
@@ -1422,6 +1424,9 @@
     "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
     "  story?: number | null;",
     "}"
+  ],
+  "cad-change-reveal": [
+    "{ revealed: boolean }"
   ],
   "cad-change-revert": [
     "{",
@@ -1534,6 +1539,7 @@
     "Shape = {",
     "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
     "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "  was?: { base: number; height: number };",
     "}"
   ],
   "cad-change-revert#Touche": [
@@ -1658,6 +1664,7 @@
     "Shape = {",
     "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
     "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "  was?: { base: number; height: number };",
     "}"
   ],
   "cad-change-withdraw#Touche": [
@@ -2036,6 +2043,7 @@
     "Shape = {",
     "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
     "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "  was?: { base: number; height: number };",
     "}"
   ],
   "cad-read#Touche": [

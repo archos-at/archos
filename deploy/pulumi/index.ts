@@ -14,6 +14,7 @@ import { installDragonfly, installLangfuseQueue, installRateLimitStore } from ".
 import { installClickHouse } from "./src/data/clickhouse";
 import { installSeaweedFS, type SeaweedFS } from "./src/data/seaweedfs";
 import { installSeaweedFSBackup } from "./src/data/seaweedfs-backup";
+import { installFileStoreCleanup } from "./src/data/seaweedfs-cleanup";
 import { installQdrant } from "./src/data/qdrant";
 import { AppWiring, PULL_SECRET_NAME, buildRegistryPullSecret, buildSecrets } from "./src/app/config";
 import { runMigrations } from "./src/app/migrations-job";
@@ -128,6 +129,10 @@ installSeaweedFSBackup(
   [seaweed.service, seaweed.bucketInitJob],
   { master: seaweed.masterAddress, filer: seaweed.filerAddress },
 );
+installFileStoreCleanup(cfg, provider, namespace, { master: seaweed.masterAddress, filer: seaweed.filerAddress }, [
+  seaweed.service,
+  seaweed.bucketInitJob,
+]);
 const dragonfly = installDragonfly(cfg, provider, namespace);
 
 const backgroundWorkNs = installHatchetNamespace(provider);

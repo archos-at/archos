@@ -59,7 +59,49 @@ const SAME_AS: Readonly<Record<string, FieldWord>> = {
   frameClasses: 'frames',
   nodes: 'course',
   labelText: 'text',
+  textContent: 'text',
+  customText: 'text',
+  isHidden: 'hidden',
+  isLocked: 'locked',
+  totalHeight: 'stairHeight',
+  stepNum: 'steps',
+  compositeId: 'Construction_CompositeName',
+  profileId: 'profile',
+  subFloorThickness: 'floorThickness',
+  centerOffset: 'place',
+  nominalWidth: 'width',
+  crossSectionWidth: 'width',
+  crossSectionHeight: 'height',
+  wallThickness: 'thickness',
+  xSize: 'width',
+  ySize: 'depth',
+  panelName: 'name',
+  contour: 'outline',
+  contourPolygon: 'outline',
+  customWalkingLine: 'course',
   lightColor: 'light',
+  dispOnSections: 'shownInSections',
+  projectInfoValue: 'value',
+  horizontalSize: 'paperWidth',
+  verticalSize: 'paperHeight',
+  customLayoutNumber: 'layoutNumber',
+  customLayoutNumbering: 'ownNumber',
+  doNotIncludeInNumbering: 'notNumbered',
+  displayMasterLayoutBelow: 'masterBelow',
+  customNumber: 'layoutNumber',
+  ownPrefix: 'prefix',
+  customNumbering: 'ownNumber',
+  penSetName: 'penSet',
+  graphicOverrideCombination: 'graphicOverride',
+  drawingScale: 'scale',
+  'projectLocation.altitude': 'seaLevel',
+  'surveyPoint.position.elevation': 'seaLevel',
+  'surveyPoint.position.eastings': 'eastings',
+  'surveyPoint.position.northings': 'northings',
+  'surveyPoint.geoReferencingParameters.crsName': 'coordinateSystem',
+  penColor: 'color',
+  isAutomaticLabelingOn: 'automaticRoomLabels',
+  selectedFavoriteName: 'favorite',
 }
 
 /** A field the CAD program names in its own way, by what its name is about; the first that fits. */
@@ -90,7 +132,7 @@ const ABOUT: readonly (readonly [RegExp, FieldWord])[] = [
 
 const LENGTHS: ReadonlySet<string> = new Set<FieldWord>([
   'General_Thickness', 'thickness', 'length', 'width', 'height', 'depth', 'sillHeight', 'headHeight', 'revealDepthFromSide',
-  'topOffset', 'bottomOffset', 'level', 'floorThickness', 'place', 'endpoint',
+  'topOffset', 'bottomOffset', 'level', 'flightWidth', 'stairHeight', 'riserHeight', 'treadDepth', 'headroom', 'eavesOverhang', 'insulationThickness', 'floorThickness', 'place', 'endpoint',
 ])
 const ANGLES: ReadonlySet<string> = new Set<FieldWord>(['rotation', 'angle', 'slant'])
 const SURFACES: ReadonlySet<string> = new Set<FieldWord>([
@@ -129,6 +171,10 @@ export function measureOf(word: FieldWord | null): Measure | null {
   if (ANGLES.has(word)) return 'angle'
   return word === 'area' || word === 'volume' ? word : null
 }
+
+const MILLIMETRES: ReadonlySet<string> = new Set<FieldWord>(['paperWidth', 'paperHeight', 'leftMargin', 'topMargin', 'rightMargin', 'bottomMargin', 'penWidth'])
+
+export const isOnPaper = (word: FieldWord | null): boolean => word !== null && MILLIMETRES.has(word)
 
 export const isPlace = (word: FieldWord | null): boolean => word !== null && PLACES.has(word)
 export const isSurface = (word: FieldWord | null): boolean => word !== null && SURFACES.has(word)

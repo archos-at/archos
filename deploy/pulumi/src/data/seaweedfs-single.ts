@@ -72,10 +72,11 @@ export function installSingleNodeSeaweedFS(
                 imagePullPolicy: pullPolicyFor(cfg.seaweedfs.image),
                 command: ["/bin/sh", "-c"],
                 args: [
-                  `exec weed server -dir=/data -volume.max=${cfg.seaweedfs.volumeMaxCount} -s3 ` +
+                  `export GOMEMLIMIT=$((MEMORY_LIMIT / 5 * 4)); exec weed server -dir=/data -volume.max=${cfg.seaweedfs.volumeMaxCount} -s3 ` +
                     `-s3.config=/etc/seaweedfs/s3.json -s3.port=8333 -metricsPort=${PORT.seaweedMetrics}` +
                     (cfg.seaweedfs.encryptVolumeData ? " -filer.encryptVolumeData" : ""),
                 ],
+                env: [{ name: "MEMORY_LIMIT", valueFrom: { resourceFieldRef: { resource: "limits.memory" } } }],
                 ports: [
                   ...seaweedPorts.map((p) => ({ containerPort: p.port, name: p.name })),
                   { containerPort: PORT.seaweedMetrics, name: "metrics" },

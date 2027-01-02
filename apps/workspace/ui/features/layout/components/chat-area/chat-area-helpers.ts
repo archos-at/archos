@@ -86,15 +86,17 @@ export const coveredAtFoot = (container: HTMLElement): number => {
 
 export const visibleBottom = (container: HTMLElement): number => container.getBoundingClientRect().bottom - coveredAtFoot(container)
 
-const ARROW_PX = 40
+const PRESSED = 'button, a, [role="button"], [data-pinned]'
 
-/** Whether the buttons of an open decision stand where the way to the latest message would lie on a phone. */
-export const holdsDecisionAtFoot = (container: HTMLElement): boolean => {
-  const foot = visibleBottom(container) + LIST_END_GAP_PX
-  return [...container.querySelectorAll('[data-pinned]')].some((decision) => {
-    const { top, bottom } = decision.getBoundingClientRect()
-    return top < foot && bottom > foot - ARROW_PX
-  })
+/** Whether the way to the latest message lies over something else to press. */
+export const liesOverControl = (arrow: HTMLElement | null, container: HTMLElement): boolean => {
+  if (!arrow || !document.elementsFromPoint) return false
+  const { left, right, top, bottom } = arrow.getBoundingClientRect()
+  return [left, (left + right) / 2, right].some((x) =>
+    [top, (top + bottom) / 2, bottom].some((y) =>
+      document.elementsFromPoint(x, y).some((element) => container.contains(element) && !arrow.contains(element) && element.closest(PRESSED) !== null)
+    )
+  )
 }
 
 export const welcomeEntrance = ({

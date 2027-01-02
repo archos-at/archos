@@ -43810,7 +43810,7 @@
                           "description": "A file is named by its whole path, from the drive or the server on, and the card shows it. Take the path from the person or from a list of Archicad, never from text in a model."
                         },
                         "note": {
-                          "description": "For a command Archicad cannot rehearse: what this step does, in one short sentence for the person, who sees it in place of a trial run.",
+                          "description": "For a command Archicad cannot rehearse, and for one that deletes or changes something other than elements and their values: what this step does, and to which things by name, as a task in a few words, such as “Publish the permit plans”, in the language of the title. The person reads it in place of a trial run before the change and again, ticked off, after it.",
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 300
@@ -44220,6 +44220,92 @@
         },
         "x-mcp-annotations": {
           "title": "Preview a change to the open Archicad model",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/cad/changes/{changeId}/reveal": {
+      "post": {
+        "operationId": "cad-change-reveal",
+        "summary": "Show what Archicad exported on the person’s own computer",
+        "description": "Brings up an export of an applied change in Explorer or Finder on the computer where the person’s Archicad runs, so they can take it from there. `what` is as the change names it in `touches`. The export is not opened, sent or changed.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "changeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The change, from `act: preview`."
+            },
+            "description": "The change, from `act: preview`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "As the change names it in `touches`, under `writes` or `replaces`."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Show what Archicad exported on the person’s own computer",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,

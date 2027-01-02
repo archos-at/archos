@@ -452,7 +452,7 @@ describe("single-node topology", () => {
     const spec = await statefulSetSpec(t.workloads[0]);
     const args = container(spec, "seaweedfs").args!.join(" ");
     expect(args).toBe(
-      "exec weed server -dir=/data -volume.max=64 -s3 " +
+      "export GOMEMLIMIT=$((MEMORY_LIMIT / 5 * 4)); exec weed server -dir=/data -volume.max=64 -s3 " +
         "-s3.config=/etc/seaweedfs/s3.json -s3.port=8333 -metricsPort=9327 -filer.encryptVolumeData",
     );
   });
@@ -479,6 +479,10 @@ describe("single-node topology", () => {
     const r = c.resources as { requests?: Record<string, string>; limits?: Record<string, string> };
     expect(r.requests).toEqual({ cpu: "1500m", memory: "1Gi" });
     expect(r.limits).toEqual({ cpu: "3", memory: "4Gi" });
+    const env = c.env as { name: string; valueFrom?: unknown }[];
+    expect(env.find((e) => e.name === "MEMORY_LIMIT")?.valueFrom).toEqual({
+      resourceFieldRef: { resource: "limits.memory" },
+    });
   });
 
   it("still does not re-size the volumes a running stack already holds", async () => {

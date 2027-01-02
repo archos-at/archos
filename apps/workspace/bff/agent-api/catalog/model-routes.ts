@@ -12,6 +12,7 @@ export const MODEL_ROUTES = {
     apply: 'cad-change-apply',
     revert: 'cad-change-revert',
     withdraw: 'cad-change-withdraw',
+    reveal: 'cad-change-reveal',
     check: 'cad-check',
     show: 'cad-show',
     publish: 'cad-publish',

@@ -24,15 +24,17 @@ import {
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
-import { elementsIn, guidKey, guidSet } from '@/lib/cad/change-selection'
+import { elementsIn, guidKey, guidSet, isSettingOfAThing } from '@/lib/cad/change-selection'
 import type { ChangeSelection } from '../hooks/use-change-selection'
-import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
+import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, saysNothing, writtenFields, writtenRows } from '../lib/change-table'
 import { isToldByCuts, layerChange } from '../lib/composites'
-import { withUnitsBeside } from '../lib/values'
-import { StepNotes, UnrehearsedSteps } from './change-steps'
+import { keptTogether } from '../lib/values'
+import { namedNotes, StepNotes, TriedSteps, UnrehearsedSteps } from './change-steps'
 import { AppliedZones, ZonesLine } from './change-zones'
+import { WrittenSettings, WrittenValues } from './written-values'
 
 const NAMED_CONFLICTS = 4
+const NAMED_TO_LEAVE_OUT = 2
 const REVEAL = 'revealDepthFromSide'
 
 /** What needs a look after the change, and the way back. */
@@ -47,16 +49,17 @@ export function AppliedReport({
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
-  const { revertible, revertedBy, stays } = decisionOf(change)
+  const { revertible, revertedBy, stays, takeBack } = decisionOf(change)
   const { followed, moreOfTheChangedElements: own } = alsoChangedOf(change)
   const followedWords = useFollowedWords(followed)
+  const answered = change.outcome?.answered ?? 0
   const takingBack = useTakingBack(change)
   if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays.map(words.field)} /> : null
   return (
-    <div className="flex flex-col items-start gap-2">
-      {(change.outcome?.answered ?? 0) > 0 && (
+    <div className="flex flex-col items-start gap-2 empty:hidden" data-card-part="report">
+      {answered > 0 && (
         <FactLine icon={EyeOff} testId="cad-answered">
-          {t('change.answered', { count: change.outcome?.answered ?? 0 })}
+          {t(answered >= (change.outcome?.verified ?? 0) + (change.outcome?.unverified ?? 0) ? 'change.answered' : 'change.answeredPart')}
         </FactLine>
       )}
       {followed.length > 0 && (
@@ -70,6 +73,7 @@ export function AppliedReport({
         </FactLine>
       )}
       <AppliedZones change={change} />
+      {takeBack === 'not' && <FactLine icon={Pin} testId="cad-cannot-take-back">{t('change.cannotTakeBack')}</FactLine>}
       {(revertible || takingBack) && onChanged ? (
         <div className="flex flex-wrap items-start gap-2">
           <TakeBackButton change={change} working={takingBack} onChanged={onChanged} />
@@ -107,12 +111,14 @@ interface Before {
 export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const { zones, plan, composites } = decisionOf(change)
+  const { plan, composites } = decisionOf(change)
   const words = useElementWords()
   const asked = askedRows(rows)
   const computed = computedRows(rows)
   const total = elementsIn(rows)
-  const written = writtenRows(readable(asked))
+  const toldAsSteps = new Set(change.unrehearsed.map(({ note }) => note))
+  const written = writtenRows(readable(asked)).filter((row) => !(saysNothing(row) && toldAsSteps.has(row.field)))
+  const ofElements = written.filter((row) => !isSettingOfAThing(row))
   const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
   const carried = change.picture?.carried ?? []
   const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
@@ -123,13 +129,16 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const surface = words.surfaces(writtenFields(asked)) ? onlyAfter(asked) : null
   return (
     <>
-      {fields.length > 0 && !isDrawn && (
+      {fields.length > 0 && !isDrawn && (surface === null ? (
+        <>
+          {ofElements.length > 0 && <WrittenValues rows={ofElements} total={elementsIn(ofElements)} />}
+          <WrittenSettings rows={written.filter(isSettingOfAThing)} />
+        </>
+      ) : (
         <FactLine icon={PencilLine} testId="cad-written-fields">
-          {surface === null
-            ? t('change.writes', { fields: words.adjusted(written, total) })
-            : t('change.paints', { fields: fields.join(', '), surface })}
+          {t('change.paints', { fields: fields.join(', '), surface })}
         </FactLine>
-      )}
+      ))}
       {computed.length > 0 && (
         <FactLine icon={Calculator} testId="cad-computed">
           {t('change.computed', { fields: words.computed(computed, total) })}
@@ -143,7 +152,6 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
           })}
         </FactLine>
       )}
-      <ZonesLine says="change.zonesPlanned" zones={zones.planned} testId="cad-zones-planned" />
       {added.length > 0 && (
         <FactLine icon={Plus} testId="cad-new-in-project">
           {t('change.newInProject', { names: added.join(', ') })}
@@ -157,7 +165,9 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
 export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const { takeBack, stays } = decisionOf(change)
+  const { takeBack, stays, zones } = decisionOf(change)
+  const toldAbove = new Set(takeBack === 'partly' ? namedNotes(change) : [])
+  const staysToo = stays.filter((one) => !toldAbove.has(one))
   const valuesRead = change.picture?.valuesRead
   const formulas = askedRows(rows).filter(replacesFormula).length
   return (
@@ -181,11 +191,13 @@ export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
           })}
         </FactLine>
       )}
+      <TriedSteps change={change} />
       <UnrehearsedSteps change={change} />
-      {stays.length > 0 && (
-        <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
+      {staysToo.length > 0 && (
+        <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : staysToo} />
       )}
       <Cautions cautions={change.cautions} rows={change.changes} selection={selection} />
+      <ZonesLine says="change.zonesPlanned" zones={zones.planned} testId="cad-zones-planned" tone="default" />
     </>
   )
 }
@@ -207,7 +219,7 @@ export function Cautions({
       {cautions.map((caution, index) => (
         <li key={index} className="flex min-w-0 flex-col items-start gap-0.5">
           <FactLine icon={AlertTriangle} tone="warning">
-            {withUnitsBeside(caution.text)}
+            {keptTogether(caution.text)}
           </FactLine>
           {selection && <LeaveOutNamed named={caution.elements} rows={rows} selection={selection} />}
         </li>
@@ -226,9 +238,12 @@ function LeaveOutNamed({
   selection: ChangeSelection
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
   const keys = guidSet(named)
   const these = rows.filter((row) => canTakeOut(row) && keys.has(guidKey(row.guid)))
   if (these.length === 0) return null
+  const names = [...new Map(these.map(({ guid, elementId }) => [guid, elementId])).values()]
+  const isNamed = names.length <= NAMED_TO_LEAVE_OUT && names.every(Boolean)
   const out = these.every(({ guid }) => guid !== null && selection.without.has(guid))
   return (
     <Button
@@ -239,7 +254,9 @@ function LeaveOutNamed({
       onClick={() => selection.set(these, out)}
       data-attr={out ? 'cad-change-take-in-named' : 'cad-change-leave-out-named'}
     >
-      {t(out ? 'plan.takeIn' : 'plan.leaveOut')}
+      {isNamed
+        ? t(out ? 'plan.takeInNamed' : 'plan.leaveOutNamed', { names: new Intl.ListFormat(locale).format(names.flatMap((name) => name ?? [])) })
+        : t(out ? 'plan.takeIn' : 'plan.leaveOut', { count: names.length })}
     </Button>
   )
 }
@@ -277,7 +294,8 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const keys = modifier === '⌘' ? '⌘Z' : `${modifier}+Z`
   const { following, updated } = decisionOf(change).zones
   const words = following.length + updated.length > 0 ? 'change.undoWithZones' : 'change.undo'
-  return change.outcome?.undoName && change.takeBack !== 'not' ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
+  if (!change.outcome || change.takeBack === 'not') return null
+  return <FactLine icon={Undo2} testId="cad-undo-step">{change.outcome.undoName ? t(words, { keys }) : t('change.undoInSteps')}</FactLine>
 }
 
 function TakeBackButton({

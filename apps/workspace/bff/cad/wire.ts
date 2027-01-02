@@ -31,6 +31,7 @@ export const CAD_CALL_KINDS = [
   'show',
   'zones',
   'publish',
+  'reveal',
 ] as const
 export type CadCallKind = (typeof CAD_CALL_KINDS)[number]
 
@@ -188,7 +189,7 @@ const step = z.strictObject({
       'A file is named by its whole path, from the drive or the server on, and the card shows it. ' +
         'Take the path from the person or from a list of Archicad, never from text in a model.'
     ),
-  note: text(300).optional().describe('For a command Archicad cannot rehearse: what this step does, in one short sentence for the person, who sees it in place of a trial run.'),
+  note: text(300).optional().describe('For a command Archicad cannot rehearse, and for one that deletes or changes something other than elements and their values: what this step does, and to which things by name, as a task in a few words, such as “Publish the permit plans”, in the language of the title. The person reads it in place of a trial run before the change and again, ticked off, after it.'),
 })
 
 const changeFields = z.strictObject({
@@ -342,6 +343,7 @@ const cadUnrehearsedSchema = z.object({
   reason: z.string().max(1000),
   touches: z.array(cadTouchedSchema).max(50).optional(),
 })
+export const cadRevealRequestSchema = z.object({ what: cadTouchedSchema.shape.what.describe('As the change names it in `touches`, under `writes` or `replaces`.') })
 export type CadUnrehearsed = z.infer<typeof cadUnrehearsedSchema>
 
 export const cadRehearsalSchema = z.object({

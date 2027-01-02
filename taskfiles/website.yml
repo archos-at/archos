@@ -90,7 +90,7 @@ tasks:
       - uv run packages/brand/art/engraving/viaduct.py {{.CLI_ARGS}}
 
   art:evening:
-    desc: "Render the Windows installer's picture again, or a proof of it: task art:evening -- [--proof folder] [--moments 0 24] [--percent 50]"
+    desc: "Render the Windows installer's picture again, or a proof of it: task art:evening -- [--proof folder] [--moments 0 24] [--percent 50], or the larger one beside the onboarding: -- --onboarding"
     cmds:
       - uv run packages/brand/art/evening/house.py {{.CLI_ARGS}}
 
