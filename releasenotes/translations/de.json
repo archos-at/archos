@@ -13064,6 +13064,10 @@
     "de": "Wenn eine Archicad-Änderung auch Elemente löscht oder hinzufügt, zeigt die Karte jetzt vor Ihrer Freigabe an, um welche es sich handelt. Bisher stand das nur unter Details."
   },
   {
+    "en": "When an Archicad change deletes a story together with other elements, the card always says how many elements go with the story. Before, it said so only where no picture was shown.",
+    "de": "Wenn bei einer Archicad-Änderung ein Geschoss zusammen mit anderen Elementen gelöscht wird, zeigt die Karte immer an, wie viele Elemente mit dem Geschoss gelöscht werden. Bisher wurde das nur angezeigt, wenn kein Bild zu sehen war."
+  },
+  {
     "en": "When an Archicad change reaches several stories, its card can now show all of them in one picture of the building. Each story still has its own tab.",
     "de": "Wenn eine Archicad-Änderung mehrere Geschosse betrifft, kann die zugehörige Karte jetzt alle Geschosse in einem Bild des Gebäudes anzeigen. Jedes Geschoss hat weiterhin einen eigenen Tab."
   },
