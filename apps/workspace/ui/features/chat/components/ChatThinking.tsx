@@ -197,7 +197,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const own = useMemo(() => ownSteps(steps), [steps])
   const subagents = useMemo(() => subagentsOf(steps), [steps])
-  const subagentsPinned = subagents.length > 0 && (isThinking || isWaiting)
+  const [readsSubagent, setReadsSubagent] = useState(false)
+  const subagentsPinned = subagents.length > 0 && (isThinking || isWaiting || readsSubagent)
 
   const workSteps = useMemo(() => steps.filter((step) => !isSteerStep(step)), [steps])
   const liveActivity = liveLine(workSteps, t, userQuestion || null)
@@ -586,7 +587,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       <AnimatePresence initial={false}>
         {subagentsPinned && (
           <HeightArrival key="subagents" testId="thinking-subagents">
-            <SubagentList agents={subagents} className="px-4 pb-2 pt-0.5" />
+            <SubagentList agents={subagents} onOpened={() => setReadsSubagent(true)} className="px-4 pb-2 pt-0.5" />
           </HeightArrival>
         )}
       </AnimatePresence>

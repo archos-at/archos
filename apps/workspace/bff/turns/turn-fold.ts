@@ -142,7 +142,10 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
     case 'todos':
       return { todos: step.todos.map(({ text, status }) => ({ text, status })) }
     case 'subagent':
-      return { detail: { name: step.title, status: step.status, ...some('description', step.finding) } }
+      return {
+        detail: { name: step.title, status: step.status, ...some('description', step.finding) },
+        subagent: { ...some('brief', step.brief), ...some('report', step.report) },
+      }
     case 'look': {
       const [x, y, w, h] = step.region ?? []
       return {

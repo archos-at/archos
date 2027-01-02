@@ -82,6 +82,8 @@ SHARE_OF_TIME_LEFT = 0.95
 RECURSION_LIMIT = 9_999
 MAX_TITLE_CHARS = 80
 MAX_FINDING_CHARS = 160
+MAX_BRIEF_CHARS = 2_000
+MAX_REPORT_CHARS = 6_000
 
 READS_ONLY = (
     "Not executed: a subagent only reads. Put into your report what should be changed and why; your colleague "
@@ -197,8 +199,13 @@ def opening(context: ChatTurnContext, request: str, assignment: Assignment) -> l
 
 
 def finding_of(report: str) -> str:
-    first = next((line for line in report.splitlines() if line.strip()), "")
+    first = report.strip().partition("\n")[0]
     return clip(_MARKUP.sub("", _PASSAGE_ID.sub("", first)), MAX_FINDING_CHARS)
+
+
+def beyond_finding(report: str) -> str:
+    rest = report.strip().partition("\n")[2]
+    return _PASSAGE_ID.sub("", rest).strip()[:MAX_REPORT_CHARS]
 
 
 def _seconds_left() -> float | None:
@@ -230,14 +237,23 @@ async def _report(graph: Any, context: ChatTurnContext, request: str, assignment
     return Report(assignment, text or EMPTY_REPORT, tuple(hold_delegated(messages)), failed=not text)
 
 
+def _ended(report: Report) -> dict[str, Any]:
+    if report.failed:
+        return {"status": "error"}
+    return {"status": "ok", "finding": finding_of(report.text) or None, "report": beyond_finding(report.text) or None}
+
+
 async def run_subagent(graph: Any, context: ChatTurnContext, request: str, assignment: Assignment) -> Report:
     run_id = uuid4().hex[:16]
-    step = SubagentStep(id=f"subagent:{run_id}", title=clip(assignment.title, MAX_TITLE_CHARS))
+    step = SubagentStep(
+        id=f"subagent:{run_id}",
+        title=clip(assignment.title, MAX_TITLE_CHARS),
+        brief=assignment.brief[:MAX_BRIEF_CHARS],
+    )
     emit_step(step, started=True)
     with subagent_scope(run_id):
         report = await _report(graph, context, request, assignment)
-    finding = None if report.failed else finding_of(report.text) or None
-    emit_step(step.model_copy(update={"status": "error" if report.failed else "ok", "finding": finding}))
+    emit_step(step.model_copy(update=_ended(report)))
     return report
 
 

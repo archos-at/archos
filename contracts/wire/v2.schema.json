@@ -3548,6 +3548,20 @@
     "SubagentStep": {
       "additionalProperties": false,
       "properties": {
+        "brief": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The task it was given.",
+          "title": "Brief"
+        },
         "finding": {
           "anyOf": [
             {
@@ -3573,6 +3587,20 @@
           "default": "subagent",
           "title": "Kind",
           "type": "string"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "maxLength": 6000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What it reported beyond that sentence, as Markdown without passage ids.",
+          "title": "Report"
         },
         "scope": {
           "default": "chat",

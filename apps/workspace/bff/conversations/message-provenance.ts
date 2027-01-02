@@ -117,6 +117,12 @@ export interface TraceLaneCard {
   signal: SourceSignal
 }
 
+/** What a subagent was asked, and what it reported beyond its one sentence. */
+export interface StoredSubagent {
+  brief?: string
+  report?: string
+}
+
 export interface StoredThinkingStep {
   id: string
   userMessageId: string
@@ -135,6 +141,7 @@ export interface StoredThinkingStep {
   todos?: StoredTodo[]
   callId?: string
   subagentRunId?: string
+  subagent?: StoredSubagent
 }
 
 export type StepDetailValue = string | number | boolean | string[]
@@ -243,6 +250,8 @@ const MAX_TODOS = 30
 const MAX_TODO_CHARS = 200
 const MAX_DETAIL_ENTRIES = 16
 const MAX_DETAIL_VALUE_CHARS = 200
+const MAX_SUBAGENT_BRIEF_CHARS = 2000
+const MAX_SUBAGENT_REPORT_CHARS = 6000
 const MAX_DETAIL_LIST_ITEMS = 8
 
 const CONFIDENCES = ['low', 'medium', 'high'] as const
@@ -409,6 +418,13 @@ const isTraceLane = (value: unknown): value is TraceLaneCard =>
   typeof value.hitCount === 'number' &&
   Array.isArray(value.sources)
 
+function sanitizeSubagent(input: unknown): StoredSubagent | undefined {
+  if (!isRecord(input)) return undefined
+  const brief = cappedText(input.brief, MAX_SUBAGENT_BRIEF_CHARS)
+  const report = cappedText(input.report, MAX_SUBAGENT_REPORT_CHARS)
+  return brief || report ? { ...(brief && { brief }), ...(report && { report }) } : undefined
+}
+
 function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (!isRecord(input) || !isStepKind(input.kind)) return null
   const id = cappedText(input.id, 128)
@@ -458,6 +474,8 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (callId) step.callId = callId
   const subagentRunId = cappedText(input.subagentRunId, MAX_SUBAGENT_RUN_ID_CHARS)
   if (subagentRunId) step.subagentRunId = subagentRunId
+  const subagent = sanitizeSubagent(input.subagent)
+  if (subagent) step.subagent = subagent
   return step
 }
 

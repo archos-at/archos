@@ -8,6 +8,8 @@ export interface Subagent {
   name: string
   /** What it found, once it ended; in turns stored before, what it was asked. */
   said?: string
+  brief?: string
+  report?: string
   status: SubagentStatus
   steps: StoredThinkingStep[]
   children: Subagent[]
@@ -43,6 +45,7 @@ export function subagentsOf(steps: readonly StoredThinkingStep[]): Subagent[] {
       runId,
       name: typeof name === 'string' ? name : 'subagent',
       ...(typeof description === 'string' ? { said: description } : {}),
+      ...step.subagent,
       status: statusOf(step),
       steps: [],
       children: [],

@@ -2221,6 +2221,10 @@ export const chat = {
       atWork: 'Working on several parts …',
       starting: 'Starting …',
       noResult: 'Ended without a result',
+      brief: 'Task',
+      steps: 'Steps',
+      sources: 'Sources',
+      report: 'Report',
       status: {
         running: 'working',
         ok: 'done',

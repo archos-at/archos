@@ -2230,6 +2230,10 @@ export const chat: typeof en.chat = {
       atWork: 'Arbeitet an mehreren Teilen …',
       starting: 'Fängt an …',
       noResult: 'Ohne Ergebnis beendet',
+      brief: 'Auftrag',
+      steps: 'Schritte',
+      sources: 'Quellen',
+      report: 'Bericht',
       status: {
         running: 'arbeitet',
         ok: 'fertig',

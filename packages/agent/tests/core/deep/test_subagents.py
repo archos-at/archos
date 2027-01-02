@@ -196,6 +196,8 @@ async def test_the_person_sees_each_subagent_start_and_what_it_found_and_no_word
         ("Fluchtweg", "ok", "Grenze zu Fluchtweg gefunden."),
         ("Geländer", "ok", "Grenze zu Geländer gefunden."),
     }
+    assert {step.brief for step in steps} == {"Finde die Grenze: Fluchtweg", "Finde die Grenze: Geländer"}
+    assert {step.report for step in steps[2:]} == {f"- „{ROUTES}“", f"- „{RAILS}“"}
     told = [body.delta for body in turn.bodies if isinstance(body, TextMessageContentBody)]
     assert "".join(told) == "Fertig."
     kinds = {b.step.kind for b in turn.bodies if isinstance(b, StepFinishedBody) and b.step.subagent_run_id}

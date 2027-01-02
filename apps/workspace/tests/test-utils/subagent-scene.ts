@@ -21,6 +21,8 @@ interface Part {
   from: number
   to: number
   finding?: string
+  brief: string
+  report?: string
   lookups: Lookup[]
 }
 
@@ -46,6 +48,9 @@ const ROUTES: Part = {
   title: 'Fluchtwege',
   from: 1400,
   to: 9800,
+  brief: 'Längste Gehweglänge je Geschoß am Einreichplan messen und mit Pkt. 5.1.1 der OIB-Richtlinie 2 vergleichen. Geländer und Brandabschnitte prüfen andere.',
+  report:
+    '- Top 14, 2. Obergeschoß: 43 m bis zum Stiegenhaus, gemessen im Einreichplan, Seite 2.\n- OIB-Richtlinie 2, Pkt. 5.1.1: „höchstens 40 m Gehweglänge“.\n- Nicht gefunden: ein zweiter Fluchtweg für Top 14.',
   finding: 'Der Fluchtweg aus Top 14 misst 43 m und überschreitet die zulässigen 40 m.',
   lookups: [
     { at: 1700, ms: 1300, step: search('Fluchtweglänge Gehweglänge 40 m', 4), hits: [{ name: OIB_2, detail: 'Pkt. 5.1.1', kind: 'building_law' }] },
@@ -59,6 +64,8 @@ const RAILS: Part = {
   title: 'Absturzsicherungen',
   from: 1410,
   to: 6900,
+  brief: 'Höhe der Geländer an Balkonen und Loggien feststellen und mit der OIB-Richtlinie 4 vergleichen.',
+  report: '- Balkone und Loggien: 1,10 m, Brandschutzkonzept, Seite 7.',
   finding: 'Alle Geländer sind 1,10 m hoch und halten die Mindesthöhe ein.',
   lookups: [
     { at: 1900, ms: 1700, step: read(OIB_4, '9'), hits: [{ name: OIB_4, detail: 'Pkt. 4.2.1', kind: 'building_law' }] },
@@ -71,6 +78,7 @@ const SECTIONS: Part = {
   title: 'Brandabschnitte',
   from: 1420,
   to: 12400,
+  brief: 'Flächen der Brandabschnitte feststellen, auch in der Tiefgarage.',
   finding: 'Für die Tiefgarage fehlt der Nachweis der Brandabschnittsfläche.',
   lookups: [
     { at: 2100, ms: 1800, step: search('Brandabschnitt Tiefgarage', 0) },
@@ -79,10 +87,11 @@ const SECTIONS: Part = {
   ],
 }
 
-const subagentRow = ({ run, title }: Part, fields: WireStepInput): WireStepInput => ({
+const subagentRow = ({ run, title, brief }: Part, fields: WireStepInput): WireStepInput => ({
   id: `subagent:${run}`,
   kind: 'subagent',
   title,
+  brief,
   ...fields,
 })
 
@@ -97,11 +106,11 @@ const ofPart = (part: Part): TimedStep[] => [
   {
     at: part.to,
     type: 'STEP_FINISHED',
-    step: subagentRow(part, part.finding ? { status: 'ok', finding: part.finding } : { status: 'error' }),
+    step: subagentRow(part, part.finding ? { status: 'ok', finding: part.finding, report: part.report } : { status: 'error' }),
   },
 ]
 
-const sections = (fails: boolean): Part => (fails ? { ...SECTIONS, to: 8000, finding: undefined } : SECTIONS)
+const sections = (fails: boolean): Part => (fails ? { ...SECTIONS, to: 8000, finding: undefined, report: undefined } : SECTIONS)
 
 export const SUBAGENT_SCENE_MS = 15_500
 
