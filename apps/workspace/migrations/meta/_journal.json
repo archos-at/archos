@@ -3046,6 +3046,13 @@
       "when": 1798794000000,
       "tag": "0434_skill_cards_hold_a_whole_change",
       "breakpoints": true
+    },
+    {
+      "idx": 435,
+      "version": "7",
+      "when": 1798797600000,
+      "tag": "0435_open_model_skill_finishes",
+      "breakpoints": true
     }
   ]
 }

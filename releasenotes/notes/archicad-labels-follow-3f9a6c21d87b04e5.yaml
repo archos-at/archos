@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2027-01-02
+fixes:
+  - |
+    When ARCHOS changes something in Archicad, labels and dimensions typed by hand that would show the old value change on the same card. Before, the card only named them and you had to correct them yourself.
