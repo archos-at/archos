@@ -44,9 +44,9 @@ export const PERSON = {
   },
   'person.onboarding': {
     opens: null,
-    uses: ['product_tour_completed', 'product_tour_skipped'],
+    uses: ['product_tour_completed', 'product_tour_skipped', 'invitation_accepted_in_app'],
     visits: ['/app/onboarding/organization'],
-    clicks: ['first-steps-project-create', 'first-steps-colleague-invite'],
+    clicks: ['first-steps-project-create', 'first-steps-colleague-invite', 'invited-office-join', 'invited-office-create-own'],
     proof: 'ui/features/onboarding/components/first-steps.spec.tsx',
   },
   'person.product_feedback': {

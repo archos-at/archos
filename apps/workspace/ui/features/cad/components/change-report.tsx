@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import { useId, type JSX, type ReactNode } from 'react'
 import { AlertTriangle, Calculator, EyeOff, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
@@ -196,8 +196,8 @@ export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
       {staysToo.length > 0 && (
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : staysToo} />
       )}
-      <Cautions cautions={change.cautions} rows={change.changes} selection={selection} />
       <ZonesLine says="change.zonesPlanned" zones={zones.planned} testId="cad-zones-planned" tone="default" />
+      <Cautions cautions={change.cautions} rows={change.changes} selection={selection} />
     </>
   )
 }
@@ -213,18 +213,24 @@ export function Cautions({
   selection?: ChangeSelection
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
+  const lead = useId()
   if (cautions.length === 0) return null
   return (
-    <ul className="flex flex-col gap-1.5" aria-label={t('change.cautions')} data-testid="cad-cautions">
-      {cautions.map((caution, index) => (
-        <li key={index} className="flex min-w-0 flex-col items-start gap-0.5">
-          <FactLine icon={AlertTriangle} tone="warning">
-            {keptTogether(caution.text)}
-          </FactLine>
-          {selection && <LeaveOutNamed named={caution.elements} rows={rows} selection={selection} />}
-        </li>
-      ))}
-    </ul>
+    <div className="not-first:mt-1.5 flex flex-col gap-1" data-testid="cad-cautions">
+      <p id={lead} className="text-meta text-muted-foreground">
+        {t('change.cautions')}
+      </p>
+      <ul className="flex flex-col gap-1.5" aria-labelledby={lead}>
+        {cautions.map((caution, index) => (
+          <li key={index} className="flex min-w-0 flex-col items-start gap-0.5">
+            <FactLine icon={AlertTriangle} tone="warning">
+              {keptTogether(caution.text)}
+            </FactLine>
+            {selection && <LeaveOutNamed named={caution.elements} rows={rows} selection={selection} />}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

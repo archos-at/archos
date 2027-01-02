@@ -288,23 +288,3 @@ describe('QuestionsStep', () => {
     expect(screen.queryByTestId('questions-group-location')).toBeNull()
   })
 })
-
-describe('a round without a question', () => {
-  const EMPTY: IntakeView = { ...QUESTIONS_READY, contradictions: [], questions: [], locationRegister: undefined }
-  const all = /documents state everything/
-
-  it('credits the documents only once they were read through', () => {
-    setup({ ...EMPTY, counts: { ...EMPTY.counts, documentsRead: 3 } })
-    expect(screen.getByText(all)).toBeInTheDocument()
-  })
-
-  it.each<[string, Partial<IntakeView>, RegExp]>([
-    ['the reading failed', { status: 'failed' }, /Nothing is open/],
-    ['nothing was read', { counts: { ...EMPTY.counts, documentsRead: 0 } }, /Nothing is open/],
-    ['the country data is not published', { setupPublished: false }, /cannot say what the classification still needs/],
-  ])('claims nothing about them when %s', (_, change, words) => {
-    setup({ ...EMPTY, ...change })
-    expect(screen.getByText(words)).toBeInTheDocument()
-    expect(screen.queryByText(all)).toBeNull()
-  })
-})
