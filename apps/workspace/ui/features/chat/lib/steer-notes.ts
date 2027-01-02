@@ -17,8 +17,8 @@ export const waitingNotesOf = (
   { steers, stepOrder }: Partial<Pick<TurnView, 'steers' | 'stepOrder'>>,
   { answering, offline }: { answering: boolean; offline: boolean }
 ): WaitingNote[] =>
-  Object.entries(steers ?? {}).flatMap(([id, { text, round, later, withdrawing }]): WaitingNote[] => {
-    if (round !== undefined) return []
+  Object.entries(steers ?? {}).flatMap(([id, { text, round, later, withdrawing, subagentRunId }]): WaitingNote[] => {
+    if (round !== undefined || (subagentRunId && !later)) return []
     const note = { id, text, ...(withdrawing && { withdrawing }) }
     if (later || answering) return [{ ...note, state: 'next-question' }]
     return [{ ...note, state: offline && !stepOrder?.includes(steerStepId(id)) ? 'unsent' : 'before-next-step' }]
@@ -32,8 +32,9 @@ export interface SteerNote {
 
 export const isSteerStep = (step: Pick<StoredThinkingStep, 'slot'>): boolean => step.slot === STEER_SLOT
 
-export const steerNotesOf = (steps: readonly StoredThinkingStep[]): SteerNote[] =>
+/** The notes to the chat itself, or to one of its subagents. */
+export const steerNotesOf = (steps: readonly StoredThinkingStep[], subagentRunId?: string): SteerNote[] =>
   steps.flatMap((step) => {
-    const text = isSteerStep(step) ? step.turnEvent?.values?.text?.trim() : undefined
+    const text = isSteerStep(step) && step.subagentRunId === subagentRunId ? step.turnEvent?.values?.text?.trim() : undefined
     return text ? [{ id: step.id, text, read: step.turnEvent?.values?.round !== undefined }] : []
   })

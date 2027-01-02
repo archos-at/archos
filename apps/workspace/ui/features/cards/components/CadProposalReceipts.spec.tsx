@@ -1,5 +1,5 @@
 import type { JSX, ReactNode } from 'react'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { change, drawn, fakeCadClient, PROJECT_ID, REACHING_ROWS, REACHING_STEPS, SCENES } from '@/app/dev/_fixtures/cad'
 import { WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
@@ -99,6 +99,30 @@ describe('a proposed change to the open model', () => {
     await waitFor(() => expect(acceptButton()).toBeTruthy())
     fireEvent.click(acceptButton() as HTMLElement)
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
+  })
+
+  it('lets the agent go on once the change is in the model, and not while it still answers', async () => {
+    const chatSendFn = vi.fn()
+    useChatStore.setState({ chatSendFn, isStreaming: true })
+    const held = change('previewed', { id: 'goes-on' })
+    draw(held, 'proposed', { apply: () => { held.status = 'applied'; return Promise.resolve({ proposal: proposal('applied', held.id) }) } }, vi.fn() as never)
+    await waitFor(() => expect(acceptButton()).toBeTruthy())
+    fireEvent.click(acceptButton() as HTMLElement)
+    await waitFor(() => expect(acceptButton()).toBeNull())
+    expect(chatSendFn).not.toHaveBeenCalled()
+    act(() => useChatStore.setState({ isStreaming: false }))
+    await waitFor(() => expect(chatSendFn).toHaveBeenCalledTimes(1))
+    expect(chatSendFn).toHaveBeenCalledWith(`Übernommen: ${held.title}`, { appliedChange: 'goes-on' })
+    act(() => useChatStore.setState({ chatSendFn: null }))
+  })
+
+  it('does not start a turn for a change that was applied before the chat was opened', async () => {
+    const chatSendFn = vi.fn()
+    useChatStore.setState({ chatSendFn })
+    draw(change('applied', { id: 'old' }), 'applied', {}, vi.fn() as never)
+    await screen.findByTestId('cad-change')
+    expect(chatSendFn).not.toHaveBeenCalled()
+    act(() => useChatStore.setState({ chatSendFn: null }))
   })
 
   it('sends one apply however often the button is pressed, and says it is under way', async () => {

@@ -50,6 +50,7 @@ import {
   type SendMessageOutcome,
 } from '../lib/send-message-result'
 import { discoverBudgetFailureMessage } from '../lib/budget-failure-message'
+import { offerSubagentControls } from '../lib/subagent-controls'
 import { ownsRunningTurnIn, ownsUnansweredTurnIn } from '../lib/turn-ownership'
 import { viewerClientTools } from '../lib/viewer-actions'
 import { answerReadIn } from '@/shared/answer-read-in'
@@ -367,7 +368,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       conversationId: string | undefined,
       reasoningEffort?: ChatEffort,
       asked?: CanvasFocus,
-      answerExcerpt?: AnswerExcerpt
+      answerExcerpt?: AnswerExcerpt,
+      appliedChange?: string
     ): boolean => {
       if (!conversationId) {
         addErrorCard('system.unknown', 'No active conversation')
@@ -409,6 +411,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
         ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
         ...(readIn ? { answer_read_in: readIn } : {}),
+        ...(appliedChange ? { trigger: { kind: 'change_applied', event_id: appliedChange } } : {}),
         ...(computer ? { asked_on_computer: computer } : {}),
       }
       const isWanted = () => useChatStore.getState().turns[messageId]?.phase === 'running'
@@ -528,7 +531,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         askedIn ?? useChatStore.getState().currentConversation?.id,
         options?.reasoningEffort,
         options?.canvas,
-        options?.answerExcerpt
+        options?.answerExcerpt,
+        options?.appliedChange
       )
     },
     [addUserMessage, openAgentTurn]
@@ -580,6 +584,20 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       if (question) askedFromNotes.add(question.id)
     }
   }, [ask, sendMessage])
+
+  useEffect(() => {
+    if (!noteOffers.subagents || !ownsRunningTurn) return
+    const ofRunningTurn = (act: (driver: TurnDriver, turnId: string) => void): void => {
+      const { currentConversation, turns } = useChatStore.getState()
+      const running = runningTurnIn(turns, currentConversation?.id)
+      const driver = pool.get(running?.conversationId)
+      if (running && driver) act(driver, running.turnId)
+    }
+    return offerSubagentControls({
+      say: (subagentRunId, text) => ofRunningTurn((driver, turnId) => driver.steer(turnId, text, { subagentRunId })),
+      stop: (subagentRunId) => ofRunningTurn((driver, turnId) => driver.stopSubagent(turnId, subagentRunId)),
+    })
+  }, [noteOffers.subagents, ownsRunningTurn, pool])
 
   useEffect(() => registerCanvasChatSteerer((request) => steer(request)), [steer])
   useEffect(

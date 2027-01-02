@@ -1,17 +1,22 @@
-// @disk-inputs: ../../packages/agent/src/agent/common/merged_routes.json
+// @disk-inputs: ../../packages/agent/src/agent/common/merged_routes.json, ../../packages/agent/src/agent/common/command_policy.json, ../cad-connector/src/cad_connector/command_policy.json
 /**
  * @vitest-environment node
  */
 
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
+import { ANSWERED_IN_TURN, answersOnly } from './answers-only'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { AGENT_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { flatFieldsOf } from './flat-input'
 import { type AgentOperation, isShelfRoutes, shelvesOf, annotationsOf } from './operation'
 
 const FIXTURE = resolve(__dirname, '../../../../packages/agent/src/agent/common/merged_routes.json')
+const COMMANDS_FIXTURE = resolve(__dirname, '../../../../packages/agent/src/agent/common/command_policy.json')
+
+const COMMAND_POLICY = resolve(__dirname, '../../../cad-connector/src/cad_connector/command_policy.json')
 
 function routesOf(op: (typeof MERGED_OPERATIONS)[number]): Record<string, string | Record<string, string>> {
   return Object.fromEntries(
@@ -29,6 +34,11 @@ function reads(): string[] {
     ...AGENT_OPERATIONS.filter((op) => annotationsOf(op).readOnlyHint),
     ...BACKEND_OPERATIONS.filter((op) => op.annotations.readOnlyHint),
   ])
+}
+
+function commandAccess(): Record<string, string> {
+  const { commands } = JSON.parse(readFileSync(COMMAND_POLICY, 'utf8')) as { commands: Record<string, { access: string }> }
+  return Object.fromEntries(Object.entries(commands).map(([name, { access }]) => [name, access]))
 }
 
 function startsModel(): string[] {
@@ -63,11 +73,17 @@ describe('the route each value of a merged operation runs, as the in-product age
           operations,
           places: Object.fromEntries(AGENT_OPERATIONS.map((op) => [op.name, placesOf(op)])),
           reads: reads(),
+          answersOnly: answersOnly(),
+          answeredInTurn: ANSWERED_IN_TURN,
           startsModel: startsModel(),
         },
         null,
         2,
       ) + '\n'
     expectGenerated(FIXTURE, generated)
+  })
+
+  it('carries what each command of the CAD program does', () => {
+    expectGenerated(COMMANDS_FIXTURE, JSON.stringify({ 'cad-read': commandAccess() }, null, 2) + '\n')
   })
 })

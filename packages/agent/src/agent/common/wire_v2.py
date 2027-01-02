@@ -37,6 +37,7 @@ from agent.common.wire_answer_gaps import CitationsRemoved
 from agent.common.wire_answer_gaps import FileNotRead
 from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
+from agent.common.wire_model import WIRE_VERSION
 from agent.common.wire_model import CustomBody as _CustomBody
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
@@ -44,8 +45,12 @@ from agent.common.wire_steer import SteerAppliedBody
 from agent.common.wire_steer import SteerReceivedBody
 from agent.common.wire_steer import SteerWithdrawnBody
 from agent.common.wire_steps import Step
-
-WIRE_VERSION: Literal[2] = 2
+from agent.common.wire_turn_control import STEER_SUBAGENT_FIELD
+from agent.common.wire_turn_control import STOP_SUBAGENT_FIELD
+from agent.common.wire_turn_control import CancelTurn
+from agent.common.wire_turn_control import ClientMessageBase as _ClientBase
+from agent.common.wire_turn_control import Steer
+from agent.common.wire_turn_control import WithdrawSteer
 
 CLOSE_CLIENT_OUTDATED = 4426
 _UNKNOWN_AS_NULL = {"x-unknown-as-null": True}
@@ -329,6 +334,7 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     REPLY_IN_THREAD_FIELD,
     REPLY_IN_TRIGGER_THREAD_FIELD,
     "user_message.trigger",
+    "user_message.trigger.change_applied",
     "user_message.if_idle",
     "user_message.client_tools",
     "user_message.answer_excerpt",
@@ -337,6 +343,8 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     ASKED_ON_COMPUTER_FIELD,
     "steer",
     "withdraw_steer",
+    STEER_SUBAGENT_FIELD,
+    STOP_SUBAGENT_FIELD,
 )
 
 
@@ -531,13 +539,8 @@ def _legacy_focus_shelf(value: object) -> object:
 _EDGE_EPSILON = 1e-6
 
 
-class _ClientBase(_Model):
-    v: Literal[2] = WIRE_VERSION
-    conversation_id: str = Field(min_length=1)
-
-
 class TurnTrigger(_Model):
-    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult"]
+    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult", "change_applied"]
     event_id: str = Field(min_length=1, max_length=128)
     annotation_id: str | None = Field(default=None, min_length=1, max_length=128)
 
@@ -588,9 +591,10 @@ class UserMessage(_ClientBase):
     trigger: TurnTrigger | None = Field(
         default=None,
         description=(
-            "The event that woke this turn (a reply or mention in an Anmerkung's thread, an assignment), when "
-            "it was not typed. Rendered for the model as who woke it and where to answer. Sent only to a server "
-            "whose hello accepts 'user_message.trigger'."
+            "The event that woke this turn (a reply or mention in an Anmerkung's thread, an assignment, a model "
+            "change the person applied), when it was not typed. Rendered for the model as who woke it and where to "
+            "answer. Sent only to a server whose hello accepts 'user_message.trigger', and 'change_applied' only to "
+            "one that accepts 'user_message.trigger.change_applied'."
         ),
     )
     if_idle: bool | None = Field(
@@ -647,46 +651,6 @@ class TextAnswer(_Model):
 
 class OptionAnswer(_Model):
     option_id: str = Field(min_length=1)
-
-
-class ShownAnswer(_Model):
-    seq: int = Field(ge=0, description="The last seq of the turn the client had folded when Stop was pressed.")
-    chars: int = Field(ge=0, description="How many characters of that text were on screen, in code points.")
-
-
-class CancelTurn(_ClientBase):
-    type: Literal["cancel_turn"] = "cancel_turn"
-    turn_id: str = Field(min_length=1)
-    shown: ShownAnswer | None = Field(
-        default=None,
-        description=(
-            "What the asker saw: the stopped answer is cut to it. Sent only to a server whose hello "
-            "accepts 'cancel_turn.shown'."
-        ),
-    )
-
-
-MAX_STEER_CHARS = 2000
-
-
-class Steer(_ClientBase):
-    type: Literal["steer"] = "steer"
-    turn_id: str = Field(min_length=1, description="The running turn (Codex's expectedTurnId).")
-    steer_id: str = Field(min_length=1, max_length=128, description="Idempotency key and ack correlation.")
-    text: str = Field(min_length=1, max_length=MAX_STEER_CHARS)
-    focus_region: FocusRegion | None = Field(
-        default=None, description="A place drawn on the document while the agent works: what the note is about."
-    )
-
-
-class WithdrawSteer(_ClientBase):
-    type: Literal["withdraw_steer"] = "withdraw_steer"
-    turn_id: str = Field(min_length=1)
-    steer_id: str = Field(
-        min_length=1,
-        max_length=128,
-        description="The note to take back. One that has not arrived yet is refused when it does.",
-    )
 
 
 class Attach(_ClientBase):

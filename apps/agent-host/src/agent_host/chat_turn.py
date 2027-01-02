@@ -19,14 +19,16 @@ from agent.common.bff_http import SignedEnvelope
 from agent.common.licensed_text import LICENSED_TRACE_TAG
 from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
+from agent.common.subagent_runs import SubagentRuns
 from agent.common.wire_steer import SteerReceivedBody
 from agent.common.wire_steer import SteerReceivedValue
 from agent.common.wire_steer import SteerWithdrawnBody
 from agent.common.wire_steer import SteerWithdrawnValue
+from agent.common.wire_turn_control import ShownAnswer
+from agent.common.wire_v2 import CancelTurn
 from agent.common.wire_v2 import EventBody
 from agent.common.wire_v2 import RunErrorBody
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import Steer
 from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import WithdrawSteer
@@ -201,6 +203,7 @@ class RunningTurn:
     guard: TurnFence | None = None
     reasoning_effort: str | None = None
     inbox: SteerInbox = field(default_factory=SteerInbox)
+    subagents: SubagentRuns = field(default_factory=SubagentRuns)
     headless: bool = False
     thread_reply: ThreadReply | None = None
     envelope: SignedEnvelope | None = None
@@ -261,12 +264,24 @@ class RunningTurn:
             return "not_asker"
         if self.wire.finished:
             return "turn_not_found"
-        note = SteerNote(steer_id=message.steer_id, text=message.text, author=author, focus_region=message.focus_region)
+        note = SteerNote(
+            steer_id=message.steer_id,
+            text=message.text,
+            author=author,
+            focus_region=message.focus_region,
+            subagent_run_id=message.subagent_run_id,
+        )
         offered = self.inbox.offer(note)
         if offered == "limit":
             return "steer_limit"
         if offered == "received":
-            await self.wire.send(SteerReceivedBody(value=SteerReceivedValue(steer_id=note.steer_id, text=note.text)))
+            await self.wire.send(
+                SteerReceivedBody(
+                    value=SteerReceivedValue(
+                        steer_id=note.steer_id, text=note.text, subagent_run_id=note.subagent_run_id
+                    )
+                )
+            )
         return None
 
     async def withdraw_steer(self, message: WithdrawSteer, *, subject: str | None, internal: bool) -> str | None:
@@ -287,6 +302,19 @@ class RunningTurn:
         if shown is not None:
             self.shown = shown
         self.stop()
+        return None
+
+    def take_cancel(
+        self, message: CancelTurn, *, subject: str | None, internal: bool, shown: ShownAnswer | None
+    ) -> str | None:
+        if message.subagent_run_id is not None:
+            return self.stop_subagent(message.subagent_run_id, subject=subject, internal=internal)
+        return self.cancel(subject=subject, internal=internal, shown=shown)
+
+    def stop_subagent(self, run_id: str, *, subject: str | None, internal: bool) -> str | None:
+        if not may_act_for(self.asker_subject, subject, internal=internal):
+            return "not_asker"
+        self.subagents.stop(run_id)
         return None
 
     def interrupt(self) -> None:

@@ -11,9 +11,9 @@ from fastapi import WebSocket
 from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
 
+from agent.common.wire_turn_control import ShownAnswer
 from agent.common.wire_v2 import CLIENT_MESSAGE
 from agent.common.wire_v2 import CancelTurn
-from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageBody
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import Steer
@@ -282,7 +282,7 @@ class ChatRegistry(ConversationFencing):
             return
         subject, internal = payload.get("subject"), bool(payload.get("internal"))
         if isinstance(message, CancelTurn):
-            refusal = turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
+            refusal = turn.take_cancel(message, subject=subject, internal=internal, shown=_relayed_shown(payload))
         elif isinstance(message, WithdrawSteer):
             refusal = await turn.withdraw_steer(message, subject=subject, internal=internal)
         else:

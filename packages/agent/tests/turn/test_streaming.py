@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from agent.common.wire_turn_control import ShownAnswer
 from agent.common.wire_v2 import WIRE_EVENT
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import AnswerSnapshot
@@ -14,7 +15,6 @@ from agent.common.wire_v2 import EmptyValue
 from agent.common.wire_v2 import MastheadBody
 from agent.common.wire_v2 import MastheadValue
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import TextMessageStartBody

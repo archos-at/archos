@@ -217,8 +217,19 @@ def source_of_call(tool_name: str, args: Any) -> str | None:
     return member.evidence.source if member is not None and member.evidence is not None else None
 
 
+CALL_ARGUMENTS = "call_arguments"
+
+
+def _nested_call(message: Any) -> list[dict[str, Any]]:
+    """The call behind a result that carries it itself: one a script or a subagent made, which no message asks for."""
+    kwargs = getattr(message, "additional_kwargs", None) or {}
+    if CALL_ARGUMENTS not in kwargs:
+        return []
+    return [{"id": message.tool_call_id, "name": message.name, "args": kwargs[CALL_ARGUMENTS]}]
+
+
 def tool_calls_by_id(messages: Iterable[Any]) -> dict[str, dict[str, Any]]:
-    calls = (call for message in messages for call in getattr(message, "tool_calls", None) or [])
+    calls = (call for message in messages for call in getattr(message, "tool_calls", None) or _nested_call(message))
     return {str(call["id"]): call for call in calls if isinstance(call, dict) and call.get("id")}
 
 

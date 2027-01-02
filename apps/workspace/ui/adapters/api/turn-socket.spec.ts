@@ -345,6 +345,7 @@ describe('optional fields, by what the hello accepts', () => {
     ['an element of a model', { focus_element: { global_id: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifc_class: 'IfcDoor', storey: 'EG' } }, ['focus_element']],
     ['a passage of a text', { focus_passage: { text: '§ 3 Abs. 2' } }, ['focus_passage']],
     ['the wake fields a job sends', { trigger: { kind: 'thread_mention', event_id: 'r-1', annotation_id: 'a-1' }, if_idle: true }, ['trigger', 'if_idle']],
+    ['the change a person applied', { trigger: { kind: 'change_applied', event_id: 'c-1' } }, ['trigger', 'trigger.change_applied']],
     ['the frontend tools a page declares (ADR-0144)', { client_tools: ['show_in_viewer'] }, ['client_tools']],
     ['the plan beside the chat, with its file name', { beside_document_id: 'doc-og', beside_file_name: 'Grundriss_OG.pdf' }, ['beside_document_id']],
     ['where the asker reads the answer', { answer_read_in: 'cad_window' }, ['answer_read_in']],
