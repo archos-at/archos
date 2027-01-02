@@ -61,7 +61,7 @@ Programs are Node.js 24 single executables; the archives they are made from are 
 
 ## Release
 
-`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. A pull request runs what Linux can, plus the tests on one Windows and one Mac machine (Windows installs it too); everything runs once a night on develop if the program changed since the last run that passed, or when started by hand, and only that publishes ([`ci/native_builds.py`](../../ci/native_builds.py)). The container image goes to `ghcr.io` beside it; `release.json` names it as `image`.
+`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. While the repository is public, a pull request runs what Linux can, plus the tests on one Windows and one Mac machine (Windows installs it too), and everything runs once a night on develop if the program changed since the last run that passed. Private, Mac, Windows, and on Linux the installation and the container (they need root and Docker, so GitHub's machines) run only when the workflow is started by hand on develop ([`ci/native_builds.py`](../../ci/native_builds.py), [the table](../archicad-addon/README.md#build-and-test)); a pull request still tests the program and opens its setup window on our runners. Only a run of everything on develop publishes. The container image goes to `ghcr.io` beside it; `release.json` names it as `image`.
 
 The first release takes one command, by somebody who administers the repository and is signed in to `gh`:
 
@@ -69,7 +69,7 @@ The first release takes one command, by somebody who administers the repository 
 task file-server:release-key -- --backup ~/file-server-release-key.pem
 ```
 
-It makes the key, hands it to GitHub, switches publishing on and pins the public half in the contract and in `apps/workspace/bff/file-server/release-keys.ts`. Move the backup to a password safe, then merge the two changed files: the next nightly run, or one started by hand on develop, builds, signs and publishes. What the workflow reads, in the environment `file-server-release`:
+It makes the key, hands it to GitHub, switches publishing on and pins the public half in the contract and in `apps/workspace/bff/file-server/release-keys.ts`. Move the backup to a password safe, then merge the two changed files: a run started by hand on develop (or, while the repository is public, the next nightly one) builds, signs and publishes. What the workflow reads, in the environment `file-server-release`:
 
 | Name | What | Without it |
 | --- | --- | --- |

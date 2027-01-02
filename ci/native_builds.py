@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""What the Archicad add-on and file server workflows run for this event: Mac and Windows minutes are billed."""
+"""What the Archicad add-on and file server workflows run per event: a private repository pays for GitHub's machines."""
 
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
 import re
 import subprocess
@@ -46,6 +47,7 @@ PARTS = {
     "file-server": ("windows", "mac"),
 }
 FULL_RUN_EVENTS = ("schedule", "workflow_dispatch")
+RELEASE_REF = "refs/heads/develop"
 SELF = (".github/workflows/*", "ci/*")
 PROSE = ("*README.md",)
 
@@ -156,8 +158,20 @@ def _read(path: str) -> str:
     return file.read_text(encoding="utf-8") if file.is_file() else ""
 
 
-def plan(workflow: str, event: str) -> tuple[bool, set[str], str]:
+def is_private(event_path: str | None) -> bool:
+    """A private repository is billed, so only an event that says the repository is public counts as public."""
+    try:
+        return json.loads(Path(event_path or "").read_text(encoding="utf-8"))["repository"]["private"] is not False
+    except (OSError, ValueError, KeyError, TypeError):
+        return True
+
+
+def plan(workflow: str, event: str, *, private: bool) -> tuple[bool, set[str], str]:
     everything = set(PARTS[workflow])
+    if private:
+        if event == "workflow_dispatch" and os.environ.get("GITHUB_REF") == RELEASE_REF:
+            return True, everything, "private repository, a release started by hand: everything"
+        return False, set(), "private repository: Mac and Windows only for a release started by hand from develop"
     if event == "workflow_dispatch":
         return True, everything, "started by hand: everything"
     if event == "pull_request":
@@ -177,14 +191,16 @@ def plan(workflow: str, event: str) -> tuple[bool, set[str], str]:
 def main() -> int:
     workflow = sys.argv[1]
     event = os.environ["GITHUB_EVENT_NAME"]
+    private = is_private(os.environ.get("GITHUB_EVENT_PATH"))
     try:
-        full, parts, reason = plan(workflow, event)
+        full, parts, reason = plan(workflow, event, private=private)
     except Exception as error:  # noqa: BLE001 - what cannot be decided is run, never skipped
         full, parts = event != "pull_request", set(PARTS[workflow])
         reason = f"could not decide ({type(error).__name__}: {error}), so everything runs"
         print(f"::warning title=What to run::{reason}")
     print(f"::notice title=What to run::{reason}")
-    values = {"full": full, "linux": full or event == "pull_request"}
+    linux = full or event != "schedule"
+    values = {"full": full, "linux": linux, "hosted_linux": full or (linux and not private)}
     values |= {part: part in parts for part in PARTS[workflow]}
     lines = [f"{name}={'true' if value else 'false'}" for name, value in values.items()]
     print("\n".join(lines))

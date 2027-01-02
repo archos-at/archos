@@ -1,6 +1,6 @@
 name: Archicad add-on
 
-# ci/native_builds.py: a pull request runs the short proof, a night or a manual start everything.
+# ci/native_builds.py decides. Private repository: Mac and Windows only for a release by hand from develop.
 on:
   pull_request:
     branches: [develop, "claude/**"]
@@ -32,11 +32,13 @@ env:
   DEVELOPER_ID: ${{ vars.GRAPHISOFT_DEVELOPER_ID }}
   LOCAL_ID: ${{ vars.GRAPHISOFT_ADDON_ID }}
   BUILD_NUMBER: ${{ github.run_number }}
+  PRIVATE_KEEP_DAYS: ${{ github.event.repository.private && (github.event_name == 'pull_request' && 1 || 3) || '' }}
 
 jobs:
   plan:
     name: What to run
-    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule' || !github.event.repository.private
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -65,7 +67,7 @@ jobs:
     name: Add-on core (Linux)
     needs: plan
     if: needs.plan.outputs.linux == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,7 +82,7 @@ jobs:
 
   windows:
     name: Windows (add-ons and connector)
-    needs: plan
+    needs: [plan, core, connector-tests, linux-proof]
     if: needs.plan.outputs.addon == 'true' || needs.plan.outputs.connector == 'true'
     runs-on: windows-2022
     timeout-minutes: 45
@@ -120,7 +122,7 @@ jobs:
         with:
           name: archicad-addon-windows
           path: apps/archicad-addon/build/panels/*.apx
-          retention-days: 14
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 14 }}
           if-no-files-found: error
       - name: Look for the PyInstaller spec
         id: spec
@@ -165,14 +167,14 @@ jobs:
         with:
           name: cad-connector
           path: apps/archicad-addon/build/connector
-          retention-days: 14
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 14 }}
           if-no-files-found: error
 
   connector-tests:
     name: Connector tests (Linux, part ${{ matrix.part }})
     needs: plan
     if: needs.plan.outputs.linux == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -205,6 +207,56 @@ jobs:
           uv run --locked pytest --collect-only -q > "$RUNNER_TEMP/collected"
           grep '::' "$RUNNER_TEMP/collected" | awk "NR % $PARTS == $PART" > "$RUNNER_TEMP/part"
           uv run --locked pytest "@$RUNNER_TEMP/part"
+
+  linux-proof:
+    name: Connector program and Windows installer (Linux)
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Freeze the connector
+        working-directory: apps/cad-connector
+        run: uv run --locked --no-default-groups --group package pyinstaller --noconfirm --distpath ../archicad-addon/build/connector packaging/cad-connector.spec -- --build "$BUILD_NUMBER"
+      - name: Start and stop it as the add-on does
+        working-directory: apps/cad-connector
+        run: uv run --no-project python ../archicad-addon/tools/check_connector.py ../archicad-addon/build/connector/cad-connector/cad-connector
+      - name: Fetch Tapir's published schemas, which the simulator holds itself to
+        working-directory: apps/cad-connector
+        run: uv run --no-project python ../archicad-addon/tools/fetch.py tapir-schemas
+      - name: Run the frozen connector against a simulated Archicad
+        working-directory: apps/cad-connector
+        env:
+          CAD_CONNECTOR_BUILD: ${{ github.workspace }}/apps/archicad-addon/build/connector/cad-connector
+        run: uv run --locked pytest tests/test_frozen_end_to_end.py
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: "8.0.x"
+      - name: Compile the Windows installer around stand-ins for the add-ons
+        run: |
+          python3 tools/fetch.py tapir 25 26 27 28 29 30 --out build/tapir
+          mkdir -p build/panels
+          for version in 25 26 27 28 29 30; do echo stand-in > "build/panels/WorkspacePanel_AC$version.apx"; done
+          python3 tools/build_installer.py --panels build/panels --tapir build/tapir --connector build/connector/cad-connector --out build/installer --build "$BUILD_NUMBER" --pictures
+      - name: Check how the Windows updater verifies a release, weighs offers, honours IT and keeps its outcomes
+        run: |
+          release="$RUNNER_TEMP/release" checks="$RUNNER_TEMP/checks"
+          mkdir -p "$checks"
+          python3 tests/release_for_test.py key --out "$release"
+          python3 tools/machine_contract.py "$checks/Contract.g.cs" --release-key "ci-test-1=$release/release.pub"
+          python3 tests/release_for_test.py offer --key "$release/release.key" --key-id ci-test-1 --version 0.1.0.2 --system windows --installer NOTICE --address https://downloads.example.com/installer.exe --out "$checks/made.json"
+          dotnet build tests/windows_updater/UpdaterChecks.csproj -c Release -nologo -v quiet -o "$checks/out" "-p:Contract=$checks/Contract.g.cs"
+          dotnet "$checks/out/UpdaterChecks.dll" ../.. "$checks/made.json"
 
   installer:
     name: Installer
@@ -315,30 +367,30 @@ jobs:
         with:
           name: installer-pictures
           path: apps/archicad-addon/build/pictures
-          retention-days: 14
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 14 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archicad-addon-installer
           path: apps/archicad-addon/build/installer/**/*.exe
-          retention-days: 30
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 30 }}
           if-no-files-found: error
       - if: env.CONNECTOR_BUILT == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-connector-update
           path: apps/archicad-addon/build/update/*.zip
-          retention-days: 30
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 30 }}
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deployment-templates
           path: apps/archicad-addon/build/deployment
-          retention-days: 30
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 30 }}
           if-no-files-found: error
 
   macos:
     name: macOS (${{ matrix.processor }})
-    needs: plan
+    needs: [plan, core, connector-tests, linux-proof]
     if: needs.plan.outputs.mac_addon == 'true' || needs.plan.outputs.mac_connector == 'true'
     runs-on: ${{ matrix.processor == 'arm64' && 'macos-15' || 'macos-15-intel' }}
     timeout-minutes: 45
@@ -356,7 +408,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the core with the address and undefined-behaviour sanitizers, and test it
-        if: needs.plan.outputs.full == 'true'
+        if: needs.plan.outputs.full == 'true' && matrix.processor == 'arm64'
         run: |
           cmake -S . -B build/core -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all"
           cmake --build build/core --parallel
@@ -389,7 +441,7 @@ jobs:
         with:
           name: macos-addon-${{ matrix.processor }}
           path: apps/archicad-addon/build/packed/*.tar
-          retention-days: 14
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 14 }}
           if-no-files-found: error
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: ${{ !cancelled() && needs.plan.outputs.mac_connector == 'true' }}
@@ -423,7 +475,7 @@ jobs:
         with:
           name: macos-connector-${{ matrix.processor }}
           path: apps/archicad-addon/build/${{ matrix.processor }}.tar
-          retention-days: 14
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 14 }}
           if-no-files-found: error
 
   installer-macos:
@@ -520,7 +572,7 @@ jobs:
         with:
           name: macos-installer
           path: apps/archicad-addon/build/installer/**/*-in-Archicad-*.pkg
-          retention-days: 30
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 30 }}
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -532,7 +584,7 @@ jobs:
         with:
           name: macos-connector-update
           path: apps/archicad-addon/build/update/*.zip
-          retention-days: 30
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 30 }}
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -556,6 +608,7 @@ jobs:
         with:
           name: macos-installer-pictures
           path: apps/archicad-addon/build/pictures
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 30 }}
           if-no-files-found: ignore
 
   installation-macos:
@@ -596,7 +649,7 @@ jobs:
   release:
     name: Release
     needs: [installer, installer-macos, installation-macos]
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     environment: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && 'cad-release' || '' }}
     env:
@@ -651,14 +704,14 @@ jobs:
         with:
           name: release
           path: apps/archicad-addon/build/release
-          retention-days: 30
+          retention-days: ${{ env.PRIVATE_KEEP_DAYS || 30 }}
           if-no-files-found: error
 
   publish-release:
     name: Publish the release
     needs: release
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.CAD_RELEASE_PUBLISH == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     environment: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && 'cad-release' || '' }}
     permissions:
@@ -707,9 +760,9 @@ jobs:
 
   report:
     name: Open or update the issue of a failing build
-    needs: [plan, core, windows, connector-tests, installer, macos, installer-macos, installation-macos, release, publish-release]
+    needs: [plan, core, windows, connector-tests, linux-proof, installer, macos, installer-macos, installation-macos, release, publish-release]
     if: ${{ always() && contains(needs.*.result, 'failure') && github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     defaults:
       run:
@@ -719,13 +772,13 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TITLE: The nightly Archicad add-on build fails
+      TITLE: The Archicad add-on build of develop fails
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Comment on the open issue, or open one
         run: |
           set -euo pipefail
-          said="The build failed on ${GITHUB_SHA} in ${RUN}. Nothing of it is published; the next night tries again."
+          said="The build failed on ${GITHUB_SHA} in ${RUN}. Nothing of it is published."
           open="$(gh issue list --state open --limit 200 --json number,title | jq -r --arg title "$TITLE" 'map(select(.title == $title)) | first | .number // empty')"
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "$said"

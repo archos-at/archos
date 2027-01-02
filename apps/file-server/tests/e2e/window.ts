@@ -1,7 +1,7 @@
 /** Opens a real build the way somebody double-clicks it: a window with the page, no console, and nothing left once it is closed. `--release` is a folder build.mjs wrote. */
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -38,8 +38,9 @@ const ours = () => processes().filter(({ command }) => command.includes(program)
 const browser = () => processes().find(({ command, title }) => /--app="?http:\/\/127\.0\.0\.1:/.test(command) && !command.includes('--type=') && (!onWindows || title.includes(PRODUCT_NAME)))
 
 function isAskedFor({ command }: Shown): boolean {
-  const port = /--app="?http:\/\/127\.0\.0\.1:(\d+)/.exec(command)![1]!
-  return execFileSync('ss', ['-Htan', `( dport = :${port} )`], { encoding: 'utf8' }).trim() !== ''
+  const port = Number(/--app="?http:\/\/127\.0\.0\.1:(\d+)/.exec(command)![1]!)
+  const theirEnd = `:${port.toString(16).toUpperCase().padStart(4, '0')}`
+  return ['/proc/net/tcp', '/proc/net/tcp6'].some((table) => readFileSync(table, 'utf8').split('\n').some((row) => row.trim().split(/\s+/)[2]?.endsWith(theirEnd)))
 }
 
 if (onMac) {
