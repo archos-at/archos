@@ -9,14 +9,16 @@ from cad_connector.command_answers import answer_paths
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.instances import Instance
 from cad_connector.measured_units import ANSWERED_UNITS, with_units
-from cad_connector.official_server import ToolAnswer, ToolRefused
+from cad_connector.official_server import OfficialServer, ToolAnswer, ToolRefused
 from cad_connector.sent_pictures import fitted
 from cad_connector.step_schema import describing, params_problem, withholding
 from cad_connector.view_image import STOOD_IN_DESCRIPTION, VIEW_IMAGE, picture_of_the_view
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
 SEARCH_PAGES = 4
-ENOUGH_COMMANDS = 12
+DESCRIBED_COMMANDS = 16
+FITTING_ALL_KEYWORDS = 8
+KEYWORD_CHARACTERS = 256
 DESCRIPTION_CHARACTERS = 240
 JOINED_BYTES = RESULT_BYTES * 3 // 4
 schemas: dict[str, dict] = {}
@@ -36,18 +38,29 @@ ANSWERED_HERE: Mapping[str, OwnAnswer] = {VIEW_IMAGE: OwnAnswer(picture_of_the_v
 
 async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
     policy, server = command_policy(), await instance.archicad.server()
-    found: dict[str, dict] = {}
+    words = [keyword.replace("_", " ") for keyword in wanted.keywords]
+    together, _ = await _matches(server, [" ".join(words)[:KEYWORD_CHARACTERS]], 1)
+    apart, complete = await _matches(server, words, SEARCH_PAGES)
+    ranked = {one["name"]: one for one in [*together[:FITTING_ALL_KEYWORDS], *apart, *together]}
+    listed = [_listed(policy, one, instance.version) for name, one in ranked.items() if name in policy.commands]
+    offered = [at for at, one in enumerate(listed) if one["access"] != "refused"]
+    end = offered[DESCRIBED_COMMANDS] if len(offered) > DESCRIBED_COMMANDS else len(listed)
+    further = [listed[at]["name"] for at in offered[DESCRIBED_COMMANDS:]]
+    told = {"further": {"names": further, "all": complete}} if further else {}
+    return {"commands": listed[:end], **told}
+
+
+async def _matches(server: OfficialServer, keywords: list[str], pages: int) -> tuple[list[dict], bool]:
+    matches: list[dict] = []
     query_id = ""
-    for _ in range(SEARCH_PAGES):
-        asked = {"keywords": wanted.keywords, "query_id": query_id}
+    for _ in range(pages):
+        asked = {"keywords": keywords, "query_id": query_id}
         page = (await server.call_tool("archicad_list_commands", asked)).content["result"]
         query_id = page["query_id"]
-        for one in page["matches"]:
-            if one["name"] in policy.commands:
-                found[one["name"]] = _listed(policy, one, instance.version)
-        if sum(one["access"] != "refused" for one in found.values()) >= ENOUGH_COMMANDS or not page["remaining"]:
-            break
-    return {"commands": list(found.values())}
+        matches += page["matches"]
+        if not page["remaining"]:
+            return matches, True
+    return matches, False
 
 
 def _listed(policy: Policy, match: dict, version: int) -> dict:

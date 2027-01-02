@@ -80,6 +80,14 @@ describe('the change print', () => {
     expect(text).toContain('"Liftwand W-09" | hat keinen mehrschichtigen Aufbau')
   })
 
+  it('names the commands that match past the described ones, and says when there are still more', () => {
+    const commands = [{ name: 'elements_modify_texts', access: 'change', description: 'Modifies texts.' }]
+    const further = { names: ['elements_modify_labels', 'elements_modify_associative_dimensions'], all: true }
+    expect(said(cadRead({ commands, further }))).toMatch(/further matches: elements_modify_labels, elements_modify_associative_dimensions$/m)
+    expect(said(cadRead({ commands, further: { ...further, all: false } }))).toContain('elements_modify_associative_dimensions and more')
+    expect(said(cadRead({ commands }))).not.toContain('further')
+  })
+
   it('reads back what the card warned of, before and after the person decided', () => {
     const cautions = ['Vor dem Lift bleiben 1,13 m.']
     expect(said(cadChange({ ...base, status: 'previewed', cautions }))).toContain(`the card warns above its button: ${cautions[0]}`)
