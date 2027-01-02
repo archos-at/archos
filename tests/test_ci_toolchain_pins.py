@@ -233,6 +233,15 @@ def test_no_pull_request_writes_what_the_runner_image_is_built_from():
     assert jobs["push"]["if"] == "github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'"
 
 
+def test_the_runner_image_is_handed_no_copy_of_the_repository():
+    """The package is public; the Dockerfile's ignore file already keeps the sources out of the build context."""
+    jobs = yaml.safe_load(read(".github/workflows/ci-runner-image.yml"))["jobs"]
+
+    builds = [s["with"] for job in jobs.values() for s in job["steps"] if "build-push-action" in s.get("uses", "")]
+    assert builds
+    assert [b for b in builds if "build-contexts" in b] == []
+
+
 def test_the_file_service_image_is_built_on_the_debian_it_runs_on():
     built = one(r"^FROM rust:[0-9.]+-slim-([a-z]+)@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile")
     runs_on = one(
