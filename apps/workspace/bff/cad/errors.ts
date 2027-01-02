@@ -89,6 +89,12 @@ export const changeWithdrawn = (): ApiError =>
 export const alreadyDecided = (title: string): ApiError =>
   new ConflictError(`"${title}" was already applied, or is being applied: it can only be taken back now.`, { reason: 'already_applied', changed: 'none' })
 
+export const changeRefused = (): ApiError =>
+  new ConflictError('The model had changed since this preview, so the change was refused. Ask for it again to see it anew. Nothing was changed.', { reason: 'refused', changed: 'none' })
+
+export const changeUnknown = (): ApiError =>
+  new ConflictError('The connection broke while this change was written, so nobody knows whether it was. Look at the model before asking for it again.', { reason: 'unknown', changed: 'unknown' })
+
 export const nothingToReplace = (ids: string[]): ApiError =>
   new UnprocessableError('`replaces` names a preview that does not exist in this project.', { reason: 'unknown_change', changed: 'none', ids })
 

@@ -10,6 +10,7 @@ import { ask, awaitCall, modelOf, personOf, place } from './ask'
 import { withdrawQueuedCall } from './call-repository'
 import { cautionOf, type CadCaution } from './caution-wire'
 import { changeInWords } from './change-in-words'
+import { isEachNamedOnce } from './names-in-model'
 import { noteChangeStep } from './change-journey'
 import {
   closePreview,
@@ -34,7 +35,9 @@ import {
   alreadyDecided,
   cautionNamesOthers,
   changeDismissed,
+  changeRefused,
   changeSuperseded,
+  changeUnknown,
   changeWithdrawn,
   editedMeanwhile,
   noAnswer,
@@ -334,10 +337,17 @@ function inWords(change: CadChange, without: readonly string[]): string | null {
 
 export async function applyInWords(session: AuthorizedSession, projectId: string, changeId: string, without: readonly string[]): Promise<string> {
   await requireCadProject(session, projectId, 'project:edit')
-  const change = await changeOf(personOf(session), projectId, changeId)
+  const owner = personOf(session)
+  const change = await changeOf(owner, projectId, changeId)
   requireOpen(change)
+  if (change.status === 'refused') throw changeRefused()
+  if (change.status === 'unknown') throw changeUnknown()
   if (change.status !== 'previewed') throw alreadyDecided(titleOf(change))
-  return inWords(change, without) ?? refuseElsewhere(ON_ITS_CARD)
+  const told = inWords(change, without)
+  if (told === null) return refuseElsewhere(ON_ITS_CARD)
+  const model = await modelOfChange(owner, change)
+  const areNamedOnce = await isEachNamedOnce(change.changes, (input) => ask(owner, model, { kind: 'elements', input, timeoutMs: READ_MS }))
+  return areNamedOnce ? told : refuseElsewhere(ON_ITS_CARD)
 }
 
 function requireSeenInFull(change: CadChange, without: readonly string[]): void {

@@ -19,7 +19,7 @@ export type DrawnProposal = { kind: 'card'; card: AnswerCard } | { kind: 'not-dr
 
 export function cardOfProposal(proposal: ProposedChangeView, titles: ProposalTitles): DrawnProposal {
   if (proposal.kind === 'operation' && proposal.payload.operation === CONNECTOR_CALL_OPERATION) return { kind: 'connector-call' }
-  if (proposal.kind === 'operation' && proposal.payload.operation === CAD_CHANGE_APPLY) return { kind: 'archicad-change' }
+  if (proposal.kind === 'operation' && proposal.payload.operation === CAD_CHANGE_APPLY && proposal.status === 'proposed') return { kind: 'archicad-change' }
   const raw = rawCardOf(proposal, titles)
   if (!raw) return { kind: 'not-drawn' }
   const parsed = answerCardSchema.safeParse(raw)

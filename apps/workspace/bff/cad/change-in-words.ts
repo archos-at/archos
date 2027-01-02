@@ -1,4 +1,4 @@
-import { elementName, elementsIn, guidSet } from './change-selection'
+import { elementsIn, guidSet } from './change-selection'
 import { cautionOf, type CadCaution } from './caution-wire'
 import { titleOf } from './change-title'
 import type { CadPicture } from './picture'
@@ -21,6 +21,9 @@ export interface ChangeToTell {
 /** More than this nobody reads in a question before saying yes. */
 export const MOST_CHARS_TOLD = 1_500
 
+/** Each of them is looked up by its name in the open model before the question. */
+export const MOST_ELEMENTS_TOLD = 10
+
 const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').replaceAll('"', "'").trim()
 const quoted = (text: string): string => `"${onOneLine(text)}"`
 
@@ -42,20 +45,21 @@ const isPlainValue = (row: CadChangeRow): boolean =>
 
 function areToldApartByName(rows: readonly CadChangeRow[]): boolean {
   const names = new Set(rows.map(({ elementId }) => elementId))
-  return [...names].every((name) => name !== null && name !== '' && isToldExactly(name)) && names.size === guidSet(rows.flatMap(({ guid }) => guid ?? [])).size
+  const areNamed = rows.every(({ type, elementId }) => type && elementId && isToldExactly(elementId))
+  return areNamed && names.size <= MOST_ELEMENTS_TOLD && names.size === guidSet(rows.flatMap(({ guid }) => guid ?? [])).size
 }
 
 const cardSaysMore = ({ rehearsed, unrehearsed, outdatedZones, picture }: ChangeToTell): boolean =>
   !rehearsed || [unrehearsed, outdatedZones, picture?.unlike, picture?.carried].some((some) => some?.length) || Boolean(picture?.valuesRead)
 
-const elements = (rows: readonly CadChangeRow[]): string => `${elementsIn(rows)} element(s): ${[...new Set(rows.map(elementName))].map(quoted).join(', ')}`
+const elements = (rows: readonly CadChangeRow[]): string => `${elementsIn(rows)} element(s): ${[...new Set(rows.map(({ type, elementId }) => `${type} ${quoted(elementId ?? '')}`))].join(', ')}`
 
 const wayBack = ({ takeBack, stays }: ChangeToTell): string[] => {
   if (takeBack === 'whole') return []
   return [takeBack === 'not' ? 'It cannot be taken back afterwards.' : `Part of it cannot be taken back afterwards${stays.length > 0 ? `: ${stays.map(quoted).join(', ')}` : ''}.`]
 }
 
-/** The whole change as a question can tell it. Null where it takes the card: what has a shape, elements their names do not tell apart, what the card warns of, and what is too long to read. */
+/** The whole change as a question can tell it. Null where it takes the card: what has a shape, elements their names do not tell apart or too many of them, what the card warns of, and what is too long to read. */
 export function changeInWords(change: ChangeToTell, written: readonly CadChangeRow[], leftOutRows: readonly CadChangeRow[]): string | null {
   if (cardSaysMore(change) || written.length === 0) return null
   if (!change.changes.every(isPlainValue) || !areToldApartByName(change.changes)) return null

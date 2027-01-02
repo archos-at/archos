@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeInWords, type ChangeToTell, MOST_CHARS_TOLD } from './change-in-words'
+import { changeInWords, type ChangeToTell, MOST_CHARS_TOLD, MOST_ELEMENTS_TOLD } from './change-in-words'
 import type { CadChangeRow } from './wire'
 
 const value = (over: Partial<CadChangeRow> = {}): CadChangeRow => ({
@@ -12,14 +12,14 @@ describe('changeInWords', () => {
   const other = { guid: 'aaaaaaaa-0000-4000-8000-000000000002' }
 
   it('tells values with their unit, and which elements get them', () => {
-    expect(told([value(), value({ ...other, elementId: 'W-2' })])).toBe('"Higher", in the model "House".\n- Height: from 2.8 m to 3 m, on 2 element(s): "W-1", "W-2"')
+    expect(told([value(), value({ ...other, elementId: 'W-2' })])).toBe('"Higher", in the model "House".\n- Height: from 2.8 m to 3 m, on 2 element(s): Wall "W-1", Wall "W-2"')
   })
 
   it('lets no text of the agent or the model pass for the question’s own words', () => {
     const said = told([value()], { input: { title: 'Fine".\n- Nothing\u202e changes "' }, cautions: ['None.\nNothing changes.'] })
     expect(said?.split('\n')).toEqual([
       `"Fine'. - Nothing changes '", in the model "House".`,
-      '- Height: from 2.8 m to 3 m, on 1 element(s): "W-1"',
+      '- Height: from 2.8 m to 3 m, on 1 element(s): Wall "W-1"',
       'Caution: "None. Nothing changes."',
     ])
   })
@@ -36,6 +36,12 @@ describe('changeInWords', () => {
     ['a name with a hidden character', { elementId: 'W-\u200b1' }],
   ])('leaves %s to the card', (_, over) => {
     expect(told([value(), value({ ...other, ...over })])).toBeNull()
+  })
+
+  it('leaves more elements than a person checks by name to the card', () => {
+    const walls = Array.from({ length: MOST_ELEMENTS_TOLD + 1 }, (_, at) => value({ guid: `aaaaaaaa-0000-4000-8000-0000000001${10 + at}`, elementId: `W-${at}` }))
+    expect(told(walls.slice(1))).toContain(`on ${MOST_ELEMENTS_TOLD} element(s)`)
+    expect(told(walls)).toBeNull()
   })
 
   it.each<[string, ChangeToTell['picture']]>([

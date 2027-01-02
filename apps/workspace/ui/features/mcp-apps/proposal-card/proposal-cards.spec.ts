@@ -44,4 +44,8 @@ describe('cardOfProposal', () => {
   it('sends the person to the workspace for an Archicad change, whose values and picture this card cannot show', () => {
     expect(cardOfProposal(operation('cad-change-apply'), TITLES)).toEqual({ kind: 'archicad-change' })
   })
+
+  it('says of a decided Archicad change what became of it', () => {
+    expect(cardOfProposal({ ...operation('cad-change-apply'), status: 'applied' }, TITLES).kind).toBe('card')
+  })
 })

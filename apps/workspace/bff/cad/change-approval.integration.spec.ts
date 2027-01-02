@@ -316,8 +316,8 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const { view } = await ask(fire([W1, W2, W3], 'EI 90', { title: '{count} Wände auf EI 90', cautions: ['Zwei Türen bleiben EI 30.'] }))
       const said = [
         '"2 Wände auf EI 90", in the model "Haus".',
-        `- ${FIRE}: from "EI 60" to "EI 90", on 2 element(s): "W-1", "W-3"`,
-        'Left out by the agent and NOT changed: 1 element(s): "W-2"',
+        `- ${FIRE}: from "EI 60" to "EI 90", on 2 element(s): Wall "W-1", Wall "W-3"`,
+        'Left out by the agent and NOT changed: 1 element(s): Wall "W-2"',
         'Caution: "Zwei Türen bleiben EI 30."',
       ].join('\n')
       expect(await asked(...applying(view.id, [W2]))).toContain(said)
@@ -333,7 +333,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const { view } = await ask(fire([W1, W2]))
       const proposal = await propose('cad-change-apply', view.id, { without: [W2] })
       const question = await asked(...accepting(proposal.id))
-      expect(question).toContain('on 2 element(s): "W-1", "W-2"')
+      expect(question).toContain('on 2 element(s): Wall "W-1", Wall "W-2"')
       expect(question).not.toContain('Left out')
       expect(await door.door(outside, ...accepting(proposal.id), { person: 'yes' })).toMatchObject({ ok: true })
       expect([fireOf(W1), fireOf(W2)]).toEqual(['EI 90', 'EI 90'])
@@ -349,6 +349,22 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       await expect(agreed(() => changing.applyChange(ANNA, projectId, view.id))).rejects.toMatchObject({ code: 'OWN_CARD_REQUIRED' })
       expect(program.writes).toEqual([])
       expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
+    })
+
+    it('is not asked for where another element of the model has the same name', async () => {
+      await open()
+      const { view, proposal } = await ask(fire([W1]))
+      Object.assign(program.elements.get(W3) ?? {}, { elementId: 'W-1' })
+      expect(await asked(...applying(view.id))).toMatch(/not asked: .*OWN_CARD_REQUIRED/)
+      expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
+    })
+
+    it('says of a change the model outran that it was refused, not applied', async () => {
+      await open()
+      const { view } = await ask(fire([W1]))
+      Object.assign(program.elements.get(W1)?.properties ?? {}, { [FIRE]: 'EI 30' })
+      expect(await door.door(outside, ...applying(view.id), { person: 'yes' })).toMatchObject({ body: { status: 'refused' } })
+      expect(await asked(...applying(view.id))).toContain('was refused')
     })
 
     it('does not count on a card of that program, which shows only the title', async () => {
