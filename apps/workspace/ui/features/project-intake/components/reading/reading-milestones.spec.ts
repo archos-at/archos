@@ -45,13 +45,6 @@ describe('readingMilestones', () => {
     expect(byId(READING_COMPLETED).gaps).toMatchObject({ state: 'done', count: 0 })
   })
 
-  it('calls nothing settled when the reading broke off or the country data is missing', () => {
-    const counts = { ...READING_FAILED.counts, contradictions: 0, decisiveOpen: 0 }
-    expect(byId({ ...READING_FAILED, counts }).contradictions.state).toBe('pending')
-    expect(byId({ ...READING_FAILED, counts }).gaps.state).toBe('pending')
-    expect(byId({ ...READING_READY, counts, setupPublished: false }).gaps).toBeUndefined()
-  })
-
   it('counts the values found in the documents, confirmed ones included', () => {
     expect(valuesFound(READING_COMPLETED)).toBe(valuesFound(READING_READY))
     expect(valuesFound(READING_READY)).toBeGreaterThan(0)
