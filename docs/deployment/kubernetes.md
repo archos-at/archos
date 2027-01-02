@@ -10,6 +10,16 @@
   workload never cascades a PVC delete, and you can patch a live PV to survive
   even a PVC delete: `kubectl patch pv <pv> -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'`.
 
+**What empties the object store.** The CronJob `file-store-cleanup` removes
+uploads that broke off and Langfuse's raw files past the trace retention, every
+night. SeaweedFS frees nothing of a volume it mounted read-only, as it does
+after a crash in the middle of a write: the files go, the space stays. On
+2027-01-02 that was 75 GB on prod. `volume.fsck -collection <bucket>` in
+`weed shell` names each volume's orphans and changes nothing. Delete a volume with
+`volume.delete` only when its `orphan` count equals its `entries` count: the
+percentage is rounded, so one live file in 20,000 still shows as 100.00 %.
+Afterwards `volume.fsck -findMissingChunksInFiler` must report nothing missing.
+
 ## 2b. Managed provider (k0s) specifics — how this config accounts for them
 
 ### Worker groups
@@ -300,6 +310,9 @@ needs every staged object and kept original erased first
   `weed filer.backup` against `/buckets`, writing to the external bucket with
   `is_incremental = true`, so files land under `YYYY-MM-DD/` and **deletions are
   not propagated** (a plain mirror faithfully replicates `rm -rf`).
+  So Langfuse's raw files outlive their 30 days there: make
+  the bucket expire them before you switch the mirror on, or the subprocessor
+  annex is untrue.
 
   > ⚠️ **`filer.backup` has no initial full-copy phase.** It replays the filer's
   > metadata change log, so it converges to a complete mirror only while that log
