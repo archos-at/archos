@@ -102,6 +102,7 @@ vi.mock('./handover', () => ({ isHandedOver: vi.fn() }))
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
+import { expectKeysToRoll } from '@/lib/signing-keys.fixtures'
 import { CONFIRMATION_TTL_SECONDS } from './confirmation'
 import { callOperation } from './dispatch'
 import { isHandedOver } from './handover'
@@ -419,6 +420,17 @@ describe('what the answer can never do', () => {
       expect(second.error?.message).toBe('Invalid or expired requestState')
     }
     expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('keeps a state through the move to a key of its own and a rotation of that key, and ends it with the key it was signed with', async () => {
+    await expectKeysToRoll(
+      async () => (await askFor()).state,
+      async (state) => {
+        const second = await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true), requestState: state } })
+        if (second.error) expect(second.error.message).toBe('Invalid or expired requestState')
+        return !second.error
+      },
+    )
   })
 
   it('refuses a state past its time', async () => {

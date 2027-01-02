@@ -6,7 +6,7 @@ import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import { findDocumentInOrg, folderIsInBin } from '@/lib/documents/repository'
 import { withTenant } from '@/lib/db/tenant-context'
 import { findReview, type ReviewRecord } from '@/lib/drawing-reviews/repository'
-import { usableInternalSecret } from '@/lib/internal-auth'
+import { type SigningKeys, signingKeysFor } from '@/lib/signing-keys'
 import { findLink, findLinkBySelector, organizationOfSelector, type GuestLinkRecord } from './repository'
 import { guestCookieFrom, readGuestSession } from './session-cookie'
 import { selectorOf, tokenMatches } from './token'
@@ -22,16 +22,10 @@ export interface GuestContext {
   person: DrawingReviewPersonRow
 }
 
-const SESSION_DOMAIN_ENV = 'INTERNAL_API_TOKEN'
-
-export function guestSigningSecret(): string | null {
-  return usableInternalSecret(SESSION_DOMAIN_ENV)
-}
-
-export function requireGuestSigningSecret(): string {
-  const secret = guestSigningSecret()
-  if (!secret) throw new ServiceUnavailableError('Guest access is not set up on this deployment.')
-  return secret
+export function requireGuestSigningKeys(): SigningKeys {
+  const keys = signingKeysFor('guest-session')
+  if (!keys) throw new ServiceUnavailableError('Guest access is not set up on this deployment.')
+  return keys
 }
 
 export const linkUsable = (link: Pick<GuestLinkRecord, 'revokedAt' | 'expiresAt'>, now: Date): boolean =>
@@ -69,7 +63,7 @@ export async function openLink(token: string, now: Date = new Date()): Promise<G
 
 /** The guest behind a request's session cookie. Every request reads the link again, so a revoke ends a session at once. */
 export async function requireGuest(request: Request, now: Date = new Date()): Promise<GuestContext> {
-  const claims = readGuestSession(guestCookieFrom(request), requireGuestSigningSecret(), now.getTime())
+  const claims = readGuestSession(guestCookieFrom(request), requireGuestSigningKeys(), now.getTime())
   if (!claims) throw new UnauthorizedError('Open the link you were sent again.')
   const link = await findLink(claims.organizationId, claims.linkId)
   const guest = link ? await contextOf(claims.organizationId, link, now) : null

@@ -15,7 +15,7 @@ import {
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
 import { withTenant } from '@/lib/db/tenant-context'
-import { usableInternalSecret } from '@/lib/internal-auth'
+import { type SigningKey, type SigningKeys, signingKeysFor } from '@/lib/signing-keys'
 import { getProposal } from '@/lib/proposals/service'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { type OperationInput, OperationInputError, validateOperationInput } from './dispatch'
@@ -74,24 +74,34 @@ const confirmSchema = () => ({
 
 const SIGNING_DOMAIN = 'grid:mcp-request-state:v1'
 
-export function requestStateKey(): Uint8Array | null {
-  const secret = usableInternalSecret()
-  if (!secret) return null
-  return new Uint8Array(createHmac('sha256', secret).update(SIGNING_DOMAIN, 'utf8').digest())
+const requestStateKeys = (): SigningKeys | null =>
+  signingKeysFor('agent-confirmation', (token) => createHmac('sha256', token).update(SIGNING_DOMAIN, 'utf8').digest())
+
+/** The SDK's codec holds one key, so the key's id stands before the state it minted. */
+function codecOf(keys: SigningKeys, bind: (ctx: ServerContext) => string): RequestStateCodec<PersonsYes> {
+  const withKey = ({ secret }: SigningKey) =>
+    createRequestStateCodec<PersonsYes>({ key: secret, ttlSeconds: CONFIRMATION_TTL_SECONDS, bind })
+  return {
+    async mint(payload, ctx) {
+      const state = await withKey(keys.current).mint(payload, ctx)
+      return keys.current.id === null ? state : `${keys.current.id}.${state}`
+    },
+    async verify(state, ctx) {
+      const named = /^([0-9a-f]{16})\.(.*)$/.exec(state)
+      const key = keys.find(named ? named[1] : null)
+      if (!key) throw new Error('unknown key')
+      return withKey(key).verify(named ? named[2] : state, ctx)
+    },
+  }
 }
 
 function bindingOf(principal: AgentPrincipal): string {
   return [principal.session.organizationId, principal.session.userId, principal.clientId ?? ''].join('\0')
 }
 
-export function confirmationFor(principal: AgentPrincipal, key: Uint8Array | null = requestStateKey()): Confirmation | null {
-  if (principal.credential !== 'person' || !key) return null
-  const codec = createRequestStateCodec<PersonsYes>({
-    key,
-    ttlSeconds: CONFIRMATION_TTL_SECONDS,
-    bind: (ctx) => `${ctx.mcpReq.method}\0${bindingOf(principal)}`,
-  })
-  return { codec }
+export function confirmationFor(principal: AgentPrincipal, keys: SigningKeys | null = requestStateKeys()): Confirmation | null {
+  if (principal.credential !== 'person' || !keys) return null
+  return { codec: codecOf(keys, (ctx) => `${ctx.mcpReq.method}\0${bindingOf(principal)}`) }
 }
 
 export function declaresFormElicitation(req: ServerContext): boolean {

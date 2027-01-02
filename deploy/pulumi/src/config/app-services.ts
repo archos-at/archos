@@ -1,7 +1,7 @@
 import * as pulumi from "@pulumi/pulumi";
 import { bool, num } from "../config/readers";
 import { derivedScalerPassword } from "./postgres";
-import { type SigningKeyPair, derivedEd25519Key, ed25519KeyPair } from "./signing-keys";
+import { type BffSigningConfig, type SigningKeyPair, bffSigningConfig, derivedEd25519Key, ed25519KeyPair } from "./signing-keys";
 
 // The provider answers 402 to every caller of a key once its in-flight requests could exceed the balance (2026-11-02).
 export type ModelWorkload = "chat" | "research" | "ingest";
@@ -47,6 +47,7 @@ export interface InternalConfig {
   adminToken: pulumi.Output<string>;
   corpusExportToken: pulumi.Output<string>;
   jobPayloadKek: pulumi.Output<string>;
+  bffSigning: BffSigningConfig;
   filesCallerKeys: SigningKeyPair;
   filesGrantToken: pulumi.Output<string>;
   filesCallbackToken: pulumi.Output<string>;
@@ -137,6 +138,7 @@ export function loadAppServices(
       adminToken: cfg.requireSecret("gridAdminToken"),
       corpusExportToken: cfg.getSecret("gridCorpusExportToken") ?? pulumi.output(""),
       jobPayloadKek: jobPayloadKek ?? pulumi.output(""),
+      bffSigning: bffSigningConfig(cfg),
       filesCallerKeys: ed25519KeyPair(
         cfg.getSecret("filesSigningKey") ?? derivedEd25519Key(cfg.requireSecret("pgAppPassword"), "files-caller"),
         cfg.getSecret("filesAcceptedSigningKey"),

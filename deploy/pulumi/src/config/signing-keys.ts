@@ -31,3 +31,35 @@ export function derivedEd25519Key(appPassword: pulumi.Output<string>, label: str
     ),
   );
 }
+
+export const INTERNAL_AUTH_STAGES = ["accept", "issue", "only"] as const;
+
+export interface BffSigningConfig {
+  stage: (typeof INTERNAL_AUTH_STAGES)[number];
+  signingKey: pulumi.Output<string>;
+  acceptedSigningKey: pulumi.Output<string>;
+}
+
+function hmacKey(cfg: pulumi.Config, name: string): pulumi.Output<string> | undefined {
+  return cfg.getSecret(name)?.apply((value) => {
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value) || Buffer.from(value, "base64").length < 32) {
+      throw new Error(`grid-oib:${name} must be at least 32 bytes in base64 (openssl rand -base64 32)`);
+    }
+    return value;
+  });
+}
+
+export function bffSigningConfig(cfg: pulumi.Config): BffSigningConfig {
+  const set = cfg.get("internalAuthStage") ?? "accept";
+  const stage = INTERNAL_AUTH_STAGES.find((known) => known === set);
+  if (!stage) throw new Error(`grid-oib:internalAuthStage must be one of ${INTERNAL_AUTH_STAGES.join(", ")}`);
+  const signingKey = hmacKey(cfg, "bffSigningKey");
+  if (stage !== "accept" && !signingKey) {
+    throw new Error(`grid-oib:internalAuthStage is ${stage}, but grid-oib:bffSigningKey, which the BFF then signs with, is not set`);
+  }
+  return {
+    stage,
+    signingKey: signingKey ?? pulumi.output(""),
+    acceptedSigningKey: hmacKey(cfg, "bffAcceptedSigningKey") ?? pulumi.output(""),
+  };
+}

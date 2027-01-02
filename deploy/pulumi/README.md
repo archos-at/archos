@@ -77,6 +77,22 @@ pulumi up
      deploy. The BFF tiers sign with K2; K1's tokens are still accepted.
   3. Once no pod signs with K1 any more, wait three hours, the longest an
      agent run's grant lasts. Then remove `filesAcceptedSigningKey` and deploy.
+- `bffSigningKey` is the key the BFF tiers alone hold, for guest sessions, an
+  agent's confirmations, upload links and image links
+  (`openssl rand -base64 32`). It is never derived from another secret. A stack
+  moves these off `gridInternalApiToken` in three deploys, by
+  `internalAuthStage`:
+  1. `accept` (the default): set `bffSigningKey` and deploy. Every BFF pod then
+     reads both; all still sign with the token.
+  2. `issue`: the BFF signs with `bffSigningKey` and still reads the token's
+     signatures. Going back to `accept` is safe.
+  3. `only`: once no pod signs with the token any more, wait twelve hours, the
+     longest a guest session lasts, and deploy. The token's signatures are
+     refused.
+
+  A rotation from K1 to K2 takes three deploys as well: set
+  `bffAcceptedSigningKey` to K2; swap the two; twelve hours after the last pod
+  signed with K1, remove `bffAcceptedSigningKey`.
 
 ### Moving a stack's secrets into ESC
 

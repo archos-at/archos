@@ -8,7 +8,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { readBlob } from '@/lib/files/blobs'
 import { FilesRefusal, files } from '@/lib/files/client'
 import { uploadLinkHome } from '@/lib/files/home'
-import { usableInternalSecret } from '@/lib/internal-auth'
+import { type SigningKey, type SigningKeys, signingKeysFor } from '@/lib/signing-keys'
 import { UNKNOWN_CONTENT_TYPE, forgetFile, stageFile } from '@/lib/storage/admission'
 import { assertWithinStorageQuota } from '@/lib/storage/service'
 import { admitFileBeforeReading } from './upload-admission'
@@ -45,26 +45,31 @@ export function uploadLinkSigningKey(internalSecret: string): Buffer {
   return createHmac('sha256', internalSecret).update(SIGNING_KEY_LABEL, 'utf8').digest()
 }
 
-function signingSecret(): Buffer {
-  const secret = usableInternalSecret()
-  if (!secret) throw new ServiceUnavailableError('Upload links are not configured on this deployment; send the file as contentBase64')
-  return uploadLinkSigningKey(secret)
+function signingKeys(): SigningKeys {
+  const keys = signingKeysFor('upload-link', uploadLinkSigningKey)
+  if (!keys) throw new ServiceUnavailableError('Upload links are not configured on this deployment; send the file as contentBase64')
+  return keys
 }
 
-function signatureOf(payload: string, secret: Buffer): string {
-  return createHmac('sha256', secret).update(`${SIGNATURE_DOMAIN}:${payload}`, 'utf8').digest('hex')
+function signatureOf(payload: string, key: SigningKey): string {
+  return createHmac('sha256', key.secret).update(`${SIGNATURE_DOMAIN}:${payload}`, 'utf8').digest('hex')
 }
 
-export function uploadLinkToken(claims: UploadLinkClaims, secret: Buffer = signingSecret()): string {
+export function uploadLinkToken(claims: UploadLinkClaims, key: SigningKey = signingKeys().current): string {
   const payload = Buffer.from(JSON.stringify(claimsSchema.parse(claims)), 'utf8').toString('base64url')
-  return `${payload}.${signatureOf(payload, secret)}`
+  const signed = `${payload}.${signatureOf(payload, key)}`
+  return key.id === null ? signed : `${key.id}.${signed}`
 }
 
 export function verifyUploadLinkToken(fileId: string, token: string | null, nowMs: number = Date.now()): UploadLinkClaims {
   const refused = new ForbiddenError(`This upload link is not valid or has expired; ${NEW_LINK}`)
-  const [payload, signature, ...rest] = (token ?? '').split('.')
+  const parts = (token ?? '').split('.')
+  const keyId = parts.length === 3 ? parts.shift()! : null
+  const [payload, signature, ...rest] = parts
   if (!payload || !signature || rest.length > 0) throw refused
-  const expected = Buffer.from(signatureOf(payload, signingSecret()), 'utf8')
+  const key = signingKeys().find(keyId)
+  if (!key) throw refused
+  const expected = Buffer.from(signatureOf(payload, key), 'utf8')
   const presented = Buffer.from(signature, 'utf8')
   if (presented.length !== expected.length || !timingSafeEqual(presented, expected)) throw refused
   let decoded: unknown
@@ -88,7 +93,7 @@ export async function mintUploadLink(
   wanted: UploadLinkRequest,
   nowMs: number = Date.now(),
 ): Promise<UploadLinkAnswer> {
-  const secret = signingSecret()
+  const { current: key } = signingKeys()
   await admitFileBeforeReading(session, { filename: wanted.name, size: wanted.size })
   await assertWithinStorageQuota(session.organizationId, wanted.size)
   const claims: UploadLinkClaims = {
@@ -106,7 +111,7 @@ export async function mintUploadLink(
     size: claims.size,
     expiresAt: new Date(claims.exp * 1000),
   })
-  const url = `${appOrigin(request)}/api/documents/upload-links/${claims.fileId}?token=${uploadLinkToken(claims, secret)}`
+  const url = `${appOrigin(request)}/api/documents/upload-links/${claims.fileId}?token=${uploadLinkToken(claims, key)}`
   const headers = { 'Content-Type': claims.media }
   return {
     stagedFileId: claims.fileId,

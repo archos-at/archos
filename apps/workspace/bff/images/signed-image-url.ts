@@ -1,40 +1,27 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { isDevEnvironment } from '@/lib/internal-auth'
+import { type SigningKey, type SigningKeys, signingKeysFor } from '@/lib/signing-keys'
 
 export type DocumentImageVariant = 'original' | 'thumb'
 
 const SIGNATURE_DOMAIN = 'grid:document-image:v2'
-const DEV_DEFAULT_TOKEN = 'grid-internal-dev-token'
 
 export const IMAGE_URL_WINDOW_SECONDS = 300
 
 export const DOCUMENT_IMAGE_CACHE_CONTROL = `private, max-age=${IMAGE_URL_WINDOW_SECONDS}`
 
-function signingSecret(): string | null {
-  const secret = process.env.INTERNAL_API_TOKEN
-  if (!secret) {
-    warnDisabledOnce('INTERNAL_API_TOKEN is not set')
-    return null
-  }
-  if (secret === DEV_DEFAULT_TOKEN && !isDevEnvironment()) {
-    warnDisabledOnce(
-      `INTERNAL_API_TOKEN is the well-known dev default and APP_ENV is ` +
-        `"${process.env.APP_ENV ?? process.env.NODE_ENV ?? 'production'}". Anyone who has read ` +
-        `the compose file could otherwise mint an image URL for any document, so signing is off. ` +
-        `Set a real INTERNAL_API_TOKEN on this environment (note that APP_ENV is "production" ` +
-        `on every deployed stack, dev ones included).`,
-    )
-    return null
-  }
-  return secret
+function signingKeys(): SigningKeys | null {
+  const keys = signingKeysFor('document-image')
+  if (!keys) warnDisabledOnce()
+  return keys
 }
 
 let disabledWarningLogged = false
-function warnDisabledOnce(reason: string): void {
+function warnDisabledOnce(): void {
   if (disabledWarningLogged) return
   disabledWarningLogged = true
   console.error(
-    `[signed-image-url] Document image optimization is DISABLED: ${reason}. ` +
+    '[signed-image-url] Document image optimization is DISABLED: this deployment has no usable signing key ' +
+      '(the well-known dev INTERNAL_API_TOKEN is refused where APP_ENV is "production", as on every deployed stack). ' +
       `Document thumbnails are not shown, and an image preview uses the file service's link, which next/image does not resize.`,
   )
 }
@@ -51,7 +38,7 @@ export interface DocumentImageClaims {
   exp: number
 }
 
-function signature(claims: DocumentImageClaims, secret: string): string {
+function signature(claims: DocumentImageClaims, key: SigningKey): string {
   const message = [
     SIGNATURE_DOMAIN,
     claims.organizationId,
@@ -60,7 +47,7 @@ function signature(claims: DocumentImageClaims, secret: string): string {
     claims.variant,
     String(claims.exp),
   ].join(':')
-  return createHmac('sha256', secret).update(message, 'utf8').digest('hex')
+  return createHmac('sha256', key.secret).update(message, 'utf8').digest('hex')
 }
 
 export function imageUrlExpiry(nowMs: number = Date.now()): number {
@@ -79,8 +66,8 @@ export function buildDocumentImageUrl(
   variant: DocumentImageVariant,
   { nowMs = Date.now() }: DocumentImageUrlOptions = {},
 ): string | null {
-  const secret = signingSecret()
-  if (!secret) return null
+  const key = signingKeys()?.current
+  if (!key) return null
 
   const claims: DocumentImageClaims = {
     organizationId,
@@ -94,7 +81,8 @@ export function buildDocumentImageUrl(
     u: userId,
     v: variant,
     exp: String(claims.exp),
-    sig: signature(claims, secret),
+    ...(key.id === null ? {} : { k: key.id }),
+    sig: signature(claims, key),
   })
   return `/api/documents/${encodeURIComponent(documentId)}/image?${query.toString()}`
 }
@@ -110,8 +98,8 @@ export function verifyDocumentImageUrl(
   params: URLSearchParams,
   nowMs: number = Date.now(),
 ): ImageUrlVerification {
-  const secret = signingSecret()
-  if (!secret) return { ok: false, reason: 'disabled' }
+  const keys = signingKeys()
+  if (!keys) return { ok: false, reason: 'disabled' }
 
   const organizationId = params.get('org')
   const userId = params.get('u')
@@ -126,7 +114,9 @@ export function verifyDocumentImageUrl(
   if (exp * 1000 <= nowMs) return { ok: false, reason: 'expired' }
 
   const claims: DocumentImageClaims = { organizationId, userId, documentId, variant, exp }
-  const expected = signature(claims, secret)
+  const key = keys.find(params.get('k'))
+  if (!key) return { ok: false, reason: 'bad-signature' }
+  const expected = signature(claims, key)
 
   const a = Buffer.from(provided, 'utf8')
   const b = Buffer.from(expected, 'utf8')
