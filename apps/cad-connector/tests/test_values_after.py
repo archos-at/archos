@@ -1,5 +1,11 @@
+import asyncio
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
 
+from cad_connector import values_after
+from cad_connector.instances import Instance
 from cad_connector.property_catalogue import Property
 from cad_connector.values_after import (
     Computed,
@@ -51,3 +57,26 @@ def test_a_computed_value_came_true_when_the_model_shows_it_after_the_apply():
     assert computed.came_true(Shown("3,000", "2,300")) is True
     assert computed.came_true(Shown("2,300", "2,300")) is False
     assert computed.came_true(None) is None
+
+
+@pytest.mark.parametrize(("room", "listed", "read_from"), [(10, [2, 2, 1], 5), (3, [2, 2], 3)])
+def test_properties_are_listed_no_further_than_values_are_read(monkeypatch, room, listed, read_from):
+    asked = []
+
+    async def call(_command: str, params: dict) -> dict:
+        asked.append(len(params["elements"]))
+        one = {"propertyIdsOfElement": {"propertyIds": [{"propertyId": {"guid": HEAD.guid}}]}}
+        return {"propertyIdsOfElements": [one for _ in params["elements"]]}
+
+    async def catalogue() -> SimpleNamespace:
+        return SimpleNamespace(by_key={HEAD.key: HEAD})
+
+    async def nothing_held(_instance: Instance, _wanted: list) -> dict:
+        return {}
+
+    monkeypatch.setattr(values_after, "LISTED_AT_ONCE", 2)
+    monkeypatch.setattr(values_after, "elements_that_fit", lambda sizes: min(len(sizes), room))
+    monkeypatch.setattr(values_after, "read_states", nothing_held)
+    instance = cast(Instance, SimpleNamespace(archicad=SimpleNamespace(call=call), catalogue=catalogue))
+    _, read = asyncio.run(values_after._reads(instance, [f"WALL-{at}" for at in range(5)]))
+    assert (asked, read) == (listed, read_from)

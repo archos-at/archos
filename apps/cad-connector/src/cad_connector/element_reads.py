@@ -244,6 +244,7 @@ async def _table(instance: Instance, asked: dict) -> Page:
     )
     stories = await instance.stories() if answer["rows"] else ()
     rows = await _with_story_indexes(instance, answer["rows"], stories)
+    instance.archicad.former_panels.seen(rows)
     return Page(rows, answer["totalRowCount"])
 
 

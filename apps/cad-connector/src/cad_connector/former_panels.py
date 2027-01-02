@@ -1,8 +1,9 @@
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from cad_connector.asked_elements import FLOOR_PLAN, as_elements
+from cad_connector.wire import ElementRow
 
 DETAILS_COMMAND = "elements_get_details_of_elements"
 PANEL = "CurtainWallPanel"
@@ -22,6 +23,9 @@ class FormerPanels:
 
     everything: Everything
     no_panels: set[str] = field(default_factory=set)
+
+    def seen(self, listed: Iterable[ElementRow]) -> None:
+        self.no_panels |= {one.guid for one in listed if one.type != PANEL}
 
     async def left_out(self, command: str, params: dict | None) -> dict | None:
         """The same request, with no element where a former panel was: its place in the answer stays."""
