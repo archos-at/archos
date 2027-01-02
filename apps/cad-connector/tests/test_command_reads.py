@@ -45,23 +45,37 @@ async def _searched(*keywords: str) -> dict:
     return await command_reads.list_commands(instance, CommandsInput(keywords=list(keywords)))
 
 
-async def test_a_command_that_answers_to_every_keyword_is_described():
-    described = [one["name"] for one in (await _searched("modify", "dimensions"))["commands"]]
-    assert "elements_modify_associative_dimensions" in described
+def _described(found: dict) -> list[str]:
+    return [one["name"] for one in found["commands"]]
+
+
+@pytest.mark.parametrize("keywords", [("modify", "dimensions"), ("dimension", "text")])
+async def test_a_command_that_answers_to_every_keyword_is_described(keywords):
+    assert "elements_modify_associative_dimensions" in _described(await _searched(*keywords))
+
+
+async def test_every_keyword_has_its_own_best_command_described():
+    described = _described(await _searched("stairs", "hotlink"))
+    assert any("stair" in name for name in described)
+    assert any("hotlink" in name for name in described)
 
 
 async def test_matches_past_the_described_ones_are_named():
     found = await _searched("dimension", "text")
-    described = [one["name"] for one in found["commands"]]
-    assert "elements_modify_associative_dimensions" in found["further"]["names"]
-    assert not set(described) & set(found["further"]["names"])
+    further = found["further"]["names"]
+    assert "elements_modify_labels" in further
+    assert not set(_described(found)) & set(further)
     assert found["further"]["all"] is False
-    assert all(command_policy().commands[name].access != "refused" for name in found["further"]["names"])
+    assert all(command_policy().commands[name].access != "refused" for name in further)
+
+
+async def test_a_command_is_found_by_its_exact_name():
+    assert _described(await _searched("elements_modify_stairs"))[0] == "elements_modify_stairs"
 
 
 async def test_the_longest_keywords_still_search():
     assert (await _searched(*(["dimension " * 6] * 8)))["commands"]
 
 
-async def test_few_matches_name_no_further_ones():
-    assert "further" not in await _searched("elements_modify_stairs")
+async def test_nothing_that_matches_names_nothing():
+    assert await _searched("zzzqq") == {"commands": []}
