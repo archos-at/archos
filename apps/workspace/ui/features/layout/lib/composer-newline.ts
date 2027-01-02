@@ -22,7 +22,7 @@ export function newlineEdit(value: string, start: number, end: number): TextEdit
 }
 
 export function applyEdit(field: HTMLTextAreaElement, edit: TextEdit): void {
-  field.focus()
+  field.focus({ preventScroll: true })
   field.setSelectionRange(edit.from, edit.to)
   const command = edit.insert ? 'insertText' : 'delete'
   if (edit.from === edit.to && !edit.insert) return
