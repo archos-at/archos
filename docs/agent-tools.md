@@ -22,6 +22,6 @@ check that fails costs its finding, never the work.
 state judged by code. Report successes, harms, calls, tokens, time.
 
 Sources: [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/) (Lance Martin, Anthropic, 2026);
-"All Code Is Slop (Except Mine)" (Lauren Tan, AI Engineer CODE 2026,
+"All Code Is Slop (Except Mine)" (Lauren Tan, AI Engineer, December 2026,
 [transcript](https://sozai.app/transcript/all-code-is-slop-lauren-tan-spacexsi/)). Concepts, density and the last rule
 are ours.

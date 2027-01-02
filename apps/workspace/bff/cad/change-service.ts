@@ -3,7 +3,7 @@ import { requireOwnCard, requirePersonDecision } from '@/lib/agent-api/person-de
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { bestEffortInBackground } from '@/lib/best-effort'
+import { bestEffort, bestEffortInBackground } from '@/lib/best-effort'
 import type { CadChange } from '@/lib/db/schema/cad'
 import { withdrawOperationProposals } from '@/lib/proposals/service'
 import { ask, awaitCall, modelOf, personOf, place } from './ask'
@@ -154,7 +154,8 @@ export async function previewChange(
   const { basis, changes, picture, rehearsed, unrehearsed, takeBack, stays, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title, changes) }
   const told = cautionsOnElementsToLeaveOut(cautions.map(cautionOf), changes)
-  const before = takenOutBefore(given, changes, await takenOutOfEachChange(owner, projectId, model.instance.projectKey))
+  const recalled = async () => takenOutBefore(given, changes, await takenOutOfEachChange(owner, projectId, model.instance.projectKey))
+  const before = (await bestEffort('recalling what the person took out of earlier changes', recalled)) ?? []
   const found = { ...missed(), ...(before.length > 0 ? { takenOutBefore: before } : {}) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
