@@ -3456,6 +3456,10 @@
     "de": "Nachdem Sie eine Frage des Agenten beantwortet haben, zeigte der Chat bis zur Antwort nur „Thinking …“ an. Jetzt sehen Sie jeden Schritt wieder, auch nach einem Reload oder in einem zweiten Tab."
   },
   {
+    "en": "After you apply a change to the Archicad model, ARCHOS looks at what came of it and goes on by itself: it says what did not work and prepares what is still missing as the next card. Nothing changes in the model without your click.",
+    "de": "Wenn Sie eine Änderung am Archicad-Modell vornehmen, prüft ARCHOS das Ergebnis und fährt selbstständig fort: Es sagt Ihnen, was nicht funktioniert hat, und bereitet das noch Fehlende als nächste Karte vor. Am Modell ändert sich nichts ohne Ihren Klick."
+  },
+  {
     "en": "After you approve a change, the text below folds together with the card, so the card no longer jumps.",
     "de": "Wenn Sie eine Änderung genehmigen, wird der Text darunter zusammen mit der Karte eingeklappt, sodass die Karte nicht mehr springt."
   },
