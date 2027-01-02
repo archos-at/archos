@@ -21,6 +21,7 @@ export interface ElementWords {
   place: (type: string | null, story: number | null) => string
   count: (type: string | null, count: number) => string
   kinds: (rows: readonly CadChangeRow[]) => string
+  countable: (rows: readonly CadChangeRow[]) => boolean
   part: (type: string | null, part: number, count: number) => string
   counted: (rows: readonly CadChangeRow[], count: number) => string
   countedPart: (rows: readonly CadChangeRow[], part: number, count: number) => string
@@ -91,6 +92,7 @@ export function useElementWords(): ElementWords {
     [t]
   )
   const named = (name: string | null, from: CadMeasuredFrom | undefined): string => [field(name ?? ''), measured(from)].filter(Boolean).join(' ')
+  const isNameless = (name: string | null): boolean => name !== null && !told[name]?.name && fieldWordOf(name, KNOWN_FIELDS) === 'other'
   const measure = useCallback((name: string): Measure | null => told[name]?.measure ?? measureOf(fieldWordOf(name, KNOWN_FIELDS)), [told])
   const words = useMemo<ValueWords>(
     () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field, measure }),
@@ -101,13 +103,14 @@ export function useElementWords(): ElementWords {
       ? { before: '', after: t('change.shifted', { by: formatPair(null, Math.abs(after - before), locale, words, field).after }) }
       : formatPair(before, after, locale, words, field, largest.get(field ?? ''))
   const written = (rows: readonly CadChangeRow[], total?: number): WrittenField[] => {
-    const pairs = new Map<string, Pair[]>()
+    const pairs = new Map<string, { said: string; own: Pair[] }>()
     for (const { field: name, before, after, measuredFrom } of rows) {
       const said = named(name, measuredFrom)
       const told = before != null || after != null
-      pairs.set(said, [...(pairs.get(said) ?? []), told ? pair(before, after, name) : { before: '', after: '' }])
+      const key = isNameless(name) ? `${said} ${name}` : said
+      pairs.set(key, { said, own: [...(pairs.get(key)?.own ?? []), told ? pair(before, after, name) : { before: '', after: '' }] })
     }
-    return [...pairs].map(([name, own]) => {
+    return [...pairs.values()].map(({ said: name, own }) => {
       const steps = stepsOf(own)
       const sum = (some: readonly Step[]): number => some.reduce((all, { elements }) => all + elements, 0)
       const count = (elements: number): string => formatCount(elements, locale)
@@ -144,7 +147,7 @@ export function useElementWords(): ElementWords {
       })
       .join(', ')
   const adjusted = fieldsWithSteps
-  const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
+  const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : '')
   const count: ElementWords['count'] = (type, count) =>
     t(type !== null && KNOWN_TYPES.has(type) ? `counts.${type}` : 'change.elements', {
       count,
@@ -178,6 +181,7 @@ export function useElementWords(): ElementWords {
         .filter(Boolean)
         .join(CLAUSE_JOIN),
     count,
+    countable: (rows) => rows.some(({ type }) => type !== null && KNOWN_TYPES.has(type)),
     kinds: (rows) =>
       new Intl.ListFormat(locale).format(
         countByType(rows, (type) => (KNOWN_TYPES.has(type) ? type : null)).map((kind) =>

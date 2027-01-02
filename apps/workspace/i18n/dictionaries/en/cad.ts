@@ -1,6 +1,7 @@
 import { cadHighlight } from './cad-highlight'
 import { cadInstall } from './cad-install'
 import { cadFields } from './cad-fields'
+import { things } from './cad-things'
 
 const problems = {
   no_model: 'No model of this project is open in Archicad. Open it, then try again.',
@@ -46,6 +47,7 @@ export const cad = {
   },
   fields: cadFields,
   types: {
+    ...things.types,
     Label: 'Label',
     Dimension: 'Dimension',
     Wall: 'Wall',
@@ -72,6 +74,7 @@ export const cad = {
     HotlinkNode: 'Hotlink module',
   },
   counts: {
+    ...things.counts,
     Label: '{count, plural, one {# label} other {{shown} labels}}',
     Dimension: '{count, plural, one {# dimension} other {{shown} dimensions}}',
     Wall: '{count, plural, one {# wall} other {{shown} walls}}',
@@ -98,6 +101,7 @@ export const cad = {
     HotlinkNode: '{count, plural, one {# hotlink module} other {{shown} hotlink modules}}',
   },
   parts: {
+    ...things.parts,
     Label: '{part} of {count, plural, one {# label} other {{shown} labels}}',
     Dimension: '{part} of {count, plural, one {# dimension} other {{shown} dimensions}}',
     Wall: '{part} of {count, plural, one {# wall} other {{shown} walls}}',
@@ -135,6 +139,8 @@ export const cad = {
     kinds: 'Affects: {kinds}',
     removes: 'Will be deleted: {which}',
     adds: 'Will be added: {which}',
+    storyWithElements: '{count, plural, one {{story} with # element} other {{story} with {shown} elements}}',
+    emptyStory: '{story} without elements',
     otherKinds: '{count, plural, one {# more element} other {{shown} more elements}}',
     carried: '{count, plural, one {{elements} moves along} other {{elements} move along}}',
     paints: '{fields}: now {surface}',
@@ -186,8 +192,8 @@ export const cad = {
     staysSome: 'Stays even when you take the change back:',
     staysStep: 'Stays even after you take the change back.',
     stayed: 'What stayed:',
-    answered:
-      '{count, plural, one {# step was confirmed by Archicad and cannot be measured.} other {# steps were confirmed by Archicad and cannot be measured.}}',
+    answered: 'Archicad confirmed this. It cannot be measured.',
+    answeredPart: 'Archicad only confirmed part of this. That part cannot be measured.',
     times: '{count} ×',
     was: 'was',
     states: {
@@ -250,6 +256,7 @@ export const cad = {
     notDoneHead: 'Not carried out:',
     readsHead: 'Archicad shows something else:',
     reads: '{which}, {field}: {found} instead of {after}',
+    readsWhole: '{which}: {found} instead of {after}',
     notConfirmedHead: 'Please look at in Archicad:',
     unannounced: {
       head: 'Changed unannounced:',

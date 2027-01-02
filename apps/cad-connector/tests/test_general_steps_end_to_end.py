@@ -1,7 +1,8 @@
 import pytest
 
 from cad_simulator.archicad import CommandError
-from cad_simulator.building import FIRST_DOOR
+from cad_simulator.batch import BATCHABLE
+from cad_simulator.building import FIRST_DOOR, STORIES
 from cad_simulator.commands import TAPIR
 from change_requests import BRICK_WALL, change
 
@@ -153,3 +154,36 @@ def test_what_only_changes_the_view_runs_at_once(open_office):
     assert open_office.archicad.layer_combination.upper() == combination["attributeId"]["guid"]
     refused = change(steps=(step(asked["name"], combination),))
     assert "run it by itself" in open_office.workspace.error("rehearse", refused)["message"]
+
+
+def accepting(monkeypatch, command: str, **dry: object) -> None:
+    for table in (BATCHABLE, TAPIR):
+        monkeypatch.setitem(
+            table, command, lambda archicad, given: {"success": True} | (dry if given.get("dryRun") else {})
+        )
+
+
+def test_a_story_that_goes_is_named_with_the_elements_that_go_with_it(open_office, monkeypatch):
+    accepting(monkeypatch, "DeleteStory", dryRun=True, wouldDelete=True, elementCount=34)
+    gone = step("project_delete_story", {"storyIndex": 1}, "Das Obergeschoss wird gelöscht.")
+    rows = previewed(open_office, gone)[0]["changes"]
+    name = next(one.name for one in STORIES if one.index == 1)
+    told = [(one["action"], one["type"], one["elementId"], one["before"]) for one in rows]
+    assert told == [("delete", "Story", name, {"elements": 34})]
+
+
+def test_a_step_whose_rehearsal_names_nothing_needs_a_note_for_the_person(open_office, monkeypatch):
+    accepting(monkeypatch, "DeleteIssue", dryRun=True, wouldDelete=True)
+    bare = step("issues_delete_issue", {"issueId": {"guid": FIRST_DOOR}}, None)
+    error = open_office.workspace.error("rehearse", change(steps=(bare,)))
+    assert (error["code"], "Add `note`" in error["message"]) == ("invalid", True)
+    (row,) = previewed(open_office, {**bare, "note": "Der Mangel an der Tür wird gelöscht."})[0]["changes"]
+    assert row["field"] == "Der Mangel an der Tür wird gelöscht."
+
+
+def test_one_value_for_many_elements_is_a_change_though_no_element_names_it(open_office, monkeypatch):
+    accepting(monkeypatch, "ModifyPropertyValueOfElements")
+    door = {"elementId": {"guid": FIRST_DOOR}}
+    params = {"elements": [door], "propertyId": {"guid": FIRST_DOOR}, "propertyValue": {"value": "EI 30"}}
+    found, _ = previewed(open_office, step("properties_modify_property_value_of_elements", params))
+    assert [(one["guid"], one["field"]) for one in found["changes"]] == [(FIRST_DOOR, NOTE)]

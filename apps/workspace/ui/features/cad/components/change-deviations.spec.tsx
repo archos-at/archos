@@ -139,13 +139,13 @@ describe('a change that makes an entry of the project, which has no guid', () =>
   }
 
   it('is done once it is made, whether the connector counts or not', () => {
-    expect(headline({ elements: 1, confirmedElements: 1 })).toBe('Fertig, 1 Element')
+    expect(headline({ elements: 1, confirmedElements: 1 })).toBe('Fertig, 1 Mehrschichtaufbau')
   })
   it('is done without a count from an older connector', () => {
-    expect(headline({})).toBe('Fertig, 1 Element')
+    expect(headline({})).toBe('Fertig, 1 Mehrschichtaufbau')
   })
   it('is not done where it could not be made', () => {
-    expect(headline({ verified: 0, unverified: 1, elements: 1, confirmedElements: 0, notConfirmed: [{ ...made, found: null }] })).toBe('0 von 1 Element übernommen')
+    expect(headline({ verified: 0, unverified: 1, elements: 1, confirmedElements: 0, notConfirmed: [{ ...made, found: null }] })).toBe('0 von 1 Mehrschichtaufbau übernommen')
   })
   it('is not called finished beside the doors that took it', () => {
     expect(headline({ unverified: 1, notConfirmed: [{ ...made, found: null }] }, [made, ...DOOR_SCENE.changes])).toBe('Übernommen, aber nicht alles bestätigt')

@@ -1,0 +1,13 @@
+---
+# area: bim
+# date: 2027-01-02
+improvements:
+  - |
+    An Archicad change that no plan can show now says what it is about before you approve it. A storey that is deleted is named with the number of elements on it, and new sections, layouts, drawings, layers and properties are listed by name.
+  - |
+    The card names the measures of a stair, such as flight width, risers and tread depth, each with its old and its new value.
+fixes:
+  - |
+    Setting one property value on several elements in one step is now shown and carried out. Before, the card said there was nothing to change.
+  - |
+    Settings of different kinds no longer appear as one line on the card, and a step that Archicad cannot preview is no longer said twice.

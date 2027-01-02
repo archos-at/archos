@@ -27,7 +27,7 @@ export function ChangeDeviations({ change }: { change: ChangeOnCard }): JSX.Elem
       ? field && value.after
         ? t('change.shouldRead', { which: which(rows), field: words.field(field), after: value.after })
         : which(rows)
-      : t('change.reads', { which: which(rows), field: words.field(field ?? ''), found: value.before || String(found), after: value.after })
+      : t(field ? 'change.reads' : 'change.readsWhole', { which: which(rows), field: words.field(field ?? ''), found: value.before || String(found), after: value.after })
   }
   const unplanned = (rows: readonly FoundRow[]): string => {
     const [{ action, field, before, after }] = rows

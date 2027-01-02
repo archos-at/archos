@@ -8,6 +8,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { CAD_REACHES, type CadTouched, type CadUnrehearsed } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { decisionOf, reachedBy, type ChangeOnCard } from '../lib/change-decision'
+import { saidByStep } from '../lib/change-table'
 import { keptTogether } from '../lib/values'
 
 const NAMED_STEPS = 3
@@ -24,8 +25,23 @@ const staysOf = (change: ChangeOnCard): ReadonlySet<string> => {
 export function namedNotes(change: ChangeOnCard): readonly string[] {
   const { rehearsed, unrehearsed } = decisionOf(change)
   const steps = stepsOf(unrehearsed)
-  if (isToldStepByStep(steps)) return notesOf(steps)
-  return rehearsed ? [] : namedOf(notesOf(steps))
+  const tried = triedNotes(change)
+  if (isToldStepByStep(steps)) return [...namedOf(tried), ...notesOf(steps)]
+  return [...namedOf(tried), ...(rehearsed ? [] : namedOf(notesOf(steps)))]
+}
+
+function triedNotes(change: ChangeOnCard): string[] {
+  const untried = new Set(change.unrehearsed.map(({ note }) => note))
+  return saidByStep(change.changes).filter((note) => !untried.has(note))
+}
+
+export function TriedSteps({ change }: { change: ChangeOnCard }): JSX.Element | null {
+  const notes = triedNotes(change)
+  return notes.length > 0 ? (
+    <div data-testid="cad-tried-steps">
+      <StepNotes notes={notes} staying={staysOf(change)} />
+    </div>
+  ) : null
 }
 
 function StaysNote(): JSX.Element {
@@ -56,6 +72,7 @@ export function UnrehearsedSteps({ change }: { change: ChangeOnCard }): JSX.Elem
   const t = useTranslations(cadCopy)
   const { rehearsed, unrehearsed } = decisionOf(change)
   const steps = stepsOf(unrehearsed)
+  if (change.changes.length === 0) return null
   if (isToldStepByStep(steps))
     return (
       <div className="flex flex-col gap-2.5">
@@ -82,9 +99,9 @@ export function StepsThatRan({ change }: { change: ChangeOnCard }): JSX.Element 
   const missed = change.outcome?.missed ?? []
   if (missed.some(({ note }) => !note)) return null
   const notDone = new Set(missed.map(({ note }) => note))
-  const steps = stepsOf(decisionOf(change).unrehearsed).filter(({ note, touches }) => (note ? !notDone.has(note) : touches.length > 0))
+  const steps = [...triedNotes(change).map((note) => ({ note, touches: [] })), ...stepsOf(decisionOf(change).unrehearsed)].filter(({ note, touches }) => (note ? !notDone.has(note) : touches.length > 0))
   const ran = change.status === 'applied'
-  if (steps.length === 0) return null
+  if (steps.length === 0 || change.changes.length === 0) return null
   if (steps.length <= TOLD_STEP_BY_STEP) return <StepList steps={steps} ran={ran} />
   return (
     <div className="flex flex-col gap-1.5" data-testid="cad-steps">

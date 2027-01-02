@@ -17,8 +17,8 @@ export function WrittenValues({ rows, total }: { rows: readonly CadChangeRow[]; 
     <div className="arrives flex min-w-0 items-start gap-1.5 text-xs leading-snug" data-testid="cad-written-fields">
       <PencilLine className="text-muted-foreground mt-px size-3.5 shrink-0" aria-hidden />
       <dl className="flex min-w-0 grow flex-col gap-1.5" aria-label={t('change.written')}>
-        {words.written(rows, total).map((field) => (
-          <Written key={field.name} field={field} />
+        {words.written(rows, total).map((field, index) => (
+          <Written key={`${field.name} ${index}`} field={field} />
         ))}
       </dl>
     </div>

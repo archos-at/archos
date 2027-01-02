@@ -140,6 +140,12 @@ function common<Key extends keyof CadChangeRow>(rows: readonly CadChangeRow[], k
 export const saysNothing = ({ before, after }: CadChangeRow): boolean =>
   (before ?? null) === null && (after ?? null) === null
 
+const COMMAND_NAME = /^[A-Z]\w*$/
+
+export const saidByStep = (rows: readonly CadChangeRow[]): string[] => [
+  ...new Set(rows.filter((row) => row.guid === null && row.type === null && saysNothing(row)).flatMap(({ field }) => (field && !COMMAND_NAME.test(field) ? [field] : []))),
+]
+
 const NAMED_VALUES = 2
 
 export function commonest(values: readonly string[]): { named: string[]; more: number } {

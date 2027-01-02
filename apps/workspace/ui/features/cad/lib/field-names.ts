@@ -59,6 +59,26 @@ const SAME_AS: Readonly<Record<string, FieldWord>> = {
   frameClasses: 'frames',
   nodes: 'course',
   labelText: 'text',
+  textContent: 'text',
+  customText: 'text',
+  isHidden: 'hidden',
+  isLocked: 'locked',
+  totalHeight: 'stairHeight',
+  stepNum: 'steps',
+  compositeId: 'Construction_CompositeName',
+  profileId: 'profile',
+  subFloorThickness: 'floorThickness',
+  centerOffset: 'place',
+  nominalWidth: 'width',
+  crossSectionWidth: 'width',
+  crossSectionHeight: 'height',
+  wallThickness: 'thickness',
+  xSize: 'width',
+  ySize: 'depth',
+  panelName: 'name',
+  contour: 'outline',
+  contourPolygon: 'outline',
+  customWalkingLine: 'course',
   lightColor: 'light',
 }
 
@@ -90,7 +110,7 @@ const ABOUT: readonly (readonly [RegExp, FieldWord])[] = [
 
 const LENGTHS: ReadonlySet<string> = new Set<FieldWord>([
   'General_Thickness', 'thickness', 'length', 'width', 'height', 'depth', 'sillHeight', 'headHeight', 'revealDepthFromSide',
-  'topOffset', 'bottomOffset', 'level', 'floorThickness', 'place', 'endpoint',
+  'topOffset', 'bottomOffset', 'level', 'flightWidth', 'stairHeight', 'riserHeight', 'treadDepth', 'headroom', 'eavesOverhang', 'insulationThickness', 'floorThickness', 'place', 'endpoint',
 ])
 const ANGLES: ReadonlySet<string> = new Set<FieldWord>(['rotation', 'angle', 'slant'])
 const SURFACES: ReadonlySet<string> = new Set<FieldWord>([
