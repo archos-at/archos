@@ -1,0 +1,6 @@
+---
+# area: projects
+# date: 2027-01-01
+fixes:
+  - >
+    Whoever is new in a project now finds up to three ready-made questions about its documents in the empty chat, also when colleagues filed them. Until now only the newest files stood there.

@@ -552,6 +552,10 @@
     "de": "Ein Kollege, der noch keinem Projekt angehört, erfährt jetzt, dass das Büro bereits an Projekten arbeitet und an wen er sich wenden kann, um einem Projekt hinzugefügt zu werden."
   },
   {
+    "en": "A colleague who signs in for the first time lands in the newest project they can ask in, instead of an empty personal chat. Without a project they start in Persönlich as before.",
+    "de": "Bei der ersten Anmeldung landen Sie im neuesten Projekt, in dem Sie Fragen stellen können, statt in einem leeren persönlichen Chat. Gibt es kein Projekt, starten Sie wie bisher in Persönlich."
+  },
+  {
     "en": "A comparison of variants shows them side by side on a phone, too, and a table of long sentences reads as a list.",
     "de": "Ein Variantenvergleich zeigt Varianten auch auf dem Smartphone nebeneinander, und eine Tabelle mit langen Sätzen liest sich wie eine Liste."
   },
@@ -4704,6 +4708,10 @@
     "de": "Bevor Sie eine Archicad-Änderung an Projekteinstellungen wie einem Geschoss, einem Layout, einer Ansicht, den Stiften oder den Projektnotizen genehmigen, zeigt die Karte nun jede Einstellung mit ihrem alten und neuen Wert."
   },
   {
+    "en": "Before you approve an Archicad change, the card shows what is not part of it and why, without opening \"Details\". What ARCHOS assesses itself stands apart under \"Assessment by ARCHOS\", after what was measured in the model.",
+    "de": "Bevor Sie eine Archicad-Änderung freigeben, zeigt die Karte, was nicht dazugehört und warum – ohne „Details“ zu öffnen. Was ARCHOS selbst bewertet, ist nach den im Modell gemessenen Werten separat unter „Bewertung durch ARCHOS“ aufgeführt."
+  },
+  {
     "en": "Before you approve an Archicad change, the rooms whose areas change now stand right below its title, with the old and the new area. Until now they stood below the picture, where you could miss them.",
     "de": "Bevor Sie eine Änderung in Archicad genehmigen, stehen die Räume, deren Flächen sich ändern, jetzt direkt unter dem Titel – jeweils mit alter und neuer Fläche. Bislang stehen sie unter dem Bild, wo Sie sie leicht übersehen können."
   },
@@ -6406,6 +6414,10 @@
   {
     "en": "If a browser tab was open during the update, it shows a connection error until you reload it.",
     "de": "Wenn ein Browser-Tab während des Updates geöffnet war, zeigt er einen Verbindungsfehler, bis Sie ihn neu laden."
+  },
+  {
+    "en": "If a colleague invited you and you sign in without the link from the mail, your office is waiting for you by name: press \"Join\" and you are in, with the projects you were invited to. Until now you were asked to create a new organization.",
+    "de": "Wenn Sie von einem Kollegen eingeladen wurden und sich ohne den Link aus der E-Mail anmelden, wartet Ihr Büro bereits unter Ihrem Namen auf Sie: Wählen Sie „Join“ und schon sind Sie dabei – mit den Projekten, zu denen Sie eingeladen wurden. Bisher wurden Sie aufgefordert, eine neue Organisation zu erstellen."
   },
   {
     "en": "If a dictation could not be saved although you spoke, the chat now says so instead of ending silently.",
@@ -13060,6 +13072,10 @@
     "de": "Wenn eine Archicad-Änderung auch Elemente löscht oder hinzufügt, zeigt die Karte jetzt vor Ihrer Freigabe an, um welche es sich handelt. Bisher stand das nur unter Details."
   },
   {
+    "en": "When an Archicad change deletes a story together with other elements, the card always says how many elements go with the story. Before, it said so only where no picture was shown.",
+    "de": "Wenn bei einer Archicad-Änderung ein Geschoss zusammen mit anderen Elementen gelöscht wird, zeigt die Karte immer an, wie viele Elemente mit dem Geschoss gelöscht werden. Bisher wurde das nur angezeigt, wenn kein Bild zu sehen war."
+  },
+  {
     "en": "When an Archicad change reaches several stories, its card can now show all of them in one picture of the building. Each story still has its own tab.",
     "de": "Wenn eine Archicad-Änderung mehrere Geschosse betrifft, kann die zugehörige Karte jetzt alle Geschosse in einem Bild des Gebäudes anzeigen. Jedes Geschoss hat weiterhin einen eigenen Tab."
   },
@@ -14370,6 +14386,10 @@
   {
     "en": "Whoever commissioned a report can now release it. Piloti files a report under the name of the person who asked for it, and that person was treated as its author and so could not release it.",
     "de": "Wer einen Bericht in Auftrag gegeben hat, kann ihn jetzt selbst freigeben. Piloti legt einen Bericht im Namen der Person ab, die ihn angefordert hat, und diese Person galt als Urheber und durfte ihn deshalb nicht freigeben."
+  },
+  {
+    "en": "Whoever is new in a project now finds up to three ready-made questions about its documents in the empty chat, also when colleagues filed them. Until now only the newest files stood there.",
+    "de": "Wer neu zu einem Projekt hinzukommt, findet jetzt im leeren Chat bis zu drei vorbereitete Fragen zu den Projektdokumenten – auch wenn Kolleginnen und Kollegen sie eingereicht haben. Bisher waren dort nur die neuesten Dateien zu sehen."
   },
   {
     "en": "Whoever is new to a project, or was away for two weeks, now sees it at a glance on its start page: its phase, who leads it, what was filed last and what lies newest on the office server. One press asks the project lead where things stand, or asks for the project's folder on the office server.",

@@ -14,6 +14,7 @@ export type ServerEventProperties = Record<string, string | number | boolean | n
 export type ServerEvent =
   | 'user_signed_in'
   | 'organization_created'
+  | 'invitation_accepted_in_app'
   | 'resource_shared'
   | 'task_assigned'
   | 'mention_released'
