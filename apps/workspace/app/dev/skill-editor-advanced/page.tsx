@@ -73,7 +73,7 @@ function Driver(): JSX.Element {
           requestAnimationFrame(tick)
           return
         }
-        type(areas[0], DOCUMENT.replace('grid-cards: calculation', 'grid-cards: stair_diagram'))
+        type(areas[0], DOCUMENT.replace('grid-cards: calculation', 'grid-cards: formula'))
         type(areas[1], BROKEN)
       })
     }

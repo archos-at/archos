@@ -5,8 +5,8 @@ from pydantic import Field
 from pydantic import model_validator
 
 from agent.cards.card_model import CardModel
-from agent.cards.schematic_cards import NormReference
-from agent.cards.schematic_cards import Provenance
+from agent.cards.norm_reference import NormReference
+from agent.cards.norm_reference import Provenance
 
 CalculationOperation = Literal["sum", "product", "quotient", "percent_of", "percent_ratio"]
 
@@ -25,8 +25,8 @@ what an expression grammar would cover:
     percent_ratio v₁ ÷ v₂ · 100        Bebauungsgrad, Rampenneigung — the result is a
                                        percentage and the renderer prints '%' for it
 
-The four named rules (a U-value from its layers, the Schrittmaßregel, the
-Gehweglänge, the Lichteintrittsfläche) are a :class:`FormulaCard`, not a
+The five named rules (a U-value from its layers, the Schrittmaßregel, the
+Gehweglänge, the Lichteintrittsfläche, the freier Lichteinfall) are a :class:`FormulaCard`, not a
 derivation: their bounds are the Richtlinie's, and the renderer owns them.
 
 Anything more composite is expressed as SEVERAL steps, with a later step
@@ -44,8 +44,7 @@ class CalculationOperand(CardModel):
                 "both, because a stated value beside a reference is two answers to the same\n"
                 "question and the renderer would have to pick one.\n"
                 "\n"
-                "Carries the same provenance vocabulary as :class:`DimensionCheck`, for the\n"
-                "same reason: a derived number is only as honest as its inputs, and a\n"
+                "Says where it came from: a derived number is only as honest as its inputs, and a\n"
                 "Schrittmaß computed from a measurement of ours is our claim, not the\n"
                 "architect's. The renderer propagates every band it is given into the result,\n"
                 "so a tolerance dropped here is a tolerance dropped from the answer."

@@ -7,8 +7,6 @@ import { AgentResponse } from '@/features/chat/components/AgentResponse'
 import type { CitationSource } from '@/features/chat/types'
 import type { AnswerMeta } from '@/lib/conversations/message-answer-meta'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
-import { DimensionDiagramCard } from '@/features/cards/schematics/DimensionDiagramCard'
-import { SetbackPlanCard } from '@/features/cards/schematics/SetbackPlanCard'
 import { useChatStore } from '@/features/chat/store'
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import type { QuoteStamp } from '@/lib/conversations/message-quote-stamps'
@@ -509,38 +507,6 @@ function Preview() {
           </div>
         </Block>
       ))}
-      <Block
-        title="Lageplan mit Bebauungsgrad und GFZ"
-        note="Die Kennzahlen, die density_check trug, jetzt unter dem Lageplan; die Verhältnisse rechnet der Renderer aus den Flächen."
-      >
-        <SetbackPlanCard
-          title="Abstandsflächen und Dichte"
-          parcel_width_m={24}
-          parcel_depth_m={42}
-          building_width_m={14}
-          building_depth_m={26}
-          sides={[
-            { side: 'front', required_m: 5, actual_m: 6, status: 'pass' },
-            { side: 'left', required_m: 3, actual_m: 4, status: 'pass' },
-          ]}
-          reference={{ document: 'Bebauungsplan', section: '§ 3' }}
-          gross_floor_area_m2={1450}
-          coverage={{ label: 'Bebauungsgrad', value: null, required: 40, unit: '%', comparator: '<=', status: 'needs_input' }}
-          density={{ label: 'GFZ', value: null, required: 1.2, unit: '', comparator: '<=', status: 'needs_input' }}
-        />
-      </Block>
-      <Block title="Aufzugskabine" note="dimension_diagram mit shape lift_cabin: Kabinenbreite, Kabinentiefe, lichte Türbreite.">
-        <DimensionDiagramCard
-          title="Aufzug – barrierefreie Kabine"
-          shape="lift_cabin"
-          dimensions={[
-            { label: 'Kabinenbreite', value: 110, required: 110, unit: 'cm', comparator: '>=', status: 'pass' },
-            { label: 'Kabinentiefe', value: 130, required: 140, unit: 'cm', comparator: '>=', status: 'fail' },
-            { label: 'lichte Türbreite', value: 90, required: 90, unit: 'cm', comparator: '>=', status: 'pass' },
-          ]}
-          reference={{ document: 'OIB-Richtlinie 4', section: 'Pkt. 2.6' }}
-        />
-      </Block>
     </main>
   )
 }

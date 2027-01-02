@@ -7,7 +7,7 @@ import { useFakeProposalClient } from '../_fixtures/fake-proposals'
 import { useFakePages } from '../_fixtures/fake-pages'
 import { AnswerCardSections } from './answer-cards-sections'
 import { PageCardSections } from './page-cards-sections'
-import { SchematicCardSections } from './schematic-cards-sections'
+import { StoredDrawingSections } from './stored-drawing-sections'
 import { TextCardSections } from './text-cards-sections'
 
 export default function CardsGalleryPage() {
@@ -30,8 +30,8 @@ function Gallery() {
       <h1 className="text-lg font-semibold">Grid card gallery</h1>
 
       <TextCardSections />
-      <SchematicCardSections />
       <PageCardSections ready={pagesReady} />
+      <StoredDrawingSections />
       <AnswerCardSections proposalsReady={proposalsReady} />
     </main>
   )

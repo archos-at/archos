@@ -58,7 +58,7 @@ repos:
           (task workspace:cards:check covers it)"; fi'
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/cards/(models|card_model|proposal_cards|schematic_cards|calculation_card|formula_card|workspace_cards|file_operation_card|canvas_activity_card|look_card|revision_compare_card|ifc_cards|surface_card)\.py|contracts/cards/schemas\.json|scripts/generate/card_schema\.py|apps/workspace/scripts/generate-card-schemas\.mjs|apps/workspace/shared/cards/generated\.ts)$
+        files: ^(packages/agent/src/agent/cards/(models|card_model|proposal_cards|norm_reference|calculation_card|formula_card|workspace_cards|file_operation_card|canvas_activity_card|look_card|revision_compare_card|ifc_cards|surface_card)\.py|contracts/cards/schemas\.json|scripts/generate/card_schema\.py|apps/workspace/scripts/generate-card-schemas\.mjs|apps/workspace/shared/cards/generated\.ts)$
 
       - id: wire-schemas
         priority: 10

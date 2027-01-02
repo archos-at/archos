@@ -542,7 +542,7 @@ describe('folding', () => {
     expect(bubble()!.content).not.toBe('')
 
     deliver(answered.filter((event) => event.seq === 14 || event.seq === 15))
-    expect(bubble()!.cards?.[0]?.type).toBe('egress_diagram')
+    expect(bubble()!.cards?.[0]?.type).toBe('formula')
     expect(bubble()!.content).toBe(useChatStore.getState().turns[TURN]!.text)
   })
 

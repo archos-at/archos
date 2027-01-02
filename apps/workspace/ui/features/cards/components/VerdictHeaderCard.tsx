@@ -2,7 +2,7 @@ import { type FC } from 'react'
 import { Gavel } from 'lucide-react'
 import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/utils'
-import { NormRefFooter } from '../schematics/kit'
+import { NormRefFooter } from './card-kit'
 import type { NormReferenceData } from '@/shared/cards/schemas'
 
 interface VerdictHeaderCardProps {

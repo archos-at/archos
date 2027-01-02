@@ -96,8 +96,8 @@ async def test_without_a_small_model_the_repair_is_off():
 
 
 async def test_a_card_the_validator_refuses_is_rewritten_by_the_small_model():
-    fixed = CARD_EXAMPLES["building_section"]
-    broken = {**fixed, "storeys": "EG, 1.OG"}
+    fixed = CARD_EXAMPLES["calculation"]
+    broken = {**fixed, "steps": "EG, 1.OG"}
     small = _patch_llm(json.dumps(fixed))
     token = registry_module.set_card_registry(registry := registry_module.CardRegistry())
     try:
@@ -105,5 +105,5 @@ async def test_a_card_the_validator_refuses_is_rewritten_by_the_small_model():
     finally:
         registry_module.reset_card_registry(token)
 
-    assert [card["type"] for card in registry.snapshot()] == ["building_section"]
+    assert [card["type"] for card in registry.snapshot()] == ["calculation"]
     assert small.ainvoke.await_count == 1

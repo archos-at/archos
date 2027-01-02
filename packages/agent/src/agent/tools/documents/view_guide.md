@@ -13,13 +13,15 @@ A view carries what words cannot: the shape of data, a structure, a sequence, a 
 
 A view never decorates, never redraws a table or block the answer already has, and shows only figures this conversation established; it invents, rounds or extrapolates nothing. It adds to the written answer and its sources and replaces neither.
 
+A view never states whether a requirement is met: no `erfüllt`, `nicht erfüllt`, `zulässig`, no green or red against a limit. Nothing checks a page's arithmetic, so a verdict comes from a `formula` or `calculation` card, which works it out, or from a table row with its Fundstelle. A view may draw the limit as a labelled line or print it beside the value.
+
 Pairs, each with its reason:
 
 1. "Was ist ein Fluchtniveau?" No view. A definition is words: one sentence and its source.
 2. "Wie hoch darf eine Stufe sein?" No view. One value goes in the verdict line, and a chart of one number adds nothing.
 3. Brandabschnittsflächen of six storeys against their limit. A `:::metrics` table, not a bar chart: the reader looks up each value against its limit, and the status words carry the result.
 4. Costs of eight variants over three cost groups. A stacked bar chart: the pattern across the variants is the point; exact numbers sit in the tooltip.
-5. Daylight factor of a room as its window area changes. A control: a range input for the window area recomputes the factor with the formula the conversation established and shows it against the limit as a badge.
+5. Daylight factor of a room as its window area changes. A control: a range input for the window area recomputes the factor with the formula the conversation established and prints the limit beside it; whether the room passes stays with the answer.
 6. An escape route over three storeys, explained step by step. A drawing per storey placed at its step, each with its takeaway after it, rather than three views back to back.
 
 ## Placement
@@ -54,25 +56,22 @@ Only these load, from our host:
     <input id="window" type="range" min="1" max="12" step="0.5" value="4">
     <output id="area"></output>
   </div>
-  <div class="row"><span id="factor"></span><span id="status" class="badge"></span></div>
+  <div class="row"><span id="factor"></span><span>Grenzwert 12 %</span></div>
 </div>
 <script>
-  const floor = 24, limit = 0.12
+  const floor = 24
   const input = document.getElementById('window')
   const show = () => {
     const share = Number(input.value) / floor
     document.getElementById('area').textContent = `${input.value.replace('.', ',')} m²`
     document.getElementById('factor').textContent = `Belichtungsfläche ${(share * 100).toFixed(1).replace('.', ',')} % der Bodenfläche`
-    const status = document.getElementById('status')
-    status.className = `badge ${share >= limit ? 'success' : 'destructive'}`
-    status.textContent = share >= limit ? 'erfüllt' : 'nicht erfüllt'
   }
   input.addEventListener('input', show)
   show()
 </script>
 ```
 
-It holds only figures the conversation established (floor area and limit), recomputes on every change, states units, and marks the result with the theme's status chip.
+It holds only figures the conversation established (floor area and limit), recomputes on every change, states units, and prints the limit beside the result without judging it.
 
 ## A next question, more room
 

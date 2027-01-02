@@ -188,20 +188,21 @@ ${FIRE_SOURCES}`
 
 export const twoCards: AnswerCard[] = [
   {
-    type: 'building_section',
-    title: 'Gebäudeschnitt – Höhenprüfung GK 4',
-    storeys: [
-      { label: 'KG', height_m: 2.5, below_grade: true },
-      { label: 'EG', height_m: 3.2 },
-      { label: '1.OG', height_m: 3.0 },
-      { label: '2.OG', height_m: 3.0 },
-      { label: '3.OG', height_m: 3.0 },
+    type: 'calculation',
+    title: 'Fluchtniveau Haus B',
+    steps: [
+      {
+        label: 'Fluchtniveau',
+        operation: 'sum',
+        unit: 'm',
+        operands: [
+          { label: 'EG', value: 3.2, unit: 'm' },
+          { label: '1. OG', value: 3, unit: 'm' },
+          { label: '2. OG', value: 3, unit: 'm' },
+        ],
+      },
     ],
-    markers: [
-      { label: 'Fluchtniveau', height_m: 9.2, kind: 'escape_level' },
-      { label: 'GK4-Grenze', height_m: 11, kind: 'threshold' },
-    ],
-    reference: OIB2,
+    limit: { comparator: '<=', value: 11, label: 'Gebäudeklasse 4', reference: OIB2 },
   } as AnswerCard,
   ...ledeCards,
 ]

@@ -8,13 +8,13 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import {
-  SchematicCard,
+  CardFrame,
   fmtComparator,
   fmtNum,
   fmtTolerance,
   provenanceLabel,
   provenanceTitle,
-} from '../schematics/kit'
+} from './card-kit'
 import { evaluate, formatInput, resultDecimals, verdictFor } from '../lib/calculate'
 import { cn } from '@/lib/utils'
 import type { CalculationLimitData, CalculationStepData, NormReferenceData } from '@/shared/cards/schemas'
@@ -68,7 +68,7 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
   )
 
   return (
-    <SchematicCard
+    <CardFrame
       icon={Sigma}
       eyebrow={t('cards.calculation.eyebrow')}
       title={title}
@@ -154,6 +154,6 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
           </CollapsibleContent>
         </Collapsible>
       )}
-    </SchematicCard>
+    </CardFrame>
   )
 }

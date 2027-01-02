@@ -13,7 +13,7 @@ CARDS = Skill(
     name="gamma",
     description="Dritter Skill.",
     body="gamma body",
-    metadata={"grid-cards": "stair_diagram,calculation"},
+    metadata={"grid-cards": "formula,calculation"},
     origin="platform",
 )
 TITLED = Skill(
@@ -120,7 +120,7 @@ class TestPreferredCards:
         body = _read(_runtime(S1, CARDS), "gamma")
         assert "gamma body" in body
         assert "## Preferred cards" in body
-        assert "`stair_diagram`, `calculation`" in body
+        assert "`formula`, `calculation`" in body
         assert "not a requirement" in body
 
     def test_a_skill_without_them_reads_as_its_document(self) -> None:

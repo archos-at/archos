@@ -1,4 +1,5 @@
 import { LEGACY_TASK_KINDS } from '@/lib/tasks/task-vocabulary'
+import { isStoredDrawingType } from './stored-drawing'
 
 export const LEGACY_DRAFT_ROOT = '/entwuerfe/'
 export const DRAFT_ROOT = '/drafts/'
@@ -46,8 +47,21 @@ const plainPatchValue = (operation: unknown): unknown =>
     ? { ...operation, value: operation.value.value }
     : operation
 
+const modernizeLeaf = (leaf: unknown): unknown => {
+  if (!isRecord(leaf) || !isStoredDrawingType(leaf.component)) return leaf
+  const { id, component, ...fields } = leaf
+  return { id, component: 'stored_drawing', drawing: modernizeFields({ ...fields, type: component }) }
+}
+
+/** A stored card as the chat reads it today: old field names renamed, a retired drawing wrapped as what it is. */
 export function modernizeAnswerCard(card: unknown): unknown {
   if (!isRecord(card)) return card
+  if (isStoredDrawingType(card.type)) return { type: 'stored_drawing', drawing: modernizeFields(card) }
+  if (card.type !== 'surface' || !Array.isArray(card.components)) return modernizeFields(card)
+  return { ...card, components: card.components.map(modernizeLeaf) }
+}
+
+function modernizeFields(card: Record<string, unknown>): unknown {
   switch (card.type) {
     case 'fire_access_plan': {
       const out: Record<string, unknown> = { ...card }

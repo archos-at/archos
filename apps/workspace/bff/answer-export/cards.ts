@@ -54,14 +54,7 @@ export const CARD_EXPORT: Record<AnswerCard['type'], ExportKind> = {
 
   calculation: 'content',
   formula: 'content',
-  building_section: 'content',
-  stair_diagram: 'content',
-  dimension_diagram: 'content',
-  setback_plan: 'content',
-  egress_diagram: 'content',
-  daylight_incidence: 'content',
-  guardrail_check: 'content',
-  fire_access_plan: 'content',
+  stored_drawing: 'content',
   document_grid: 'content',
   surface: 'composite',
 }
@@ -373,6 +366,7 @@ export function cardBlocks(value: unknown, t: Translator, options: CardBlocksOpt
   const card = value
   const type = card.type
   if (typeof type !== 'string') return []
+  if (type === 'stored_drawing') return cardBlocks(card.drawing, t, options)
 
   const kind = exportKindOf(type)
   if (kind === 'chrome') return []

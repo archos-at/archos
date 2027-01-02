@@ -8,8 +8,9 @@ import { translatorFor } from '@/i18n/namespace'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import type { DocBlock } from './blocks'
 import { buildAnswerDocument, type AnswerDocumentInput } from './answer-document'
-import { CARD_EXPORT, isCheck, SKIPPED_FIELDS, skippedNested } from './cards'
+import { exportKindOf, isCheck, SKIPPED_FIELDS, skippedNested } from './cards'
 import { answerCardSchema } from '@/shared/cards/schemas'
+import { STORED_DRAWING_TYPES } from '@/shared/cards/stored-drawing'
 import { previewFixtureFor } from '@/features/cards/preview-fixtures'
 
 const german = translatorFor(answerExportCopy, 'de')
@@ -547,10 +548,10 @@ describe('every string in the document comes from a dictionary', () => {
   ]
 
   const kindOf = (card: Record<string, unknown>) =>
-    CARD_EXPORT[card.type as keyof typeof CARD_EXPORT]
+    exportKindOf(card.type as string)
 
   const authored = new Map(authoredCards.map((card) => [card.type as string, card]))
-  const everyCardType: Record<string, unknown>[] = [...discriminatedOptions(answerCardSchema).keys()]
+  const everyCardType: Record<string, unknown>[] = [...discriminatedOptions(answerCardSchema).keys(), ...STORED_DRAWING_TYPES]
     .filter((type): type is string => typeof type === 'string')
     .map(
       (type) =>

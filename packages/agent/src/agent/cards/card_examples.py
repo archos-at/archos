@@ -74,41 +74,6 @@ CARD_EXAMPLES: dict[str, dict] = {
         "title": "Welches Modell möchten Sie öffnen?",
         "note": "Ein Klick öffnet das Modell im 3D-Viewer.",
     },
-    "daylight_incidence": {
-        "type": "daylight_incidence",
-        "title": "Belichtung – freier Lichteinfall (Gästezimmer)",
-        "room_floor_area_m2": 25,
-        "glass_area": {
-            "label": "Lichteintrittsfläche",
-            "value": 3.2,
-            "required": 3.0,
-            "unit": "m²",
-            "comparator": ">=",
-            "status": "pass",
-        },
-        "window_sill_height_m": 0.9,
-        "window_head_height_m": 2.4,
-        "reference": {
-            "document": "OIB-Richtlinie 3",
-            "section": "Pkt. 9.1.1",
-            "edition": "Ausgabe Mai 2023",
-        },
-    },
-    "building_section": {
-        "type": "building_section",
-        "title": "Gebäudeschnitt – Höhenprüfung",
-        "storeys": [
-            {"label": "KG", "height_m": 3.0, "below_grade": True},
-            {"label": "EG", "height_m": 3.5},
-            {"label": "1.OG", "height_m": 3.2},
-        ],
-        "markers": [{"label": "Fluchtniveau", "height_m": 9.8, "kind": "escape_level"}],
-        "reference": {
-            "document": "OIB-Richtlinie 2",
-            "section": "Pkt. 2 (Gebäudeklassen)",
-            "edition": "Ausgabe Mai 2023",
-        },
-    },
     "project_profile_patch": {
         "type": "project_profile_patch",
         "title": "Steckbrief aktualisieren: Fluchtniveau",

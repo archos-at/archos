@@ -3,6 +3,7 @@ import type { AnswerCard } from '@/shared/cards/schemas'
 import { isDrawnCard } from '@/shared/cards/drawn-cards'
 import { cardKey } from '../card-decision'
 import { DrawnCard } from './drawn-card'
+import { StoredDrawingCard } from './StoredDrawingCard'
 import { ProjectProfilePatchCard } from './ProjectProfilePatchCard'
 import { MemoryProposalCard } from './MemoryProposalCard'
 import { OperationProposalGroup } from './OperationProposalGroup'
@@ -60,6 +61,10 @@ function cardContent({ card, index, projectId, messageId, decisionsMustPersist, 
 
   if (isDrawnCard(card)) {
     return <DrawnCard card={card} />
+  }
+
+  if (card.type === 'stored_drawing') {
+    return <StoredDrawingCard drawing={card.drawing} />
   }
 
   if (card.type === 'project_profile_patch') {

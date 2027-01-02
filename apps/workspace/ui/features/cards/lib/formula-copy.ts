@@ -17,6 +17,8 @@ export const INPUT_KEYS = {
   floorArea: 'cards.formula.input.floorArea',
   roomDepth: 'cards.formula.input.roomDepth',
   overhangDepth: 'cards.formula.input.overhangDepth',
+  obstructionHeight: 'cards.formula.input.obstructionHeight',
+  obstructionDistance: 'cards.formula.input.obstructionDistance',
 } as const satisfies Record<InputLabel, string>
 
 export const TERM_KEYS = {
@@ -29,6 +31,8 @@ export const TERM_KEYS = {
   floorArea: 'cards.formula.term.floorArea',
   roomDepth: 'cards.formula.term.roomDepth',
   overhangDepth: 'cards.formula.term.overhangDepth',
+  obstructionHeight: 'cards.formula.term.obstructionHeight',
+  obstructionDistance: 'cards.formula.term.obstructionDistance',
   surfaceInside: 'cards.formula.term.surfaceInside',
   surfaceOutside: 'cards.formula.term.surfaceOutside',
   layerResistance: 'cards.formula.term.layerResistance',
@@ -52,6 +56,7 @@ export const LINE_KEYS = {
   routeLength: 'cards.formula.line.routeLength',
   daylightShare: 'cards.formula.line.daylightShare',
   requiredShare: 'cards.formula.line.requiredShare',
+  lightAngle: 'cards.formula.line.lightAngle',
 } as const satisfies Record<LineKey, string>
 
 export const CHECK_KEYS = {
@@ -61,6 +66,7 @@ export const CHECK_KEYS = {
   uMax: 'cards.formula.check.uMax',
   routeMax: 'cards.formula.check.routeMax',
   daylightMin: 'cards.formula.check.daylightMin',
+  lightAngleMax: 'cards.formula.check.lightAngleMax',
 } as const satisfies Record<CheckId, string>
 
 export const COMPONENT_KEYS = {
@@ -79,4 +85,5 @@ export const HOLD_KEYS = {
 export const ZERO_QUANTITY_KEYS = {
   conductivity: 'cards.formula.zeroQuantity.conductivity',
   floorArea: 'cards.formula.zeroQuantity.floorArea',
+  obstructionDistance: 'cards.formula.zeroQuantity.obstructionDistance',
 } as const satisfies Partial<Record<InputLabel, string>>

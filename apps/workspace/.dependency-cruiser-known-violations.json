@@ -635,7 +635,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/schematics/kit.tsx",
+    "from": "ui/features/cards/components/card-kit.tsx",
     "to": "ui/features/knowledge/components/pdf-viewer-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/pdf-viewer-dialog",
     "dependencyTypes": [
@@ -652,7 +652,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/schematics/kit.tsx",
+    "from": "ui/features/cards/components/card-kit.tsx",
     "to": "ui/features/knowledge/lib/resolve-corpus-file.ts",
     "unresolvedTo": "@/features/knowledge/lib/resolve-corpus-file",
     "dependencyTypes": [
@@ -669,7 +669,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/schematics/kit.tsx",
+    "from": "ui/features/cards/components/card-kit.tsx",
     "to": "ui/features/knowledge/lib/use-corpus-files.ts",
     "unresolvedTo": "@/features/knowledge/lib/use-corpus-files",
     "dependencyTypes": [

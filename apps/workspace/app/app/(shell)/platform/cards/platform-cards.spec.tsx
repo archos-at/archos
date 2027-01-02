@@ -21,24 +21,24 @@ const catalog = {
   featureRequest: FEATURE_REQUEST,
   cards: [
     {
-      type: 'stair_diagram',
-      model: 'StairDiagramCard',
-      summary: 'A staircase drawn to scale with step-geometry checks.',
+      type: 'formula',
+      model: 'FormulaCard',
+      summary: 'A number worked out by a named rule.',
       emittedBy: 'agent',
       interaction: 'presentational',
       fields: [
         {
-          name: 'riser_height',
-          type: 'DimensionCheck',
+          name: 'formula',
+          type: 'StairStepRuleFormula',
           required: true,
-          description: 'Provided vs required Steigung',
+          description: 'The rule and its inputs',
           constraints: [],
         },
         {
-          name: 'comfort_note',
+          name: 'note',
           type: 'string',
           required: false,
-          description: 'The comfort rule',
+          description: 'What to keep in mind',
           constraints: [],
         },
       ],
@@ -78,11 +78,11 @@ describe('PlatformCards', () => {
     render(<PlatformCards />)
 
     expect(await screen.findByText(/could not load the card catalog/i)).toBeInTheDocument()
-    expect(screen.queryByTestId('platform-card-stair_diagram')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('platform-card-formula')).not.toBeInTheDocument()
 
     fetchMock.mockResolvedValueOnce(jsonResponse(catalog))
     await user.click(screen.getByRole('button', { name: /try again/i }))
-    expect(await screen.findByTestId('platform-card-stair_diagram')).toBeInTheDocument()
+    expect(await screen.findByTestId('platform-card-formula')).toBeInTheDocument()
   })
 
   test('an empty catalog is an empty state with somewhere to ask, not a blank card', async () => {

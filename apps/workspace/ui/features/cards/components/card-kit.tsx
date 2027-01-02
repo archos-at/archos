@@ -8,8 +8,8 @@ import { Badge } from '@/components/ui/badge'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
-import { CARD_SHELL } from '../components/card-chrome'
-import { StatusBadge } from '../components/status-badge'
+import { CARD_SHELL } from './card-chrome'
+import { StatusBadge } from './status-badge'
 import { PdfViewerDialog } from '@/features/knowledge/components/pdf-viewer-dialog'
 import { resolveCorpusFileName } from '@/features/knowledge/lib/resolve-corpus-file'
 import { useCorpusFiles } from '@/features/knowledge/lib/use-corpus-files'
@@ -20,18 +20,13 @@ import type { DimStatus, NormReferenceData } from '@/shared/cards/schemas'
 export { statusColor, statusLabel, worstStatus } from '../lib/dimension-status'
 export {
   fmtComparator,
-  fmtDim,
   fmtNum,
   fmtTolerance,
   missingLabel,
   provenanceLabel,
   provenanceTitle,
 } from '../lib/dimension-format'
-export { fitScale, legibleLabelSize, MAX_LABEL_GROWTH, MIN_LABEL_PX } from '../lib/schematic-scale'
-export { DimensionArrow, ExtensionLine, SchematicCanvas, SvgLabel } from './schematic-drawing'
-export { DimChecksList } from '../components/dim-checks-list'
-export { LimitBar } from '../components/limit-bar'
-export { StatusBadge } from '../components/status-badge'
+export { StatusBadge } from './status-badge'
 
 interface NormRefFooterProps {
   reference: NormReferenceData | null | undefined
@@ -84,7 +79,7 @@ export const NormRefFooter: FC<NormRefFooterProps> = ({ reference, bare = false 
   )
 }
 
-interface SchematicCardProps {
+interface CardFrameProps {
   icon: LucideIcon
   eyebrow?: string
   title: string
@@ -95,7 +90,7 @@ interface SchematicCardProps {
   children: ReactNode
 }
 
-export const SchematicCard: FC<SchematicCardProps> = ({
+export const CardFrame: FC<CardFrameProps> = ({
   icon: Icon,
   eyebrow,
   title,

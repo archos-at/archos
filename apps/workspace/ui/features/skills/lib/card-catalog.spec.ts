@@ -32,8 +32,8 @@ describe('card catalogue extraction', () => {
   })
 
   test('search matches the type and the description', () => {
-    expect(searchCardCatalog('egress').map((e) => e.type)).toEqual(['egress_diagram'])
-    expect(searchCardCatalog('escape').map((e) => e.type)).toContain('egress_diagram')
+    expect(searchCardCatalog('formul').map((e) => e.type)).toContain('formula')
+    expect(searchCardCatalog('named rules').map((e) => e.type)).toEqual(['formula'])
     expect(searchCardCatalog('  ')).toEqual(CARD_CATALOG)
     expect(searchCardCatalog('nichts dergleichen')).toEqual([])
   })
@@ -43,9 +43,9 @@ describe('grid-cards value round-trip', () => {
   test('parses a stored value, trimming and deduplicating', () => {
     expect(parsePreferredCardTypes(undefined)).toEqual([])
     expect(parsePreferredCardTypes('')).toEqual([])
-    expect(parsePreferredCardTypes(' calculation , stair_diagram ')).toEqual([
+    expect(parsePreferredCardTypes(' calculation , formula ')).toEqual([
       'calculation',
-      'stair_diagram',
+      'formula',
     ])
     expect(parsePreferredCardTypes('calculation,calculation')).toEqual(['calculation'])
   })
@@ -58,8 +58,8 @@ describe('grid-cards value round-trip', () => {
   })
 
   test('format is the inverse of parse', () => {
-    const stored = formatPreferredCardTypes(['calculation', 'stair_diagram'])
-    expect(stored).toBe('calculation,stair_diagram')
-    expect(parsePreferredCardTypes(stored)).toEqual(['calculation', 'stair_diagram'])
+    const stored = formatPreferredCardTypes(['calculation', 'formula'])
+    expect(stored).toBe('calculation,formula')
+    expect(parsePreferredCardTypes(stored)).toEqual(['calculation', 'formula'])
   })
 })

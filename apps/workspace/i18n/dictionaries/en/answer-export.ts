@@ -265,6 +265,8 @@ export const answerExport = {
     opening_area: 'Glazing area (m²)',
     room_depth: 'Room depth (m)',
     overhang_depth: 'Overhang (m)',
+    height: 'Obstruction height (m)',
+    distance: 'Obstruction distance (m)',
     floor_area: 'Floor area (m²)',
     editable: 'Reader may change it',
     min: 'Lowest value',
