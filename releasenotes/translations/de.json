@@ -13788,6 +13788,10 @@
     "de": "Wenn Sie zwei Versionen eines Plansatzes mit vielen Seiten vergleichen, berücksichtigt der Vergleich jetzt alle Seiten und zeigt bis zu 200 davon an – beginnend mit denen, die noch Ihre Aufmerksamkeit erfordern. Bisher endete der Vergleich nach 48 Seiten, ältere Versionen zeigten möglicherweise überhaupt keine Änderungen, und Punkte, die Sie auf einer späteren Seite gesetzt hatten, hatten keine Auswirkungen."
   },
   {
+    "en": "When you confirm an Archicad change in another program connected to ARCHOS, the question now names every value, every element and what the agent left out. A change that words cannot show, such as moved walls, is decided on its card in your ARCHOS inbox.",
+    "de": "Wenn Sie eine Archicad-Änderung in einem anderen mit ARCHOS verbundenen Programm bestätigen, listet die Rückfrage jetzt jeden Wert, jedes Element und alles auf, was der Agent ausgelassen hat. Über Änderungen, die sich nicht in Worten beschreiben lassen, etwa verschobene Wände, entscheiden Sie auf der zugehörigen Karte in Ihrem ARCHOS-Posteingang."
+  },
+  {
     "en": "When you connect Archicad, it says plainly that nothing is copied into a project before you agree in the palette. Each model has one switch, \"Copy to the project\", that is off until you turn it on.",
     "de": "Beim Verbinden mit Archicad wird klar angezeigt, dass nichts in ein Projekt kopiert wird, bevor Sie in der Palette zustimmen. Jedes Modell hat einen Schalter „In das Projekt kopieren“, der deaktiviert ist, bis Sie ihn einschalten."
   },
