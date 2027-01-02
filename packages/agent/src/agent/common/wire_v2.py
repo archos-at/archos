@@ -329,6 +329,7 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     REPLY_IN_THREAD_FIELD,
     REPLY_IN_TRIGGER_THREAD_FIELD,
     "user_message.trigger",
+    "user_message.trigger.change_applied",
     "user_message.if_idle",
     "user_message.client_tools",
     "user_message.answer_excerpt",
@@ -537,7 +538,7 @@ class _ClientBase(_Model):
 
 
 class TurnTrigger(_Model):
-    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult"]
+    kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult", "change_applied"]
     event_id: str = Field(min_length=1, max_length=128)
     annotation_id: str | None = Field(default=None, min_length=1, max_length=128)
 
@@ -588,9 +589,10 @@ class UserMessage(_ClientBase):
     trigger: TurnTrigger | None = Field(
         default=None,
         description=(
-            "The event that woke this turn (a reply or mention in an Anmerkung's thread, an assignment), when "
-            "it was not typed. Rendered for the model as who woke it and where to answer. Sent only to a server "
-            "whose hello accepts 'user_message.trigger'."
+            "The event that woke this turn (a reply or mention in an Anmerkung's thread, an assignment, a model "
+            "change the person applied), when it was not typed. Rendered for the model as who woke it and where to "
+            "answer. Sent only to a server whose hello accepts 'user_message.trigger', and 'change_applied' only to "
+            "one that accepts 'user_message.trigger.change_applied'."
         ),
     )
     if_idle: bool | None = Field(

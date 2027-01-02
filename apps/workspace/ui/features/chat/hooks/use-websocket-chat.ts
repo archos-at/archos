@@ -367,7 +367,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       conversationId: string | undefined,
       reasoningEffort?: ChatEffort,
       asked?: CanvasFocus,
-      answerExcerpt?: AnswerExcerpt
+      answerExcerpt?: AnswerExcerpt,
+      appliedChange?: string
     ): boolean => {
       if (!conversationId) {
         addErrorCard('system.unknown', 'No active conversation')
@@ -409,6 +410,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
         ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
         ...(readIn ? { answer_read_in: readIn } : {}),
+        ...(appliedChange ? { trigger: { kind: 'change_applied', event_id: appliedChange } } : {}),
         ...(computer ? { asked_on_computer: computer } : {}),
       }
       const isWanted = () => useChatStore.getState().turns[messageId]?.phase === 'running'
@@ -528,7 +530,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         askedIn ?? useChatStore.getState().currentConversation?.id,
         options?.reasoningEffort,
         options?.canvas,
-        options?.answerExcerpt
+        options?.answerExcerpt,
+        options?.appliedChange
       )
     },
     [addUserMessage, openAgentTurn]

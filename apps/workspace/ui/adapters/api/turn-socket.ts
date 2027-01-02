@@ -118,6 +118,10 @@ export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>):
     const { asked_on_computer: _unread, ...rest } = shaped
     shaped = rest
   }
+  if (shaped.trigger?.kind === 'change_applied' && !accepts.has('user_message.trigger.change_applied')) {
+    const { trigger: _unread, ...rest } = shaped
+    shaped = rest
+  }
   if (shaped.answer_excerpt != null && !accepts.has('user_message.answer_excerpt')) {
     const { answer_excerpt: excerpt, ...rest } = shaped
     shaped = { ...rest, text: `${asBlockquote(excerpt)}\n\n${rest.text}` }

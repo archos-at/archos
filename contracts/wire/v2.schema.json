@@ -4162,7 +4162,8 @@
             "thread_mention",
             "thread_reply",
             "assigned",
-            "agent_consult"
+            "agent_consult",
+            "change_applied"
           ],
           "title": "Kind",
           "type": "string"
@@ -4504,7 +4505,7 @@
             }
           ],
           "default": null,
-          "description": "The event that woke this turn (a reply or mention in an Anmerkung's thread, an assignment), when it was not typed. Rendered for the model as who woke it and where to answer. Sent only to a server whose hello accepts 'user_message.trigger'."
+          "description": "The event that woke this turn (a reply or mention in an Anmerkung's thread, an assignment, a model change the person applied), when it was not typed. Rendered for the model as who woke it and where to answer. Sent only to a server whose hello accepts 'user_message.trigger', and 'change_applied' only to one that accepts 'user_message.trigger.change_applied'."
         },
         "type": {
           "const": "user_message",
