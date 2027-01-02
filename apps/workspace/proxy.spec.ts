@@ -1,6 +1,9 @@
+// @disk-inputs: public/**
 /**
  * @vitest-environment node
  */
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 import { artImage } from '@/lib/art'
@@ -77,6 +80,14 @@ describe('AuthKit v4 proxy', () => {
 
     for (const path of publicFiles) expect(matcher.test(path), path).toBe(false)
     expect(matcher.test('/app/projects')).toBe(true)
+  })
+
+  test('keeps no picture in public/ that the auth redirect would take from a page without a session', async () => {
+    const { config } = await import('./proxy')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+    const pictures = readdirSync(join(process.cwd(), 'public')).filter((name) => /\.(avif|gif|jpe?g|png|svg|webp)$/.test(name))
+
+    expect(pictures.filter((name) => matcher.test(`/${name}`))).toEqual([])
   })
 
   test('leaves the view libraries outside the auth redirect, since a sandboxed view fetches them without cookies', async () => {
