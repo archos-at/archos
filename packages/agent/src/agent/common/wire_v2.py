@@ -37,6 +37,7 @@ from agent.common.wire_answer_gaps import CitationsRemoved
 from agent.common.wire_answer_gaps import FileNotRead
 from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
+from agent.common.wire_model import WIRE_VERSION
 from agent.common.wire_model import CustomBody as _CustomBody
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
@@ -44,8 +45,12 @@ from agent.common.wire_steer import SteerAppliedBody
 from agent.common.wire_steer import SteerReceivedBody
 from agent.common.wire_steer import SteerWithdrawnBody
 from agent.common.wire_steps import Step
-
-WIRE_VERSION: Literal[2] = 2
+from agent.common.wire_turn_control import STEER_SUBAGENT_FIELD
+from agent.common.wire_turn_control import STOP_SUBAGENT_FIELD
+from agent.common.wire_turn_control import CancelTurn
+from agent.common.wire_turn_control import ClientMessageBase as _ClientBase
+from agent.common.wire_turn_control import Steer
+from agent.common.wire_turn_control import WithdrawSteer
 
 CLOSE_CLIENT_OUTDATED = 4426
 _UNKNOWN_AS_NULL = {"x-unknown-as-null": True}
@@ -319,8 +324,6 @@ class ViewerActionBody(_CustomBody):
     value: ViewerActionValue
 
 
-STEER_SUBAGENT_FIELD = "steer.subagent_run_id"
-STOP_SUBAGENT_FIELD = "cancel_turn.subagent_run_id"
 ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "cancel_turn.shown",
     "user_message.posthog_session_id",
@@ -535,11 +538,6 @@ def _legacy_focus_shelf(value: object) -> object:
 _EDGE_EPSILON = 1e-6
 
 
-class _ClientBase(_Model):
-    v: Literal[2] = WIRE_VERSION
-    conversation_id: str = Field(min_length=1)
-
-
 class TurnTrigger(_Model):
     kind: Literal["thread_mention", "thread_reply", "assigned", "agent_consult"]
     event_id: str = Field(min_length=1, max_length=128)
@@ -651,63 +649,6 @@ class TextAnswer(_Model):
 
 class OptionAnswer(_Model):
     option_id: str = Field(min_length=1)
-
-
-class ShownAnswer(_Model):
-    seq: int = Field(ge=0, description="The last seq of the turn the client had folded when Stop was pressed.")
-    chars: int = Field(ge=0, description="How many characters of that text were on screen, in code points.")
-
-
-class CancelTurn(_ClientBase):
-    type: Literal["cancel_turn"] = "cancel_turn"
-    turn_id: str = Field(min_length=1)
-    shown: ShownAnswer | None = Field(
-        default=None,
-        description=(
-            "What the asker saw: the stopped answer is cut to it. Sent only to a server whose hello "
-            "accepts 'cancel_turn.shown'."
-        ),
-    )
-    subagent_run_id: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=64,
-        description=(
-            "Stop only this subagent; the turn goes on without its report. Sent only to a server whose hello "
-            "accepts 'cancel_turn.subagent_run_id'."
-        ),
-    )
-
-
-MAX_STEER_CHARS = 2000
-
-
-class Steer(_ClientBase):
-    type: Literal["steer"] = "steer"
-    turn_id: str = Field(min_length=1, description="The running turn (Codex's expectedTurnId).")
-    steer_id: str = Field(min_length=1, max_length=128, description="Idempotency key and ack correlation.")
-    text: str = Field(min_length=1, max_length=MAX_STEER_CHARS)
-    focus_region: FocusRegion | None = Field(
-        default=None, description="A place drawn on the document while the agent works: what the note is about."
-    )
-    subagent_run_id: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=64,
-        description=(
-            "The subagent the note is for. Sent only to a server whose hello accepts 'steer.subagent_run_id'."
-        ),
-    )
-
-
-class WithdrawSteer(_ClientBase):
-    type: Literal["withdraw_steer"] = "withdraw_steer"
-    turn_id: str = Field(min_length=1)
-    steer_id: str = Field(
-        min_length=1,
-        max_length=128,
-        description="The note to take back. One that has not arrived yet is refused when it does.",
-    )
 
 
 class Attach(_ClientBase):

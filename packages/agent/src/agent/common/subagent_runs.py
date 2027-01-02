@@ -13,6 +13,7 @@ class SubagentRuns:
         self._titles: dict[str, str] = {}
         self._tasks: dict[str, asyncio.Task[Any]] = {}
         self._stopped: set[str] = set()
+        self.in_turn = asyncio.Lock()
 
     def title(self, run_id: str) -> str | None:
         return self._titles.get(run_id)

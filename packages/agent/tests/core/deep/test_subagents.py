@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -46,6 +47,7 @@ from agent.core.deep.subagents import MAX_TOOL_CALLS
 from agent.core.deep.subagents import READS_ONLY
 from agent.core.deep.subagents import does_more_than_answer
 from agent.core.deep.subagents import finding_of
+from agent.core.deep.subagents import refusal
 from agent.turn.answer_stream import bound_live_prose
 
 QUESTION = "Prüfe Fluchtwege und Geländer in der Seestadt."
@@ -378,6 +380,47 @@ def test_a_subagent_runs_only_commands_that_leave_the_person_s_view_alone(comman
     for asked in (given, {"body": given}):
         call = {"name": "workspace__call_operation", "args": {"name": "cad-read", "input": asked}}
         assert does_more_than_answer(call) is moves
+
+
+@pytest.mark.parametrize(
+    ("name", "given", "missing"),
+    [
+        ("cad_read", {}, "cad_read"),
+        ("cad-read", {"view": "call", "name": "made_up"}, "made_up"),
+        ("cad-change", {"body": {"act": "check"}}, "cad-change without a valid `act`"),
+        ("cad-read", {"view": "call", "name": "navigator_set_zoom"}, None),
+        ("cad-change", {"act": "preview"}, None),
+        ("task-change", {"act": "create"}, None),
+    ],
+)
+def test_a_mistyped_read_is_told_apart_from_a_change(name: str, given: dict[str, Any], missing: str | None):
+    told = refusal(name, given)
+    assert told == READS_ONLY if missing is None else f"there is no {missing}" in told
+
+
+@pytest.mark.parametrize(
+    ("asked", "at_once"),
+    [(("cad-read", {"view": "elements"}), 1), (("cad-change", {"act": "check"}), 1), (("law-lookup", {}), 2)],
+)
+async def test_subagents_ask_the_one_cad_program_in_turn(asked: tuple[str, dict[str, Any]], at_once: int):
+    running: list[int] = [0, 0]
+
+    async def handler(_request: Any) -> ToolMessage:
+        running[0] += 1
+        running[1] = max(running)
+        await asyncio.sleep(0.01)
+        running[0] -= 1
+        return ToolMessage(content="ok", tool_call_id="c")
+
+    call = {"name": "call_operation", "args": {"name": asked[0], "input": asked[1]}, "id": "c"}
+    token = bind_subagent_runs(SubagentRuns())
+    try:
+        gate = subagents.ReadsOnlyMiddleware()
+        request = SimpleNamespace(tool_call=call)
+        await asyncio.gather(*(gate.awrap_tool_call(request, handler) for _ in range(2)))
+    finally:
+        unbind_subagent_runs(token)
+    assert running[1] == at_once
 
 
 @pytest.mark.parametrize("name", ["cad-read", "workspace-search", "document-measure", "project-get", "document-look"])

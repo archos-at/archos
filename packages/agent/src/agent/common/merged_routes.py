@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 MERGED_ROUTES_PATH = Path(__file__).with_name("merged_routes.json")
+COMMAND_POLICY_PATH = Path(__file__).with_name("command_policy.json")
 
 OFFICE_SHELF = "office_shelf"
 
@@ -99,18 +100,35 @@ def only_answers(name: str, given: Any) -> bool:
 
 
 @cache
-def _answering_commands() -> dict[str, list[str]]:
-    return _generated()["answeringCommands"]
+def _command_access() -> dict[str, dict[str, str]]:
+    return json.loads(COMMAND_POLICY_PATH.read_text(encoding="utf-8"))
+
+
+def _asked_command(name: str, given: Any) -> tuple[str, Any] | None:
+    call = as_route_call({"name": name, "input": given})
+    asked = call["input"].get("body")
+    runs_one = call["name"] in _command_access() and isinstance(asked, dict) and asked.get("view") == "call"
+    return (call["name"], asked.get("name")) if runs_one else None
 
 
 def _command_answers(name: str, given: Any) -> bool:
-    """One route runs any command of the person's own program by name, those that move their view included."""
-    call = as_route_call({"name": name, "input": given})
-    commands = _answering_commands().get(call["name"])
-    asked = call["input"].get("body") if isinstance(call["input"], dict) else None
-    if commands is None or not isinstance(asked, dict) or asked.get("view") != "call":
-        return True
-    return asked.get("name") in commands
+    asked = _asked_command(name, given)
+    return asked is None or _command_access()[asked[0]].get(str(asked[1])) == "read"
+
+
+def unknown_name(name: str, given: Any) -> str | None:
+    """The operation, command or variant that does not exist, as it was written."""
+    command = _asked_command(name, given)
+    if command is not None:
+        return None if str(command[1]) in _command_access()[command[0]] else str(command[1])
+    route = route_of(name, given)
+    if route in merged_operations():
+        return f"{route} without a valid `{merged_operations()[route]['discriminator']}` at the top of `input`"
+    return None if route in _generated()["places"] or route in _reads() else route
+
+
+def answered_in_turn(name: str, given: Any) -> bool:
+    return route_of(name, given) in _generated()["answeredInTurn"]
 
 
 def starts_model(name: str, given: Any) -> bool:

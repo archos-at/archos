@@ -35,7 +35,9 @@ from agent.common import content_to_text
 from agent.common import load_prompt
 from agent.common import render_prompt_template
 from agent.common import turn_clock
+from agent.common.merged_routes import answered_in_turn
 from agent.common.merged_routes import only_answers
+from agent.common.merged_routes import unknown_name
 from agent.common.message_utils import STEER_KEY
 from agent.common.model_retry import model_retry
 from agent.common.prompt_caching import begin_stable_prefix
@@ -92,6 +94,10 @@ READS_ONLY = (
     "Not executed: a subagent only reads. It changes nothing and shows the person nothing. Put into your report what "
     "should be changed or shown and why; your colleague does that."
 )
+UNKNOWN_NAME = (
+    "Not executed: there is no {name}. This says nothing about whether it can be read: look the right name and input "
+    "up with `search_operations` and call again."
+)
 OUT_OF_TIME = "No report: the time for this turn ran out before this subagent was done. Say what was not checked."
 FAILED = "No report: this subagent failed. Look into the part that matters most yourself, or say what was not checked."
 STOPPED = (
@@ -136,10 +142,20 @@ def subagent_prompt(static_prompt: str) -> str:
 
 
 def does_more_than_answer(call: dict[str, Any]) -> bool:
+    asked = _asked_of_door(call)
+    return asked is not None and not only_answers(*asked)
+
+
+def _asked_of_door(call: dict[str, Any]) -> tuple[str, Any] | None:
     if tool_basename(str(call.get("name") or "")) != DOOR_CALL:
-        return False
+        return None
     args = call.get("args") or {}
-    return not only_answers(str(args.get("name") or "").strip(), args.get("input"))
+    return str(args.get("name") or "").strip(), args.get("input")
+
+
+def refusal(name: str, given: Any) -> str:
+    unknown = unknown_name(name, given)
+    return READS_ONLY if unknown is None else UNKNOWN_NAME.format(name=unknown)
 
 
 class ReadsOnlyMiddleware(AgentMiddleware):
@@ -149,9 +165,15 @@ class ReadsOnlyMiddleware(AgentMiddleware):
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]],
     ) -> ToolMessage | Command:
         call = request.tool_call
-        if not does_more_than_answer(call):
+        asked = _asked_of_door(call)
+        if asked is None:
             return await handler(request)
-        return ToolMessage(content=READS_ONLY, name=call["name"], tool_call_id=call["id"], status="error")
+        if not only_answers(*asked):
+            return ToolMessage(content=refusal(*asked), name=call["name"], tool_call_id=call["id"], status="error")
+        if not answered_in_turn(*asked):
+            return await handler(request)
+        async with current_subagent_runs().in_turn:
+            return await handler(request)
 
 
 class SubagentPromptMiddleware(AgentMiddleware[Any, ChatTurnContext]):

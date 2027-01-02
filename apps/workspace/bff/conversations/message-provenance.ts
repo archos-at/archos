@@ -7,6 +7,7 @@ import { sanitizeRetrievalLedger } from './message-retrieval-ledger'
 import { sanitizeQuoteStamps, type QuoteStamp } from './message-quote-stamps'
 import { sanitizeMeasure, type StoredMeasure } from './message-measure'
 import { sanitizeFilesNotRead, type FileNotRead } from './files-not-read'
+import { sanitizeSubagent, type StoredSubagent } from './message-subagent'
 import { sanitizeOpenModel, type StoredOpenModel } from './message-open-model'
 import { sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
 import { isChatEffort, type ChatEffort } from '@/lib/reasoning-settings/catalog'
@@ -115,12 +116,6 @@ export interface TraceLaneCard {
   sources: TraceSourceHit[]
   kind?: SourceKind
   signal: SourceSignal
-}
-
-/** What a subagent was asked, and what it reported beyond its one sentence. */
-export interface StoredSubagent {
-  brief?: string
-  report?: string
 }
 
 export interface StoredThinkingStep {
@@ -250,8 +245,6 @@ const MAX_TODOS = 30
 const MAX_TODO_CHARS = 200
 const MAX_DETAIL_ENTRIES = 16
 const MAX_DETAIL_VALUE_CHARS = 200
-const MAX_SUBAGENT_BRIEF_CHARS = 2000
-const MAX_SUBAGENT_REPORT_CHARS = 6000
 const MAX_DETAIL_LIST_ITEMS = 8
 
 const CONFIDENCES = ['low', 'medium', 'high'] as const
@@ -417,13 +410,6 @@ const isTraceLane = (value: unknown): value is TraceLaneCard =>
   typeof value.signal === 'string' &&
   typeof value.hitCount === 'number' &&
   Array.isArray(value.sources)
-
-function sanitizeSubagent(input: unknown): StoredSubagent | undefined {
-  if (!isRecord(input)) return undefined
-  const brief = cappedText(input.brief, MAX_SUBAGENT_BRIEF_CHARS)
-  const report = cappedText(input.report, MAX_SUBAGENT_REPORT_CHARS)
-  return brief || report ? { ...(brief && { brief }), ...(report && { report }) } : undefined
-}
 
 function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (!isRecord(input) || !isStepKind(input.kind)) return null

@@ -25,7 +25,6 @@ export interface SteerView {
   round?: number
   /** The running turn will not read it any more: it is asked as the next question. */
   later?: true
-  /** The subagent it was written to; otherwise the chat itself. */
   subagentRunId?: string
   /** Its writer wants it back: it is theirs again once the server says that the turn did not read it. */
   withdrawing?: true

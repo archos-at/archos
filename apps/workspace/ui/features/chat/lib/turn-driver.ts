@@ -37,7 +37,6 @@ export type ConnectionFailure = 'network' | 'other' | 'unwatched'
 export interface NoteOffers {
   steer: boolean
   withdraw: boolean
-  /** Write to one subagent, and stop one. */
   subagents: boolean
 }
 

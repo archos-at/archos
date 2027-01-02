@@ -24,11 +24,11 @@ from agent.common.wire_steer import SteerReceivedBody
 from agent.common.wire_steer import SteerReceivedValue
 from agent.common.wire_steer import SteerWithdrawnBody
 from agent.common.wire_steer import SteerWithdrawnValue
+from agent.common.wire_turn_control import ShownAnswer
 from agent.common.wire_v2 import CancelTurn
 from agent.common.wire_v2 import EventBody
 from agent.common.wire_v2 import RunErrorBody
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import Steer
 from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import WithdrawSteer

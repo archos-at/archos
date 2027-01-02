@@ -36,6 +36,7 @@ from agent.common.steering import current_steer_inbox
 from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_steps import StatusStep
 from agent.common.wire_steps import ToolStep
+from agent.common.wire_turn_control import ShownAnswer
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
@@ -44,7 +45,6 @@ from agent.common.wire_v2 import CancelTurn
 from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import StepFinishedBody

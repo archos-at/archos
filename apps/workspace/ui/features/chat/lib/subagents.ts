@@ -29,7 +29,6 @@ const statusOf = ({ detail, isComplete }: StoredThinkingStep): SubagentStatus =>
   return isComplete ? 'ended' : 'running'
 }
 
-/** What the chat did itself: without its subagents and without what they did. */
 export const ownSteps = <Step extends Row>(steps: readonly Step[]): Step[] =>
   steps.filter((step) => !step.subagentRunId && !isSubagentRow(step))
 
@@ -71,7 +70,6 @@ const withChildren = (agents: readonly Subagent[]): Subagent[] =>
 export const subagentRounds = (steps: readonly StoredThinkingStep[]) =>
   withChildren(subagentsOf(steps)).flatMap((agent) => workRounds(agent.steps))
 
-/** All of a turn's subagents side by side, those a subagent started after the one that started them. */
 export const allSubagents = withChildren
 
 export const hasSession = ({ steps, brief, report }: Subagent): boolean => steps.length > 0 || Boolean(brief ?? report)
