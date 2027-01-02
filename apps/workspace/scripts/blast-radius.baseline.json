@@ -241,6 +241,7 @@
   "bff/conversations/message-quote-stamps.ts": 976,
   "bff/conversations/message-retrieval-ledger.ts": 973,
   "bff/conversations/message-stages.ts": 761,
+  "bff/conversations/message-subagent.ts": 976,
   "bff/conversations/metadata-merge.ts": 747,
   "bff/conversations/metadata-values.ts": 1006,
   "bff/conversations/notice-message-types.ts": 1294,
