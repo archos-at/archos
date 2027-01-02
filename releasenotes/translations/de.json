@@ -3540,6 +3540,10 @@
     "de": "Eine Anmerkung, die genau beim Wechsel zu einem anderen Dokument gespeichert wird, bleibt im ursprünglichen Dokument, statt im nächsten Dokument ausgewählt zu werden."
   },
   {
+    "en": "An Archicad card says \"Done\" only when every value was confirmed. Otherwise it says that not everything is confirmed.",
+    "de": "Eine Archicad-Karte zeigt nur dann „Erledigt“ an, wenn alle Werte bestätigt sind. Andernfalls zeigt sie an, dass nicht alle Werte bestätigt sind."
+  },
+  {
     "en": "An Archicad update on a Mac that breaks off keeps the version you had working and is tried again. Removing it now also ends your sign-in there and deletes what the connection program had stored for you.",
     "de": "Ein abgebrochenes Archicad-Update auf dem Mac lässt die bisher funktionierende Version bestehen und wird erneut gestartet. Wenn Sie es jetzt entfernen, werden Sie dort ebenfalls abgemeldet und die vom Verbindungsprogramm für Sie gespeicherten Daten werden gelöscht."
   },
@@ -6854,6 +6858,10 @@
   {
     "en": "In a small Archicad window, a proposed change now shows its drawing and its button together without scrolling.",
     "de": "In einem kleinen Archicad-Fenster werden bei einem Änderungsvorschlag jetzt Zeichnung und Schaltfläche gemeinsam ohne Scrollen angezeigt."
+  },
+  {
+    "en": "In a small window, the chat no longer jumps when you approve a change.",
+    "de": "In einem kleinen Fenster springt der Chat nicht mehr, wenn Sie eine Änderung freigeben."
   },
   {
     "en": "In a table of a PDF, right-aligned and centred numbers now stay on the row they belong to.",
@@ -12440,6 +12448,10 @@
     "de": "Werte aus den Tabellen der OIB-Richtlinien, etwa Tabelle 3 zu Treppenhäusern, werden jetzt richtig gelesen und mit der Seite der Tabelle zitiert; bisher verwechselte die Suche die Spalten der Gebäudeklassen."
   },
   {
+    "en": "Values on a card are counted under the value they get, and a storey carries a warning sign only when something needs a look.",
+    "de": "Werte auf einer Karte werden unter dem ihnen zugewiesenen Wert gezählt, und ein Geschoss erhält nur dann ein Warnsymbol, wenn etwas überprüft werden muss."
+  },
+  {
     "en": "Variants you compare, such as two design options, two provinces or existing and converted, appear as tabs, each with its own table; the Word export lists them one after another.",
     "de": "Varianten, die Sie vergleichen, etwa zwei Entwurfslösungen, zwei Bundesländer oder Bestand und Umbau, erscheinen als Reiter mit je eigener Tabelle; im Word-Export stehen sie untereinander."
   },
@@ -12610,6 +12622,10 @@
   {
     "en": "When ARCHOS tells you what a new revision changed, the document view, the change list and the answer now say the same thing, and say so while the comparison is still running. Work ARCHOS hands off to a background run can read the project's files again.",
     "de": "Wenn ARCHOS Ihnen mitteilt, was sich in einer neuen Revision geändert hat, zeigen Dokumentansicht, Änderungsliste und Antwort jetzt dasselbe an – schon während der Vergleich noch läuft. Aufgaben, die ARCHOS an einen Hintergrundlauf übergibt, können wieder die Projektdateien lesen."
+  },
+  {
+    "en": "When Archicad cannot undo a change in one step, the finished card now says so.",
+    "de": "Wenn Archicad eine Änderung nicht in einem Schritt rückgängig machen kann, wird dies jetzt auf der abgeschlossenen Karte angezeigt."
   },
   {
     "en": "When Archicad refuses a change, the reason stands right above the button. It was hidden behind it before.",
@@ -13010,6 +13026,10 @@
   {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
     "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
+  },
+  {
+    "en": "When an Archicad change also deletes or adds elements, the card now says which ones before you approve it. Until now this stood only under Details.",
+    "de": "Wenn eine Archicad-Änderung auch Elemente löscht oder hinzufügt, zeigt die Karte jetzt vor Ihrer Freigabe an, um welche es sich handelt. Bisher stand das nur unter Details."
   },
   {
     "en": "When an Archicad change reaches several stories, its card can now show all of them in one picture of the building. Each story still has its own tab.",
