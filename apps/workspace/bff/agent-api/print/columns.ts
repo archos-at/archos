@@ -2,7 +2,7 @@ import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
-import { cadChange, cadCheck, cadRead, cadShow } from './cad'
+import { cadChange, cadCheck, cadRead, cadReveal, cadShow } from './cad'
 import { officeReports } from './cad-reports'
 import { cadReleases, officeUpdates } from './cad-updates'
 import { isEmpty, quotedWord, type Row } from './cell'
@@ -441,6 +441,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'cad-read': cadRead,
   'cad-change-preview': cadChange,
   'cad-change-withdraw': cadChange,
+  'cad-change-reveal': cadReveal,
   'cad-check': cadCheck,
   'cad-show': cadShow,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),

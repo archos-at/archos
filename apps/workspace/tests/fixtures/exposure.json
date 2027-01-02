@@ -6318,6 +6318,20 @@
     "cad-change-withdraw"
    ]
   },
+  "cad-change#reveal": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-reveal"
+   ]
+  },
   "cad-change#check": {
    "kind": "variant",
    "domain": "bim",

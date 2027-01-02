@@ -323,6 +323,21 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
   })
 
   describe('a program that cannot take it now', () => {
+    it('opens the folder of a file the change wrote, and of no other', async () => {
+      await open()
+      const wrote = 'C:\\Austausch\\Haus.ifc'
+      const touches = [{ does: 'writes', what: wrote }, { does: 'reads', what: 'C:\\Austausch\\Alt.ifc' }]
+      program.picture = { rehearsed: false, unrehearsed: [{ step: 0, command: 'any', note: 'IFC ablegen.', reason: 'No.', touches }] }
+      const { view } = await ask(fire([W1]))
+      const reveal = (path: string, session = ANNA) => changing.revealFile(session, projectId, view.id, path)
+      await expect(reveal(wrote)).rejects.toMatchObject({ status: 422 })
+      await changing.applyChange(ANNA, projectId, view.id, { without: [] })
+      await expect(reveal(wrote)).resolves.toEqual({ revealed: true })
+      await expect(reveal('C:\\Austausch\\Alt.ifc')).rejects.toMatchObject({ status: 422 })
+      await expect(reveal(wrote, BEN)).rejects.toMatchObject({ status: 404 })
+      expect(program.asked.filter(({ kind }) => kind === 'reveal').map(({ input }) => input)).toEqual([{ path: wrote }])
+    })
+
     it('keeps the card open while the program is closed, and applies on the next click', async () => {
       const office = await open()
       const { view, proposal } = await ask(fire([W1]))

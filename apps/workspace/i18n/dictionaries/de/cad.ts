@@ -173,6 +173,9 @@ export const cad: typeof en.cad = {
     notRehearsedAbove: 'Archicad kann das vorab nicht zeigen.',
     notRehearsedSteps: 'Dafür kann Archicad vorab keine Vorschau erstellen. Es passiert Folgendes:',
     moreSteps: '{count, plural, one {und # weiterer Schritt} other {und # weitere Schritte}}',
+    reveal: 'Ordner öffnen',
+    revealing: 'Wird geöffnet',
+    notRevealed: 'Der Ordner ließ sich nicht öffnen. Die Datei liegt auf dem Computer, auf dem Archicad läuft.',
     touched: {
       reads: 'Gelesen:',
       writes: 'Neue Datei geschrieben nach:',

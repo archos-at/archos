@@ -12,6 +12,7 @@ import { decisionOf, reachedBy, type ChangeOnCard } from '../lib/change-decision
 import { saidByStep } from '../lib/change-table'
 import { fieldWordOf } from '../lib/field-names'
 import { keptTogether } from '../lib/values'
+import { OpenFolder } from './open-folder'
 
 const NAMED_STEPS = 3
 const TOLD_STEP_BY_STEP = 6
@@ -112,11 +113,11 @@ export function StepsThatRan({ change }: { change: ChangeOnCard }): JSX.Element 
   const steps = [...triedNotes(change).map((note) => ({ note, touches: [] })), ...stepsOf(decisionOf(change).unrehearsed)].filter(({ note, touches }) => (note ? !notDone.has(note) : touches.length > 0))
   const ran = change.status === 'applied'
   if (steps.length === 0 || change.changes.length === 0) return null
-  if (steps.length <= TOLD_STEP_BY_STEP) return <StepList steps={steps} ran={ran} />
+  if (steps.length <= TOLD_STEP_BY_STEP) return <StepList steps={steps} ran={ran} wroteBy={ran ? change : undefined} />
   return (
     <div className="flex flex-col gap-1.5" data-testid="cad-steps">
       <StepNotes notes={notesOf(steps)} />
-      <EveryPlaceReached steps={steps} ran={ran} />
+      <EveryPlaceReached steps={steps} ran={ran} wroteBy={ran ? change : undefined} />
     </div>
   )
 }
@@ -142,7 +143,9 @@ function stepsOf(unrehearsed: readonly CadUnrehearsed[]): Step[] {
   return [...steps.values()]
 }
 
-function StepList({ steps, ran = false, staying = NOTHING }: { steps: readonly Step[]; ran?: boolean; staying?: ReadonlySet<string> }): JSX.Element {
+const WROTE: ReadonlySet<CadTouched['does']> = new Set(['writes', 'replaces'])
+
+function StepList({ steps, ran = false, wroteBy, staying = NOTHING }: { steps: readonly Step[]; ran?: boolean; wroteBy?: ChangeOnCard; staying?: ReadonlySet<string> }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
     <ul className="flex flex-col gap-2.5 text-sm" data-card-part="steps" data-testid="cad-steps">
@@ -158,6 +161,7 @@ function StepList({ steps, ran = false, staying = NOTHING }: { steps: readonly S
             <span key={`${does} ${what}`} className="text-muted-foreground text-xs leading-snug">
               {t(`change.${ran ? 'touched' : 'touches'}.${does}`)}
               <Place className="text-foreground block">{what}</Place>
+              {wroteBy && WROTE.has(does) && <OpenFolder change={wroteBy} path={what} />}
             </span>
           ))}
           {note && staying.has(note) && <StaysNote />}
@@ -167,7 +171,7 @@ function StepList({ steps, ran = false, staying = NOTHING }: { steps: readonly S
   )
 }
 
-function EveryPlaceReached({ steps, ran = false }: { steps: readonly Step[]; ran?: boolean }): JSX.Element | null {
+function EveryPlaceReached({ steps, ran = false, wroteBy }: { steps: readonly Step[]; ran?: boolean; wroteBy?: ChangeOnCard }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const reached = reachedBy({ unrehearsed: steps })
   if (reached.size === 0) return null
@@ -180,6 +184,7 @@ function EveryPlaceReached({ steps, ran = false }: { steps: readonly Step[]; ran
             {reached.get(does)?.map((what) => (
               <li key={what}>
                 <Place>{what}</Place>
+                {wroteBy && WROTE.has(does) && <OpenFolder change={wroteBy} path={what} />}
               </li>
             ))}
           </ul>

@@ -102,6 +102,11 @@ def _texts(value: Any) -> Iterator[str]:
         yield from _texts(one)
 
 
+def names_an_output(path: str) -> bool:
+    is_folder = not SEPARATOR.split(path)[-1].rpartition(".")[0]
+    return '"' not in path and _problem("writes", "pathFolder" if is_folder else "path", path) is None
+
+
 def _problem(does: Reach, name: str, value: Any) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return "must be written out, because the person decides on what the card names"

@@ -1450,6 +1450,9 @@
   "cad-change-preview#WithoutValue": [
     "WithoutValue = { count: number; names: string; properties: string[] }"
   ],
+  "cad-change-reveal": [
+    "{ revealed: boolean }"
+  ],
   "cad-change-revert": [
     "{",
     "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",

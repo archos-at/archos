@@ -31,6 +31,7 @@ export const CAD_CALL_KINDS = [
   'show',
   'zones',
   'publish',
+  'reveal',
 ] as const
 export type CadCallKind = (typeof CAD_CALL_KINDS)[number]
 
@@ -342,6 +343,7 @@ const cadUnrehearsedSchema = z.object({
   reason: z.string().max(1000),
   touches: z.array(cadTouchedSchema).max(50).optional(),
 })
+export const cadRevealRequestSchema = z.object({ what: cadTouchedSchema.shape.what.describe('As the change names it in `touches`, under `writes` or `replaces`.') })
 export type CadUnrehearsed = z.infer<typeof cadUnrehearsedSchema>
 
 export const cadRehearsalSchema = z.object({

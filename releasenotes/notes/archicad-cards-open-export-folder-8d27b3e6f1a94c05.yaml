@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2027-01-02
+improvements:
+  - |
+    After Archicad wrote a file, the finished card has the button "Open folder". It opens the folder on the computer where your Archicad runs, with the file selected.
