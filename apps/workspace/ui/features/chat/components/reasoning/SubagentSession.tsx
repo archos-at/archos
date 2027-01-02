@@ -98,7 +98,7 @@ export const SubagentSession: FC<{ agent: Subagent; places: SessionPlaces }> = (
       aria-label={t('thinking.subagents.heading')}
       tabIndex={0}
       data-testid="subagent-session"
-      className={cn(THREAD_SCROLL, 'absolute inset-0 outline-none')}
+      className={cn(THREAD_SCROLL, 'absolute inset-0')}
     >
       <div className={cn(THREAD_COLUMN, THREAD_GUTTER, '@container relative flex flex-col gap-5 pt-5 pb-10')}>
         {agent.brief && <Bubble testId="subagent-brief">{agent.brief}</Bubble>}
