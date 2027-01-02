@@ -13616,6 +13616,10 @@
     "de": "Wenn Sie nach der Einrichtung Dateien hinzufügen, kann ARCHOS wieder ein weiteres darin erkanntes Gebäude vorschlagen. Außerdem startet jetzt eine von Ihnen angeforderte Auswertung, auch wenn eine andere gerade festhängt."
   },
   {
+    "en": "When you apply or undo an Archicad change while ARCHOS is still reading the model, your click now goes first. Before, it waited until everything asked earlier was answered, and with a lot of reading that could take most of a minute.",
+    "de": "Wenn Sie eine Archicad-Änderung anwenden oder rückgängig machen, während ARCHOS das Modell noch einliest, wird Ihr Klick jetzt zuerst ausgeführt. Bisher musste er warten, bis alle vorherigen Anfragen abgearbeitet waren – bei umfangreichem Einlesen konnte das fast eine Minute dauern."
+  },
+  {
     "en": "When you are already signed in, the website's header offers \"App öffnen\" (\"Open app\") instead of \"Login\" and takes you straight into the application, without passing the sign-in page again.",
     "de": "Wenn Sie bereits eingeloggt sind, zeigt der Header der Website statt „Login“ die Option „App öffnen“ an und führt Sie direkt in die Anwendung, ohne dass Sie die Login-Seite erneut aufrufen müssen."
   },

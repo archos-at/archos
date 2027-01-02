@@ -1308,8 +1308,9 @@
     "  picture: CadPicture | null; projectId: string; reason: string | null; rehearsed: boolean;",
     "  revertOf: string | null; revertedBy: string | null; revertible: boolean;",
     "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
-    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
-    "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\";",
+    "  takenOutBefore?: CadTakenOutBefore[]; title: string; unrehearsed: Unrehearsed[];",
+    "  waiting: \"away\" | \"drawing\" | \"question\" | null;",
     "}",
     "Caution = { elements: string[]; text: string }",
     "Change = {",
@@ -1317,7 +1318,7 @@
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
     "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
-    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}",
     "CadChangeOutcome = {",
     "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
@@ -1335,11 +1336,11 @@
     "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
     "  valuesRead?: { elements: number; of: number };",
     "}",
+    "CadTakenOutBefore = { elementId: string | null; guid: string; times: number; wanted: unknown }",
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
     "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
-    "}",
-    "Section = { after?: After {…}; before?: Before {…} }"
+    "}"
   ],
   "cad-change-preview#After": [
     "After = { innerFace?: number; outerFace?: number; thickness: number }"
@@ -1350,7 +1351,7 @@
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
     "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
-    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}"
   ],
   "cad-change-preview#Area": [
@@ -1398,7 +1399,7 @@
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
     "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom;",
-    "  part?: string; section?: Section; story: number | null; type: string | null; unit?: string;",
+    "  part?: string; section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}"
   ],
   "cad-change-preview#Plan": [
@@ -1406,6 +1407,9 @@
     "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
     "  storyName: string | null;",
     "}"
+  ],
+  "cad-change-preview#Section": [
+    "Section = { after?: After {…}; before?: Before {…} }"
   ],
   "cad-change-preview#Shape": [
     "Shape = {",

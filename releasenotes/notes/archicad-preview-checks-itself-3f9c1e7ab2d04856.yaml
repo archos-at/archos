@@ -1,0 +1,6 @@
+# area: bim
+# date: 2027-01-02
+improvements:
+  - >
+    When the agent's search for an Archicad change finds an element again that you took out of an earlier change like
+    this one, the agent now knows and can point it out before you accept.

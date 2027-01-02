@@ -236,6 +236,14 @@ function buildUpFacts(rows: readonly Row[], picture: unknown): string[] {
   })
 }
 
+const saidValue = (value: unknown): string => (isEmpty(value) ? 'no value' : quotedWord(String(valueOf(value))))
+
+function takenOutFacts({ takenOutBefore }: Row): string[] {
+  const rows = recordsIn(takenOutBefore)
+  const named = rows.slice(0, UNLIKE_NAMED).map(({ elementId, guid, wanted, times }) => `${String(elementId ?? guid)} ${saidValue(wanted)}${Number(times) > 1 ? ` ${String(times)}×` : ''}`)
+  return rows.length > 0 ? [`person took out before: ${named.join('; ')}${rows.length > UNLIKE_NAMED ? ` and ${rows.length - UNLIKE_NAMED} more` : ''}`] : []
+}
+
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
 
 const WAITING: Record<string, string> = {
@@ -299,6 +307,7 @@ const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...thicknessFacts(rows),
   ...buildUpFacts(rows, body.picture),
   ...unlikeFacts(rows, body.picture),
+  ...takenOutFacts(body),
   ...carriedFacts(body.picture),
   ...wayBackFacts(body),
 ]
