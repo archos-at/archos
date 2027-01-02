@@ -3360,6 +3360,10 @@
     "de": "Wenn ARCHOS eine Rückfrage stellt, bleiben die Tabellen und Quellen aus der vorherigen Antwort in der fertigen Antwort erhalten."
   },
   {
+    "en": "After Archicad wrote a file, the finished card has the button \"Open folder\". It opens the folder on the computer where your Archicad runs, with the file selected.",
+    "de": "Nachdem Archicad eine Datei geschrieben hat, enthält die fertige Karte die Schaltfläche „Ordner öffnen“. Sie öffnet den Ordner auf dem Computer, auf dem Ihr Archicad läuft, und markiert die Datei."
+  },
+  {
     "en": "After a change was applied in Archicad, your view could jump back to the floor it showed before. ARCHOS now leaves your view alone unless you ask it to.",
     "de": "Nach einer Änderung in Archicad konnte Ihre Ansicht zum zuvor angezeigten Geschoss zurückspringen. ARCHOS ändert Ihre Ansicht jetzt nur, wenn Sie es dazu auffordern."
   },

@@ -271,6 +271,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
       showing = mode !== 'clear'
       return soon({ shown: scene.show === 'missing' ? 0 : 1, notFound: 0 }, 250)
     },
+    reveal: (_project, id) => (id.includes('away') ? refuse('no_model') : soon(undefined, 500)),
     revert: (_project, id) => {
       const at = changes.findIndex((entry) => entry.id === id)
       const found = changes[at]

@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2027-01-02
+improvements:
+  - |
+    Before you approve an Archicad change, the card shows what is not part of it and why, without opening "Details". What ARCHOS assesses itself stands apart under "Assessment by ARCHOS", after what was measured in the model.

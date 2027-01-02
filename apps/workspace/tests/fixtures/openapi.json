@@ -44227,6 +44227,92 @@
         }
       }
     },
+    "/api/projects/{id}/cad/changes/{changeId}/reveal": {
+      "post": {
+        "operationId": "cad-change-reveal",
+        "summary": "Show what Archicad exported on the person’s own computer",
+        "description": "Brings up an export of an applied change in Explorer or Finder on the computer where the person’s Archicad runs, so they can take it from there. `what` is as the change names it in `touches`. The export is not opened, sent or changed.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "changeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The change, from `act: preview`."
+            },
+            "description": "The change, from `act: preview`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "As the change names it in `touches`, under `writes` or `replaces`."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Show what Archicad exported on the person’s own computer",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/cad/changes/{changeId}/revert": {
       "post": {
         "operationId": "cad-change-revert",

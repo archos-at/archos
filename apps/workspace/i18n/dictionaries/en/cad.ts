@@ -164,6 +164,9 @@ export const cad = {
     notRehearsedAbove: 'Archicad cannot show this beforehand.',
     notRehearsedSteps: 'Archicad cannot create a preview of this beforehand. This is what happens:',
     moreSteps: '{count, plural, one {and # more step} other {and # more steps}}',
+    reveal: 'Open folder',
+    revealing: 'Opening',
+    notRevealed: 'The folder could not be opened. The file is on the computer where Archicad runs.',
     touched: {
       reads: 'Read:',
       writes: 'Wrote a new file to:',
@@ -185,7 +188,7 @@ export const cad = {
       publishes: 'Publishes, replacing files of the same name there:',
     },
     newInProject: 'New in the project: {names}',
-    cautions: 'Warnings before the change',
+    cautions: 'Assessment by {productName}',
     approved: 'Approved: {change}',
     cannotTakeBack: 'Cannot be taken back.',
     staysAll: 'Cannot be taken back afterwards.',

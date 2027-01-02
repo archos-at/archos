@@ -23,6 +23,8 @@ const ACTIONS = [
 const hasElements = (value: unknown): value is { elements: number } =>
   typeof value === 'object' && value !== null && 'elements' in value && typeof value.elements === 'number'
 
+const isNamed = ({ type, kept }: CadChangeRow): boolean => type !== null && !kept
+
 /** What the elements of an offer are, from the model and not from the sentence above it: by library part, or by type where there is none. What goes and what comes is named apart where the offer does more than that, or where no picture shows it. */
 export function ChangeKinds({ rows, isDrawn = true }: { rows: readonly CadChangeRow[]; isDrawn?: boolean }): JSX.Element | null {
   const t = useTranslations(cadCopy)
@@ -40,7 +42,7 @@ export function ChangeKinds({ rows, isDrawn = true }: { rows: readonly CadChange
     return elements === 0 ? t('change.emptyStory', { story: name }) : t('change.storyWithElements', { story: name, count: elements, shown: formatCount(elements, locale) })
   }
   const named = (wanted: CadChangeRow['action']): string => {
-    const own = rows.filter(({ type, action, kept }) => type !== null && !kept && action === wanted)
+    const own = rows.filter((row) => isNamed(row) && row.action === wanted && (namesEach || hasElements(row.before)))
     return [...Map.groupBy(own, ({ type }) => type)]
       .map(([type, alike]) => {
         if (type === 'Story') return alike.map(story).join(', ')
@@ -48,7 +50,7 @@ export function ChangeKinds({ rows, isDrawn = true }: { rows: readonly CadChange
       })
       .join(', ')
   }
-  const saidBelow = namesEach && !isMixed && commonAction(rows) !== 'modify'
+  const saidBelow = namesEach && !isMixed && commonAction(rows) !== 'modify' && rows.every(isNamed)
   return (
     <>
       {!saidBelow && !rows.every(isSettingOfAThing) && (kinds.length > 1 || kinds.some(({ part }) => part)) && (
@@ -56,15 +58,14 @@ export function ChangeKinds({ rows, isDrawn = true }: { rows: readonly CadChange
           {keptTogether(t('change.kinds', { kinds: words.byKind(stay) }))}
         </FactLine>
       )}
-      {namesEach &&
-        ACTIONS.map(({ action, icon, says, tone }) => {
-          const which = named(action)
-          return which ? (
-            <FactLine key={action} icon={icon} tone={tone} className="text-sm tabular-nums" testId={`cad-${action}s`}>
-              {keptTogether(t(says, { which }))}
-            </FactLine>
-          ) : null
-        })}
+      {ACTIONS.map(({ action, icon, says, tone }) => {
+        const which = named(action)
+        return which ? (
+          <FactLine key={action} icon={icon} tone={tone} className="text-sm tabular-nums" testId={`cad-${action}s`}>
+            {keptTogether(t(says, { which }))}
+          </FactLine>
+        ) : null
+      })}
     </>
   )
 }

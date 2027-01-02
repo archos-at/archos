@@ -125,6 +125,23 @@ describe('the card of a change', () => {
     expect(screen.getByTestId('cad-stays').textContent).toBe('Bleibt, auch wenn Sie die Änderung zurücknehmen:Ein Plan bleibt.')
   })
 
+  it('says before the button what is not in the change, and leaves it to Details once it is decided', () => {
+    const proposed = drawn(WALL_SCENE, 'previewed', { id: 'scope' })
+    const { unmount } = draw(<><ChangeBody change={proposed} /><ChangeDetails change={proposed} /></>)
+    expect(screen.getByTestId('cad-left-out').textContent).toContain('3 Wände im Dachgeschoss')
+    expect(follows(screen.getByTestId('cad-left-out'), screen.getByTestId('cad-story-picture'))).toBe(true)
+    openDetails()
+    expect(screen.getAllByTestId('cad-left-out')).toHaveLength(1)
+    unmount()
+    draw(<ChangeBody change={drawn(WALL_SCENE, 'applied', { id: 'scope-applied' })} />)
+    expect(screen.queryByTestId('cad-left-out')).toBeNull()
+  })
+
+  it('names whose judgment a caution is, apart from what was measured', () => {
+    draw(<ChangeBody change={drawn(WALL_SCENE, 'previewed', { id: 'judged', cautions: [{ text: NARROWER, elements: [] }] })} />)
+    expect(screen.getByRole('list', { name: /^Einschätzung von (?!.*productName)\S/u }).textContent).toBe(keptTogether(NARROWER))
+  })
+
   it('warns before the drawing of what the change runs into, and keeps it under Details once it is decided', () => {
     const said = [NARROWER, 'Zwei Beschriftungen nennen noch 45 cm.']
     const cautions = said.map((text) => ({ text, elements: [] }))

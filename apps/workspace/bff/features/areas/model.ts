@@ -62,7 +62,7 @@ export const MODEL = {
       'user-menu-cad-installation',
     ],
     operations: [
-      'cad-read', 'cad-change-preview', 'cad-change-apply', 'cad-change-revert', 'cad-change-withdraw', 'cad-check', 'cad-publish',
+      'cad-read', 'cad-change-preview', 'cad-change-apply', 'cad-change-revert', 'cad-change-withdraw', 'cad-change-reveal', 'cad-check', 'cad-publish',
       'cad-show', 'cad-link', 'cad-unlink', 'cad-sharing', 'cad-copies-delete', 'organization-cad-reports-get',
       'organization-cad-reports-set', 'organization-cad-updates-get', 'organization-cad-updates-set', 'organization-computers-get',
       'organization-computer-end', 'organization-model-copies-get', 'organization-model-sharing-get',
