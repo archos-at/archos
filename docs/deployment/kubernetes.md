@@ -10,6 +10,14 @@
   workload never cascades a PVC delete, and you can patch a live PV to survive
   even a PVC delete: `kubectl patch pv <pv> -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'`.
 
+**What empties the object store.** The CronJob `file-store-cleanup` removes
+uploads that broke off and Langfuse's raw files past the trace retention, every
+night. SeaweedFS frees nothing of a volume it mounted read-only, as it does
+after a crash in the middle of a write: the files go, the space stays. On
+2027-01-02 that was 75 GB on prod. `volume.fsck -collection <bucket>` in
+`weed shell` names each volume's orphans and changes nothing; a volume at 100 %
+can go with `volume.delete`.
+
 ## 2b. Managed provider (k0s) specifics — how this config accounts for them
 
 ### Worker groups

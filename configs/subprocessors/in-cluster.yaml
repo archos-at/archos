@@ -42,8 +42,8 @@ components:
       de: Fragen, Antworten und Zwischenschritte der KI einschließlich gefundener Dokumentauszüge; Bewertungen
       en: The AI's questions, answers and intermediate steps, including retrieved document excerpts; ratings
     deletion:
-      de: Traces werden nach 30 Tagen gelöscht und mit einem gelöschten Chat entfernt.
-      en: Traces are deleted after 30 days and removed with a deleted chat.
+      de: Traces werden nach 30 Tagen gelöscht und mit einem gelöschten Chat entfernt; ihre Rohdateien im Objektspeicher werden nach 30 Tagen gelöscht, auch die eines gelöschten Chats.
+      en: Traces are deleted after 30 days and removed with a deleted chat; their raw files in the object store are deleted after 30 days, also those of a deleted chat.
   - name: Hatchet
     holds_tenant_text: true
     purpose: {de: Warteschlange für Hintergrundarbeit, en: Queue for background work}

@@ -90,7 +90,7 @@ No run deletes an organization as a whole today; deletion is per project, conver
 - **SeaweedFS (S3-kompatibel / S3-compatible)** (in the cluster): A project deletion removes the project's objects; the organization's bucket stays at contract end.
 - **Qdrant** (in the cluster): A project deletion removes the project's points and snapshots keep them for 7 days; at contract end the organization's points stay.
 - **Dragonfly (Redis-kompatibel / Redis-compatible)** (in the cluster): Nothing is written to a volume; entries expire or are evicted, and a restart empties the cache. The Velero copies do not contain it.
-- **Langfuse** (in the cluster): Traces are deleted after 30 days and removed with a deleted chat.
+- **Langfuse** (in the cluster): Traces are deleted after 30 days and removed with a deleted chat; their raw files in the object store are deleted after 30 days, also those of a deleted chat.
 - **Hatchet** (in the cluster): Jobs are deleted after 14 days.
 
 ## Public sources (not processors)
