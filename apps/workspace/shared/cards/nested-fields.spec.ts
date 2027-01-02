@@ -75,7 +75,7 @@ const schemaFor = (defName: string) =>
 
 describe('nested card fields are validated, not waved through', () => {
   it('finds nested fields to check at all', () => {
-    expect(nestedFields.length).toBeGreaterThan(25)
+    expect(nestedFields.length).toBeGreaterThan(12)
   })
 
   it.each(nestedFields.map((entry) => [`${entry.cardType}.${entry.field}`, entry] as const))(

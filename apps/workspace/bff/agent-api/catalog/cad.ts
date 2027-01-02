@@ -127,6 +127,11 @@ export const cadOperations = [
     personDecides: true,
     onlyAskerDecides: true,
     takesWithout: true,
+    askedInWords: async (session, { params, body }) => {
+      const { applyInWords } = await import('@/lib/cad/change-service')
+      const { without } = cadApplyRequestSchema.parse(body ?? {})
+      return { wants: 'make this change in Archicad', what: await applyInWords(session, params?.id ?? '', params?.changeId ?? '', without) }
+    },
     endsProposal: endOfChange,
     onDismissed: async (session, input) => {
       const { dismissChange } = await import('@/lib/cad/change-service')

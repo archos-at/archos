@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CARD_PREVIEW_FIXTURES } from '@/features/cards/preview-fixtures'
+import { STORED_DRAWING_CARDS } from '@/features/cards/stored-drawings.fixtures'
 import { readPageSource } from '@/features/documents/pages/lib/page-source'
 import { citationsIn, withoutCitations } from '@/lib/text/page-citations'
 import { withInsert } from '@/lib/pages/page-insert'
@@ -13,7 +14,7 @@ import { PLAN_ID, citedDocuments, citedSource, keptAnswer, law, plan, sourceRout
 const nodesIn = (node: JSONContent): JSONContent[] => [node, ...(node.content ?? []).flatMap(nodesIn)]
 const drawn = (markdown: string): JSONContent[] => readPageSource(markdown).blocks.flatMap(({ content }) => nodesIn(content))
 const headings = (markdown: string): string[] => markdown.split('\n').filter((line) => /^#+ /.test(line))
-const guardrail = CARD_PREVIEW_FIXTURES.guardrail_check as AnswerCard
+const guardrail = STORED_DRAWING_CARDS.find((card) => card.type === 'stored_drawing' && card.drawing.type === 'guardrail_check') as AnswerCard
 
 const WITH_DIRECTIVES = [
   ':::check[Fluchtweg]',
@@ -67,9 +68,15 @@ describe('an answer as a page of its own', () => {
     expect(markdown).not.toMatch(/\[\[|:::|undefined|\[object/)
   })
 
+  it.each(STORED_DRAWING_CARDS)('writes a drawing an older answer stored in blocks every page can draw', async (card) => {
+    const { markdown } = await answerAsPage(keptAnswer({ body: 'Davor.\n\n[[card:1]]', cards: [card] }))
+    expect(drawn(markdown).map(({ type }) => type)).not.toContain('source')
+    expect(markdown).not.toMatch(/\[\[|:::|undefined|\[object/)
+  })
+
   it('keeps the steps of a card counted, and a label with its value in one line', async () => {
-    const { surface, guardrail_check } = CARD_PREVIEW_FIXTURES
-    const { markdown } = await answerAsPage(keptAnswer({ body: '[[card:1]]\n\n[[card:2]]', cards: [surface, guardrail_check] }))
+    const { surface } = CARD_PREVIEW_FIXTURES
+    const { markdown } = await answerAsPage(keptAnswer({ body: '[[card:1]]\n\n[[card:2]]', cards: [surface, guardrail] }))
     expect(markdown).toMatch(/\n1\. \*\*Lage klären\*\*.*\n2\. /)
     expect(markdown).toContain('- **Location**: Roof terrace')
   })

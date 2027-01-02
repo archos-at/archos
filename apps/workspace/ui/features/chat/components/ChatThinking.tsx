@@ -596,7 +596,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
       <AnimatePresence initial={false}>
         {subagentsPinned && (
-          <HeightArrival key="subagents" testId="thinking-subagents">
+          <HeightArrival key="subagents" testId="thinking-subagents" opensByItsContent>
             <SubagentList agents={subagents} onEnter={enterPinnedSubagent} className="px-4 pb-2 pt-0.5" />
           </HeightArrival>
         )}

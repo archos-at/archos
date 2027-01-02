@@ -121,13 +121,13 @@ export const ANSWERED_ASK = {
     ],
     drawnCards: [
       {
-        type: 'stair_diagram',
+        type: 'formula',
         title: 'Treppenlauf Haus B',
-        riser_count: 17,
-        riser_height: { label: 'Steigung', value: 17.6, required: 18, unit: 'cm', comparator: '<=', status: 'pass' },
-        tread_depth: { label: 'Auftritt', value: 28, required: 28, unit: 'cm', comparator: '>=', status: 'pass' },
-        width: { label: 'Nutzbare Laufbreite', value: 110, required: 120, unit: 'cm', comparator: '>=', status: 'fail' },
-        reference: { document: 'OIB-Richtlinie 4', section: 'Pkt. 2.4.3', edition: 'Ausgabe Mai 2023' },
+        formula: {
+          name: 'stair_step_rule',
+          riser: { value: 17.6, min: 10, max: 25, step: 0.1, source: 'Grundriss OG1 Index C' },
+          going: { value: 28, min: 20, max: 40, step: 0.5, source: 'Grundriss OG1 Index C' },
+        },
       },
     ],
   },

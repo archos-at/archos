@@ -679,6 +679,96 @@
       }
     },
     {
+      "id": "light-angle-over-45-degrees",
+      "preview": true,
+      "work": "arctan(7,5 ÷ 6) = 51,34° > 45°: the building opposite stands in the light",
+      "card": {
+        "type": "formula",
+        "title": "Gästezimmer, Haus gegenüber",
+        "formula": {
+          "name": "light_angle",
+          "height": {
+            "value": 7.5,
+            "step": 0.1,
+            "source": "Schnitt A-A, über Unterkante Fenster"
+          },
+          "distance": {
+            "value": 6,
+            "step": 0.1,
+            "source": "Lageplan"
+          },
+          "limit": {
+            "at_most": 45,
+            "reference": {
+              "document": "OIB-Richtlinie 3",
+              "section": "Pkt. 9.1.2",
+              "edition": "Ausgabe Mai 2023",
+              "excerpt": "freier Lichteinfall unter 45 Grad zur Horizontalen"
+            }
+          }
+        }
+      },
+      "expect": {
+        "quantities": {
+          "light_angle": 51.34019174590991
+        },
+        "checks": {
+          "lightAngleMax": "fail"
+        }
+      }
+    },
+    {
+      "id": "light-angle-exactly-45-degrees",
+      "work": "arctan(6 ÷ 6) = 45° on the bound: passes",
+      "base": "light-angle-over-45-degrees",
+      "overrides": {
+        "height": 6
+      },
+      "expect": {
+        "quantities": {
+          "light_angle": 45
+        },
+        "checks": {
+          "lightAngleMax": "pass"
+        }
+      }
+    },
+    {
+      "id": "light-angle-distance-unknown",
+      "work": "no distance, no angle, no verdict",
+      "base": "light-angle-over-45-degrees",
+      "overrides": {
+        "distance": null
+      },
+      "expect": {
+        "quantities": {
+          "light_angle": null
+        },
+        "checks": {
+          "lightAngleMax": "needs_input"
+        }
+      }
+    },
+    {
+      "id": "light-angle-zero-distance",
+      "work": "a distance of 0 has no angle: undefined, not judged",
+      "base": "light-angle-over-45-degrees",
+      "overrides": {
+        "distance": 0
+      },
+      "expect": {
+        "quantities": {
+          "light_angle": null
+        },
+        "undecidable": {
+          "light_angle": "undefined"
+        },
+        "checks": {
+          "lightAngleMax": "needs_input"
+        }
+      }
+    },
+    {
       "id": "u-value-external-wall",
       "preview": true,
       "work": "R_si 0,13 + 0,015/0,7 (0,021429) + 0,18/2,3 (0,078261) + 0,20/0,035 (5,714286) + 0,005/0,7 (0,007143) + R_se 0,04 = 5,991118 m²K/W; U = 0,166914 W/(m²K) ≤ 0,35 (OIB-RL 6 Pkt. 4.4.1 Zeile 1)",

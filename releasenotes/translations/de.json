@@ -412,6 +412,10 @@
     "de": "Ein Chat lässt sich neben dem Nachrichtenfeld auf temporär umstellen. Der Assistent merkt sich daraus nichts, und der Chat weist darauf hin, solange die Einstellung aktiviert ist."
   },
   {
+    "en": "A chat in a project no longer begins by saying that it checks what is open in the project. The line above an answer now names only what is done for your question.",
+    "de": "Ein Chat in einem Projekt beginnt nicht mehr mit dem Hinweis, dass geprüft wird, was im Projekt offen ist. Die Zeile über einer Antwort nennt jetzt nur noch, was für Ihre Frage getan wird."
+  },
+  {
     "en": "A chat in which ARCHOS asked something back before its first answer now gets a name too, and names are short enough to fit the list.",
     "de": "Auch ein Chat, in dem ARCHOS vor der ersten Antwort zurückgefragt hat, bekommt jetzt einen Namen. Die Namen sind so kurz, dass sie in die Liste passen."
   },
@@ -3238,6 +3242,10 @@
   {
     "en": "ARCHOS now compares your details with the open Archicad model where the marker cut them out. Before, the comparison stopped with an error in every model.",
     "de": "ARCHOS vergleicht Ihre Details jetzt mit dem geöffneten Archicad-Modell an der Stelle, an der der Marker sie ausgeschnitten hat. Bisher brach der Vergleich in jedem Modell mit einem Fehler ab."
+  },
+  {
+    "en": "ARCHOS now draws a live view where a picture helps, instead of eight fixed drawing cards such as the stair or the fire-brigade access. Older chats show the measures, limits and results of such a drawing as a table.",
+    "de": "ARCHOS erstellt jetzt eine Live-Ansicht, wenn ein Bild hilfreich ist, statt acht festgelegter Zeichnungskarten wie etwa für die Treppe oder die Feuerwehrzufahrt. In älteren Chats werden die Maße, Grenzwerte und Ergebnisse einer solchen Zeichnung in einer Tabelle angezeigt."
   },
   {
     "en": "ARCHOS now finds and cites a table under the clause or section it stands in, such as the largest fire compartments in OIB-Richtlinie 2, Punkt 3.1.1. Words broken at a line end inside a table cell read as one word again.",
@@ -10868,6 +10876,10 @@
     "de": "Das Formular für eine Aufgabe sagt jetzt in einem Satz, was sie einliest, wann sie läuft und wo Sie den Bericht finden. Läuft eine Aufgabe nicht an, wird der Grund in einfachen Worten angegeben."
   },
   {
+    "en": "The formula card now also works out the free light angle: from the height and the distance of what stands in front of a window it calculates the angle, and compares it with the limit of the cited passage. You can change both values on the card.",
+    "de": "Die Formelkarte berechnet jetzt auch den freien Lichteinfallswinkel: Aus der Höhe und dem Abstand des Objekts vor einem Fenster berechnet sie den Winkel und vergleicht ihn mit dem Grenzwert der zitierten Passage. Beide Werte können Sie auf der Karte ändern."
+  },
+  {
     "en": "The frame of a question you sent now stays only on the Fassung you drew it on and beside its own answer's letters, never beside the answer to a colleague's later question. Drawing a new frame on any plan lays it down.",
     "de": "Der Rahmen einer von Ihnen gesendeten Frage bleibt jetzt nur auf der Fassung, auf der Sie ihn gezeichnet haben, und neben den Buchstaben der zugehörigen Antwort – nie neben der Antwort auf eine spätere Frage eines Kollegen. Wenn Sie auf einem beliebigen Plan einen neuen Rahmen zeichnen, wird er dort gesetzt."
   },
@@ -12376,6 +12388,10 @@
     "de": "Nach einer Antwort schlägt ARCHOS jetzt auch vor, was als Nächstes damit geschehen kann, etwa die Antwort als Aktennotiz abzulegen oder an einen Kollegen weiterzugeben."
   },
   {
+    "en": "Under an answer, the details now come first: on a phone they open with one tap instead of through the menu.",
+    "de": "Die Details unter einer Antwort stehen jetzt im Vordergrund: Auf dem Smartphone öffnen Sie sie mit einem Tippen statt über das Menü."
+  },
+  {
     "en": "Under „Belegt durch“, each source now appears exactly once, with its reference. Before, the same source could appear twice, once as a chip that led nowhere.",
     "de": "Unter „Belegt durch“ erscheint jede Quelle jetzt genau einmal, mit ihrer Fundstelle. Bisher konnte dieselbe Quelle zweimal auftauchen, einmal davon als Chip ohne Ziel."
   },
@@ -13770,6 +13786,10 @@
   {
     "en": "When you compare two versions of a drawing set with many pages, the comparison now counts every page and shows up to 200 of them, starting with those that still need you. Until now it stopped after 48 pages, older versions could show no changes at all, and points you set on a later page had no effect.",
     "de": "Wenn Sie zwei Versionen eines Plansatzes mit vielen Seiten vergleichen, berücksichtigt der Vergleich jetzt alle Seiten und zeigt bis zu 200 davon an – beginnend mit denen, die noch Ihre Aufmerksamkeit erfordern. Bisher endete der Vergleich nach 48 Seiten, ältere Versionen zeigten möglicherweise überhaupt keine Änderungen, und Punkte, die Sie auf einer späteren Seite gesetzt hatten, hatten keine Auswirkungen."
+  },
+  {
+    "en": "When you confirm an Archicad change in another program connected to ARCHOS, the question now names every value, every element and what the agent left out. A change that words cannot show, such as moved walls, is decided on its card in your ARCHOS inbox.",
+    "de": "Wenn Sie eine Archicad-Änderung in einem anderen mit ARCHOS verbundenen Programm bestätigen, listet die Rückfrage jetzt jeden Wert, jedes Element und alles auf, was der Agent ausgelassen hat. Über Änderungen, die sich nicht in Worten beschreiben lassen, etwa verschobene Wände, entscheiden Sie auf der zugehörigen Karte in Ihrem ARCHOS-Posteingang."
   },
   {
     "en": "When you connect Archicad, it says plainly that nothing is copied into a project before you agree in the palette. Each model has one switch, \"Copy to the project\", that is off until you turn it on.",

@@ -267,6 +267,8 @@ export const answerExport: typeof en.answerExport = {
     opening_area: 'Lichteintrittsfläche (m²)',
     room_depth: 'Raumtiefe (m)',
     overhang_depth: 'Auskragung (m)',
+    height: 'Höhe der Verschattung (m)',
+    distance: 'Abstand der Verschattung (m)',
     floor_area: 'Bodenfläche (m²)',
     editable: 'Änderbar durch Lesende',
     min: 'Kleinster Wert',

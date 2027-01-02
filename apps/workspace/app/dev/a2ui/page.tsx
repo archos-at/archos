@@ -53,7 +53,7 @@ const COMPOSITIONS = validateAnswerCards([
     type: 'surface',
     title: 'Treppe und Geländer nebeneinander',
     components: [
-      { id: 'root', component: 'Row', children: ['treppe', 'gelaender'] },
+      { id: 'root', component: 'Row', children: ['treppe', 'licht'] },
       {
         id: 'treppe',
         component: 'calculation',
@@ -72,14 +72,14 @@ const COMPOSITIONS = validateAnswerCards([
         limit: { comparator: 'between', value: 59, upper: 65, label: 'Schrittmaßregel', reference: OIB2 },
       },
       {
-        id: 'gelaender',
-        component: 'guardrail_check',
-        title: 'Geländer Balkon 3. OG',
-        context: 'balcony',
-        fall_height: { label: 'Absturzhöhe', value: 9.2, required: 12, unit: 'm', comparator: '<=', status: 'pass' },
-        rail_height: { label: 'Geländerhöhe', value: 100, required: 100, unit: 'cm', comparator: '>=', status: 'pass' },
-        max_opening: { label: 'max. Öffnungsweite', value: 11, required: 12, unit: 'cm', comparator: '<=', status: 'pass' },
-        reference: { document: 'OIB-Richtlinie 4', section: 'Pkt. 4.1', edition: 'Ausgabe Mai 2023' },
+        id: 'licht',
+        component: 'formula',
+        title: 'Belichtung Gästezimmer',
+        formula: {
+          name: 'light_angle',
+          height: { value: 7.5, step: 0.1, source: 'Schnitt A-A' },
+          distance: { value: 9, step: 0.1, source: 'Lageplan' },
+        },
       },
     ],
   },

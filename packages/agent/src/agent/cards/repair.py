@@ -20,7 +20,7 @@ _SYSTEM_PROMPT = (
     "the card as it was written, why it was refused, and the exact shape the card type needs. "
     "Return the corrected card as ONE JSON object of the same `type`, carrying only the content of "
     "the original — never invent a value, a reference or a number to satisfy a field; leave an "
-    "optional field out rather than guess it, and use `needs_input` where the shape offers it. "
+    "optional field out rather than guess it. "
     "Return only the JSON object."
 )
 

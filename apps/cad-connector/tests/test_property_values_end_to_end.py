@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from cad_simulator.building import FIRST_DOOR, PROPERTY
@@ -35,6 +37,17 @@ def test_a_number_finds_the_text_a_person_typed_as_a_number(office):
     office.archicad.person_sets(FIRST_DOOR, PROPERTY[FIRE], "30")
     where = [{"property": FIRE, "operator": "eq", "value": 30}]
     assert [one["guid"] for one in office.workspace.result("elements", {"where": where})["rows"]] == [FIRST_DOOR]
+
+
+def test_a_name_finds_every_element_that_has_it(office):
+    doors = office.workspace.result("elements", {"types": ["Door"]})["rows"]
+    name = doors[0]["elementId"]
+    where = [{"property": "General_ElementID", "operator": "eq", "value": name}]
+    asked = {"types": ["Door"], "where": where, "limit": 2, "offset": 0}
+    assert office.workspace.result("elements", asked)["total"] == 1
+    for door in doors[1:3]:
+        office.archicad.put(replace(office.archicad.element(door["guid"]), element_id=name))
+    assert office.workspace.result("elements", asked)["total"] == 3
 
 
 def test_what_differs_from_a_value_includes_what_has_none(office):

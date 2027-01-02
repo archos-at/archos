@@ -73,8 +73,13 @@ function blockOf(block: DocBlock): RootContent {
 }
 
 /** What a card says, as text a page can hold. A card that only acts in the chat says nothing. */
-export function cardText(card: unknown, t: Translator): string {
-  const blocks = cardBlocks(card, t).map(blockOf)
+export const cardText = (card: unknown, t: Translator): string => markdownOf(cardBlocks(card, t))
+
+/** The same without its heading, for a reader who sees the title above it. */
+export const cardBodyText = (card: unknown, t: Translator): string => markdownOf(cardBlocks(card, t).slice(1))
+
+function markdownOf(said: readonly DocBlock[]): string {
+  const blocks = said.map(blockOf)
   let marker: 'first' | 'second' = 'first'
   return blocks
     .map((block, at) => {

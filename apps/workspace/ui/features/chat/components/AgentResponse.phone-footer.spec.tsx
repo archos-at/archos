@@ -53,24 +53,23 @@ describe('the answer footer on a phone', () => {
     vi.unstubAllGlobals()
   })
 
-  test('holds copy, a menu and the vote, and nothing that needs a second row', () => {
+  test('holds the details first, then copy, a menu and the vote, and nothing that needs a second row', () => {
     render(answer)
     const names = within(screen.getByTestId('answer-footer-actions'))
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'))
-    expect(names).toEqual(['Copy', 'More actions', 'Mark this answer as helpful', 'Mark this answer as not helpful'])
+    expect(names).toEqual(['Show details for this answer', 'Copy', 'More actions', 'Mark this answer as helpful', 'Mark this answer as not helpful'])
   })
 
-  test('the menu reaches the details', async () => {
+  test('one press opens the details in a sheet, which gives the focus back', async () => {
     const user = userEvent.setup()
     render(answer)
-    await user.click(screen.getByTestId('answer-more'))
-    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
-      'Add to a page …',
-      'Answer details',
-    ])
-    await user.click(screen.getByTestId('answer-details-open'))
+    const trigger = screen.getByTestId('answer-details-trigger')
+    await user.click(trigger)
     expect(await screen.findByTestId('answer-details-sheet')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByTestId('answer-details-sheet')).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
   })
 
   test('the source count opens every source in a sheet and takes the focus back', async () => {

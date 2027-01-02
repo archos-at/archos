@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2027-01-02
+fixes:
+  - |
+    When you confirm an Archicad change in another program connected to ARCHOS, the question now names every value, every element and what the agent left out. A change that words cannot show, such as moved walls, is decided on its card in your ARCHOS inbox.

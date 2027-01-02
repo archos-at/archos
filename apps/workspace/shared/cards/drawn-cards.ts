@@ -2,14 +2,6 @@
 export const DRAWN_CARD_TYPES = [
   'formula',
   'calculation',
-  'building_section',
-  'stair_diagram',
-  'dimension_diagram',
-  'setback_plan',
-  'egress_diagram',
-  'daylight_incidence',
-  'guardrail_check',
-  'fire_access_plan',
 ] as const
 export type DrawnCardType = (typeof DRAWN_CARD_TYPES)[number]
 

@@ -455,16 +455,14 @@
       // size.
       //
       // Sprint 1 (charter §C): key_takeaways, verdict_header, callout, the two
-      // proposal cards. Sprint 2: the shared schematic chrome. `kit.tsx` earns
-      // its place first because it is the chrome for eight cards — eyebrow,
-      // title, note and norm footer — so one migration moves all of them onto
-      // the ramp at once.
+      // proposal cards. Sprint 2: the shared card frame, `card-kit.tsx`: eyebrow,
+      // title, note and norm footer.
       "files": [
         "ui/features/cards/components/KeyTakeawaysCard.tsx",
         "ui/features/cards/components/VerdictHeaderCard.tsx",
         "ui/features/cards/components/CalloutCard.tsx",
         "ui/features/cards/components/ProposalShell.tsx",
-        "ui/features/cards/schematics/kit.tsx",
+        "ui/features/cards/components/card-kit.tsx",
         "ui/features/cards/components/CanvasActivityCard.tsx"
       ],
       "rules": { "grid/card-type-scale": "error" }

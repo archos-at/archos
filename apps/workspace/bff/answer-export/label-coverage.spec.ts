@@ -6,9 +6,8 @@
 import { describe, expect, it } from 'vitest'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import { loadCardJsonSchema } from '@/test-utils/card-json-schema'
+import storedDrawings from '@/test-utils/stored-drawing-cards.json'
 import { exportKindOf, SKIPPED_FIELDS } from './cards'
-
-const cardJsonSchema = loadCardJsonSchema()
 
 interface JsonSchemaNode {
   $ref?: string
@@ -25,9 +24,10 @@ interface JsonSchemaDocument {
   oneOf: Array<{ $ref: string }>
 }
 
-const document = cardJsonSchema as unknown as JsonSchemaDocument
-const defs = document.$defs
-const cardDefNames = document.oneOf.map((entry) => entry.$ref.split('/').pop() as string)
+const live = loadCardJsonSchema() as JsonSchemaDocument
+const retired = storedDrawings as unknown as JsonSchemaDocument
+const defs = { ...retired.$defs, ...live.$defs }
+const cardDefNames = [...live.oneOf, ...retired.oneOf].map((entry) => entry.$ref.split('/').pop() as string)
 
 const cardTypeOf = (defName: string): string | undefined => {
   const node = defs[defName]?.properties?.type

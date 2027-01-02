@@ -221,8 +221,8 @@ def _with_cards(value: str) -> str:
 
 
 def test_answer_cards_deduplicates_and_keeps_author_order() -> None:
-    skill = parse_skill_md(_with_cards("stair_diagram,calculation,stair_diagram"))
-    assert preferred_cards(skill.metadata) == ("stair_diagram", "calculation")
+    skill = parse_skill_md(_with_cards("formula,calculation,formula"))
+    assert preferred_cards(skill.metadata) == ("formula", "calculation")
 
 
 def test_unknown_card_type_is_a_strict_error_for_a_file_skill() -> None:

@@ -57,6 +57,7 @@ const STEP_OF: Record<string, string> = {
   daylight_ratio: 'daylightShare',
   u_value: 'uValue',
   total_resistance: 'totalResistance',
+  light_angle: 'lightAngle',
 }
 
 const quantity = (compiled: CompiledFormula, judged: JudgedFormula, name: string) => {

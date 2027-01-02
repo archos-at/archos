@@ -1,20 +1,24 @@
 import { z } from 'zod'
-import { answerCardSchema, projectProfilePatchCardSchema, type CalculationStepData, type DimensionCheckData } from './generated'
+import { answerCardSchema, projectProfilePatchCardSchema, type CalculationOperandData, type CalculationStepData } from './generated'
 import { modernizeAnswerCard } from './legacy'
+import { storedDrawingCardSchema } from './stored-drawing'
 
 export { answerCardSchema, projectProfilePatchCardSchema }
 export type * from './generated'
 
-export type AnswerCard = z.infer<typeof answerCardSchema>
+/** What a chat can hold: the cards an answer carries today, and the drawings older answers were stored with. */
+export const storedCardSchema = z.discriminatedUnion('type', [...answerCardSchema.options, storedDrawingCardSchema])
 
-export type DimStatus = DimensionCheckData['status']
-export type Provenance = NonNullable<DimensionCheckData['provenance']>
+export type AnswerCard = z.infer<typeof storedCardSchema>
+
+export type DimStatus = 'pass' | 'warning' | 'fail' | 'needs_input'
+export type Provenance = NonNullable<CalculationOperandData['provenance']>
 export type CalculationOperation = CalculationStepData['operation']
 
 export function validateAnswerCards(raw: unknown): (AnswerCard | undefined)[] {
   if (!Array.isArray(raw)) return []
   return raw.map((item) => {
-    const result = answerCardSchema.safeParse(modernizeAnswerCard(item))
+    const result = storedCardSchema.safeParse(modernizeAnswerCard(item))
     if (result.success) {
       return result.data
     }

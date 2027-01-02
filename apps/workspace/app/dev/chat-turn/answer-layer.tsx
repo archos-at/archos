@@ -168,7 +168,7 @@ export function AnswerLayer({ variant }: { variant: AnswerVariant }) {
   if (variant === 'two-cards') {
     return (
       <AnswerTurn
-        label="↓ TWO CARDS — building_section placed inline, calculation unplaced → fallback block above the footer"
+        label="↓ TWO CARDS — one placed inline, one unplaced → fallback block above the footer"
         question={twoCardsQuestion}
         answer={twoCardsAnswer}
         cards={twoCards}

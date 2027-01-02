@@ -67,8 +67,11 @@ def test_every_card_type_has_a_renderer():
     )
 
 
+STORED_ONLY = "stored_drawing"
+
+
 def test_renderer_branches_are_real_card_types():
-    orphaned = _ts_rendered_types() - _card_types()
+    orphaned = _ts_rendered_types() - _card_types() - {STORED_ONLY}
     assert not orphaned, (
         f"{TS_ANSWER_CARDS} or {TS_DRAWN_CARD} dispatches on {sorted(orphaned)}, which the card union no longer has."
     )

@@ -1,7 +1,7 @@
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { NormRefFooter } from './kit'
+import { NormRefFooter } from './card-kit'
 
 const viewer = vi.hoisted(() => vi.fn())
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({

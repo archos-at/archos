@@ -20,7 +20,10 @@ export class PersonDecisionRequiredError extends ApiError {
 
 /** Another client shows the person little more than a title, so what they must see in full is not decided there. */
 export function requireOwnCard(what: string): void {
-  if (actingDecision()?.decisionSource === undefined) return
+  if (actingDecision()?.decisionSource !== undefined) refuseElsewhere(what)
+}
+
+export function refuseElsewhere(what: string): never {
   throw new ApiError(
     403,
     'OWN_CARD_REQUIRED',

@@ -38,21 +38,15 @@ const GERMAN_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/fluchtniveau/i, 'bim.profile.key.escape_level_m'],
   [/hochhaus/i, 'intakeProfileStep.class.highRise'],
   [/bundesland/i, 'projects.form.site.federalStateLabel'],
-  [/balkon/i, 'chat.cards.schematics.guardrail.context.balcony'],
-  [/stiege/i, 'chat.cards.schematics.guardrail.context.staircase'],
-  [/fenster/i, 'chat.cards.schematics.guardrail.context.window'],
-  [/dachterrasse/i, 'chat.cards.schematics.guardrail.context.roof_terrace'],
   [/bindend/i, 'chat.sourcePreview.binding.binding'],
   [/verbindlich/i, 'platform.knowledgeAdmin.binding'],
   [/auslegend/i, 'chat.sourcePreview.binding.interpretive'],
   [/\bPkt\./, 'chat.answerSources.clause'],
-  [/\bStg\b/, 'chat.cards.schematics.stair.stepNotation'],
 ]
 
 const PROPER_NAMES: Record<string, string> = {
   'ÖNORM': 'the name Austrian Standards gives its standards, cited as ÖNORM B 1600',
   'Gebäudeklasse': 'the building class the OIB guidelines define; an Austrian office knows no English name for it',
-  'Aufstellfläche': 'the fire-brigade staging area as TRVB F 134 defines it, labelled as the guideline prints it',
   'Erneuerbare-Wärme-Gesetz': 'the title of a federal law',
   'Gründerzeit': 'the name of a building period, used as such in English',
   'Bauordnung für Wien': 'the title of the Vienna building code, an example of what the RIS title search takes',

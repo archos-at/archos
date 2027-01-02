@@ -125,6 +125,13 @@ describe('liveLine', () => {
     expect(liveLine(searching('Brandschutz Fluchtwege'), tDe, null)).toBe('Sucht in den Dokumenten …')
   })
 
+  test.each(['officeShelf', 'project', 'session', 'several', 'openWork'])(
+    'what every turn is given before it starts (%s) is no step of the work and says nothing',
+    (given) => {
+      expect(liveLine([status('documents', { key: `status.documents.${given}` })], tDe, '')).toBeNull()
+    }
+  )
+
   test('an unknown key renders NOTHING — never the key', () => {
     expect(liveLine([status('x', { key: 'status.nope' })], tDe, '')).toBeNull()
   })

@@ -9,7 +9,7 @@ must be traceable to a sentence in the text you were given. Restate; never fabri
 reference or a number to fill a card out, never complete a half-stated one from your own
 knowledge, and never sharpen a hedged statement into a definite one. Nothing downstream re-checks
 these values against a source, and the card is the part that gets screenshotted into a submission.
-If a value is unknown, omit it and set that check's status to "needs_input" — never estimate. If
+If a value is unknown, omit it — never estimate. If
 the report does not carry what a card needs, emit no card: the report already answers the question
 without it."""
 

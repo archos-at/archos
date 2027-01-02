@@ -23,7 +23,7 @@ export function NoResearchLine({ status, warning, readOpenWork = false }: { stat
     <div data-testid={askedBack ? 'derivation-asked-back' : 'derivation-no-research'} className={LINE_WITHOUT_BOX}>
       <p className="text-foreground flex min-h-6 items-center gap-2 text-sm font-medium">
         <Glyph aria-hidden className={cn('size-5 shrink-0', tone)} />
-        {t(askedBack ? 'thinking.askedBackHeadline' : readOpenWork ? 'thinking.openWorkRead' : 'thinking.noResearch')}
+        {t(askedBack ? 'thinking.askedBackHeadline' : readOpenWork ? 'thinking.noResearchNote' : 'thinking.noResearch')}
         {warning && JOIN + warning}
       </p>
       {(askedBack || !readOpenWork) && (

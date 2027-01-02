@@ -10,7 +10,7 @@ import { useReaderOverrides } from '@/features/a2ui/reader-inputs'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import {
-  SchematicCard,
+  CardFrame,
   StatusBadge,
   fmtComparator,
   missingLabel,
@@ -18,8 +18,8 @@ import {
   provenanceTitle,
   statusLabel,
   worstStatus,
-} from '../schematics/kit'
-import { formatInput, formatResult } from '../lib/calculate'
+} from './card-kit'
+import { formatInput, formatResult, withUnit } from '../lib/calculate'
 import {
   FORMULA_SOURCES,
   changedInputs,
@@ -51,12 +51,10 @@ import { DerivationSteps } from './Derivation'
 
 type FormulaCardProps = Pick<FormulaCardData, 'title' | 'formula' | 'note' | 'site_binding'>
 
-const withUnit = (value: string, unit: string): string => (unit ? `${value} ${unit}` : value)
-
 const inputLabel = (key: InputLabel, t: Translator): string => t(INPUT_KEYS[key])
 
 const zeroQuantity = (key: InputLabel, t: Translator): string =>
-  t(key === 'floorArea' ? ZERO_QUANTITY_KEYS.floorArea : ZERO_QUANTITY_KEYS.conductivity)
+  t(key in ZERO_QUANTITY_KEYS ? ZERO_QUANTITY_KEYS[key as keyof typeof ZERO_QUANTITY_KEYS] : INPUT_KEYS[key])
 
 const termText = (key: TermKey, params: Parameters<FormulaWords['term']>[1], t: Translator): string => {
   const values = {
@@ -384,7 +382,7 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
   const spoken = judged.checks.map((check) => spokenCheck(check, judged, t)).join(' ')
 
   return (
-    <SchematicCard
+    <CardFrame
       icon={SlidersHorizontal}
       eyebrow={t('cards.formula.eyebrow')}
       title={title}
@@ -465,6 +463,6 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
       <p className="sr-only" aria-live="polite">
         {interacted ? t('cards.formula.recomputed', { checks: spoken }) : ''}
       </p>
-    </SchematicCard>
+    </CardFrame>
   )
 }

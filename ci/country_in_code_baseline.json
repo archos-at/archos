@@ -134,7 +134,7 @@
   "packages/agent/src/agent/cards/formula_card.py": 1,
   "packages/agent/src/agent/cards/ifc_cards.py": 1,
   "packages/agent/src/agent/cards/model_cards.py": 1,
-  "packages/agent/src/agent/cards/schematic_cards.py": 13,
+  "packages/agent/src/agent/cards/norm_reference.py": 1,
   "packages/agent/src/agent/cards/surface_documents.py": 3,
   "packages/agent/src/agent/citations/extraction.py": 1,
   "packages/agent/src/agent/citations/grounding_text.py": 1,

@@ -2,12 +2,14 @@
 
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { RequestError } from '@/lib/api/json-client'
-import type { ProposalResponse } from '@/lib/proposals/types'
+import type { ProposalResponse, ProposedChangeView } from '@/lib/proposals/types'
+import { CAD_CHANGE_APPLY } from '@/shared/cards/model-change'
 import { NORM_DECISION_CLIENT } from './InboxNormSuggestionDecision'
 
 export interface InboxProposalClient {
@@ -21,17 +23,29 @@ const PROPOSAL_CLIENT: InboxProposalClient = { ...NORM_DECISION_CLIENT, apply: (
 /** What a line of summary says in full. Anything that needs its preview is decided where the preview is. */
 const DECIDED_HERE: ReadonlySet<string> = new Set(['file_operation', 'memory'])
 
+const OperationProposalReceipt = dynamic(() => import('@/features/cards').then((cards) => cards.OperationProposalReceipt))
+
+/** Proposed by a program outside, an Archicad change has no conversation that shows its card. */
+const cardShownHere = (proposal: ProposedChangeView): OperationProposal | null =>
+  proposal.kind === 'operation' && proposal.originConversationId === null && proposal.payload.operation === CAD_CHANGE_APPLY ? proposal : null
+
+type OperationProposal = Extract<ProposedChangeView, { kind: 'operation' }>
 type Standing = 'open' | 'busy' | 'applied' | 'dismissed' | 'stale' | 'failed'
 
 export function InboxProposalDecision({ proposalId, onDecided, client = PROPOSAL_CLIENT }: { proposalId: string; onDecided?: () => void; client?: InboxProposalClient }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const [decidable, setDecidable] = useState(false)
   const [standing, setStanding] = useState<Standing>('open')
+  const [drawn, setDrawn] = useState<OperationProposal | null>(null)
 
   useEffect(() => {
     let live = true
     client.read(proposalId).then(
-      ({ proposal }) => live && setDecidable(proposal.status === 'proposed' && proposal.canDecide === true && DECIDED_HERE.has(proposal.kind)),
+      ({ proposal }) => {
+        if (!live) return
+        setDecidable(proposal.status === 'proposed' && proposal.canDecide === true && DECIDED_HERE.has(proposal.kind))
+        setDrawn(cardShownHere(proposal))
+      },
       () => undefined
     )
     return () => {
@@ -54,7 +68,9 @@ export function InboxProposalDecision({ proposalId, onDecided, client = PROPOSAL
   const settled = standing === 'applied' || standing === 'dismissed' || standing === 'stale' ? standing : null
   return (
     <Arrival>
-      {!decidable ? null : settled ? (
+      {drawn ? (
+        <OperationProposalReceipt proposalId={drawn.id} title={drawn.payload.summary} operation={drawn.payload.operation} input={drawn.payload.input} />
+      ) : !decidable ? null : settled ? (
         <p role="status" className="arrives text-muted-foreground flex min-h-8 items-center text-sm" data-testid="inbox-proposal-decided">
           {t(`inbox.proposal.${settled}`)}
         </p>
