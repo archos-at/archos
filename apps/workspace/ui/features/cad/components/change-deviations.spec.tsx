@@ -53,20 +53,21 @@ describe('where an applied change went otherwise than agreed', () => {
     expect(screen.getByText(/^2 Werte ließen sich nicht bestätigen/)).toBeTruthy()
   })
 
-  it('marks the elements in the picture one by one only where one of them went otherwise', () => {
-    const ticks = (alsoChanged: CadChangeRow[]): number => {
+  it('rings in the picture only what went otherwise, and nothing that went as agreed', () => {
+    const rings = (alsoChanged: CadChangeRow[]): number => {
       const change = drawn(WALL_SCENE, 'applied', { outcome: { verified: 15, unverified: 0, undoName: '', alsoChanged } })
       const { unmount } = render(
         <I18nProvider initialLocale="de">
           <ChangeBody change={change} />
         </I18nProvider>
       )
-      const found = screen.queryAllByTestId('cad-plan-tick').length
+      const found = screen.queryAllByTestId('cad-plan-unconfirmed').length
       unmount()
       return found
     }
-    expect(ticks([])).toBe(0)
-    expect(ticks([other('modify', 'Wall', 'W-25', 'offset', 0, 0.1)])).toBeGreaterThan(0)
+    expect(rings([])).toBe(0)
+    const [{ guid }] = WALL_SCENE.picture.plan.shapes.filter((shape) => shape.role === 'context' && shape.guid)
+    expect(rings([{ ...other('modify', 'Wall', 'W-25', 'offset', 0, 0.1), guid }])).toBe(1)
   })
 
   it('calls a door in the list what the plan calls it: by its number now', () => {

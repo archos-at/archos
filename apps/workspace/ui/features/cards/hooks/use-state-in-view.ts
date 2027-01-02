@@ -3,14 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { prefersReducedMotion } from '@/components/motion'
 import { glideScrollTo, type GlideHandle } from '@/components/motion/glide-scroll'
+import { scrollerOf } from '@/components/motion/scroller-of'
 
 const SETTLED_MS = 600
 const READER_EVENTS = ['wheel', 'touchmove', 'keydown'] as const
-
-function scrollerOf(element: HTMLElement): HTMLElement | null {
-  for (let at = element.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
-  return null
-}
 
 const pixels = (length: string): number => Number.parseFloat(length) || 0
 

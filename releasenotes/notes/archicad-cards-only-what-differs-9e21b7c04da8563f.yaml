@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2027-01-02
+improvements:
+  - >
+    The picture of a finished Archicad change now marks only the elements that went differently. The rest is told by its colour.
+  - >
+    When a field gets several new values, each old value stands beside the new one it becomes.
+fixes:
+  - >
+    A floor plan on an Archicad card no longer leaves an empty gap below it. The switch between plan and 3D stays under your finger while the picture changes its height.
