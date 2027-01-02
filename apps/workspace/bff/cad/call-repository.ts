@@ -1,5 +1,5 @@
 import 'server-only'
-import { type SQL, and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
+import { type SQL, and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { cadCalls, cadChanges, cadDevices, cadInstances, type CadCall, type CadDevice } from '@/lib/db/schema/cad'
@@ -35,6 +35,7 @@ export interface NewCall {
   instanceId: string
   kind: CadCallKind
   input: unknown
+  personWaits: boolean
   purpose: CadCallPurpose | null
   leftOutRows?: CadChangeRow[]
   deadlineAt: Date
@@ -62,7 +63,7 @@ export async function insertCall(owner: CadOwner, { leftOutRows = [], ...call }:
         .select({ n: count() })
         .from(cadCalls)
         .where(and(callsOf(owner), eq(cadCalls.deviceId, call.deviceId), eq(cadCalls.status, 'queued'), gt(cadCalls.deadlineAt, new Date())))
-      if (Number(waiting?.n ?? 0) >= maxWaiting) return 'too_many' as const
+      if (!call.personWaits && Number(waiting?.n ?? 0) >= maxWaiting) return 'too_many' as const
       if (call.purpose?.use === 'change') {
         if (call.purpose.revertOf && (await isTakenBack(tx, owner, call.purpose.revertOf))) return 'change_taken' as const
         const taken = await tx
@@ -101,7 +102,7 @@ export async function claimNextCall(device: CadDevice, now: Date): Promise<CadCa
           inArray(cadCalls.instanceId, open)
         )
       )
-      .orderBy(asc(cadCalls.createdAt), asc(cadCalls.id))
+      .orderBy(desc(cadCalls.personWaits), asc(cadCalls.createdAt), asc(cadCalls.id))
       .limit(1)
       .for('update', { skipLocked: true })
     return db.update(cadCalls).set({ status: 'running', startedAt: now }).where(eq(cadCalls.id, next)).returning()
@@ -172,6 +173,7 @@ async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string
 const ZONES_MS = 60_000
 type ChangePurpose = Extract<CadCallPurpose, { changeId: string }>
 
+/** Beside the person's clicks: an undo pressed meanwhile must not go before what still belongs to the change. */
 async function letZonesFollow(tx: DbTransaction, call: CadCall, purpose: ChangePurpose, { outcome, trail }: Settled, now: Date): Promise<void> {
   const { organizationId, userId, deviceId, instanceId } = call
   await tx.insert(cadCalls).values({
@@ -180,6 +182,7 @@ async function letZonesFollow(tx: DbTransaction, call: CadCall, purpose: ChangeP
     deviceId,
     instanceId,
     kind: 'zones',
+    personWaits: true,
     input: { zones: (outcome.outdatedZones ?? []).map(({ guid }) => guid), ...(trail ? { trail } : {}) },
     purpose: { ...purpose, use: 'zones' },
     deadlineAt: new Date(now.getTime() + ZONES_MS),

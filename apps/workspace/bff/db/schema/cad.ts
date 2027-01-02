@@ -179,6 +179,7 @@ export const cadCalls = pgTable(
     instanceId: uuid('instance_id').notNull(),
     kind: text('kind').notNull(),
     input: jsonb('input').notNull(),
+    personWaits: boolean('person_waits').notNull().default(false),
     purpose: jsonb('purpose').$type<CadCallPurpose>(),
     fileId: uuid('file_id'),
     fileBytes: bigint('file_bytes', { mode: 'number' }),
