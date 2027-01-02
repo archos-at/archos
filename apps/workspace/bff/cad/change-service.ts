@@ -3,7 +3,7 @@ import { requireOwnCard, requirePersonDecision } from '@/lib/agent-api/person-de
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { bestEffortInBackground } from '@/lib/best-effort'
+import { bestEffort, bestEffortInBackground } from '@/lib/best-effort'
 import type { CadChange } from '@/lib/db/schema/cad'
 import { withdrawOperationProposals } from '@/lib/proposals/service'
 import { ask, awaitCall, modelOf, personOf, place } from './ask'
@@ -21,6 +21,7 @@ import {
   saveOutcome,
   settleUnsent,
   standsAsRevert,
+  takenOutOfEachChange,
 } from './change-repository'
 import { conflictsOf, differenceOf, guidKey, guidSet, isTiedTogether, isTouched, namesOf, withoutElements } from './change-selection'
 import { countedIn, countedTitle, rowsWritten, titleOf } from './change-title'
@@ -54,6 +55,7 @@ import { pictureOf } from './picture'
 import { endEarlierHighlight } from './show-service'
 import { releaseCalls } from './sweep'
 import { cadUndoneSchema, type CadUndone } from './take-back-wire'
+import { takenOutBefore, type CadTakenOutBefore } from './taken-out-before'
 import { changeView } from './views'
 import { withWholeNames } from './whole-names'
 import { writtenOut } from './written-out'
@@ -140,7 +142,7 @@ export async function previewChange(
   projectId: string,
   { projectKey, reason, cautions, replaces, title, steps, ...given }: CadChangeProposal & { projectKey?: string },
   signal?: AbortSignal
-): Promise<CadChangeView & { missedWithoutValue?: string[] }> {
+): Promise<CadChangeView & { missedWithoutValue?: string[]; takenOutBefore?: CadTakenOutBefore[] }> {
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
   await requireReplaceable(owner, projectId, replaces)
@@ -153,10 +155,13 @@ export async function previewChange(
   const { basis, changes, picture, rehearsed, unrehearsed, takeBack, stays, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title, changes) }
   const told = cautionsOnElementsToLeaveOut(cautions.map(cautionOf), changes)
+  const recalled = async () => takenOutBefore(given, changes, await takenOutOfEachChange(owner, projectId, model.instance.projectKey))
+  const before = (await bestEffort('recalling what the person took out of earlier changes', recalled)) ?? []
+  const found = { ...missed(), ...(before.length > 0 ? { takenOutBefore: before } : {}) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
   const said = new Set(same?.cautions.map((one) => JSON.stringify(cautionOf(one))))
-  if (same && told.every((one) => said.has(JSON.stringify(one)))) return { ...changeView(same), ...missed() }
+  if (same && told.every((one) => said.has(JSON.stringify(one)))) return { ...changeView(same), ...found }
   const { change, superseded } = await insertChange(owner, {
     projectId,
     projectKey: model.instance.projectKey,
@@ -181,7 +186,7 @@ export async function previewChange(
   const at = { deviceId: model.instance.deviceId, instanceId: model.instance.id }
   const previewed = { rows: changes.length, rehearsed, take_back: takeBack, cautions: told.length, replaces: superseded.length }
   bestEffortInBackground('recording a previewed change', () => noteCadStep(owner, at, 'cad_change_previewed', previewed))
-  return { ...changeView(change), ...missed() }
+  return { ...changeView(change), ...found }
 }
 
 async function changeOf(owner: CadOwner, projectId: string, changeId: string): Promise<CadChange> {

@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { cadChanges, cadChecks, type CadChange, type CadCheck } from '@/lib/db/schema/cad'
@@ -11,6 +11,7 @@ import type { CadCaution } from './caution-wire'
 import type { CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadLeftOut, CadOutdatedZone, CadTakeBack, CadUnrehearsed } from './wire'
 
 const RECENT_CHANGES = 20
+const CHANGES_REMEMBERED = 50
 
 const ownedBy = (owner: CadOwner) => and(eq(cadChanges.organizationId, owner.organizationId), eq(cadChanges.userId, owner.userId))
 const changesOf = (owner: CadOwner, projectId: string) => and(ownedBy(owner), eq(cadChanges.projectId, projectId))
@@ -86,6 +87,19 @@ export async function listRecentChanges(owner: CadOwner, projectId: string): Pro
   return withTenant(owner, () =>
     getDb().select().from(cadChanges).where(changesOf(owner, projectId)).orderBy(desc(cadChanges.createdAt), desc(cadChanges.id)).limit(RECENT_CHANGES)
   )
+}
+
+export async function takenOutOfEachChange(owner: CadOwner, projectId: string, projectKey: string): Promise<CadChangeRow[][]> {
+  const applied = and(eq(cadChanges.projectKey, projectKey), eq(cadChanges.status, 'applied'), isNull(cadChanges.revertOf))
+  const rows = await withTenant(owner, () =>
+    getDb()
+      .select({ takenOut: cadChanges.leftOutRows })
+      .from(cadChanges)
+      .where(and(changesOf(owner, projectId), applied, sql`jsonb_array_length(${cadChanges.leftOutRows}) > 0`))
+      .orderBy(desc(cadChanges.createdAt), desc(cadChanges.id))
+      .limit(CHANGES_REMEMBERED)
+  )
+  return rows.map(({ takenOut }) => takenOut)
 }
 
 export async function listConversationChanges(owner: CadOwner, conversationId: string, limit: number): Promise<CadChange[]> {

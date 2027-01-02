@@ -102,6 +102,12 @@ describe('the change print', () => {
     expect(said(cadChange({ ...change, status: 'applied', outcome }))).toContain('not done: This was not carried out.')
   })
 
+  it('says what the person took out of an earlier change', () => {
+    const preview = { ...base, status: 'previewed', takenOutBefore: [{ guid: GUID, elementId: 'W-12', wanted: 'AW03', times: 2 }] }
+    expect(said(cadChange(preview))).toContain('person took out before: W-12 "AW03" 2×')
+    expect(said(cadChange({ ...preview, takenOutBefore: undefined }))).not.toContain('took out')
+  })
+
   it('keeps what Archicad works out along with a change out of what was asked, and never leaves it out by itself', () => {
     const sill = { guid: GUID, type: 'Window', elementId: 'F-1', story: 1, action: 'set', field: 'WindowDoor_SillHeightFromAnchor', before: 0.6, after: 0.9 }
     const head = { ...sill, action: 'modify', field: 'WindowDoor_HeadHeightFromAnchor', before: '2,10', after: '2,40', follows: true }

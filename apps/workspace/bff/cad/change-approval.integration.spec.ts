@@ -233,6 +233,17 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     })
   })
 
+  it('remembers what the person took out of an earlier change that did the same', async () => {
+    await open()
+    const first = await ask(fire([W1, W2]))
+    expect(await click(first.proposal.id, [W2])).toMatchObject({ status: 'applied' })
+    for (const wall of [W2, W3]) Object.assign(program.elements.get(wall)?.properties ?? {}, { Category_Position: 'Exterior' })
+    const search = (value: string) => fire([], value, { sets: [{ property: FIRE, value, types: ['Wall'], where: [{ property: 'Category_Position', operator: 'eq', value: 'Exterior' }] }] })
+    expect((await ask(search('EI 90'))).view).toMatchObject({ takenOutBefore: [{ guid: W2, elementId: 'W-2', wanted: 'EI 90', times: 1 }] })
+    expect((await ask(search('EI 30'))).view).not.toHaveProperty('takenOutBefore')
+    expect((await ask(fire([W2, W3]))).view).not.toHaveProperty('takenOutBefore')
+  })
+
   describe('clicking more than once', () => {
     it('writes once for two clicks at the same moment, whatever each card says', async () => {
       await open()

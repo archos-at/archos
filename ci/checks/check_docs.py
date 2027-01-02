@@ -16,6 +16,7 @@ PAGES = frozenset(
     {
         DECISIONS,
         "docs/README.md",
+        "docs/agent-tools.md",
         "docs/database/schema.md",
         "docs/design/design-language.md",
         "docs/design/ux-scorecard.md",
