@@ -4,7 +4,7 @@ import { TextBlock } from '@/features/a2ui/catalog'
 import { useTranslations } from '@/i18n'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import type { StoredDrawing } from '@/shared/cards/stored-drawing'
-import { cardBodyText } from '../lib/card-text'
+import { cardBodyText } from '../card-text'
 import { CardFrame } from './card-kit'
 
 const StoredDrawingTable: FC<{ drawing: StoredDrawing }> = ({ drawing }) => {
