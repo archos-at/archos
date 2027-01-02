@@ -107,6 +107,20 @@ const RATE_LIMIT_REDIS_AUTH_SECRET = objectName("rateLimitRedisAuthSecret"); // 
 const RATE_LIMIT_REDIS_AUTH_KEY = "REDIS_AUTH"; // pragma: allowlist secret (env var name, not a credential)
 
 function rateLimitConfig(cfg: DeployConfig, withRedisAuth: boolean): Record<string, unknown> {
+  const placement = offReleaseMachine(cfg);
+  const rateLimitDeployment = {
+    ...(withRedisAuth && {
+      container: {
+        env: [
+          {
+            name: RATE_LIMIT_REDIS_AUTH_KEY,
+            valueFrom: { secretKeyRef: { name: RATE_LIMIT_REDIS_AUTH_SECRET, key: RATE_LIMIT_REDIS_AUTH_KEY } },
+          },
+        ],
+      },
+    }),
+    ...(placement && { pod: placement }),
+  };
   return {
     rateLimit: {
       backend: {
@@ -116,30 +130,9 @@ function rateLimitConfig(cfg: DeployConfig, withRedisAuth: boolean): Record<stri
       failClosed: cfg.rateLimit.failClosed,
       timeout: EDGE_RATE_LIMIT.timeout,
     },
-    ...(withRedisAuth
-      ? {
-          provider: {
-            type: "Kubernetes",
-            kubernetes: {
-              rateLimitDeployment: {
-                container: {
-                  env: [
-                    {
-                      name: RATE_LIMIT_REDIS_AUTH_KEY,
-                      valueFrom: {
-                        secretKeyRef: {
-                          name: RATE_LIMIT_REDIS_AUTH_SECRET,
-                          key: RATE_LIMIT_REDIS_AUTH_KEY,
-                        },
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-        }
-      : {}),
+    ...(Object.keys(rateLimitDeployment).length > 0 && {
+      provider: { type: "Kubernetes", kubernetes: { rateLimitDeployment } },
+    }),
   };
 }
 
@@ -178,6 +171,7 @@ export function installGatewayResources(
           strategy: SURGE_ONLY_STRATEGY,
           container: { resources: scaledCpuRequest(PLATFORM_RESOURCES.envoyProxy) },
           pod: {
+            ...offReleaseMachine(cfg),
             affinity: {
               podAntiAffinity: {
                 preferredDuringSchedulingIgnoredDuringExecution: [

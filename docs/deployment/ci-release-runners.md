@@ -120,11 +120,10 @@ about 940 against 900). The kernel also counts what each process holds, so that 
 ## What else can land on the machine
 
 IPAX cannot taint a node group, so a pod stays off only when its own spec says where it goes. Switching the pool on
-names the app nodes for cert-manager and its solver pods, KEDA, the CloudNativePG and RabbitMQ operators and Envoy
-Gateway's controller, which restarts each of them once. These name no node group, and the scheduler may put them on
-the release machine:
+names the app nodes for cert-manager and its solver pods, KEDA, the CloudNativePG and RabbitMQ operators, Envoy
+Gateway, its Envoy pods and the rate limit service, which restarts each of them once. The Envoy pods start a new one
+before an old one stops. These name no node group, and the scheduler may put them on the release machine:
 
-- the edge's Envoy pods and the rate limit service, until the change that places them is merged. Merge it first;
 - Hatchet's Caddy proxy and its migration and setup jobs: the chart has no node selector for them;
 - what this program does not install, as seen on the dev cluster on 1 January 2027: `coredns`, `metrics-server`,
   `cilium-operator`, `hubble-relay`, `hubble-ui`, `snapshot-controller` and `lb-csi-controller` in `kube-system`,
