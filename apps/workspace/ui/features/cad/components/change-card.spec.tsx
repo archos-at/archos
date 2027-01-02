@@ -139,7 +139,7 @@ describe('the card of a change', () => {
 
   it('names whose judgment a caution is, apart from what was measured', () => {
     draw(<ChangeBody change={drawn(WALL_SCENE, 'previewed', { id: 'judged', cautions: [{ text: NARROWER, elements: [] }] })} />)
-    expect(screen.getByRole('list', { name: 'Einschätzung von ARCHOS' }).textContent).toBe(keptTogether(NARROWER))
+    expect(screen.getByRole('list', { name: /^Einschätzung von (?!.*productName)\S/u }).textContent).toBe(keptTogether(NARROWER))
   })
 
   it('warns before the drawing of what the change runs into, and keeps it under Details once it is decided', () => {
