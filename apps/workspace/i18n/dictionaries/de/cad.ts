@@ -197,7 +197,7 @@ export const cad: typeof en.cad = {
       publishes: 'Veröffentlicht und ersetzt dort gleichnamige Dateien:',
     },
     newInProject: 'Neu im Projekt: {names}',
-    cautions: 'Hinweise vor der Änderung',
+    cautions: 'Einschätzung von {productName}',
     approved: 'Freigegeben: {change}',
     cannotTakeBack: 'Lässt sich nicht zurücknehmen.',
     staysAll: 'Lässt sich danach nicht zurücknehmen.',
