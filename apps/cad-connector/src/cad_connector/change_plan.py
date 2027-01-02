@@ -399,8 +399,6 @@ def _creation(
 
 
 def _is_told_by(step: PlannedStep, item: dict) -> bool:
-    """Whether the item itself says what becomes of its element. Some commands name the elements and, beside them, one
-    value for all."""
     if not step.is_drafted or (step.title in EDITS and holds_reference(item)):
         return False
     return len(item) > 1

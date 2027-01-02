@@ -87,7 +87,6 @@ async def _stories_told(instance: Instance, plan: Plan) -> dict[int, str]:
 
 
 def _stories_gone(plan: Plan, tried: Tried, names: Mapping[int, str]) -> Iterator[AnnouncedRow]:
-    """The stories a step takes away, each with how many elements go with it."""
     for step in plan.steps:
         answer = tried.checked.get(step.number, {})
         gone = [(one["name"], one["elementCount"]) for one in answer.get(GONE_STORIES, ())]
