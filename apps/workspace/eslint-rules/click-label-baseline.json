@@ -117,7 +117,7 @@
   "ui/features/cards/components/ProjectProfilePatchCard.tsx": 2,
   "ui/features/cards/components/ProposalReceipt.tsx": 3,
   "ui/features/cards/components/ProposalReceipts.tsx": 1,
-  "ui/features/cards/schematics/kit.tsx": 1,
+  "ui/features/cards/components/card-kit.tsx": 1,
   "ui/features/chat/components/agent-response/answer-notes.tsx": 1,
   "ui/features/chat/components/AnswerFeedback.tsx": 1,
   "ui/features/chat/components/ChatScreeningNotice.tsx": 2,

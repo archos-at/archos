@@ -26,7 +26,7 @@ export const isErrorPhase = (value: string | null): value is ErrorPhase => ERROR
 
 type Ids = { conversationId: string; turnId: string; messageId: string }
 
-const CARDS = [CARD_PREVIEW_FIXTURES.egress_diagram, CARD_PREVIEW_FIXTURES.calculation].filter(Boolean)
+const CARDS = [CARD_PREVIEW_FIXTURES.formula, CARD_PREVIEW_FIXTURES.calculation].filter(Boolean)
 
 const cardBody = (at: number, index: number): TimedBody => {
   const [{ key, card }] = keyed([CARDS[index % CARDS.length]])

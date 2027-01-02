@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2027-01-02
+features:
+  - |
+    The formula card now also works out the free light angle: from the height and the distance of what stands in front of a window it calculates the angle, and compares it with the limit of the cited passage. You can change both values on the card.
+other:
+  - |
+    ARCHOS no longer answers with the eight fixed drawing cards, such as the stair, the daylight or the fire-brigade access. It draws a live view where a picture helps. Older chats show the measures, limits and results of such a drawing as a table.

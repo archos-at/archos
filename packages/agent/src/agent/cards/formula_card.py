@@ -12,8 +12,8 @@ from pydantic import model_validator
 from agent.cards.card_model import CardModel
 from agent.cards.cited_limit import CitedLimit
 from agent.cards.cited_limit import DaylightLimit
-from agent.cards.schematic_cards import NormReference
-from agent.cards.schematic_cards import Provenance
+from agent.cards.norm_reference import NormReference
+from agent.cards.norm_reference import Provenance
 from agent.common.knowledge_context import get_turn_knowledge_context
 
 FormulaComponent = Literal["external_wall", "roof_or_ceiling_to_outside_air", "floor_over_outside_air"]
@@ -301,7 +301,8 @@ class DaylightRatioFormula(CardModel):
             "description": (
                 "Lichteintrittsfläche against the room's Bodenfläche, in %.\n"
                 "\n"
-                "The free light angle is a precondition the card does not check: say so in the text."
+                "The free light angle is a precondition of its own: work it out with light_angle, or say in the\n"
+                "text that it is not checked."
             )
         }
     )
@@ -321,8 +322,31 @@ class DaylightRatioFormula(CardModel):
     limit: DaylightLimit | None = Field(default=None, description="The required share, with what raises it")
 
 
+class LightAngleFormula(CardModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "description": (
+                "The freier Lichteinfall: the angle above the horizontal at which an obstruction (a building opposite,\n"
+                "a projection) stands in front of an opening, arctan(height / distance), in °.\n"
+                "\n"
+                "Take the obstruction that rises steepest. Any turn of the light to the side is not worked out: say so\n"
+                "in the text."
+            )
+        }
+    )
+
+    name: Literal["light_angle"]
+    height: FormulaInput = Field(
+        description="Height of the obstruction's top above the point the passage measures from, in m, never above ground"
+    )
+    distance: FormulaInput = Field(
+        description="Horizontal distance in m from the plane the passage measures from to the obstruction"
+    )
+    limit: CitedLimit | None = Field(default=None, description="The permitted angle in °")
+
+
 FormulaSpec = Annotated[
-    UValueFormula | StairStepRuleFormula | EscapeRouteLengthFormula | DaylightRatioFormula,
+    UValueFormula | StairStepRuleFormula | EscapeRouteLengthFormula | DaylightRatioFormula | LightAngleFormula,
     Field(discriminator="name"),
 ]
 
@@ -405,13 +429,14 @@ class FormulaCard(CardModel):
     model_config = ConfigDict(
         json_schema_extra={
             "description": (
-                'Emit for a number worked out by one of four named rules, so the reader can ask "what if" on the '
+                'Emit for a number worked out by one of five named rules, so the reader can ask "what if" on the '
                 "card.\n"
                 "\n"
                 "The rules: a U-value from its layers (u_value), the Schrittmaß of a\n"
                 "stair (stair_step_rule), an escape route's Gehweglänge\n"
                 "(escape_route_length), the Lichteintrittsfläche against the Bodenfläche\n"
-                "(daylight_ratio). Anything else worked out is a `calculation`.\n"
+                "(daylight_ratio), the angle of what stands in the light (light_angle).\n"
+                "Anything else worked out is a `calculation`.\n"
                 "\n"
                 "YOU SUPPLY THE INPUTS AND THE LIMITS, NEVER A RESULT OR A VERDICT. Fill each\n"
                 "input from the project's documents, the user's own figures or the norm,\n"
@@ -466,6 +491,7 @@ class FormulaCard(CardModel):
 _FORMULA_SLOTS: dict[str, tuple[str, ...]] = {
     "stair_step_rule": ("riser", "going"),
     "daylight_ratio": ("opening_area", "floor_area", "room_depth", "overhang_depth"),
+    "light_angle": ("height", "distance"),
 }
 
 

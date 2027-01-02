@@ -4,28 +4,30 @@ import type { FC } from 'react'
 import { SectionLabel } from '@/components/ui/section-label'
 import type { Translator } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { fmtTolerance, missingLabel, statusColor } from '../schematics/kit'
+import { fmtTolerance, missingLabel, statusColor } from './card-kit'
 import {
   formatInput,
   formatResult,
+  DEGREES,
   type Derivation,
+  type DerivationStep,
   type StepDisplay,
   type StepResult,
 } from '../lib/calculate'
-import type { CalculationOperandData, CalculationStepData, DimStatus } from '@/shared/cards/schemas'
+import type { CalculationOperandData, DimStatus } from '@/shared/cards/schemas'
 
 export type { StepDisplay } from '../lib/calculate'
 
 const operatorFor = (
-  operation: CalculationStepData['operation'],
+  operation: DerivationStep['operation'],
   operand: CalculationOperandData
 ): string => {
   if (operation === 'sum') return (operand.factor ?? 1) < 0 ? '−' : '+'
-  if (operation === 'quotient' || operation === 'percent_ratio') return '÷'
+  if (operation === 'quotient' || operation === 'percent_ratio' || operation === 'angle') return '÷'
   return '×'
 }
 
-const PERCENT_FACTOR: Partial<Record<CalculationStepData['operation'], string>> = {
+const PERCENT_FACTOR: Partial<Record<DerivationStep['operation'], string>> = {
   percent_ratio: '× 100',
   percent_of: '÷ 100',
 }
@@ -35,7 +37,7 @@ const printResult = (value: number, display: StepDisplay | undefined): string =>
 
 const Operand: FC<{
   operand: CalculationOperandData
-  steps: CalculationStepData[]
+  steps: DerivationStep[]
   referenced: StepResult | undefined
   referencedDisplay: StepDisplay | undefined
   stepReference: 'index' | 'label'
@@ -79,9 +81,9 @@ const Operand: FC<{
 }
 
 const StepRow: FC<{
-  step: CalculationStepData
+  step: DerivationStep
   index: number
-  steps: CalculationStepData[]
+  steps: DerivationStep[]
   results: Derivation
   display: StepDisplay[]
   tint: DimStatus | null
@@ -112,6 +114,11 @@ const StepRow: FC<{
     <li className="flex flex-col gap-1">
       <SectionLabel>{step.label}</SectionLabel>
       <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
+        {step.operation === 'angle' && (
+          <span aria-hidden="true" className="text-muted-foreground pt-0.5 font-mono card-body">
+            arctan
+          </span>
+        )}
         {step.operands.map((operand, position) => (
           <span key={`${operand.label}-${position}`} className="flex items-start gap-2">
             {position > 0 && (
@@ -168,7 +175,9 @@ const StepRow: FC<{
               ) : (
                 <>
                   {printResult(result.value, display[index])}
-                  {result.unit && <span className="font-normal opacity-70"> {result.unit}</span>}
+                  {result.unit && (
+                    <span className="font-normal opacity-70">{result.unit === DEGREES ? result.unit : ` ${result.unit}`}</span>
+                  )}
                 </>
               )}
             </span>
@@ -191,7 +200,7 @@ const StepRow: FC<{
 }
 
 export interface DerivationStepsProps {
-  steps: CalculationStepData[]
+  steps: DerivationStep[]
   results: Derivation
   display: StepDisplay[]
   tint?: DimStatus | null

@@ -1,6 +1,6 @@
 import type { AnswerCard } from '@/shared/cards/schemas'
 import type { CalculationLimitData, CalculationStepData, DimStatus, NormReferenceData } from '@/shared/cards/schemas'
-import { evaluate, resultDecimals, verdictFor, type Derivation, type StepDisplay, type StepResult } from './calculate'
+import { DEGREES, evaluate, resultDecimals, verdictFor, type Derivation, type DerivationStep, type StepDisplay, type StepResult } from './calculate'
 
 export type FormulaCardData = Extract<AnswerCard, { type: 'formula' }>
 export type FormulaSpec = FormulaCardData['formula']
@@ -24,6 +24,8 @@ export type InputLabel =
   | 'floorArea'
   | 'roomDepth'
   | 'overhangDepth'
+  | 'obstructionHeight'
+  | 'obstructionDistance'
 
 export interface InputSlot {
   key: string
@@ -132,6 +134,11 @@ export function inputSlots(formula: FormulaSpec): InputSlot[] {
         slot('room_depth', formula.room_depth, M, 'roomDepth'),
         slot('overhang_depth', formula.overhang_depth, M, 'overhangDepth'),
       ]
+    case 'light_angle':
+      return [
+        slot('height', formula.height, M, 'obstructionHeight'),
+        slot('distance', formula.distance, M, 'obstructionDistance', null, true),
+      ]
     case 'u_value':
       return formula.layers.flatMap((layer, index) => [
         slot(`layers.${index}.thickness`, layer.thickness, CM, 'thickness', layer.label),
@@ -156,6 +163,7 @@ export type LineKey =
   | 'routeLength'
   | 'daylightShare'
   | 'requiredShare'
+  | 'lightAngle'
 
 export type TermKey =
   | InputLabel
@@ -173,7 +181,7 @@ export interface FormulaWords {
   term(key: TermKey, params?: { group?: string | null; metres?: number; from?: number }): string
 }
 
-export type CheckId = 'stepRule' | 'riserMax' | 'goingMin' | 'uMax' | 'routeMax' | 'daylightMin'
+export type CheckId = 'stepRule' | 'riserMax' | 'goingMin' | 'uMax' | 'routeMax' | 'daylightMin' | 'lightAngleMax'
 
 export interface CheckSpec {
   id: CheckId
@@ -186,7 +194,7 @@ export interface CheckSpec {
 }
 
 export interface CompiledFormula {
-  steps: CalculationStepData[]
+  steps: DerivationStep[]
   display: StepDisplay[]
   checks: CheckSpec[]
   tint: CheckId
@@ -309,6 +317,26 @@ function compileDaylight(formula: Rule<'daylight_ratio'>, values: FormulaValues,
   }
 }
 
+function compileLightAngle(formula: Rule<'light_angle'>, values: FormulaValues, words: FormulaWords): CompiledFormula {
+  return {
+    steps: [
+      {
+        label: words.line('lightAngle'),
+        operation: 'angle',
+        unit: DEGREES,
+        operands: [
+          { label: words.term('obstructionHeight'), value: at(values, 'height'), unit: M },
+          { label: words.term('obstructionDistance'), value: at(values, 'distance'), unit: M },
+        ],
+      },
+    ],
+    display: [{ decimals: 1 }],
+    checks: checksOf(formula.limit, { id: 'lightAngleMax', quantity: { kind: 'step', index: 0 }, unit: DEGREES, dependsOn: ['height', 'distance'] }),
+    tint: 'lightAngleMax',
+    zeroInput: 'obstructionDistance',
+  }
+}
+
 function compileUValue(formula: Rule<'u_value'>, values: FormulaValues, words: FormulaWords): CompiledFormula {
   const surface = SURFACE_RESISTANCE[HEAT_FLOW[formula.component]]
   const layerSteps: CalculationStepData[] = formula.layers.map((layer, index) => {
@@ -363,6 +391,8 @@ export function compileFormula(formula: FormulaSpec, values: FormulaValues, word
       return compileRoute(formula, values, words)
     case 'daylight_ratio':
       return compileDaylight(formula, values, words)
+    case 'light_angle':
+      return compileLightAngle(formula, values, words)
     case 'u_value':
       return compileUValue(formula, values, words)
   }

@@ -5,6 +5,8 @@ from agent.cards.models import AnswerCard
 from agent.cards.models import answer_card_adapter
 from agent.cards.models import validate_cards
 
+_ROOM = {"label": "Büro", "value": 3.0}
+
 
 class TestMemoryProposalCard:
     def test_validate_cards_drops_it_as_a_model_fabrication(self):
@@ -84,10 +86,10 @@ class TestAMeasuredNumberCarriesWhereItCameFrom:
     def test_a_negative_band_is_refused(self):
         import pytest as _pytest
 
-        from agent.cards.schematic_cards import DimensionCheck
+        from agent.cards.calculation_card import CalculationOperand
 
         with _pytest.raises(ValidationError):
-            DimensionCheck(label="x", value=1.0, status="pass", provenance="computed", tolerance=-0.1)
+            CalculationOperand(label="x", value=1.0, provenance="computed", tolerance=-0.1)
 
 
 class TestTheCalculationCardCannotStateItsOwnAnswer:
@@ -209,14 +211,14 @@ class TestCardTextIsPlainText:
     def test_it_is_the_class_and_not_just_one_card(self):
         card = answer_card_adapter.validate_python(
             {
-                "type": "building_section",
-                "title": "**Schnitt**",
-                "storeys": [{"label": "`EG`", "height_m": 3.0}],
+                "type": "calculation",
+                "title": "**Fläche**",
+                "steps": [{"label": "`EG`", "operation": "sum", "unit": "m²", "operands": [_ROOM, _ROOM]}],
                 "reference": {"document": "Siehe [RIS](https://ris.bka.gv.at)"},
             }
         )
-        assert card.title == "Schnitt"
-        assert card.storeys[0].label == "EG"
+        assert card.title == "Fläche"
+        assert card.steps[0].label == "EG"
         assert card.reference.document == "Siehe RIS (https://ris.bka.gv.at)"
 
     def test_every_card_type_inherits_the_guarantee(self):

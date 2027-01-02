@@ -20,14 +20,6 @@ from agent.cards.proposal_cards import MemoryProposalCard
 from agent.cards.proposal_cards import OperationProposalCard
 from agent.cards.proposal_cards import ProjectProfilePatchCard
 from agent.cards.revision_compare_card import RevisionCompareCard
-from agent.cards.schematic_cards import BuildingSectionCard
-from agent.cards.schematic_cards import DaylightIncidenceCard
-from agent.cards.schematic_cards import DimensionDiagramCard
-from agent.cards.schematic_cards import EgressDiagramCard
-from agent.cards.schematic_cards import FireAccessPlanCard
-from agent.cards.schematic_cards import GuardrailCheckCard
-from agent.cards.schematic_cards import SetbackPlanCard
-from agent.cards.schematic_cards import StairDiagramCard
 from agent.cards.surface_card import SurfaceCard
 from agent.cards.workspace_cards import DocumentAnswerCard
 from agent.cards.workspace_cards import DocumentDraftCard
@@ -38,14 +30,6 @@ AnswerCard = (
     ProjectProfilePatchCard
     | CalculationCard
     | FormulaCard
-    | BuildingSectionCard
-    | StairDiagramCard
-    | DimensionDiagramCard
-    | SetbackPlanCard
-    | EgressDiagramCard
-    | DaylightIncidenceCard
-    | GuardrailCheckCard
-    | FireAccessPlanCard
     | MemoryProposalCard
     | OperationProposalCard
     | DocumentAnswerCard

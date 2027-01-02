@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { z as z3 } from 'zod-v3'
 import { Catalog, componentId, type ComponentApi } from '@a2ui/web_core/v0_9'
 
-import { answerCardSchema, type AnswerCard } from '@/shared/cards/schemas'
+import { storedCardSchema, type AnswerCard } from '@/shared/cards/schemas'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer/MarkdownRenderer'
 import { useNestedMarkdownPlugins } from '@/shared/components/MarkdownRenderer/nested-plugins-context'
 
@@ -32,7 +32,7 @@ export function useReportDrawn() {
   useLayoutEffect(() => report?.(), [report])
 }
 
-export type CardSchema = (typeof answerCardSchema.options)[number]
+export type CardSchema = (typeof storedCardSchema.options)[number]
 
 export function cardTypeOf(schema: CardSchema): string {
   const field: z.ZodType = schema.shape.type
@@ -87,7 +87,7 @@ export function TextBlock({ text }: { text: string }) {
 }
 
 export function catalogCardSchemas(): CardSchema[] {
-  return answerCardSchema.options.filter((schema) => cardTypeOf(schema) !== 'surface')
+  return storedCardSchema.options.filter((schema) => cardTypeOf(schema) !== 'surface')
 }
 
 let catalogApi: Catalog<ComponentApi> | null = null

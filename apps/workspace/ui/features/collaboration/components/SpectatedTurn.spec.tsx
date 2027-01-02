@@ -101,7 +101,7 @@ describe('SpectatedTurn', () => {
   })
 
   it('draws a turn that carries cards and no prose', async () => {
-    const stair = keyed({ ...CARD_PREVIEW_FIXTURES.stair_diagram!, title: 'Treppe Haus A' })
+    const stair = keyed({ ...CARD_PREVIEW_FIXTURES.formula!, title: 'Treppe Haus A' })
     render(<SpectatedTurn turn={turn({ cards: [stair] })} label={LABEL} />)
     await waitFor(() => expect(screen.getByTestId('spectated-turn')).toHaveTextContent('Treppe Haus A'))
   })

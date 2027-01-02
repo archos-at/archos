@@ -26,11 +26,7 @@ const NOT_THE_INTAKE: Record<string, string> = {
   'bff/documents/profile-contradictions.ts#escape_level': "A document's fact, compared with escape_level_m.",
   'bff/files-contract/types.generated.ts#escape_level': 'A fact the file service reads off a document, generated from its contract.',
   'bff/files-contract/zod.generated.ts#escape_level': 'A fact the file service reads off a document, generated from its contract.',
-  'shared/cards/generated.ts#escape_level': 'A marker a section drawing card draws, generated from the card contract.',
   'shared/cards/legacy.ts#escape_level': 'A marker a section drawing card draws, under its old German name.',
-  'ui/features/cards/preview-fixtures.ts#escape_level': 'A marker a section drawing card draws.',
-  'app/dev/cards/schematic-cards-sections.tsx#escape_level': 'A marker a section drawing card draws.',
-  'app/dev/chat-turn/answer-fixtures.ts#escape_level': 'A marker a section drawing card draws.',
 }
 
 const NAMES = profileFactNames(projectIntakeDefinitionV1)

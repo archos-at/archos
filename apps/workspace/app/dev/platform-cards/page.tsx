@@ -8,26 +8,19 @@ import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 
 const FIELDS = {
-  stair_diagram: [
+  formula: [
     {
-      name: 'riser_height',
-      type: 'DimensionCheck',
+      name: 'title',
+      type: 'string',
       required: true,
-      description: 'Steigung (cm) vs the limit for this stair',
-      constraints: [],
+      description: 'The element this is about',
+      constraints: ['non-empty'],
     },
     {
-      name: 'tread_depth',
-      type: 'DimensionCheck',
+      name: 'formula',
+      type: 'LightAngleFormula',
       required: true,
-      description: 'Auftritt (cm) vs the limit for this stair',
-      constraints: [],
-    },
-    {
-      name: 'reference',
-      type: 'NormReference',
-      required: true,
-      description: 'Source of the stair limits (OIB 4)',
+      description: 'The rule and its inputs',
       constraints: [],
     },
   ],
@@ -91,12 +84,12 @@ const CATALOG = {
   },
   cards: [
     {
-      type: 'stair_diagram',
-      model: 'StairDiagramCard',
-      summary: 'A stair drawn to scale with its riser, tread and width checked against the limits.',
+      type: 'formula',
+      model: 'FormulaCard',
+      summary: 'A number worked out by one of five named rules, with inputs the reader can change.',
       emittedBy: 'agent',
       interaction: 'presentational',
-      fields: FIELDS.stair_diagram,
+      fields: FIELDS.formula,
     },
     {
       type: 'calculation',

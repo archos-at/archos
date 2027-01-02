@@ -11,7 +11,7 @@ import { pageTree } from '@/lib/text/page-tree'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import type { AnswerSourceLabels } from '../answer-markdown'
 import type { CitedDocument } from '../citations'
-import { cardText } from './card-text'
+import { cardText } from '@/features/cards/lib/card-text'
 import { withSourcesInPlace, type AnswerPlace } from './page-sources'
 import { answerPageTitle, titleOfHeading } from './page-title'
 

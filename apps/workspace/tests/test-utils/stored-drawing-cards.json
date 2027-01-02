@@ -1,0 +1,893 @@
+{
+ "$defs": {
+  "BuildingSectionCard": {
+   "properties": {
+    "markers": {
+     "anyOf": [
+      {
+       "items": {
+        "$ref": "#/$defs/SectionMarker"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "reference": {
+     "$ref": "#/$defs/NormReference"
+    },
+    "storeys": {
+     "items": {
+      "$ref": "#/$defs/SectionStorey"
+     },
+     "type": "array"
+    },
+    "title": {
+     "type": "string"
+    },
+    "type": {
+     "const": "building_section",
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "storeys",
+    "reference"
+   ],
+   "type": "object"
+  },
+  "DaylightIncidenceCard": {
+   "properties": {
+    "glass_area": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "obstruction": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Obstruction"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "reference": {
+     "$ref": "#/$defs/NormReference"
+    },
+    "room_floor_area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "title": {
+     "type": "string"
+    },
+    "type": {
+     "const": "daylight_incidence",
+     "type": "string"
+    },
+    "window_head_height_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "window_sill_height_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "glass_area",
+    "reference"
+   ],
+   "type": "object"
+  },
+  "DimensionCheck": {
+   "properties": {
+    "comparator": {
+     "anyOf": [
+      {
+       "enum": [
+        "<=",
+        ">="
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "label": {
+     "type": "string"
+    },
+    "missing": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "provenance": {
+     "anyOf": [
+      {
+       "enum": [
+        "declared",
+        "computed",
+        "inferred"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "required": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "status": {
+     "enum": [
+      "pass",
+      "fail",
+      "warning",
+      "needs_input"
+     ],
+     "type": "string"
+    },
+    "tolerance": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "unit": {
+     "default": "cm",
+     "type": "string"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "required": [
+    "label",
+    "status"
+   ],
+   "type": "object"
+  },
+  "DimensionDiagramCard": {
+   "properties": {
+    "dimensions": {
+     "items": {
+      "$ref": "#/$defs/DimensionCheck"
+     },
+     "type": "array"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "reference": {
+     "$ref": "#/$defs/NormReference"
+    },
+    "shape": {
+     "enum": [
+      "door",
+      "ramp",
+      "corridor",
+      "turning_circle",
+      "threshold",
+      "parking_space",
+      "lift_cabin"
+     ],
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "type": {
+     "const": "dimension_diagram",
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "shape",
+    "dimensions",
+    "reference"
+   ],
+   "type": "object"
+  },
+  "EgressDiagramCard": {
+   "properties": {
+    "exit_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": "Treppenhaus"
+    },
+    "reference": {
+     "$ref": "#/$defs/NormReference"
+    },
+    "segments": {
+     "items": {
+      "$ref": "#/$defs/EgressSegment"
+     },
+     "type": "array"
+    },
+    "start_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": "ungünstigster Punkt"
+    },
+    "title": {
+     "type": "string"
+    },
+    "total_length": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "type": {
+     "const": "egress_diagram",
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "segments",
+    "total_length",
+    "reference"
+   ],
+   "type": "object"
+  },
+  "EgressSegment": {
+   "properties": {
+    "label": {
+     "type": "string"
+    },
+    "length_m": {
+     "type": "number"
+    },
+    "turn": {
+     "default": "straight",
+     "enum": [
+      "straight",
+      "left",
+      "right"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "label",
+    "length_m"
+   ],
+   "type": "object"
+  },
+  "FireAccessPlanCard": {
+   "properties": {
+    "building_class": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "building_depth_m": {
+     "type": "number"
+    },
+    "building_width_m": {
+     "type": "number"
+    },
+    "gate_clearance_height": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DimensionCheck"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "parcel_depth_m": {
+     "type": "number"
+    },
+    "parcel_width_m": {
+     "type": "number"
+    },
+    "reference": {
+     "$ref": "#/$defs/NormReference"
+    },
+    "route_width": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "staging_area": {
+     "$ref": "#/$defs/StagingAreaPlan"
+    },
+    "title": {
+     "type": "string"
+    },
+    "type": {
+     "const": "fire_access_plan",
+     "type": "string"
+    },
+    "walk_distance_to_entrance": {
+     "$ref": "#/$defs/DimensionCheck"
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "parcel_width_m",
+    "parcel_depth_m",
+    "building_width_m",
+    "building_depth_m",
+    "route_width",
+    "staging_area",
+    "walk_distance_to_entrance",
+    "reference"
+   ],
+   "type": "object"
+  },
+  "GuardrailCheckCard": {
+   "properties": {
+    "bottom_gap": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DimensionCheck"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "context": {
+     "enum": [
+      "balcony",
+      "loggia",
+      "staircase",
+      "window",
+      "roof_terrace"
+     ],
+     "type": "string"
+    },
+    "fall_height": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "has_horizontal_elements_in_climb_zone": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "max_opening": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "rail_height": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "reference": {
+     "$ref": "#/$defs/NormReference"
+    },
+    "title": {
+     "type": "string"
+    },
+    "type": {
+     "const": "guardrail_check",
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "context",
+    "fall_height",
+    "rail_height",
+    "max_opening",
+    "reference"
+   ],
+   "type": "object"
+  },
+  "NormReference": {
+   "properties": {
+    "document": {
+     "type": "string"
+    },
+    "edition": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "excerpt": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "section": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "required": [
+    "document"
+   ],
+   "type": "object"
+  },
+  "Obstruction": {
+   "properties": {
+    "distance_m": {
+     "type": "number"
+    },
+    "height_m": {
+     "type": "number"
+    },
+    "label": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "distance_m",
+    "height_m",
+    "label"
+   ],
+   "type": "object"
+  },
+  "SectionMarker": {
+   "properties": {
+    "height_m": {
+     "type": "number"
+    },
+    "kind": {
+     "default": "reference",
+     "enum": [
+      "escape_level",
+      "threshold",
+      "reference"
+     ],
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "label",
+    "height_m"
+   ],
+   "type": "object"
+  },
+  "SectionStorey": {
+   "properties": {
+    "below_grade": {
+     "default": false,
+     "type": "boolean"
+    },
+    "height_m": {
+     "type": "number"
+    },
+    "label": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "label",
+    "height_m"
+   ],
+   "type": "object"
+  },
+  "SetbackPlanCard": {
+   "properties": {
+    "building_depth_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "building_width_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "coverage": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DimensionCheck"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "density": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DimensionCheck"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "footprint_area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "gross_floor_area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "parcel_area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "parcel_depth_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "parcel_width_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "reference": {
+     "$ref": "#/$defs/NormReference"
+    },
+    "sides": {
+     "items": {
+      "$ref": "#/$defs/SetbackSide"
+     },
+     "type": "array"
+    },
+    "title": {
+     "type": "string"
+    },
+    "type": {
+     "const": "setback_plan",
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "sides",
+    "reference"
+   ],
+   "type": "object"
+  },
+  "SetbackSide": {
+   "properties": {
+    "actual_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "required_m": {
+     "type": "number"
+    },
+    "side": {
+     "enum": [
+      "front",
+      "back",
+      "left",
+      "right"
+     ],
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "pass",
+      "fail",
+      "warning",
+      "needs_input"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "side",
+    "required_m",
+    "status"
+   ],
+   "type": "object"
+  },
+  "StagingAreaPlan": {
+   "properties": {
+    "distance_to_facade": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DimensionCheck"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "length": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "width": {
+     "$ref": "#/$defs/DimensionCheck"
+    }
+   },
+   "required": [
+    "width",
+    "length"
+   ],
+   "type": "object"
+  },
+  "StairDiagramCard": {
+   "properties": {
+    "comfort_note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "reference": {
+     "$ref": "#/$defs/NormReference"
+    },
+    "riser_count": {
+     "type": "integer"
+    },
+    "riser_height": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "title": {
+     "type": "string"
+    },
+    "tread_depth": {
+     "$ref": "#/$defs/DimensionCheck"
+    },
+    "type": {
+     "const": "stair_diagram",
+     "type": "string"
+    },
+    "width": {
+     "$ref": "#/$defs/DimensionCheck"
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "riser_count",
+    "riser_height",
+    "tread_depth",
+    "width",
+    "reference"
+   ],
+   "type": "object"
+  }
+ },
+ "oneOf": [
+  {
+   "$ref": "#/$defs/BuildingSectionCard"
+  },
+  {
+   "$ref": "#/$defs/StairDiagramCard"
+  },
+  {
+   "$ref": "#/$defs/DimensionDiagramCard"
+  },
+  {
+   "$ref": "#/$defs/SetbackPlanCard"
+  },
+  {
+   "$ref": "#/$defs/EgressDiagramCard"
+  },
+  {
+   "$ref": "#/$defs/DaylightIncidenceCard"
+  },
+  {
+   "$ref": "#/$defs/GuardrailCheckCard"
+  },
+  {
+   "$ref": "#/$defs/FireAccessPlanCard"
+  }
+ ]
+}

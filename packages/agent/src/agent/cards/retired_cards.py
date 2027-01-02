@@ -1,5 +1,7 @@
 from typing import Any
 
+_STATUS_TABLE = "a table with a Status column (Anforderung | Ist | Soll | Status | Fundstelle)"
+
 RETIRED_CARD_REPLACEMENTS: dict[str, str] = {
     "summary": "the answer's first sentence",
     "verdict_header": "the `verdict:` line of your answer's header",
@@ -27,8 +29,16 @@ RETIRED_CARD_REPLACEMENTS: dict[str, str] = {
     "parking_requirement": (
         "a table of the figures against their limits; a calculation card where the count is worked out"
     ),
-    "density_check": "a setback_plan card with `coverage` / `density`",
-    "elevator_requirement": "a dimension_diagram card with shape `lift_cabin`",
+    "density_check": "a calculation card per ratio, its limit cited",
+    "elevator_requirement": _STATUS_TABLE,
+    "building_section": f"{_STATUS_TABLE}, a row per height",
+    "stair_diagram": f"a formula card (`stair_step_rule`) for the Schrittmaß; {_STATUS_TABLE} for the rest",
+    "dimension_diagram": _STATUS_TABLE,
+    "setback_plan": f"{_STATUS_TABLE}, a row per side; a calculation card for a Bebauungsgrad or a GFZ",
+    "egress_diagram": "a formula card (`escape_route_length`)",
+    "daylight_incidence": "a formula card: `daylight_ratio` for the area, `light_angle` for what stands in the light",
+    "guardrail_check": _STATUS_TABLE,
+    "fire_access_plan": _STATUS_TABLE,
 }
 RETIRED_CARD_TYPES: frozenset[str] = frozenset(RETIRED_CARD_REPLACEMENTS)
 
@@ -41,6 +51,28 @@ _QUOTE_KEYS = ("original_text", "quote", "excerpt")
 _TITLE_KEYS = ("title", "law", "subject")
 _SKIPPED_KEYS = frozenset({"type", "lane", "highlight_index", "current_step", "v"})
 _LABEL_CHARS = 40
+
+
+def _is_figure(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _is_check(value: Any) -> bool:
+    return isinstance(value, dict) and "label" in value and "status" in value
+
+
+def _figures(payload: dict[str, Any]) -> list[str]:
+    rows = [[key, _cell(value)] for key, value in payload.items() if _is_figure(value)]
+    for key, value in payload.items():
+        if isinstance(value, dict) and not _is_check(value):
+            rows.append([key, _cell(value)])
+    return _table(["", ""], rows) if rows else []
+
+
+def _checks(payload: dict[str, Any]) -> list[str]:
+    checks = [value for value in payload.values() if _is_check(value)]
+    header = [name for name in dict.fromkeys(name for check in checks for name in check) if name != "provenance"]
+    return _table(header, [[check.get(name) for name in header] for check in checks]) if checks else []
 
 
 def _cell(value: Any) -> str:
@@ -84,6 +116,7 @@ def retired_card_markdown(payload: object) -> str | None:
     if isinstance(columns, list) and isinstance(rows, list) and rows and all(isinstance(row, list) for row in rows):
         header = [column.get("label", "") if isinstance(column, dict) else column for column in columns]
         parts.append("\n".join(_table(header, rows)))
+    parts.extend("\n".join(table) for table in (_checks(payload), _figures(payload)) if table)
     for key, value in payload.items():
         if key in _SKIPPED_KEYS or key in _TITLE_KEYS or key in ("columns", "rows") or value in (None, "", [], {}):
             continue

@@ -14,10 +14,18 @@ export interface StepDisplay {
   fixed?: boolean
 }
 
-const PERCENT = '%'
+/** A line of a Rechenweg: what the agent can write, and the angle only a named rule works out. */
+export type DerivationStep = Omit<CalculationStepData, 'operation'> & { operation: CalculationStepData['operation'] | 'angle' }
 
-const unitOf = (step: CalculationStepData): string =>
-  step.operation === 'percent_ratio' ? PERCENT : (step.unit ?? '')
+const PERCENT = '%'
+export const DEGREES = '°'
+
+export const withUnit = (value: string, unit: string): string => (unit === DEGREES ? `${value}${unit}` : unit ? `${value} ${unit}` : value)
+
+const unitOf = (step: DerivationStep): string => {
+  if (step.operation === 'percent_ratio') return PERCENT
+  return step.operation === 'angle' ? DEGREES : (step.unit ?? '')
+}
 
 const resolve = (
   operand: CalculationOperandData,
@@ -59,7 +67,7 @@ const relativeBand = (result: number, parts: Array<{ value: number; tolerance: n
   return any ? Math.abs(result) * relative : null
 }
 
-const evaluateStep = (step: CalculationStepData, earlier: Derivation): StepResult => {
+const evaluateStep = (step: DerivationStep, earlier: Derivation): StepResult => {
   const unit = unitOf(step)
   const parts = step.operands.map((operand) => ({ operand, ...resolve(operand, earlier) }))
   if (parts.some((part) => part.value == null)) {
@@ -103,12 +111,17 @@ const evaluateStep = (step: CalculationStepData, earlier: Derivation): StepResul
       const ratio = (part.value / whole.value) * 100
       return { value: ratio, tolerance: relativeBand(ratio, values), unit: PERCENT, undecidable: null }
     }
+    case 'angle': {
+      const [rise, run] = values
+      if (run.value === 0) return missing(DEGREES, 'undefined')
+      return { value: (Math.atan(rise.value / run.value) * 180) / Math.PI, tolerance: null, unit: DEGREES, undecidable: null }
+    }
     default:
       return missing(unit, 'missing')
   }
 }
 
-export const evaluate = (steps: CalculationStepData[]): Derivation => {
+export const evaluate = (steps: readonly DerivationStep[]): Derivation => {
   const results: Derivation = []
   for (const step of steps) results.push(evaluateStep(step, results))
   return results

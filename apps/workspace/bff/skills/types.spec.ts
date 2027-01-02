@@ -34,9 +34,9 @@ describe('preferredCardsOf', () => {
   it('parses the comma list, trimming and deduplicating', () => {
     expect(preferredCardsOf({})).toEqual([])
     expect(preferredCardsOf({ [METADATA_CARDS]: '' })).toEqual([])
-    expect(preferredCardsOf({ [METADATA_CARDS]: ' calculation , stair_diagram ' })).toEqual([
+    expect(preferredCardsOf({ [METADATA_CARDS]: ' calculation , formula ' })).toEqual([
       'calculation',
-      'stair_diagram',
+      'formula',
     ])
     expect(preferredCardsOf({ [METADATA_CARDS]: 'calculation,calculation' })).toEqual([
       'calculation',
@@ -57,9 +57,9 @@ describe('createSkillSchema — grid-cards write boundary', () => {
   it('accepts known card types', () => {
     const parsed = createSkillSchema.parse({
       ...valid,
-      metadata: { [METADATA_CARDS]: 'calculation,stair_diagram' },
+      metadata: { [METADATA_CARDS]: 'calculation,formula' },
     })
-    expect(parsed.metadata?.[METADATA_CARDS]).toBe('calculation,stair_diagram')
+    expect(parsed.metadata?.[METADATA_CARDS]).toBe('calculation,formula')
   })
 
   it('rejects unknown card types and system cards', () => {

@@ -85,7 +85,7 @@ class TestAStatedResultIsCounted:
         calculation = {"type": "calculation", "steps": [{"label": "x", "result": 4}]}
         assert stated_result_fields(calculation) == 1
         assert stated_result_fields(_stair()) == 0
-        assert stated_result_fields({"type": "stair_diagram", "result": 1}) == 0
+        assert stated_result_fields({"type": "ifc_model_picker", "result": 1}) == 0
 
     async def test_the_envelope_records_a_stripped_result(self, monkeypatch):
         written: list = []
@@ -258,7 +258,7 @@ class TestAStatedResultInsideASurface:
             "components": [
                 {"id": "root", "component": "Tabs", "tabs": [{"title": "A", "child": "a"}]},
                 {"id": "a", "component": "formula", "title": "Stiege", "result": 63, "limits": [{"value": 18}]},
-                {"id": "b", "component": "stair_diagram", "result": 1},
+                {"id": "b", "component": "ifc_model_picker", "result": 1},
             ],
         }
         assert stated_result_fields(surface) == 2

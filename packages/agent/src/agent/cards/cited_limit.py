@@ -11,7 +11,7 @@ from pydantic import Field
 from pydantic import model_validator
 
 from agent.cards.card_model import CardModel
-from agent.cards.schematic_cards import NormReference
+from agent.cards.norm_reference import NormReference
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 

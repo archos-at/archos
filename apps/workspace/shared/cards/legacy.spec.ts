@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { modernizeDraftPath, modernizeAnswerCard } from './legacy'
+import { STORED_DRAWINGS } from '@/features/cards/stored-drawings.fixtures'
 import { answerCardSchema, validateAnswerCards } from './schemas'
 
 const REFERENCE = { document: 'OIB-Richtlinie 2', section: 'Pkt. 2' }
@@ -23,7 +24,7 @@ describe('cards stored before the English field names', () => {
       gebaeudeklasse: 'GK 4',
       reference: REFERENCE,
     }
-    const card = modernizeAnswerCard(stored) as Record<string, unknown>
+    const { drawing: card } = modernizeAnswerCard(stored) as { drawing: Record<string, unknown> }
     expect(card).toHaveProperty('staging_area')
     expect(card).toHaveProperty('building_class', 'GK 4')
     expect(card).not.toHaveProperty('aufstellflaeche')
@@ -31,18 +32,18 @@ describe('cards stored before the English field names', () => {
   })
 
   it('keeps the English name when a card carries both', () => {
-    const card = modernizeAnswerCard({ type: 'fire_access_plan', gebaeudeklasse: 'GK 1', building_class: 'GK 4' })
+    const { drawing: card } = modernizeAnswerCard({ type: 'fire_access_plan', gebaeudeklasse: 'GK 1', building_class: 'GK 4' }) as { drawing: unknown }
     expect(card).toMatchObject({ building_class: 'GK 4' })
     expect(card).not.toHaveProperty('gebaeudeklasse')
   })
 
   it('reads a railing context, a section marker, a draft path and a document source', () => {
     expect(modernizeAnswerCard({ type: 'guardrail_check', context: 'dachterrasse' })).toMatchObject({
-      context: 'roof_terrace',
+      drawing: { context: 'roof_terrace' },
     })
     expect(
       modernizeAnswerCard({ type: 'building_section', markers: [{ kind: 'fluchtniveau' }, { kind: 'threshold' }] })
-    ).toMatchObject({ markers: [{ kind: 'escape_level' }, { kind: 'threshold' }] })
+    ).toMatchObject({ drawing: { markers: [{ kind: 'escape_level' }, { kind: 'threshold' }] } })
     expect(modernizeAnswerCard({ type: 'document_draft', path: '/entwuerfe/a.md' })).toMatchObject({
       path: '/drafts/a.md',
     })
@@ -83,6 +84,16 @@ describe('cards stored before the English field names', () => {
     expect(modernizeDraftPath(' /entwuerfe/a.md')).toBe('/drafts/a.md')
     expect(modernizeDraftPath('/drafts/a.md')).toBe('/drafts/a.md')
     expect(modernizeDraftPath('/elsewhere/a.md')).toBe('/elsewhere/a.md')
+  })
+
+  it('keeps every drawing an older answer stored, whole, alone and on a surface', () => {
+    const drawings = Object.values(STORED_DRAWINGS)
+    expect(validateAnswerCards(drawings)).toEqual(drawings.map((drawing) => ({ type: 'stored_drawing', drawing })))
+    const { type, ...fields } = STORED_DRAWINGS.stair_diagram
+    const surface = { type: 'surface', title: 'Haus B', components: [{ id: 'root', component: type, ...fields }] }
+    expect(modernizeAnswerCard(surface)).toMatchObject({
+      components: [{ id: 'root', component: 'stored_drawing', drawing: STORED_DRAWINGS.stair_diagram }],
+    })
   })
 
   it('draws a stored draft card through the validator', () => {
