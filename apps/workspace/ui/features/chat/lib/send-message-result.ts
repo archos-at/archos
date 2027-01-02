@@ -16,6 +16,8 @@ export interface SendMessageOptions {
   canvas?: CanvasFocus
   answerExcerpt?: AnswerExcerpt
   replacesMessageId?: string
+  /** The model change whose application starts this turn, in place of a question somebody typed. */
+  appliedChange?: string
 }
 
 export interface SendMessageFailure {

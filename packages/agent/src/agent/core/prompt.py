@@ -188,6 +188,11 @@ def trigger_block(state: Any, tool_names: Sequence[str]) -> str | None:
         return None
     user = getattr(state, "user_info", None) or {}
     who = (user.get("name") or user.get("email") or "A person") if isinstance(user, dict) else "A person"
+    if trigger.kind == "change_applied":
+        return (
+            f"## Woken by\n{who} applied your model change `{trigger.event_id}`. Nobody wrote: the message is the "
+            "app's. If there is nothing they do not already know, one short sentence is enough."
+        )
     lines = [
         "## Woken by",
         f"Nobody typed this question into the chat: {who} {_TRIGGER_EVENTS[trigger.kind]} "

@@ -49,6 +49,8 @@ def turn_origin(
 ) -> TurnOrigin:
     if trigger is None:
         return UNKNOWN if headless else TYPED_IN_CHAT
+    if trigger == "change_applied":
+        return TurnOrigin(door="chat", session_source="ui", trigger=trigger)
     if trigger == "agent_consult":
         known_door = door if door in ASK_DOORS else None
         known_source = session_source if session_source in ASK_SESSION_SOURCES else None
