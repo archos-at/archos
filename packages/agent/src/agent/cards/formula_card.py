@@ -326,18 +326,20 @@ class LightAngleFormula(CardModel):
     model_config = ConfigDict(
         json_schema_extra={
             "description": (
-                "The freier Lichteinfall: the angle above the horizontal at which an obstruction (a building opposite,\n"
-                "a projection) stands in front of an opening, arctan(height / distance), in °.\n"
+                "The freier Lichteinfall: the angle above the horizontal at which an obstruction (a building\n"
+                "opposite, a projection) stands in front of an opening, arctan(height / distance), in °.\n"
                 "\n"
-                "Take the obstruction that rises steepest. Any turn of the light to the side is not worked out: say so\n"
-                "in the text."
+                "Take the obstruction that rises steepest. Any turn of the light to the side is not worked out:\n"
+                "say so in the text."
             )
         }
     )
 
     name: Literal["light_angle"]
     height: FormulaInput = Field(
-        description="Height of the obstruction's top above the point the passage measures from, in m, never above ground"
+        description=(
+            "Height of the obstruction's top above the point the passage measures from, in m; not above the ground"
+        )
     )
     distance: FormulaInput = Field(
         description="Horizontal distance in m from the plane the passage measures from to the obstruction"

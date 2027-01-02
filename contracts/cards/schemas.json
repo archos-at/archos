@@ -2298,7 +2298,7 @@
       "type": "object"
     },
     "LightAngleFormula": {
-      "description": "The freier Lichteinfall: the angle above the horizontal at which an obstruction (a building opposite,\na projection) stands in front of an opening, arctan(height / distance), in \u00b0.\n\nTake the obstruction that rises steepest. Any turn of the light to the side is not worked out: say so\nin the text.",
+      "description": "The freier Lichteinfall: the angle above the horizontal at which an obstruction (a building\nopposite, a projection) stands in front of an opening, arctan(height / distance), in \u00b0.\n\nTake the obstruction that rises steepest. Any turn of the light to the side is not worked out:\nsay so in the text.",
       "properties": {
         "distance": {
           "$ref": "#/$defs/FormulaInput",
@@ -2306,7 +2306,7 @@
         },
         "height": {
           "$ref": "#/$defs/FormulaInput",
-          "description": "Height of the obstruction's top above the point the passage measures from, in m, never above ground"
+          "description": "Height of the obstruction's top above the point the passage measures from, in m; not above the ground"
         },
         "limit": {
           "anyOf": [
