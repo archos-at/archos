@@ -15,8 +15,8 @@ export function LeftOutList({ leftOut }: { leftOut: readonly CadLeftOut[] }): JS
   if (leftOut.length === 0) return null
   const more = leftOut.length - NAMED
   return (
-    <div className="flex flex-col items-start gap-1 text-sm" data-testid="cad-left-out">
-      <p className="text-meta text-muted-foreground">{t('change.leftOut')}</p>
+    <div className="not-last:mb-1.5 flex flex-col items-start gap-1 text-meta" data-testid="cad-left-out">
+      <p className="text-muted-foreground">{t('change.leftOut')}</p>
       <ul className="flex flex-col gap-1">
         {(whole ? leftOut : leftOut.slice(0, NAMED)).map(({ what, why }, index) => (
           <li key={index} className="text-pretty [overflow-wrap:anywhere]">

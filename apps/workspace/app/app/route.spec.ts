@@ -26,10 +26,14 @@ vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn(async (id: string) => (reach.project ? { id } : null)),
 }))
 
+const firstProjectOf = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/onboarding/newcomer-start', () => ({ firstProjectOf }))
+
 import { GET } from './route'
 
 beforeEach(() => {
   cookieValue.current = undefined
+  firstProjectOf.mockReset().mockResolvedValue(null)
   reach.project = true
   reach.access = true
   reach.session = true
@@ -39,6 +43,26 @@ beforeEach(() => {
 describe('/app', () => {
   it('opens Persönlich > Neuer Chat for someone who has not been anywhere yet', async () => {
     await expect(GET()).rejects.toThrow('redirect:/app/personal/chat?new=1')
+  })
+
+  it('opens the newest project of a colleague on their first visit', async () => {
+    firstProjectOf.mockResolvedValue('p9')
+    await expect(GET()).rejects.toThrow('redirect:/app/projects/p9/chat?new=1')
+  })
+
+  it('opens Persönlich when the first project cannot be looked up, or the session ended', async () => {
+    firstProjectOf.mockRejectedValue(new Error('database down'))
+    await expect(GET()).rejects.toThrow('redirect:/app/personal/chat?new=1')
+    firstProjectOf.mockResolvedValue('p9')
+    reach.session = false
+    await expect(GET()).rejects.toThrow('redirect:/app/personal/chat?new=1')
+  })
+
+  it('asks for no first project once somebody has been anywhere', async () => {
+    firstProjectOf.mockResolvedValue('p9')
+    cookieValue.current = encodeURIComponent('/app/inbox')
+    await expect(GET()).rejects.toThrow('redirect:/app/personal/chat?new=1')
+    expect(firstProjectOf).not.toHaveBeenCalled()
   })
 
   it('opens a new chat in the project the shell last recorded', async () => {

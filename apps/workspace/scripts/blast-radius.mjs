@@ -67,7 +67,7 @@ export async function importGraph(entryPoints) {
     packages: 'external',
     logLevel: 'error',
     tsconfig: 'tsconfig.json',
-    loader: { '.css': 'empty', '.svg': 'empty', '.png': 'empty', '.woff2': 'empty', '.md': 'text' },
+    loader: { '.css': 'empty', '.svg': 'empty', '.png': 'empty', '.webp': 'empty', '.woff2': 'empty', '.md': 'text' },
   })
   const { [ENTRY]: _entry, ...modules } = result.metafile.inputs
   return modules

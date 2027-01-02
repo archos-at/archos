@@ -1,7 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isProjectClosed } from '@/lib/projects/project-status'
-import { listProjects } from '@/lib/projects/service'
+import { listChatProjects, listProjects } from '@/lib/projects/service'
 import { hasWrittenInOrganization } from './written-in-organization'
 
 const PROJECTS_NAMED = 4
@@ -18,4 +18,10 @@ export async function newcomerStartFor(session: AuthorizedSession): Promise<Newc
   return {
     projects: open.slice(0, PROJECTS_NAMED).map(({ id, name }) => ({ id, name })),
   }
+}
+
+/** The newest open project a person who has written nothing yet can ask in; null for everybody else. */
+export async function firstProjectOf(session: AuthorizedSession): Promise<string | null> {
+  if (await hasWrittenInOrganization(session.organizationId, session.userId)) return null
+  return (await listChatProjects(session)).find((project) => !isProjectClosed(project))?.id ?? null
 }
