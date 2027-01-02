@@ -96,6 +96,10 @@ function answer(method, url, publicKey, sent) {
     const [id, act] = p.split('/').slice(3)
     const invitation = invitations.find((row) => row.id === id)
     if (invitation && act === 'revoke') Object.assign(invitation, { state: 'revoked', revoked_at: now() })
+    if (invitation && act === 'accept') {
+      const invited = userWith('email', invitation.email)
+      Object.assign(invitation, { state: 'accepted', accepted_at: now(), accepted_user_id: invited?.id ?? null })
+    }
     return invitation ?? null
   }
   if (p === '/user_management/users') return withEmail(Object.values(USERS).map(userBody))
