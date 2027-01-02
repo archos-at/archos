@@ -173,7 +173,6 @@ async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string
 const ZONES_MS = 60_000
 type ChangePurpose = Extract<CadCallPurpose, { changeId: string }>
 
-/** Beside the person's clicks: an undo pressed meanwhile must not go before what still belongs to the change. */
 async function letZonesFollow(tx: DbTransaction, call: CadCall, purpose: ChangePurpose, { outcome, trail }: Settled, now: Date): Promise<void> {
   const { organizationId, userId, deviceId, instanceId } = call
   await tx.insert(cadCalls).values({
