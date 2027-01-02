@@ -13392,6 +13392,10 @@
     "de": "Wenn das Skript des Agenten keinen verfügbaren Browser findet, beginnt es nicht mehr von vorn und erstellt dieselben Aufgaben oder Vorschläge erneut. Es überschreibt auch keinen Entwurf mehr, den Sie während des Starts geändert haben, und kürzt keine langen Aufgabenbeschreibungen mehr, ohne darauf hinzuweisen."
   },
   {
+    "en": "When the agent's search for an Archicad change finds an element again that you took out of an earlier change like this one, the agent now knows and can point it out before you accept.",
+    "de": "Wenn der Agent bei der Suche nach einer Archicad-Änderung ein Element erneut findet, das Sie wie dieses aus einer früheren Änderung entfernt haben, kann er Sie jetzt darauf hinweisen, bevor Sie zustimmen."
+  },
+  {
     "en": "When the answer to which edition binds is the table by Land, the passages below it are listed by place only, without text that has nothing to do with the question.",
     "de": "Wenn die Frage, welche Ausgabe gilt, mit der Tabelle nach Bundesland beantwortet wird, werden die darunter angeführten Passagen nur nach Ort aufgelistet und enthalten keine für die Frage irrelevanten Texte."
   },
