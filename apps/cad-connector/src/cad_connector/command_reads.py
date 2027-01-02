@@ -60,8 +60,6 @@ async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
 
 
 def _together_first(keywords: list[str]) -> list[str]:
-    """Tapir's search ranks every keyword by itself and takes from each in turn, so a command that answers to all of
-    them would come after the best of every single one."""
     return [" ".join(keywords)[:KEYWORD_CHARACTERS], *keywords][:MOST_KEYWORDS] if len(keywords) > 1 else keywords
 
 
