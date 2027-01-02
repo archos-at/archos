@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2027-01-02
+fixes:
+  - >
+    When a change reaches more than a thousand elements in a very large Archicad model,
+    its preview comes a few seconds sooner, and the picture has time to show
+    more of the surroundings.

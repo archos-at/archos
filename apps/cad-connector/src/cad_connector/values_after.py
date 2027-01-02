@@ -2,6 +2,7 @@ import logging
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import batched
 from typing import Any
 
 from cad_connector.asked_elements import as_elements
@@ -17,6 +18,7 @@ from cad_connector.wire import CallFailed
 
 log = logging.getLogger(__name__)
 PROPERTIES_OF = "properties_get_all_property_ids_of_elements"
+LISTED_AT_ONCE = 500
 SET_VALUES = "properties_set_property_values_of_elements"
 SET_VALUES_TITLE = "SetPropertyValuesOfElements"
 DRY_RUN = "dryRun"
@@ -164,8 +166,7 @@ async def values_to_read(instance: Instance, guids: Sequence[str], known: Mappin
     try:
         if DRY_RUN not in params_of(await reviewed_schema(instance, SET_VALUES)):
             return unread
-        listed = await instance.archicad.call(PROPERTIES_OF, {"elements": as_elements(guids)})
-        reads, read = await _reads(instance, guids, listed)
+        reads, read = await _reads(instance, guids)
         alone = await instance.archicad.call(SET_VALUES, ValuesAfter(reads).parameters) if reads else {}
     except CallFailed as error:
         if error.code not in UNANSWERED:
@@ -189,17 +190,25 @@ def elements_that_fit(sizes: Sequence[int], at_most: int = VALUES_AT_MOST) -> in
     return len(sizes)
 
 
-async def _reads(instance: Instance, guids: Sequence[str], listed: Mapping[str, Any]) -> tuple[tuple[Read, ...], int]:
+async def _reads(instance: Instance, guids: Sequence[str]) -> tuple[tuple[Read, ...], int]:
     editable = {one.guid: one for one in (await instance.catalogue()).by_key.values() if one.editable}
-    own = [
-        [(guid, editable[one]) for one in (item["propertyId"]["guid"].upper() for item in ids) if one in editable]
-        for guid, ids in zip(guids, map(_ids, listed.get("propertyIdsOfElements", ())), strict=False)
-    ]
-    read = elements_that_fit([len(one) for one in own])
+    own: list[list[tuple[str, Property]]] = []
+    read = 0
+    for some in batched(guids, LISTED_AT_ONCE):
+        listed = await instance.archicad.call(PROPERTIES_OF, {"elements": as_elements(some)})
+        for guid, ids in zip(some, map(_ids, listed.get("propertyIdsOfElements", ())), strict=False):
+            own.append([(guid, editable[one]) for one in _guids(ids) if one in editable])
+        read = elements_that_fit([len(one) for one in own])
+        if read < len(own):
+            break
     wanted = [one for some in own[:read] for one in some]
     states = await read_states(instance, wanted)
     held = ((guid, prop, states.get((guid, prop.key))) for guid, prop in wanted)
     return tuple(Read(guid, prop, prop.as_tapir_text(state.value)) for guid, prop, state in held if _holds(state)), read
+
+
+def _guids(ids: Iterable[Mapping[str, Any]]) -> list[str]:
+    return [item["propertyId"]["guid"].upper() for item in ids]
 
 
 def _ids(found: Mapping[str, Any]) -> Sequence[Mapping[str, Any]]:
