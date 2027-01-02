@@ -12616,6 +12616,10 @@
     "de": "Wenn ARCHOS Ihren Zugriff kurzzeitig nicht überprüfen kann, wird eine Antwort, die ARCHOS gerade für einen externen Agenten erstellt, nicht mehr unterbrochen."
   },
   {
+    "en": "When ARCHOS changes something in Archicad, labels and dimensions typed by hand that would show the old value change on the same card. Before, the card only named them and you had to correct them yourself.",
+    "de": "Wenn ARCHOS in Archicad etwas ändert, werden manuell eingegebene Beschriftungen und Maße, die sonst noch den alten Wert anzeigen würden, auf derselben Karte aktualisiert. Bisher wurden sie auf der Karte nur aufgelistet, und Sie mussten sie selbst korrigieren."
+  },
+  {
     "en": "When ARCHOS corrects something it remembers about you and the correction cannot be saved, the old note stays.",
     "de": "Wenn ARCHOS etwas korrigiert, das es sich über Sie gemerkt hat, die Korrektur aber nicht gespeichert werden kann, bleibt die alte Notiz bestehen."
   },
