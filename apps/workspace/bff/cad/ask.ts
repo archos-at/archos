@@ -6,6 +6,7 @@ import { dropCall, findCall, insertCall, takeFinishedCall } from './call-reposit
 import { listLiveModels, type LiveModel } from './device-repository'
 import { callFailure, noAnswer, noModel, severalModels, tooManyCalls, type OpenModel, type OpenModelLink } from './errors'
 import { callTopic, wakeDevice, type CadOwner } from './live'
+import { personIsWaiting } from './person-waits'
 import type { CadCallKind, CadCallPurpose, CadChangeRow } from './wire'
 
 const CALLS_OF_ONE_SCRIPT = 50
@@ -56,6 +57,7 @@ export async function place(owner: CadOwner, model: LiveModel, question: CadQues
       instanceId: model.instance.id,
       kind: question.kind,
       input: question.input,
+      personWaits: personIsWaiting(),
       purpose: question.purpose ?? null,
       leftOutRows: question.leftOutRows,
       deadlineAt: new Date(Date.now() + question.timeoutMs),

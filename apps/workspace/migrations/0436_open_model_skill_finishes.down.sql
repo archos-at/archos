@@ -1,4 +1,4 @@
--- Reverse 0435: a skill still at the revision 0435 wrote gets its sentence back.
+-- Reverse 0436: a skill still at the revision 0436 wrote gets its sentence back.
 
 DO $$
 DECLARE
