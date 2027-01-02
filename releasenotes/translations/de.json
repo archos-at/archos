@@ -4704,6 +4704,10 @@
     "de": "Bevor Sie eine Archicad-Änderung an Projekteinstellungen wie einem Geschoss, einem Layout, einer Ansicht, den Stiften oder den Projektnotizen genehmigen, zeigt die Karte nun jede Einstellung mit ihrem alten und neuen Wert."
   },
   {
+    "en": "Before you approve an Archicad change, the card shows what is not part of it and why, without opening \"Details\". What ARCHOS assesses itself stands apart under \"Assessment by ARCHOS\", after what was measured in the model.",
+    "de": "Bevor Sie eine Archicad-Änderung freigeben, zeigt die Karte, was nicht dazugehört und warum – ohne „Details“ zu öffnen. Was ARCHOS selbst bewertet, ist nach den im Modell gemessenen Werten separat unter „Bewertung durch ARCHOS“ aufgeführt."
+  },
+  {
     "en": "Before you approve an Archicad change, the rooms whose areas change now stand right below its title, with the old and the new area. Until now they stood below the picture, where you could miss them.",
     "de": "Bevor Sie eine Änderung in Archicad genehmigen, stehen die Räume, deren Flächen sich ändern, jetzt direkt unter dem Titel – jeweils mit alter und neuer Fläche. Bislang stehen sie unter dem Bild, wo Sie sie leicht übersehen können."
   },
