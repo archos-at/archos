@@ -239,53 +239,38 @@ function buildUpFacts(rows: readonly Row[], picture: unknown): string[] {
 const saidValue = (value: unknown): string => (isEmpty(value) ? 'no value' : quotedWord(String(valueOf(value))))
 
 function notReachedFacts(notReached: unknown): string[] {
-  return recordsIn(notReached).map(({ property, types, stories, reached, total, withoutValue, others }) => {
+  return recordsIn(notReached).map(({ types, stories, by, reached, total, others }) => {
+    const groups = recordsIn(others).map(({ has, count, names }) => {
+      const values = (Array.isArray(has) ? has : []).map((one) => (one === null ? 'no value' : quotedWord(String(one)))).join(' + ')
+      return `${String(count)} ${values}${isEmpty(names) ? '' : ` (${oneLine(String(names))})`}`
+    })
     const where = Array.isArray(stories) ? ` on story ${stories.join(', ')}` : ''
-    const kind = Array.isArray(types) ? types.join(', ') : 'element'
-    const unset = isRecord(withoutValue) ? withoutValue : null
-    const untold = unset ? ` ${String(unset.count)} have no ${Array.isArray(unset.properties) ? unset.properties.join(' or ') : 'value'}, so the search could not tell: ${oneLine(String(unset.names))}.` : ''
-    const rest = recordsIn(others).map(({ has, count }) => `${String(count)} with ${oneLine(String(has))}`)
-    return `the search for ${String(property)} reaches ${String(reached)} of ${String(total)} ${kind}${where}.${untold}${rest.length > 0 ? ` Outside its condition: ${rest.join('; ')}` : ''}`
+    return `${String(reached)} of ${String(total)} ${Array.isArray(types) ? types.join(', ') : ''}${where}; others by ${Array.isArray(by) ? by.join(' + ') : ''}: ${groups.join(', ')}`
   })
 }
 
-function doubledFacts(doubled: unknown): string[] {
-  const twice = recordsIn(doubled)
-  if (twice.length === 0) return []
-  return [`numbers that more than one element would have afterwards: ${twice.map(({ value, names }) => `${quotedWord(String(value))} on ${oneLine(String(names))}`).join('; ')}`]
-}
-
-function takenOutFacts(takenOut: unknown): string[] {
-  const before = recordsIn(takenOut)
-  if (before.length === 0) return []
-  const said = before.slice(0, UNLIKE_NAMED).map(({ guid, elementId, field, wanted, times }) => {
-    const what = isEmpty(field) ? '' : `, ${String(field)} ${saidValue(wanted)}`
-    return `${String(elementId ?? guid)}${what}${Number(times) > 1 ? `, ${String(times)} times` : ''}`
-  })
-  const more = before.length - said.length
-  return [`the person took these out when an earlier change would have done the same to them: ${said.join('; ')}${more > 0 ? ` and ${more} more` : ''}`]
-}
+const NOT_COMPARED: Record<string, string> = { too_many: 'too many elements', no_answer: 'no answer in time' }
 
 function leftBehindFacts(leftBehind: unknown, changes: readonly Row[]): string[] {
   const names = new Map(changes.map(({ guid, elementId }) => [String(guid).toLowerCase(), String(elementId ?? guid)]))
   return recordsIn(leftBehind).map(({ property, has, guids, othersHave, othersWithIt, others, nowLike }) => {
-    const own = (Array.isArray(guids) ? guids : []).map((guid) => names.get(String(guid).toLowerCase()) ?? String(guid))
-    return `${shortNames(own)} keep ${String(property)} ${quotedWord(String(has))}; ${String(othersWithIt)} of the ${String(others)} others with ${quotedWord(String(nowLike))} have ${quotedWord(String(othersHave))}`
+    const own = (Array.isArray(guids) ? guids : []).map((guid) => ({ name: names.get(String(guid).toLowerCase()) ?? String(guid) }))
+    return `left behind: ${String(property)} ${saidValue(has)} on ${shortList(own, ({ name }) => String(name))}; ${String(othersWithIt)}/${String(others)} others with ${saidValue(nowLike)}: ${saidValue(othersHave)}`
   })
 }
-
-const shortNames = (names: readonly string[]): string => `${names.slice(0, UNLIKE_NAMED).join(', ')}${names.length > UNLIKE_NAMED ? ` and ${names.length - UNLIKE_NAMED} more` : ''}`
 
 function findingFacts({ findings, changes }: Row): string[] {
   if (!isRecord(findings)) return []
   const { alreadySo, notReached, doubled, takenOutBefore, leftBehind, notCompared } = findings
+  const twice = recordsIn(doubled).map(({ value, names }) => `${quotedWord(String(value))} ${oneLine(String(names))}`)
+  const takenOut = recordsIn(takenOutBefore)
   return [
-    ...(typeof alreadySo === 'number' ? [`already so in the model, and therefore not in the change: ${alreadySo} value(s)`] : []),
+    ...(typeof alreadySo === 'number' ? [`already so: ${alreadySo}`] : []),
     ...leftBehindFacts(leftBehind, recordsIn(changes)),
     ...notReachedFacts(notReached),
-    ...doubledFacts(doubled),
-    ...takenOutFacts(takenOutBefore),
-    ...(typeof notCompared === 'string' ? [`not compared with the rest of the model: ${notCompared === 'too_many' ? 'it has too many elements of this kind' : 'Archicad did not answer in time'}`] : []),
+    ...(twice.length > 0 ? [`doubled: ${twice.join('; ')}`] : []),
+    ...(takenOut.length > 0 ? [`person took out before: ${shortList(takenOut, ({ elementId, guid, wanted, times }) => `${String(elementId ?? guid)} ${saidValue(wanted)}${Number(times) > 1 ? ` ${String(times)}×` : ''}`)}`] : []),
+    ...(typeof notCompared === 'string' ? [`rest of model not compared: ${NOT_COMPARED[notCompared] ?? notCompared}`] : []),
   ]
 }
 
@@ -302,9 +287,9 @@ function deviationFacts(outcome: Row, { leftOutByPerson }: Row): string[] {
   const without = Array.isArray(leftOutByPerson) ? leftOutByPerson.map((guid) => ({ guid })) : []
   const field = ({ field: name }: Row): string => (isEmpty(name) ? '' : ` ${String(name)}`)
   return [
-    ...(different.length > 0 ? [`not as asked when read back: ${shortList(different, (row) => `${elementOf(row)}${field(row)}, asked ${saidValue(row.after)}, ${isEmpty(row.found) ? 'could not be confirmed' : `found ${saidValue(row.found)}`}`)}`] : []),
-    ...(besides.length > 0 ? [`changed besides what was asked: ${shortList(besides, (row) => `${elementOf(row)} (${String(row.type)}) ${String(row.action)}${field(row)}${isEmpty(row.field) ? '' : ` ${saidValue(row.before)} → ${saidValue(row.after)}`}`)}`] : []),
-    ...(without.length > 0 ? [`left out by the person and not changed (${without.length}): ${shortList(without, ({ guid }) => String(guid))}`] : []),
+    ...(different.length > 0 ? [`read back: ${shortList(different, (row) => `${elementOf(row)}${field(row)} ${isEmpty(row.found) ? 'unconfirmed' : saidValue(row.found)}, asked ${saidValue(row.after)}`)}`] : []),
+    ...(besides.length > 0 ? [`also changed: ${shortList(besides, (row) => `${String(row.type)} ${elementOf(row)}${field(row)} ${isEmpty(row.field) ? String(row.action) : `${saidValue(row.before)} → ${saidValue(row.after)}`}`)}`] : []),
+    ...(without.length > 0 ? [`person left out ${without.length}: ${shortList(without, ({ guid }) => String(guid))}`] : []),
   ]
 }
 
@@ -594,3 +579,6 @@ export function cadShow(body: Row): Layout | null {
     facts: [...missedWithoutValue(body), ...matchedNothing(body.matchedNothing), ...foundAndNotShown(body), ...howItEnds(body.endedBy)],
   }
 }
+
+export const cadReveal = (body: Row): Layout | null =>
+  body.revealed === true ? { noun: 'exports', rows: [], columns: [plainColumn('id')], head: ['The export is shown in its folder on the computer where the person’s Archicad runs.'] } : null

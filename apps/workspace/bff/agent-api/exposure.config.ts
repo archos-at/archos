@@ -508,6 +508,7 @@ export const EXPOSURE = {
   'cad-change#apply': OFFERED,
   'cad-change#revert': OFFERED,
   'cad-change#withdraw': OFFERED,
+  'cad-change#reveal': OFFERED,
   'cad-change#check': OFFERED,
   'cad-change#show': OFFERED,
   'cad-change#publish': OFFERED,

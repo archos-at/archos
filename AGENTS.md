@@ -14,6 +14,7 @@ task --list-all     # everything else
 Rules nothing checks for you:
 
 - A tool takes explicit, validated arguments. It never reads intent, a place, a date or an edition out of the question's text, and never asks a model to choose its answer. Ranked retrieval over the raw query is fine.
+- A tool gives the agent facts it cannot know, never commands or reminders. A correction goes into the interface or a check before it becomes a sentence: `docs/agent-tools.md`.
 - What a person can do, the office's agent can do through the same operation (`apps/workspace/bff/agent-api/catalog/`).
 - A country is data in records, never a branch in code. A name in code says what the thing does: English, no brand, no country.
 - Every read and write is scoped to the caller's organization and permission, in the query itself.

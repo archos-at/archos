@@ -43710,7 +43710,7 @@
       "post": {
         "operationId": "cad-change-preview",
         "summary": "Preview a change to the open Archicad model",
-        "description": "Works out a change and writes nothing: Archicad runs it and rolls it back, and what it cannot run that way is foretold and marked. The person then sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one, so never say that it is done. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by one, and `steps` runs any other command that changes the model, found with cad-read `view: commands`. A new construction element names its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. A layered wall, slab or roof is as thick as its composite. One the project lacks comes from a step `attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new name. Rooms beside elements that change keep their outline and area in the rehearsal, which cannot read a room’s new area; `outdatedZones` names them, and after the apply Archicad updates them in an undo step of its own and the read-back names any it could not update. `findings` says how the change relates to the rest of the model. No values in the answer means there was nothing to change.",
+        "description": "Works out a change and writes nothing: Archicad runs it and rolls it back, and what it cannot run that way is foretold and marked. The person then sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one, so never say that it is done. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by one, and `steps` runs any other command that changes the model, found with cad-read `view: commands`. A new construction element names its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. A layered wall, slab or roof is as thick as its composite. One the project lacks comes from a step `attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new name. Rooms beside elements that change keep their outline and area in the rehearsal, which cannot read a room’s new area; `outdatedZones` names them, and after the apply Archicad updates them in an undo step of its own and the read-back names any it could not update. No values in the answer means there was nothing to change.",
         "tags": [
           "bim"
         ],
@@ -44220,6 +44220,92 @@
         },
         "x-mcp-annotations": {
           "title": "Preview a change to the open Archicad model",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/cad/changes/{changeId}/reveal": {
+      "post": {
+        "operationId": "cad-change-reveal",
+        "summary": "Show what Archicad exported on the person’s own computer",
+        "description": "Brings up an export of an applied change in Explorer or Finder on the computer where the person’s Archicad runs, so they can take it from there. `what` is as the change names it in `touches`. The export is not opened, sent or changed.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "changeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The change, from `act: preview`."
+            },
+            "description": "The change, from `act: preview`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "what": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "As the change names it in `touches`, under `writes` or `replaces`."
+                  }
+                },
+                "required": [
+                  "what"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Show what Archicad exported on the person’s own computer",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,

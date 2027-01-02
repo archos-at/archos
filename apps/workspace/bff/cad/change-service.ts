@@ -41,6 +41,7 @@ import {
   notInPreview,
   notLastStep,
   notRevertible,
+  notWrittenByChange,
   nothingLeft,
   nothingToReplace,
   otherModelOpen,
@@ -469,6 +470,18 @@ export async function revertChange(session: AuthorizedSession, projectId: string
 async function standingRevert(owner: CadOwner, changeId: string): Promise<CadChange | null> {
   const latest = (await latestReverts(owner, [changeId])).get(changeId)
   return standsAsRevert(latest) ? latest : null
+}
+
+const REVEAL_MS = 20_000
+
+export async function revealFile(session: AuthorizedSession, projectId: string, changeId: string, path: string, signal?: AbortSignal): Promise<{ revealed: true }> {
+  await requireCadProject(session, projectId, 'project:view')
+  const owner = personOf(session)
+  const change = await changeOf(owner, projectId, changeId)
+  const written = change.unrehearsed.flatMap(({ touches = [] }) => touches).filter(({ does }) => does === 'writes' || does === 'replaces')
+  if (change.status !== 'applied' || !written.some(({ what }) => what === path)) throw notWrittenByChange()
+  await ask(owner, await modelOfChange(owner, change), { kind: 'reveal', input: { path }, timeoutMs: REVEAL_MS }, signal)
+  return { revealed: true }
 }
 
 export async function dismissChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<void> {

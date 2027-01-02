@@ -105,16 +105,16 @@ describe('the change print', () => {
   it('says what a search did not reach, which numbers come twice and what the person took out before', () => {
     const findings = {
       alreadySo: 2,
-      notReached: [{ property: 'Construction_CompositeName', types: ['Wall'], stories: [2], reached: 14, total: 17, withoutValue: { properties: ['Category_Position'], count: 2, names: 'W-07, W-12' }, others: [{ has: 'Category_Position "Innen"', count: 1 }] }],
-      doubled: [{ property: 'General_ElementID', value: 'T-201', names: 'Door T-1 on story 2, Door T-201 on story 3' }],
-      takenOutBefore: [{ guid: GUID, elementId: 'W-12', type: 'Wall', field: 'Construction_CompositeName', wanted: 'AW03', times: 2 }],
+      notReached: [{ types: ['Wall'], stories: [2], by: ['Category_Position'], reached: 14, total: 17, others: [{ has: [null], count: 2, names: 'W-07, W-12' }, { has: ['Innen'], count: 1 }] }],
+      doubled: [{ property: 'General_ElementID', value: 'T-201', names: 'Door T-1 story 2, Door T-201 story 3' }],
+      takenOutBefore: [{ guid: GUID, elementId: 'W-12', wanted: 'AW03', times: 2 }],
     }
     const text = said(cadChange({ ...base, status: 'previewed', findings }))
-    expect(text).toContain('already so in the model, and therefore not in the change: 2 value(s)')
-    expect(text).toContain('reaches 14 of 17 Wall on story 2. 2 have no Category_Position, so the search could not tell: W-07, W-12. Outside its condition: 1 with Category_Position "Innen"')
-    expect(text).toContain('"T-201" on Door T-1 on story 2, Door T-201 on story 3')
-    expect(text).toContain('W-12, Construction_CompositeName "AW03", 2 times')
-    expect(said(cadChange({ ...base, status: 'previewed' }))).not.toMatch(/the search for|more than one element|earlier change/)
+    expect(text).toContain('already so: 2')
+    expect(text).toContain('14 of 17 Wall on story 2; others by Category_Position: 2 no value (W-07, W-12), 1 "Innen"')
+    expect(text).toContain('doubled: "T-201" Door T-1 story 2, Door T-201 story 3')
+    expect(text).toContain('person took out before: W-12 "AW03" 2×')
+    expect(said(cadChange({ ...base, status: 'previewed' }))).not.toMatch(/already so|others by|doubled|took out/)
   })
 
   it('names after a change what reads otherwise, what changed besides and what the person left out', () => {
@@ -122,9 +122,9 @@ describe('the change print', () => {
     const outcome = { verified: 0, unverified: 2, notConfirmed: [{ ...wall, found: 'EI 60' }, { ...wall, elementId: 'W-02', found: null }], alsoChanged: [{ ...wall, type: 'Slab', elementId: 'D-01', action: 'modify', field: 'level', before: 0, after: 0.1 }] }
     const change = { ...base, changes: [wall], outcome, leftOutByPerson: [GUID] }
     const text = said(cadChange({ ...change, status: 'applied' }))
-    expect(text).toContain('not as asked when read back: W-01 Fire, asked "EI 90", found "EI 60"; W-02 Fire, asked "EI 90", could not be confirmed')
-    expect(text).toContain('changed besides what was asked: D-01 (Slab) modify level "0" → "0.1"')
-    expect(text).toContain(`left out by the person and not changed (1): ${GUID}`)
+    expect(text).toContain('read back: W-01 Fire "EI 60", asked "EI 90"; W-02 Fire unconfirmed, asked "EI 90"')
+    expect(text).toContain('also changed: Slab D-01 level "0" → "0.1"')
+    expect(text).toContain(`person left out 1: ${GUID}`)
     expect(said(cadChange({ ...change, status: 'previewed' }))).not.toContain('besides what was asked')
   })
 

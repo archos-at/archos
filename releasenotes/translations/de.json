@@ -4696,6 +4696,10 @@
     "de": "Bevor Sie eine Änderung am geöffneten Archicad-Modell übernehmen, zeigt die Karte jetzt, was Archicad dabei berechnet, etwa eine mit der Fensterbank steigende Sturzhöhe, und benennt die Elemente nach ihrem Bibliotheksteil. Die Nummer auf der Karte, in ihrem Titel und in Archicads Rückgängig-Liste ist identisch und zählt nur die Elemente, die die Änderung umfasst."
   },
   {
+    "en": "Before you approve an Archicad change to settings of the project, such as a storey, a layout, a view, pens or the project notes, the card now shows each setting with its old and its new value.",
+    "de": "Bevor Sie eine Archicad-Änderung an Projekteinstellungen wie einem Geschoss, einem Layout, einer Ansicht, den Stiften oder den Projektnotizen genehmigen, zeigt die Karte nun jede Einstellung mit ihrem alten und neuen Wert."
+  },
+  {
     "en": "Before you approve an Archicad change, the rooms whose areas change now stand right below its title, with the old and the new area. Until now they stood below the picture, where you could miss them.",
     "de": "Bevor Sie eine Änderung in Archicad genehmigen, stehen die Räume, deren Flächen sich ändern, jetzt direkt unter dem Titel – jeweils mit alter und neuer Fläche. Bislang stehen sie unter dem Bild, wo Sie sie leicht übersehen können."
   },
@@ -13574,6 +13578,10 @@
   {
     "en": "When two sources contradict each other, Piloti now shows the difference, names both with their reference and says which rule decides, or that the sources cannot settle it.",
     "de": "Widersprechen sich zwei Quellen, zeigt Piloti den Unterschied jetzt an, nennt beide mit Fundstelle und sagt, welche Regel den Vorrang entscheidet, oder dass sich der Widerspruch aus den Quellen nicht auflösen lässt."
+  },
+  {
+    "en": "When walls, columns, slabs, windows or doors get another height, level or sill, the card shows them from the side, where they stand now and where they will stand.",
+    "de": "Wenn Wände, Stützen, Decken, Fenster oder Türen eine andere Höhe, Ebene oder Brüstungshöhe erhalten, zeigt die Karte sie in der Seitenansicht – an ihrer aktuellen und künftigen Position."
   },
   {
     "en": "When you accept a project fact ARCHOS proposes, such as a building's escape level, it now goes into the project's facts as confirmed by you. Before, some of these changes failed on accepting or were filed under a name the project does not read.",

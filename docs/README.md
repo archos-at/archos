@@ -8,6 +8,7 @@ holds only what they cannot say.
 | Why something is the way it is, before you undo it | [`decisions.md`](decisions.md) |
 | To operate a live environment by hand | [`deployment/`](deployment), [`observability/debug-a-failed-rollout.md`](observability/debug-a-failed-rollout.md) |
 | Which database holds a table | [`database/schema.md`](database/schema.md) |
+| To add a tool, a check or a hint for the agent | [`agent-tools.md`](agent-tools.md) |
 | How the product should look and feel | [`design/design-language.md`](design/design-language.md) |
 | To rate the app, and show a change helped | [`design/ux-scorecard.md`](design/ux-scorecard.md) |
 | What we owe customers and authorities about data | [`compliance/`](compliance) |

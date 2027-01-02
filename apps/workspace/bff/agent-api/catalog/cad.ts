@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { cadApplyRequestSchema, cadChangeRequestSchema, cadCheckInputSchema, cadPublishInputSchema, cadReadInputSchema } from '@/lib/cad/wire'
+import { cadApplyRequestSchema, cadChangeRequestSchema, cadCheckInputSchema, cadPublishInputSchema, cadReadInputSchema, cadRevealRequestSchema } from '@/lib/cad/wire'
 import { cadShowRequestSchema } from '@/lib/cad/show-wire'
 import { cadCopiesDeleteSchema, cadLinkSchema, cadModelLinkSchema, cadSharingSchema } from '@/lib/cad/link-wire'
 import type { AgentOperation, PicturedAnswer, ProposalEnd } from '../operation'
@@ -75,7 +75,7 @@ export const cadOperations = [
       '`attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new ' +
       'name. Rooms beside elements that change keep their outline and area in the rehearsal, which cannot read a room’s new area; ' +
       '`outdatedZones` names them, and after the apply Archicad updates them in an undo step of its own and the read-back names ' +
-      'any it could not update. `findings` says how the change relates to the rest of the model. No values in the answer means there was nothing to change.',
+      'any it could not update. No values in the answer means there was nothing to change.',
     method: 'POST',
     path: '/api/projects/[id]/cad/changes',
     params,
@@ -166,6 +166,20 @@ export const cadOperations = [
     params: changeParams,
     readOnly: true,
     load: () => import('@/app/api/projects/[id]/cad/changes/[changeId]/withdraw/route'),
+  },
+  {
+    ...cad,
+    name: 'cad-change-reveal',
+    summary: 'Show what Archicad exported on the person’s own computer',
+    description:
+      'Brings up an export of an applied change in Explorer or Finder on the computer where the person’s Archicad runs, so they can take it from there. ' +
+      '`what` is as the change names it in `touches`. The export is not opened, sent or changed.',
+    method: 'POST',
+    path: '/api/projects/[id]/cad/changes/[changeId]/reveal',
+    params: changeParams,
+    body: cadRevealRequestSchema,
+    readOnly: true,
+    load: () => import('@/app/api/projects/[id]/cad/changes/[changeId]/reveal/route'),
   },
   {
     ...cad,
@@ -288,7 +302,7 @@ export const cadMergedOperations = [
     summary: 'Change, check, file or point at things in the model open in Archicad',
     description:
       'Acts on the model the person has open in Archicad. By `act`: `preview` works out a change and writes nothing, `apply` writes a ' +
-      'previewed change once the person accepts it, `revert` takes an applied one back, `withdraw` closes one nobody applied, `check` runs the building rules over the open model, ' +
+      'previewed change once the person accepts it, `revert` takes an applied one back, `withdraw` closes one nobody applied, `reveal` shows an export on the person’s computer, `check` runs the building rules over the open model, ' +
       '`show` highlights or selects elements where the person looks, `publish` files the model as IFC, `link` and `unlink` ' +
       'say which project it is, `sharing` pauses or resumes sending its state there, `copies-delete` deletes what was sent for good. ' +
       '`preview` and `show` name their elements by type, story, condition, selection or id themselves.',
@@ -298,6 +312,7 @@ export const cadMergedOperations = [
       apply: route('cad-change-apply'),
       revert: route('cad-change-revert'),
       withdraw: route('cad-change-withdraw'),
+      reveal: route('cad-change-reveal'),
       check: route('cad-check'),
       show: route('cad-show'),
       publish: route('cad-publish'),
