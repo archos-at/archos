@@ -1,10 +1,18 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { load } from "js-yaml";
 import * as pulumi from "@pulumi/pulumi";
 import { loadConfig } from '../config'
 import { baseStackConfig, langfuseStackConfig } from "../test-support/stack-config";
 import { parseCollectorConfig, pipeline } from "../test-support/collector";
 import { BFF_SERVICE_NAME } from "../app/config";
 import { BFF_JOBS_SERVICE_NAME } from "../app/bff-jobs-env";
+
+const composeImage = (service: string): string => {
+  const file = join(__dirname, "..", "..", "..", "compose", "docker-compose.yaml");
+  return (load(readFileSync(file, "utf8")) as { services: Record<string, { image: string }> }).services[service].image;
+};
 
 const RESOURCES: Array<{ type: string; name: string; inputs: Record<string, unknown> }> = [];
 
@@ -204,14 +212,16 @@ describe("with the Langfuse tier enabled", () => {
     it.each([
       ["langfuse-web", "webImage"],
       ["langfuse-worker", "workerImage"],
-    ] as const)("runs %s on its pinned %s", async (name, key) => {
+    ] as const)("runs %s on its pinned %s, the release Compose runs", async (name, key) => {
       const spec = (await resolve(
         find("kubernetes:apps/v1:Deployment", name).inputs.spec,
       )) as any;
       const images = spec.template.spec.containers.map((c: { image: string }) => c.image);
 
       expect(images).toContain(loadConfig().langfuse[key]);
-      expect(loadConfig().langfuse[key]).toMatch(/^ghcr\.io\/langfuse\/langfuse(-worker)?@sha256:[0-9a-f]{64}$/);
+      const [release, digest] = loadConfig().langfuse[key].split("@");
+      expect(digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(release).toBe(composeImage(name));
     });
   });
 

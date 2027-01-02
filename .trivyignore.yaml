@@ -82,9 +82,9 @@ vulnerabilities:
       deepmerge-ts, authenticated or not.
 
       Drop as soon as a Langfuse image ships `@prisma/config` >= 8 (deepmerge-ts
-      >= 8.0.0). Upstream issue prisma/orm#30052; Langfuse 4.101.0, pinned, and
-      4.105.0, the newest, still carry both copies, read on 2026-12-25. Do not
-      extend without a newer image read.
+      >= 8.0.0). Upstream issue prisma/orm#30052; Langfuse 4.108.0, pinned and
+      the newest, still carries both copies, read on 2026-12-31. Do not extend
+      without a newer image read.
 
   - id: CVE-2026-121707
     expired_at: 2027-01-06
@@ -100,8 +100,8 @@ vulnerabilities:
 
       The exit is a Langfuse release whose image bundles effect >= 3.22.1;
       `@prisma/config` pins the version exactly, upstream issue
-      prisma/orm#31125. Langfuse 4.101.0, pinned, and 4.105.0, the newest,
-      still carry it, read on 2026-12-25.
+      prisma/orm#31125. Langfuse 4.108.0, pinned and the newest, still carries
+      it, read on 2026-12-31.
 
   - id: CVE-2026-145164
     expired_at: 2027-01-08
@@ -109,12 +109,12 @@ vulnerabilities:
       domutils 3.2.2 (fixed in 4.1.0) in both Langfuse images: `getFeed()` on a
       crafted RSS or Atom feed exhausts memory.
 
-      Not exploitable here. Read on 2026-12-25 from Langfuse v4.101.0's
+      Not exploitable here. Read on 2026-12-31 from Langfuse v4.108.0's
       lockfile: outside its release tooling, domutils is reached only through
       `@react-email/render` -> `html-to-text` -> `htmlparser2`, which renders
       Langfuse's own mail templates, and html-to-text 10.0.1 calls only
       `parseDocument`, never the feed parser. No newer Langfuse release fixes
-      it: 4.105.0 carries 3.2.2 too.
+      it: 4.108.0, pinned and the newest, carries 3.2.2.
 
   - id: CVE-2026-145165
     expired_at: 2027-01-08

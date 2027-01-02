@@ -81,6 +81,16 @@ A rollback changes the **images**. It keeps the current **program** (what
   done right: it renamed three tables and kept each old name as a view for a
   release, so a build from before it still runs until the contract migration
   drops the views.
+- **Langfuse needs one step before its old version starts.** Its pins are part
+  of the program, so revert the pin. The older web pod then exits with
+  `no migration found for version <n>` if the newer one ran a ClickHouse
+  migration. Set the recorded version back to the last one the older release
+  ships (4.101.0 ships 62) right before the revert deploys; the tables, indexes
+  and views the newer one added stay, and the next upgrade reapplies them:
+
+  ```bash
+  kubectl -n grid exec clickhouse-0 -- sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d "$CLICKHOUSE_DB" -q "INSERT INTO schema_migrations (version, dirty, sequence) VALUES (62, 0, toUnixTimestamp64Nano(now64(9)))"'
+  ```
 - **The program is not rolled back.** For a fault in `deploy/pulumi` itself,
   revert the change on `develop` (staging) or in a PR to `prod`.
 - **Not across the Chroma removal.** A backend from before it (ADR-0115) cannot
