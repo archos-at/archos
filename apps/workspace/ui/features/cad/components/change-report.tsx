@@ -110,7 +110,7 @@ interface Before {
 export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const { zones, plan, composites } = decisionOf(change)
+  const { plan, composites } = decisionOf(change)
   const words = useElementWords()
   const asked = askedRows(rows)
   const computed = computedRows(rows)
@@ -146,7 +146,6 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
           })}
         </FactLine>
       )}
-      <ZonesLine says="change.zonesPlanned" zones={zones.planned} testId="cad-zones-planned" />
       {added.length > 0 && (
         <FactLine icon={Plus} testId="cad-new-in-project">
           {t('change.newInProject', { names: added.join(', ') })}
@@ -160,7 +159,7 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
 export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const { takeBack, stays } = decisionOf(change)
+  const { takeBack, stays, zones } = decisionOf(change)
   const toldAbove = new Set(takeBack === 'partly' ? namedNotes(change) : [])
   const staysToo = stays.filter((one) => !toldAbove.has(one))
   const valuesRead = change.picture?.valuesRead
@@ -191,6 +190,7 @@ export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : staysToo} />
       )}
       <Cautions cautions={change.cautions} rows={change.changes} selection={selection} />
+      <ZonesLine says="change.zonesPlanned" zones={zones.planned} testId="cad-zones-planned" tone="default" />
     </>
   )
 }
