@@ -437,6 +437,11 @@ function properties(body: Row): Layout | null {
   }
 }
 
+function furtherMatches({ further }: Row): string[] {
+  if (!isRecord(further) || !Array.isArray(further.names)) return []
+  return [`further matches: ${further.names.join(', ')}${further.all === false ? ' and more' : ''}`]
+}
+
 function commands(body: Row): Layout | null {
   if (!Array.isArray(body.commands)) return null
   return {
@@ -446,6 +451,7 @@ function commands(body: Row): Layout | null {
     notes: [
       '`read` and `screen`, which changes only what the person sees, run with `view: call`; `change` as a step of a preview. `refused` cannot run, for the reason given.',
       ...(recordsIn(body.commands).some(({ rehearsed }) => rehearsed === false) ? ['`rehearsed: no`: Archicad cannot try it out before. Give its step a `note` for the person.'] : []),
+      ...furtherMatches(body),
     ],
   }
 }

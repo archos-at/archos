@@ -16,7 +16,9 @@ from cad_connector.view_image import STOOD_IN_DESCRIPTION, VIEW_IMAGE, picture_o
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
 SEARCH_PAGES = 4
-ENOUGH_COMMANDS = 12
+DESCRIBED_COMMANDS = 12
+MOST_KEYWORDS = 8
+KEYWORD_CHARACTERS = 256
 DESCRIPTION_CHARACTERS = 240
 JOINED_BYTES = RESULT_BYTES * 3 // 4
 schemas: dict[str, dict] = {}
@@ -36,18 +38,31 @@ ANSWERED_HERE: Mapping[str, OwnAnswer] = {VIEW_IMAGE: OwnAnswer(picture_of_the_v
 
 async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
     policy, server = command_policy(), await instance.archicad.server()
-    found: dict[str, dict] = {}
+    found: list[dict] = []
+    further: list[str] = []
     query_id = ""
     for _ in range(SEARCH_PAGES):
-        asked = {"keywords": wanted.keywords, "query_id": query_id}
+        asked = {"keywords": _together_first(wanted.keywords), "query_id": query_id}
         page = (await server.call_tool("archicad_list_commands", asked)).content["result"]
         query_id = page["query_id"]
         for one in page["matches"]:
-            if one["name"] in policy.commands:
-                found[one["name"]] = _listed(policy, one, instance.version)
-        if sum(one["access"] != "refused" for one in found.values()) >= ENOUGH_COMMANDS or not page["remaining"]:
+            if one["name"] not in policy.commands:
+                continue
+            listed = _listed(policy, one, instance.version)
+            if sum(kept["access"] != "refused" for kept in found) < DESCRIBED_COMMANDS:
+                found.append(listed)
+            elif listed["access"] != "refused":
+                further.append(listed["name"])
+        if not page["remaining"]:
             break
-    return {"commands": list(found.values())}
+    told = {"further": {"names": further, "all": not page["remaining"]}} if further else {}
+    return {"commands": found, **told}
+
+
+def _together_first(keywords: list[str]) -> list[str]:
+    """Tapir's search ranks every keyword by itself and takes from each in turn, so a command that answers to all of
+    them would come after the best of every single one."""
+    return [" ".join(keywords)[:KEYWORD_CHARACTERS], *keywords][:MOST_KEYWORDS] if len(keywords) > 1 else keywords
 
 
 def _listed(policy: Policy, match: dict, version: int) -> dict:

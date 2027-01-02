@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2027-01-02
+fixes:
+  - >
+    When the agent looks for a way to change something in Archicad, it now also
+    sees what else fits beyond the first few results. It can, for
+    example, correct a dimension somebody typed over by hand, where it used to
+    ask you to do that yourself.
