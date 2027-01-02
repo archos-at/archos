@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -23,8 +23,9 @@ done
 `;
 const WEED = `#!/usr/bin/env bash
 while read -r line; do
+  echo "$line" >> "$STORE/../commands"
   case "$line" in
-    "$BROKEN"*) echo "> error: no such thing" ;;
+    "$BROKEN"*) echo "> $SAYS" ;;
     "fs.rm -rf "*) for path in \${line#fs.rm -rf }; do [ -n "$STUCK" ] || rm -rf "$STORE$path"; done ;;
   esac
 done
@@ -54,6 +55,7 @@ describe("the file store's nightly clean-up", () => {
         STUCK: "",
         DOWN: "",
         BROKEN: "nothing",
+        SAYS: "error: no such thing",
         MASTER: "master:9333",
         FILER: "filer:8888",
         RAW_FILES: FILE_STORE_CLEANUP.rawFiles,
@@ -82,6 +84,7 @@ describe("the file store's nightly clean-up", () => {
 
     expect(run()).toMatchObject({ status: 0 });
 
+    expect(readFileSync(join(root, "commands"), "utf8")).toContain("s3.clean.uploads -timeAgo 24h\n");
     expect(kept(day)).toEqual([30, 1, 0]);
     expect(kept(score)).toEqual([30, 1, 0]);
     expect(existsSync(join(store(), "buckets/grid-documents/2020/01/01"))).toBe(true);
@@ -90,11 +93,26 @@ describe("the file store's nightly clean-up", () => {
   it.each([
     ["an expired day is still there afterwards", { STUCK: "yes" }, "FAILED: still there"],
     ["the store cannot be reached", { DOWN: "yes" }, "FAILED: wget: can't connect"],
-    ["the store refuses to clear uploads", { BROKEN: "s3.clean.uploads" }, "error: no such thing"],
     ["the store refuses to delete", { BROKEN: "fs.rm" }, "error: no such thing"],
   ])("fails when %s, so the failed job is reported", (_when, env, said) => {
     put(day(40));
     expect(run(env)).toMatchObject({ status: 1, stdout: expect.stringContaining(said) });
+  });
+
+  it.each(["error: no such thing", "failed cleanup uploads for bucket b: timeout"])(
+    "still deletes the raw files, then fails, when clearing uploads says %s",
+    (said) => {
+      put(day(40));
+      expect(run({ BROKEN: "s3.clean.uploads", SAYS: said })).toMatchObject({
+        status: 1,
+        stdout: expect.stringContaining("FAILED: abandoned uploads"),
+      });
+      expect(existsSync(join(store(), day(40)))).toBe(false);
+    },
+  );
+
+  it("fails on a stack without traces when clearing uploads fails", () => {
+    expect(run({ BROKEN: "s3.clean.uploads" })).toMatchObject({ status: 1 });
   });
 
   it("succeeds on a stack that has no traces yet", () => {

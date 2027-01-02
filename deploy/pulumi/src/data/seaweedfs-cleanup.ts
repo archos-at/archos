@@ -22,7 +22,7 @@ export function fileStoreCleanupScript(): string {
 # weed shell answers 0 whatever its command did; a failed one prints "error:".
 store() {
   said=$(timeout 1800 weed shell -master="$MASTER" 2>&1) || { echo "$said"; return 1; }
-  if echo "$said" | grep -E '(^|> *)error:'; then return 1; fi
+  if echo "$said" | grep -E '(^|> *)error:|failed cleanup uploads'; then return 1; fi
 }
 entries() {
   last=""
@@ -71,10 +71,11 @@ remove() {
   done
 }
 CUTOFF=$(date -u -d "@$(( $(date +%s) - RETENTION_DAYS * 86400 ))" +%Y%m%d)
-echo "s3.clean.uploads -timeAgo $UPLOAD_AGE" | store
+uploads=cleared
+echo "s3.clean.uploads -timeAgo $UPLOAD_AGE" | store || uploads=failed
 if ! answer=$(wget -O /dev/null --header 'Accept: application/json' "http://$FILER$RAW_FILES/otel/?limit=1" 2>&1); then
   case "$answer" in
-    *" 404 "*) echo "no raw files yet"; exit 0 ;;
+    *" 404 "*) echo "no raw files yet"; [ "$uploads" = cleared ]; exit ;;
     *) echo "FAILED: $answer"; exit 1 ;;
   esac
 fi
@@ -84,7 +85,8 @@ entities=$(expired_entities)
 echo "$entities" | remove 100
 days=$(expired_days)
 entities=$(expired_entities)
-if [ -n "$days$entities" ]; then echo "FAILED: still there: $days $entities" | cut -c1-500; exit 1; fi`;
+if [ -n "$days$entities" ]; then echo "FAILED: still there: $days $entities" | cut -c1-500; exit 1; fi
+if [ "$uploads" = failed ]; then echo "FAILED: abandoned uploads are still there"; exit 1; fi`;
 }
 
 export function installFileStoreCleanup(
