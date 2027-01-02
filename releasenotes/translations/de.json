@@ -3240,6 +3240,10 @@
     "de": "ARCHOS vergleicht Ihre Details jetzt mit dem geöffneten Archicad-Modell an der Stelle, an der der Marker sie ausgeschnitten hat. Bisher brach der Vergleich in jedem Modell mit einem Fehler ab."
   },
   {
+    "en": "ARCHOS now draws a live view where a picture helps, instead of eight fixed drawing cards such as the stair or the fire-brigade access. Older chats show the measures, limits and results of such a drawing as a table.",
+    "de": "ARCHOS erstellt jetzt eine Live-Ansicht, wenn ein Bild hilfreich ist, statt acht festgelegter Zeichnungskarten wie etwa für die Treppe oder die Feuerwehrzufahrt. In älteren Chats werden die Maße, Grenzwerte und Ergebnisse einer solchen Zeichnung in einer Tabelle angezeigt."
+  },
+  {
     "en": "ARCHOS now finds and cites a table under the clause or section it stands in, such as the largest fire compartments in OIB-Richtlinie 2, Punkt 3.1.1. Words broken at a line end inside a table cell read as one word again.",
     "de": "ARCHOS findet und zitiert jetzt eine Tabelle unter der Bestimmung oder dem Abschnitt, in dem sie steht, etwa die größten Brandabschnitte in OIB-Richtlinie 2, Punkt 3.1.1. Wörter, die innerhalb einer Tabellenzelle am Zeilenende getrennt werden, werden wieder als ein Wort erkannt."
   },
@@ -10866,6 +10870,10 @@
   {
     "en": "The form for a task now says in one sentence what it reads, when it runs and where you find the report, and a run that could not start says why in plain words.",
     "de": "Das Formular für eine Aufgabe sagt jetzt in einem Satz, was sie einliest, wann sie läuft und wo Sie den Bericht finden. Läuft eine Aufgabe nicht an, wird der Grund in einfachen Worten angegeben."
+  },
+  {
+    "en": "The formula card now also works out the free light angle: from the height and the distance of what stands in front of a window it calculates the angle, and compares it with the limit of the cited passage. You can change both values on the card.",
+    "de": "Die Formelkarte berechnet jetzt auch den freien Lichteinfallswinkel: Aus der Höhe und dem Abstand des Objekts vor einem Fenster berechnet sie den Winkel und vergleicht ihn mit dem Grenzwert der zitierten Passage. Beide Werte können Sie auf der Karte ändern."
   },
   {
     "en": "The frame of a question you sent now stays only on the Fassung you drew it on and beside its own answer's letters, never beside the answer to a colleague's later question. Drawing a new frame on any plan lays it down.",
