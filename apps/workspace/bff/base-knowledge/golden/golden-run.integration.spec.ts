@@ -217,7 +217,7 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     await expect(run.getGoldenRun(viewer, 'not-a-run')).rejects.toMatchObject({ status: 404 })
   })
 
-  it('hands the chats of a run past the week to the purger, keeping the verdicts, a recent run and a held chat', async () => {
+  it('hands the chats of a run past the week to the purger, keeping the verdicts, a case asked lately and a held chat', async () => {
     const asPlatform = <T>(query: ReturnType<typeof sql>) => context.withPlatformAccess('golden spec', () => db.execute<T & Record<string, unknown>>(query))
     const runOf = async (daysAgo: number) => {
       const started = await run.startGoldenRun(operator, { countryId: COUNTRY })
@@ -225,10 +225,11 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
       for (const id of chats) {
         await asPlatform(sql`INSERT INTO conversations (id, organization_id, created_by, title, started_by_agent) VALUES (${id}, ${fixed.platformOrg}, ${operator.userId}, 'Golden', true)`)
       }
-      await asPlatform(sql`UPDATE knowledge_golden_runs SET started_at = now() - make_interval(days => ${daysAgo}) WHERE id = ${started.runId}`)
+      await asPlatform(sql`UPDATE knowledge_golden_run_cases SET asked_at = now() - make_interval(days => ${daysAgo}) WHERE run_id = ${started.runId}`)
       return { runId: started.runId, chats }
     }
     const [old, recent] = [await runOf(8), await runOf(6)]
+    await asPlatform(sql`UPDATE knowledge_golden_runs SET started_at = now() - interval '9 days' WHERE id = ${recent.runId}`)
     const [erased, held] = old.chats
     await asPlatform(sql`INSERT INTO legal_holds (entity_type, entity_id, organization_id, reason, created_by) VALUES ('conversation', ${held}, ${fixed.platformOrg}, 'golden spec', ${expert.userId})`)
     const maintenance = postgres(url as string, { prepare: false, max: 1 })

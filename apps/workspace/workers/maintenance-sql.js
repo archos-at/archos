@@ -184,7 +184,7 @@ const GOLDEN_CHAT_RETENTION_DAYS = 7
 const GOLDEN_CHAT_BATCH = 200
 
 /**
- * Hand the chats of golden runs older than the window to the purger. Each asks
+ * Hand the golden runs' chats older than the window to the purger. Each asks
  * the law anew and keeps its own copy of every text it read: on 2027-01-02, 104
  * copies of one building code were in dev's search index. A run's verdicts live
  * on `knowledge_golden_run_cases` and stay.
@@ -204,11 +204,11 @@ async function queueOldGoldenChats(sql, limit = GOLDEN_CHAT_BATCH) {
           FROM knowledge_golden_run_cases g
           JOIN knowledge_golden_runs r ON r.id = g.run_id
           JOIN conversations c ON c.id = g.conversation_id AND c.organization_id = r.asked_in
-          WHERE r.started_at < now() - make_interval(days => ${GOLDEN_CHAT_RETENTION_DAYS})
+          WHERE g.asked_at < now() - make_interval(days => ${GOLDEN_CHAT_RETENTION_DAYS})
             AND c.started_by_agent
             AND c.deleted_at IS NULL
             AND NOT legal_hold_blocks('conversation', c.id, c.organization_id)
-          ORDER BY r.started_at
+          ORDER BY g.asked_at
           LIMIT ${limit}
         )
         RETURNING id, title, organization_id, created_by

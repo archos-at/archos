@@ -197,7 +197,7 @@ const SWEEPS: SweepSpec[] = [
   {
     name: 'golden-chats-prune',
     cron: '7 * * * *',
-    reason: "queues the chats of the platform organization's golden runs for deletion once the run is a week old",
+    reason: "queues the chats of the platform organization's golden runs for deletion a week after the case was asked",
     run: sweeps.sweepGoldenChats,
   },
   {
