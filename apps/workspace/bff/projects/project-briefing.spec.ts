@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ activity: vi.fn(), team: vi.fn(), documents: vi.fn(), links: vi.fn(), folders: vi.fn(), browse: vi.fn(), request: vi.fn(), project: vi.fn() }))
+const mocks = vi.hoisted(() => ({ activity: vi.fn(), team: vi.fn(), documents: vi.fn(), links: vi.fn(), folders: vi.fn(), browse: vi.fn(), request: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => ({})) }))
 vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: () => true, isFileServerEnabled: () => true }))
 vi.mock('@/lib/conversations/repository', () => ({ writingSpanInProject: mocks.activity }))
@@ -11,7 +11,7 @@ vi.mock('@/lib/file-server/folder-request', () => ({ folderRequestOf: mocks.requ
 vi.mock('@/lib/file-server/reach', () => ({ foldersFor: mocks.folders }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: async () => new Map([['anna', { email: 'anna@office.example' }]]) }))
 vi.mock('./overview-reader', () => ({ projectOverviewReader: async () => ({ hiddenFolderIds: ['closed'], reader: 'me' }) }))
-vi.mock('./repository', () => ({ findProjectInOrg: mocks.project }))
+vi.mock('./repository', () => ({ findProjectInOrg: async () => ({ id: 'p1', name: 'Schulzubau' }) }))
 vi.mock('./project-team', () => ({ loadProjectTeam: mocks.team }))
 
 import { getProjectBriefing, needsBriefing, newestOnce } from './project-briefing'
@@ -27,7 +27,6 @@ const named = async () => {
 
 beforeEach(() => {
   mocks.activity.mockResolvedValue(null)
-  mocks.project.mockResolvedValue({ id: 'p1', name: 'Schulzubau', createdBy: 'anna' })
   mocks.team.mockResolvedValue([member('me', 'Clara'), member('bert', 'Bert'), member('anna', 'Anna', true)])
   mocks.documents.mockResolvedValue([])
   mocks.links.mockResolvedValue(new Map())
@@ -80,11 +79,6 @@ describe('a project without files', () => {
     expect(await getProjectBriefing(session, 'p1')).toMatchObject({ kind: 'ask', projectName: 'Schulzubau', areLeads: true, toAsk: [{ name: 'Anna', email: 'anna@office.example' }] })
     mocks.team.mockResolvedValue([member('me', 'Clara'), member('bert', 'Bert')])
     expect(await getProjectBriefing(session, 'p1')).toMatchObject({ areLeads: false, toAsk: [{ name: 'Bert' }] })
-  })
-
-  it('asks the person who set it up for its documents, not to introduce themselves to a colleague', async () => {
-    mocks.project.mockResolvedValue({ id: 'p1', name: 'Schulzubau', createdBy: 'me' })
-    expect(await getProjectBriefing(session, 'p1')).toEqual({ kind: 'documents', projectId: 'p1' })
   })
 
   it('is not claimed where only the reader filed something, or where the server does not answer', async () => {

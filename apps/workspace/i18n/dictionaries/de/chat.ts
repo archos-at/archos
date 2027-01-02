@@ -203,7 +203,6 @@ export const chat: typeof en.chat = {
     question: 'Ich bin neu im Projekt. Wo stehen wir gerade, und was soll ich zuerst lesen?',
     mail: 'Hallo,\n\nich bin neu im Projekt „{project}“. Wo stehen wir gerade, und was soll ich zuerst lesen?',
     noDocuments: 'Noch keine Dokumente.',
-    addDocuments: 'Unterlagen ablegen',
     folderMissing: 'Für dieses Projekt ist noch kein Ordner zugeordnet.',
     askForFolder: 'Ordner anfragen',
     folderAsked: 'Der Ordner ist angefragt.',
