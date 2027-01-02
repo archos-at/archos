@@ -74,14 +74,14 @@ export function AnswerFooter({
   const needsAttention = detailsNeedAttention(details)
   const [standingSources, setStandingSources] = useState(Number.POSITIVE_INFINITY)
   const footer = useMemo(
-    () => ({ panel, send, drawerId, standingSources, setStandingSources, details: hasDetails ? { needsAttention } : undefined }),
-    [panel, send, drawerId, standingSources, hasDetails, needsAttention]
+    () => ({ panel, send, drawerId, standingSources, setStandingSources }),
+    [panel, send, drawerId, standingSources]
   )
   const inSheet = phone && (panel === 'sources' || panel === 'details') ? panel : null
   const inDrawer = inSheet || (panel === 'sources' && standingSources === Number.POSITIVE_INFINITY) ? null : panel
   const returnFocus = (to: 'sources' | 'details'): void =>
     root.current
-      ?.querySelector<HTMLElement>(to === 'sources' ? '[data-testid="answer-sources-open"]' : '[data-testid="answer-more"], [data-testid="answer-details-trigger"]')
+      ?.querySelector<HTMLElement>(to === 'sources' ? '[data-testid="answer-sources-open"]' : '[data-testid="answer-details-trigger"]')
       ?.focus({ preventScroll: true })
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -92,7 +92,6 @@ export function AnswerFooter({
   }
 
   const actions = controller.answerActions
-  const detailsInMenu = phone && Boolean(actions)
 
   return (
     <AnswerFooterContext.Provider value={footer}>
@@ -101,11 +100,10 @@ export function AnswerFooter({
           {sources}
           {controller.memoryChip}
           <div
-            className="phone:gap-0 phone:[&_button]:touch-target phone:[&_button]:h-9! -mr-[5px] ml-auto flex max-w-full flex-wrap items-center justify-end gap-0.5 pointer-coarse:mr-0"
+            className="phone:gap-0 phone:[&_button]:touch-target phone:[&_button]:h-9! phone:[&_button]:w-10! -mr-[5px] ml-auto flex max-w-full flex-wrap items-center justify-end gap-0.5 pointer-coarse:mr-0"
             data-testid="answer-footer-actions"
           >
-            {actions}
-            {hasDetails && !detailsInMenu && (
+            {hasDetails && (
               <AnswerDetailsTrigger
                 open={panel === 'details'}
                 onToggle={() => send({ type: 'toggle', panel: 'details' })}
@@ -113,6 +111,7 @@ export function AnswerFooter({
                 controls={drawerId}
               />
             )}
+            {actions}
             {showVote && (
               <div className="flex flex-wrap items-center justify-end gap-0.5" data-testid="answer-footer-vote">
                 {(actions || hasDetails) && (

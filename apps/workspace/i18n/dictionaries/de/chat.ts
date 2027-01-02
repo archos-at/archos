@@ -343,7 +343,6 @@ export const chat: typeof en.chat = {
   },
   answerActions: {
     more: 'Weitere Aktionen',
-    moreAttention: 'Weitere Aktionen, mit Hinweisen zu dieser Antwort',
     copy: 'Antwort kopieren',
     copyWithSources: 'Antwort mit ausgeschriebenen Quellenangaben kopieren',
     copyMenu: 'Kopieren',
