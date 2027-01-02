@@ -2685,6 +2685,37 @@ async def test_a_colleague_cannot_steer_the_asker_s_turn(harness):
     assert steered.read == []
 
 
+async def test_stopping_one_subagent_leaves_the_turn_running_and_only_the_asker_may(harness):
+    from agent.common.subagent_runs import current_subagent_runs
+
+    release = asyncio.Event()
+    ended: list[object] = []
+
+    async def turn(request):
+        yield TextMessageStartBody(message_id="m")
+        ended.append(await current_subagent_runs().run("r1", "Geländer", asyncio.sleep(3600, "report")))
+        await release.wait()
+        yield RunFinishedBody(outcome="answered", result=TurnResult(message_id="m", text="Fertig."))
+
+    h = harness(turn)
+    asker = h.connect()
+    asker.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: asker.events())
+    colleague = h.connect(token="tok-colleague")
+    colleague.client(type="cancel_turn", turn_id="t1", subagent_run_id="r1")
+    await until(lambda: colleague.rejected())
+    assert [refusal["code"] for refusal in colleague.rejected()] == ["not_asker"]
+    assert ended == []
+
+    asker.client(type="cancel_turn", turn_id="t1", subagent_run_id="r1")
+    await until(lambda: ended)
+    release.set()
+    await until(lambda: _last(asker) == "RUN_FINISHED")
+
+    assert ended == [None]
+    assert asker.events()[-1]["outcome"] == "answered"
+
+
 async def test_a_note_for_no_running_turn_is_turn_not_found(harness):
     sock = harness().connect()
     sock.client(type="steer", turn_id="gone", steer_id="s1", text="die Treppe")

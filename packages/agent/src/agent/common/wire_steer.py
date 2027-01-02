@@ -11,6 +11,7 @@ from agent.common.wire_model import WireModel as _Model
 class SteerReceivedValue(_Model):
     steer_id: str = Field(min_length=1, max_length=128)
     text: str = Field(min_length=1)
+    subagent_run_id: str | None = Field(default=None, description="The subagent the note was written to.")
 
 
 class SteerAppliedValue(_Model):

@@ -231,7 +231,7 @@ class SubagentStep(_StepBase):
     kind: Literal["subagent"] = "subagent"
     title: str = Field(min_length=1, max_length=80, description="The part it looks into, the model's words.")
     brief: str | None = Field(default=None, max_length=2000, description="The task it was given.")
-    status: Literal["running", "ok", "error"] = "running"
+    status: Literal["running", "ok", "error", "stopped"] = "running"
     finding: str | None = Field(default=None, max_length=160, description="Its result in one sentence, once it ended.")
     report: str | None = Field(
         default=None,

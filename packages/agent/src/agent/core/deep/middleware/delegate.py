@@ -106,8 +106,12 @@ def delegations(messages: Sequence[Any]) -> list[str]:
     return [str(call.get("id") or "") for call in calls if call.get("name") == DELEGATE]
 
 
+def _told(report: Report) -> str:
+    return "".join(f"(The person wrote to this subagent: {note})\n" for note in report.notes)
+
+
 def rendered(reports: Sequence[Report]) -> str:
-    return "\n\n".join(f"## {report.assignment.title}\n{report.text}" for report in reports)
+    return "\n\n".join(f"## {report.assignment.title}\n{_told(report)}{report.text}" for report in reports)
 
 
 def _note_what_was_read(read: Sequence[Any]) -> None:

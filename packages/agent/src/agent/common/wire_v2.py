@@ -319,6 +319,8 @@ class ViewerActionBody(_CustomBody):
     value: ViewerActionValue
 
 
+STEER_SUBAGENT_FIELD = "steer.subagent_run_id"
+STOP_SUBAGENT_FIELD = "cancel_turn.subagent_run_id"
 ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "cancel_turn.shown",
     "user_message.posthog_session_id",
@@ -337,6 +339,8 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     ASKED_ON_COMPUTER_FIELD,
     "steer",
     "withdraw_steer",
+    STEER_SUBAGENT_FIELD,
+    STOP_SUBAGENT_FIELD,
 )
 
 
@@ -664,6 +668,15 @@ class CancelTurn(_ClientBase):
             "accepts 'cancel_turn.shown'."
         ),
     )
+    subagent_run_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description=(
+            "Stop only this subagent; the turn goes on without its report. Sent only to a server whose hello "
+            "accepts 'cancel_turn.subagent_run_id'."
+        ),
+    )
 
 
 MAX_STEER_CHARS = 2000
@@ -676,6 +689,14 @@ class Steer(_ClientBase):
     text: str = Field(min_length=1, max_length=MAX_STEER_CHARS)
     focus_region: FocusRegion | None = Field(
         default=None, description="A place drawn on the document while the agent works: what the note is about."
+    )
+    subagent_run_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description=(
+            "The subagent the note is for. Sent only to a server whose hello accepts 'steer.subagent_run_id'."
+        ),
     )
 
 

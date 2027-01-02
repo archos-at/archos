@@ -35,12 +35,14 @@ from agent.common import content_to_text
 from agent.common import load_prompt
 from agent.common import render_prompt_template
 from agent.common import turn_clock
-from agent.common.merged_routes import only_reads
+from agent.common.merged_routes import only_answers
+from agent.common.message_utils import STEER_KEY
 from agent.common.model_retry import model_retry
 from agent.common.prompt_caching import begin_stable_prefix
 from agent.common.prompt_caching import cached_system_message
 from agent.common.prompt_caching import end_stable_prefix
 from agent.common.steering import DOOR_CALL
+from agent.common.subagent_runs import current_subagent_runs
 from agent.common.tool_calls import tool_basename
 from agent.common.turn_status import clip
 from agent.common.turn_status import emit_step
@@ -64,6 +66,7 @@ from .middleware.rounds import CUTOFF_INPUT_TOKENS
 from .middleware.rounds import DEFAULT_MAX_INPUT_TOKENS_PER_TURN
 from .middleware.rounds import RoundBudgetMiddleware
 from .middleware.rounds import RoundState
+from .middleware.steering import SteeringMiddleware
 from .middleware.turn import TurnModelMiddleware
 from .stack import BuildContext
 from .summarization import reported_prompt_tokens
@@ -86,11 +89,15 @@ MAX_BRIEF_CHARS = 2_000
 MAX_REPORT_CHARS = 6_000
 
 READS_ONLY = (
-    "Not executed: a subagent only reads. Put into your report what should be changed and why; your colleague "
-    "proposes it to the person."
+    "Not executed: a subagent only reads. It changes nothing and shows the person nothing. Put into your report what "
+    "should be changed or shown and why; your colleague does that."
 )
 OUT_OF_TIME = "No report: the time for this turn ran out before this subagent was done. Say what was not checked."
 FAILED = "No report: this subagent failed. Look into the part that matters most yourself, or say what was not checked."
+STOPPED = (
+    "No report: the person stopped this subagent. Do not look into this part yourself, and say in a few words that it "
+    "was left out."
+)
 EMPTY_REPORT = "No report: this subagent ended without writing one. Say what was not checked."
 
 _PASSAGE_ID = re.compile(r"\s*\[S\d+(?:\s*,\s*S\d+)*\]")
@@ -109,6 +116,8 @@ class Report:
     text: str
     read: tuple[ToolMessage, ...] = ()
     failed: bool = False
+    stopped: bool = False
+    notes: tuple[str, ...] = ()
 
 
 @functools.cache
@@ -126,11 +135,11 @@ def subagent_prompt(static_prompt: str) -> str:
     return "\n\n".join([_own_prompt(), *shared_rules(static_prompt)])
 
 
-def changes_something(call: dict[str, Any]) -> bool:
+def does_more_than_answer(call: dict[str, Any]) -> bool:
     if tool_basename(str(call.get("name") or "")) != DOOR_CALL:
         return False
     args = call.get("args") or {}
-    return not only_reads(str(args.get("name") or "").strip(), args.get("input"))
+    return not only_answers(str(args.get("name") or "").strip(), args.get("input"))
 
 
 class ReadsOnlyMiddleware(AgentMiddleware):
@@ -140,7 +149,7 @@ class ReadsOnlyMiddleware(AgentMiddleware):
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]],
     ) -> ToolMessage | Command:
         call = request.tool_call
-        if not changes_something(call):
+        if not does_more_than_answer(call):
             return await handler(request)
         return ToolMessage(content=READS_ONLY, name=call["name"], tool_call_id=call["id"], status="error")
 
@@ -174,6 +183,7 @@ def compose_subagent(build: BuildContext, model: BaseChatModel, store: BaseStore
             chat_filesystem(build.backend, evict_tokens=evict_tokens, tools=ESTATE_TOOL_NAMES),
             model_retry(),
             TurnModelMiddleware(),
+            SteeringMiddleware(),
             SubagentPromptMiddleware(),
             SubagentBudgetMiddleware(max_input_tokens=tokens),
             ToolGuardMiddleware(max_tool_calls=calls, max_input_tokens=tokens),
@@ -234,10 +244,18 @@ async def _report(graph: Any, context: ChatTurnContext, request: str, assignment
     messages = state["messages"]
     last = messages[-1]
     text = content_to_text(last.content or "").strip() if isinstance(last, AIMessage) else ""
-    return Report(assignment, text or EMPTY_REPORT, tuple(hold_delegated(messages)), failed=not text)
+    return Report(
+        assignment, text or EMPTY_REPORT, tuple(hold_delegated(messages)), failed=not text, notes=_notes(messages)
+    )
+
+
+def _notes(messages: Sequence[BaseMessage]) -> tuple[str, ...]:
+    return tuple(content_to_text(message.content) for message in messages if STEER_KEY in message.additional_kwargs)
 
 
 def _ended(report: Report) -> dict[str, Any]:
+    if report.stopped:
+        return {"status": "stopped"}
     if report.failed:
         return {"status": "error"}
     return {"status": "ok", "finding": finding_of(report.text) or None, "report": beyond_finding(report.text) or None}
@@ -252,7 +270,9 @@ async def run_subagent(graph: Any, context: ChatTurnContext, request: str, assig
     )
     emit_step(step, started=True)
     with subagent_scope(run_id):
-        report = await _report(graph, context, request, assignment)
+        report = await current_subagent_runs().run(
+            run_id, step.title, _report(graph, context, request, assignment)
+        ) or Report(assignment, STOPPED, stopped=True)
     emit_step(step.model_copy(update=_ended(report)))
     return report
 

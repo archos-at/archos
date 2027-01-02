@@ -619,6 +619,21 @@
           "default": null,
           "description": "What the asker saw: the stopped answer is cut to it. Sent only to a server whose hello accepts 'cancel_turn.shown'."
         },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stop only this subagent; the turn goes on without its report. Sent only to a server whose hello accepts 'cancel_turn.subagent_run_id'.",
+          "title": "Subagent Run Id"
+        },
         "turn_id": {
           "minLength": 1,
           "title": "Turn Id",
@@ -3079,6 +3094,21 @@
           "title": "Steer Id",
           "type": "string"
         },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent the note is for. Sent only to a server whose hello accepts 'steer.subagent_run_id'.",
+          "title": "Subagent Run Id"
+        },
         "text": {
           "maxLength": 2000,
           "minLength": 1,
@@ -3261,6 +3291,19 @@
           "minLength": 1,
           "title": "Steer Id",
           "type": "string"
+        },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent the note was written to.",
+          "title": "Subagent Run Id"
         },
         "text": {
           "minLength": 1,
@@ -3616,7 +3659,8 @@
           "enum": [
             "running",
             "ok",
-            "error"
+            "error",
+            "stopped"
           ],
           "title": "Status",
           "type": "string"

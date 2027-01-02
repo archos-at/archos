@@ -42,6 +42,10 @@ def subagent_scope(run_id: str) -> Iterator[None]:
         _subagent.reset(token)
 
 
+def current_subagent() -> str | None:
+    return _subagent.get()
+
+
 def emit_step(step: Step, *, started: bool = False) -> None:
     run_id = _subagent.get()
     if run_id is not None:

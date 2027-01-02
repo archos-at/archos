@@ -35,12 +35,15 @@ import { deriveExecutedSteps } from '../lib/executed-steps'
 import { fileWork } from '../lib/file-work'
 import { useConnectionRestoring } from '../connection-restoring'
 import { useChatStore } from '../store'
+import { useOpenSubagent } from '../stores/open-subagent'
 import { hasOpenTodo, latestTodos } from '../lib/todos'
 import { useElapsedSeconds, formatElapsed, type ElapsedSince } from '../hooks/use-elapsed-seconds'
 import { useThrottled, useThrottledText } from '../hooks/use-throttled-text'
 import { ReasoningFlow } from './reasoning/ReasoningFlow'
 import { StepIcon } from './reasoning/StepIcon'
 import { SubagentList } from './reasoning/SubagentList'
+import { SubagentView } from './reasoning/SubagentView'
+import { useSubagentStage } from './reasoning/subagent-stage'
 import { TodoList } from './reasoning/TodoList'
 import { derivationOverview } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
@@ -197,8 +200,15 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const own = useMemo(() => ownSteps(steps), [steps])
   const subagents = useMemo(() => subagentsOf(steps), [steps])
-  const [readsSubagent, setReadsSubagent] = useState(false)
-  const subagentsPinned = subagents.length > 0 && (isThinking || isWaiting || readsSubagent)
+  const stage = useSubagentStage()
+  const openSubagent = useOpenSubagent((state) => state.enter)
+  const [enteredSubagent, setEnteredSubagent] = useState(false)
+  const enterSubagent = stage ? openSubagent : undefined
+  const enterPinnedSubagent = enterSubagent && ((runId: string) => {
+    setEnteredSubagent(true)
+    enterSubagent(runId)
+  })
+  const subagentsPinned = subagents.length > 0 && (isThinking || isWaiting || enteredSubagent)
 
   const workSteps = useMemo(() => steps.filter((step) => !isSteerStep(step)), [steps])
   const liveActivity = liveLine(workSteps, t, userQuestion || null)
@@ -530,7 +540,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   </div>
 
                   {subagents.length > 0 && !subagentsPinned && (
-                    <SubagentList agents={subagents} headed className="border-base border-t px-4 pb-3 pt-3" />
+                    <SubagentList agents={subagents} headed onEnter={enterSubagent} className="border-base border-t px-4 pb-3 pt-3" />
                   )}
 
                   {/* Executed steps — what actually ran, as compact chips, under
@@ -587,7 +597,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       <AnimatePresence initial={false}>
         {subagentsPinned && (
           <HeightArrival key="subagents" testId="thinking-subagents">
-            <SubagentList agents={subagents} onOpened={() => setReadsSubagent(true)} className="px-4 pb-2 pt-0.5" />
+            <SubagentList agents={subagents} onEnter={enterPinnedSubagent} className="px-4 pb-2 pt-0.5" />
           </HeightArrival>
         )}
       </AnimatePresence>
@@ -617,4 +627,15 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   )
 }
 
-export const ChatThinking = memo(ChatThinkingView)
+const ChatThinkingWithSubagents: FC<ChatThinkingProps> = (props) => {
+  const { steps, isThinking = true } = props
+  const subagents = useMemo(() => subagentsOf(steps), [steps])
+  return (
+    <>
+      <ChatThinkingView {...props} />
+      {subagents.length > 0 && <SubagentView agents={subagents} live={isThinking} />}
+    </>
+  )
+}
+
+export const ChatThinking = memo(ChatThinkingWithSubagents)

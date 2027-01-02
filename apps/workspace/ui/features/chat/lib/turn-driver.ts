@@ -37,9 +37,11 @@ export type ConnectionFailure = 'network' | 'other' | 'unwatched'
 export interface NoteOffers {
   steer: boolean
   withdraw: boolean
+  /** Write to one subagent, and stop one. */
+  subagents: boolean
 }
 
-export const NO_NOTE_OFFERS: NoteOffers = { steer: false, withdraw: false }
+export const NO_NOTE_OFFERS: NoteOffers = { steer: false, withdraw: false, subagents: false }
 
 export interface DriverHooks {
   refreshAuth: () => Promise<void>
@@ -60,12 +62,14 @@ export interface TurnDriver {
   reply: (turnId: string, message: InteractionResponse) => void
   deliver: (message: ClientMessage) => void
   cancel: (turnId: string, shown?: ShownAnswer) => void
+  stopSubagent: (turnId: string, runId: string) => void
   steer: (turnId: string, text: string, options?: SteerOptions) => boolean
   withdrawSteer: (turnId: string, steerId: string) => void
 }
 
 export interface SteerOptions {
   focusRegion?: CanvasFocusRegion | null
+  subagentRunId?: string
   onLeftover?: (text: string) => void
 }
 
@@ -172,7 +176,11 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     onSilent: silent,
     onStatus: watchRestoring(conversationId, (status) => {
       socketOpen = status === 'open'
-      if (socketOpen) offers = { steer: socket.accepts('steer'), withdraw: socket.accepts('withdraw_steer') }
+      if (socketOpen) offers = {
+          steer: socket.accepts('steer'),
+          withdraw: socket.accepts('withdraw_steer'),
+          subagents: socket.accepts('steer.subagent_run_id') && socket.accepts('cancel_turn.subagent_run_id'),
+        }
       hooks.onConnected(socketOpen, offers)
       if (status === 'open') opened()
       else if (status === 'offline') hooks.onOffline()
@@ -410,8 +418,12 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       forget(turnId)
       deliver({ type: 'cancel_turn', conversation_id: conversationId, turn_id: turnId, ...(shown && { shown }) })
     },
+    stopSubagent: (turnId, runId) => {
+      if (offers.subagents) socket.send({ type: 'cancel_turn', conversation_id: conversationId, turn_id: turnId, subagent_run_id: runId })
+    },
     steer: (turnId, text, options) => {
-      if (!offers.steer) return false
+      const subagentRunId = options?.subagentRunId
+      if (!offers.steer || (subagentRunId && !offers.subagents)) return false
       const steerId = uuidv4()
       const message: SentSteer['message'] = {
         type: 'steer',
@@ -420,10 +432,11 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
         steer_id: steerId,
         text,
         ...(options?.focusRegion ? { focus_region: focusRegionOf(options.focusRegion) } : {}),
+        ...(subagentRunId ? { subagent_run_id: subagentRunId } : {}),
       }
       steers.set(steerId, { turnId, message, onLeftover: options?.onLeftover })
       watchNotes()
-      store().noteSteerSent(turnId, steerId, text)
+      store().noteSteerSent(turnId, steerId, text, subagentRunId)
       if (text.length <= MAX_STEER_CHARS_ON_WIRE) socket.send(message)
       else store().deferSteer(turnId, steerId)
       return true

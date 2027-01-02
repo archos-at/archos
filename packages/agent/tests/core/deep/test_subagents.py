@@ -27,6 +27,15 @@ from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import render_grounding_block
+from agent.common.steering import SteerInbox
+from agent.common.steering import SteerNote
+from agent.common.steering import bind_steer_inbox
+from agent.common.steering import unbind_steer_inbox
+from agent.common.subagent_runs import SubagentRuns
+from agent.common.subagent_runs import bind_subagent_runs
+from agent.common.subagent_runs import unbind_subagent_runs
+from agent.common.turn_status import current_subagent
+from agent.common.wire_steer import SteerAppliedBody
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
 from agent.common.wire_v2 import TextMessageContentBody
@@ -35,7 +44,7 @@ from agent.core.deep.middleware import delegate
 from agent.core.deep.middleware.delegate import Delegated
 from agent.core.deep.subagents import MAX_TOOL_CALLS
 from agent.core.deep.subagents import READS_ONLY
-from agent.core.deep.subagents import changes_something
+from agent.core.deep.subagents import does_more_than_answer
 from agent.core.deep.subagents import finding_of
 from agent.turn.answer_stream import bound_live_prose
 
@@ -236,6 +245,96 @@ async def test_one_that_runs_out_of_time_is_stopped_and_the_others_reports_reach
     assert "Höchstens 40 m." in report and subagents.OUT_OF_TIME in report
 
 
+@pytest.fixture
+def inbox():
+    notes = SteerInbox()
+    token = bind_steer_inbox(notes)
+    yield notes
+    unbind_steer_inbox(token)
+
+
+@pytest.fixture
+def runs():
+    of_the_turn = SubagentRuns()
+    token = bind_subagent_runs(of_the_turn)
+    yield of_the_turn
+    unbind_subagent_runs(token)
+
+
+def _run_id() -> str:
+    run_id = current_subagent()
+    assert run_id is not None
+    return run_id
+
+
+async def test_a_note_to_one_subagent_is_read_by_it_alone_and_told_to_the_chat(inbox):
+    def asked_more(title: str, messages: list[BaseMessage]) -> AIMessage:
+        if title == "Fluchtweg" and not inbox.received:
+            inbox.offer(SteerNote("n1", "Nur das Erdgeschoss", subagent_run_id=_run_id()))
+        return looks_up(title, messages)
+
+    office = _office([_delegates("Fluchtweg", "Geländer"), AIMessage(content="Fertig.")], asked_more)
+    turn = await deep_harness(office, [web_search]).turn(QUESTION)
+
+    readers = {title for title, messages, _ in office.helpers if "Nur das Erdgeschoss" in _text(messages)}
+    assert readers == {"Fluchtweg"}
+    applied = [body.value.steer_id for body in turn.bodies if isinstance(body, SteerAppliedBody)]
+    assert applied == ["n1"]
+    report = str(office.requests[1][-1].content)
+    assert report.count("The person wrote to this subagent: Nur das Erdgeschoss") == 1
+
+
+async def test_a_note_its_subagent_no_longer_read_reaches_the_chat_with_the_part_it_was_about(inbox, runs):
+    async def gone(title: str, messages: list[BaseMessage]) -> AIMessage:
+        if title == "Fluchtweg":
+            return AIMessage(content="Höchstens 40 m.")
+        await asyncio.sleep(0.05)
+        ended = next(run_id for run_id in runs._titles if runs.title(run_id) == "Fluchtweg")
+        inbox.offer(SteerNote("n1", "Nur das Erdgeschoss", subagent_run_id=ended))
+        return AIMessage(content="60 cm.")
+
+    office = _office([_delegates("Fluchtweg", "Geländer"), AIMessage(content="Fertig.")], gone)
+    await deep_harness(office, [web_search]).turn(QUESTION)
+
+    assert content_to_text(office.requests[1][-1].content) == "[Fluchtweg] Nur das Erdgeschoss"
+
+
+async def test_the_person_stops_one_subagent_and_the_other_reports(runs):
+    async def stopped(title: str, messages: list[BaseMessage]) -> AIMessage:
+        if title == "Geländer":
+            assert runs.stop(_run_id())
+            await asyncio.sleep(30)
+        return AIMessage(content="Höchstens 40 m.")
+
+    office = _office([_delegates("Fluchtweg", "Geländer"), AIMessage(content="Teils.")], stopped)
+    turn = await deep_harness(office, [web_search]).turn(QUESTION)
+
+    report = str(office.requests[1][-1].content)
+    assert "Höchstens 40 m." in report and subagents.STOPPED in report
+    steps = _steps(turn.bodies, "subagent")
+    assert {step.title: step.status for step in steps} == {"Fluchtweg": "ok", "Geländer": "stopped"}
+
+
+async def test_the_turn_s_own_stop_takes_its_subagents_along(runs):
+    working = asyncio.Event()
+    left: list[str] = []
+
+    async def works(run_id: str) -> None:
+        try:
+            working.set()
+            await asyncio.sleep(30)
+        finally:
+            left.append(run_id)
+
+    turn = asyncio.create_task(runs.run("r1", "Fluchtweg", works("r1")))
+    await working.wait()
+    turn.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await turn
+    assert left == ["r1"]
+    assert not runs.stop("r1")
+
+
 async def test_a_subagent_stops_before_the_turn_would_stop_its_call():
     with turn_clock.running(100):
         clock = turn_clock.current()
@@ -255,8 +354,35 @@ async def test_a_change_a_subagent_tries_never_runs():
 
     assert WRITES == []
     assert READS_ONLY in str(office.requests[1][-1].content)
-    assert not changes_something({"name": "workspace__call_operation", "args": {"name": "law-lookup", "input": {}}})
-    assert changes_something({"name": "workspace__call_operation", "args": {"name": "no-such-operation"}})
+    assert not does_more_than_answer({"name": "workspace__call_operation", "args": {"name": "law-lookup", "input": {}}})
+    assert does_more_than_answer({"name": "workspace__call_operation", "args": {"name": "no-such-operation"}})
+
+
+@pytest.mark.parametrize("act", ["preview", "withdraw", "reveal", "show", "apply"])
+def test_a_subagent_cannot_act_on_the_person_s_archicad(act: str):
+    call = {"name": "workspace__call_operation", "args": {"name": "cad-change", "input": {"act": act}}}
+    assert does_more_than_answer(call)
+
+
+@pytest.mark.parametrize(
+    ("command", "moves"),
+    [
+        ("app_change_window", True),
+        ("navigator_set_zoom", True),
+        ("made_up", True),
+        ("project_get_current_view_image", False),
+    ],
+)
+def test_a_subagent_runs_only_commands_that_leave_the_person_s_view_alone(command: str, moves: bool):
+    given = {"view": "call", "name": command}
+    for asked in (given, {"body": given}):
+        call = {"name": "workspace__call_operation", "args": {"name": "cad-read", "input": asked}}
+        assert does_more_than_answer(call) is moves
+
+
+@pytest.mark.parametrize("name", ["cad-read", "workspace-search", "document-measure", "project-get", "document-look"])
+def test_a_subagent_reads_what_only_answers(name: str):
+    assert not does_more_than_answer({"name": "workspace__call_operation", "args": {"name": name, "input": {}}})
 
 
 async def test_a_subagent_that_never_stops_searching_is_cut_off_and_still_reports():

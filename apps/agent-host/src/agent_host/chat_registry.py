@@ -282,7 +282,7 @@ class ChatRegistry(ConversationFencing):
             return
         subject, internal = payload.get("subject"), bool(payload.get("internal"))
         if isinstance(message, CancelTurn):
-            refusal = turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
+            refusal = turn.take_cancel(message, subject=subject, internal=internal, shown=_relayed_shown(payload))
         elif isinstance(message, WithdrawSteer):
             refusal = await turn.withdraw_steer(message, subject=subject, internal=internal)
         else:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
@@ -15,6 +16,8 @@ from agent.common.steering import SteerNote
 from agent.common.steering import SteerTransport
 from agent.common.steering import ThreadAppendTransport
 from agent.common.steering import current_steer_inbox
+from agent.common.subagent_runs import current_subagent_runs
+from agent.common.turn_status import current_subagent
 from agent.common.turn_status import emit
 from agent.common.wire_steer import SteerAppliedBody
 from agent.common.wire_steer import SteerAppliedValue
@@ -58,6 +61,11 @@ def _asker(runtime: Any) -> str | None:
     return name if isinstance(name, str) and name else None
 
 
+def _addressed(note: SteerNote) -> SteerNote:
+    title = current_subagent_runs().title(note.subagent_run_id) if note.subagent_run_id else None
+    return replace(note, text=f"[{title}] {note.text}") if title else note
+
+
 class SteeringMiddleware(AgentMiddleware):
     def __init__(self, transport: SteerTransport | None = None) -> None:
         super().__init__()
@@ -65,12 +73,14 @@ class SteeringMiddleware(AgentMiddleware):
 
     def _drain(self, state: Any, runtime: Any) -> list[Any]:
         inbox = current_steer_inbox()
-        if inbox is None or not inbox.has_pending():
+        subagent = current_subagent()
+        if inbox is None or not inbox.has_pending(subagent):
             return []
         messages = state["messages"]
         round_index = rounds_spent(messages) + 1
-        notes = inbox.take()
-        delivered = self.transport.deliver(notes, round_index=round_index, asker=_asker(runtime))
+        notes = inbox.take(subagent)
+        addressed = [_addressed(note) for note in notes] if subagent is None else notes
+        delivered = self.transport.deliver(addressed, round_index=round_index, asker=_asker(runtime))
         for note in notes:
             applied = AppliedSteer(steer_id=note.steer_id, content=note.text, at=len(messages), round=round_index)
             announce_steer(note, applied, inbox)

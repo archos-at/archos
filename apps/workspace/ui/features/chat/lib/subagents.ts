@@ -1,10 +1,12 @@
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import { steerNotesOf, type SteerNote } from './steer-notes'
 import { allRows, workRounds, type WorkRow } from './work-list'
 
 export type SubagentStatus = 'running' | 'ok' | 'error' | 'ended'
 
 export interface Subagent {
   runId: string
+  turnId: string
   name: string
   /** What it found, once it ended; in turns stored before, what it was asked. */
   said?: string
@@ -43,6 +45,7 @@ export function subagentsOf(steps: readonly StoredThinkingStep[]): Subagent[] {
     const { name, description } = step.detail ?? {}
     agents.set(runId, {
       runId,
+      turnId: step.userMessageId,
       name: typeof name === 'string' ? name : 'subagent',
       ...(typeof description === 'string' ? { said: description } : {}),
       ...step.subagent,
@@ -68,5 +71,24 @@ const withChildren = (agents: readonly Subagent[]): Subagent[] =>
 export const subagentRounds = (steps: readonly StoredThinkingStep[]) =>
   withChildren(subagentsOf(steps)).flatMap((agent) => workRounds(agent.steps))
 
+/** All of a turn's subagents side by side, those a subagent started after the one that started them. */
+export const allSubagents = withChildren
+
+export const hasSession = ({ steps, brief, report }: Subagent): boolean => steps.length > 0 || Boolean(brief ?? report)
+
 export const subagentWork = (agent: Subagent): WorkRow[] =>
   workRounds(agent.steps, agent.status === 'running').flatMap(allRows)
+
+export type SessionEntry = { kind: 'work'; row: WorkRow } | { kind: 'note'; note: SteerNote }
+
+/** What happened in a subagent's session, in order: its steps, and between them what the person wrote to it. */
+export const sessionEntries = (agent: Subagent): SessionEntry[] => {
+  const placeOf = (row: WorkRow): number =>
+    agent.steps.findIndex((step) => step.id === row.id || (step.callId !== undefined && row.callIds.includes(step.callId)))
+  const notes = steerNotesOf(agent.steps, agent.runId).map((note) => ({ at: agent.steps.findIndex((step) => step.id === note.id), entry: { kind: 'note' as const, note } }))
+  const work = subagentWork(agent).map((row) => ({
+    at: placeOf(row),
+    entry: { kind: 'work' as const, row },
+  }))
+  return [...work, ...notes].sort((a, b) => a.at - b.at).map(({ entry }) => entry)
+}

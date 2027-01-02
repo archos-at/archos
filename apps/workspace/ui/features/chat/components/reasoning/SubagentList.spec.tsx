@@ -55,18 +55,6 @@ describe('a turn that hands parts to subagents', () => {
     expect(rows()[1]).toHaveTextContent('Absturzsicherungen, doneAlle Geländer sind 1,10 m hoch')
   })
 
-  test('a line opens to the whole session of its subagent: its task, steps, sources and report', async () => {
-    const user = userEvent.setup()
-    render(<SubagentList agents={subagentsOf(at(13_000))} />)
-    await user.click(within(rows()[1]).getByRole('button'))
-    const part = (name: string) => within(screen.getByRole('region', { name }))
-    expect(part('Task').getByText(/^Höhe der Geländer/)).toBeInTheDocument()
-    expect(part('Sources').getAllByRole('listitem')).toHaveLength(2)
-    expect(part('Report').getByText(/1,10 m, Brandschutzkonzept/)).toBeInTheDocument()
-    expect(within(rows()[1]).getAllByTestId('work-row')).toHaveLength(2)
-    expect(screen.getAllByTestId('work-row')).toHaveLength(2)
-  })
-
   test('a part that failed says that it has no result', () => {
     render(<SubagentList agents={subagentsOf(foldScene(subagentScene({ fails: true })))} />)
     expect(rows()[2]).toHaveTextContent('Brandabschnitte, failedEnded without a result')
@@ -79,14 +67,6 @@ describe('a turn that hands parts to subagents', () => {
     rerender(<ChatThinking steps={at(Infinity)} isThinking={false} citations={subagentCitations()} defaultOpen={false} />)
     await user.click(screen.getByRole('button', { name: /9\s?steps/ }))
     expect(within(screen.getByTestId('subagent-list')).getByText('Subtasks')).toBeInTheDocument()
-  })
-
-  test('a subagent somebody reads stays open where it is when the answer arrives', async () => {
-    const user = userEvent.setup()
-    const { rerender } = render(<ChatThinking steps={at(8500)} isThinking />)
-    await user.click(within(rows()[1]).getByRole('button'))
-    rerender(<ChatThinking steps={at(Infinity)} isThinking={false} citations={subagentCitations()} />)
-    expect(within(screen.getByTestId('thinking-subagents')).getByTestId('subagent-session')).toBeInTheDocument()
   })
 
   test('the derivation counts what subagents looked up, and keeps it out of the chat’s own steps', () => {

@@ -88,6 +88,31 @@ def only_reads(name: str, given: Any) -> bool:
     return route_of(name, given) in _reads()
 
 
+@cache
+def _answering() -> frozenset[str]:
+    return frozenset(_generated()["answersOnly"])
+
+
+def only_answers(name: str, given: Any) -> bool:
+    """A read that also shows the person nothing and proposes nothing to them."""
+    return route_of(name, given) in _answering() and _command_answers(name, given)
+
+
+@cache
+def _answering_commands() -> dict[str, list[str]]:
+    return _generated()["answeringCommands"]
+
+
+def _command_answers(name: str, given: Any) -> bool:
+    """One route runs any command of the person's own program by name, those that move their view included."""
+    call = as_route_call({"name": name, "input": given})
+    commands = _answering_commands().get(call["name"])
+    asked = call["input"].get("body") if isinstance(call["input"], dict) else None
+    if commands is None or not isinstance(asked, dict) or asked.get("view") != "call":
+        return True
+    return asked.get("name") in commands
+
+
 def starts_model(name: str, given: Any) -> bool:
     return route_of(name, given) in _model_starting()
 

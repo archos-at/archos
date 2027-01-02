@@ -125,7 +125,8 @@ export const createTurnActions = (
   }
 
   return {
-    noteSteerSent: (turnId, steerId, text) => revise(turnId, (view) => withSentSteer(view, steerId, text), 'noteSteerSent'),
+    noteSteerSent: (turnId, steerId, text, subagentRunId) =>
+      revise(turnId, (view) => withSentSteer(view, steerId, text, subagentRunId), 'noteSteerSent'),
     deferSteer: (turnId, steerId) => revise(turnId, (view) => withSteerForLater(view, steerId), 'deferSteer'),
     noteSteerWithdrawing: (turnId, steerId) => revise(turnId, (view) => withSteerWithdrawing(view, steerId), 'noteSteerWithdrawing'),
 
