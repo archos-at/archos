@@ -13,7 +13,7 @@ const row = (at: number, over: Partial<CadChangeRow> = {}): CadChangeRow => ({
 })
 const numbering = given({ numbering: [{ property: NUMBER, first: 'T-201', guids: [guidAt(1), guidAt(2)] }] })
 const values = [1, 2].map((at) => ({ guid: guidAt(at), property: NUMBER, value: `T-20${at}` }))
-const numbered = { given: numbering, values, changes: [row(1), row(2)], alreadySo: 0, takenOutEarlier: [] }
+const numbered = { given: numbering, values, changes: [row(1), row(2)], alreadySo: 0, takenOutEarlier: [], readProperties: async () => ({ properties: [] }) }
 
 describe('what a preview finds beyond its own elements', () => {
   it('names a number another door has, and none that the change itself frees', async () => {

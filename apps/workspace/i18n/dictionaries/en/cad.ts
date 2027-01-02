@@ -272,6 +272,10 @@ export const cad = {
     followedHead: 'Went along',
     computed: 'Archicad works out along with it: {fields}',
     computedHead: 'What Archicad works out along with it',
+    leftBehind: '{names}: {field} stays “{has}”. On {with} of {others} others with “{like}” it is “{othersHave}”.',
+    leftBehindTake: '{count, plural, one {Change the value too} other {Change the values too}}',
+    leftBehindAsk: 'Add this to the change: {what}.',
+    leftBehindAskOne: '{field} “{value}” on {names}',
     doorOneRoom: 'Please check: {door} would then have the same room name on both sides, “{room}”.',
     identitiesHead: 'What the elements are in Archicad',
     valuesRead:

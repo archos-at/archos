@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { CadLeftBehind } from './left-behind'
 
 const MAX_SHAPES = 1500
 const MAX_POINTS = 500
@@ -100,6 +101,7 @@ export interface CadPicture {
   carried?: CadCarried
   identities?: CadIdentities
   valuesRead?: CadValuesRead
+  leftBehind?: CadLeftBehind[]
 }
 
 const unlikeSchema = z.array(z.string().max(36)).max(MAX_UNLIKE)
@@ -140,3 +142,6 @@ export function pictureOf({ plan, furtherPlans, composites, unlike, fields, carr
   }
   return picture.plan || picture.fields || saysMoreThanItsPlan(picture) ? picture : null
 }
+
+export const withLeftBehind = (picture: CadPicture | null, leftBehind?: CadLeftBehind[]): CadPicture | null =>
+  leftBehind ? { ...(picture ?? { plan: null, composites: {} }), leftBehind } : picture

@@ -141,7 +141,7 @@ function ChangeProposal({
         pinnedDecision
         atDecision={change && !empty && <NotPictured change={change} rows={selection.kept} />}
         refusal={refusal}
-        lead={change && <ChangeLead change={change} selection={applying ? selection : chosen} />}
+        lead={change && <ChangeLead change={change} selection={applying ? selection : chosen} onAsk={inChat ? sendInChat : undefined} />}
         open={
           change ? (
             <ChangeDrawing change={change} selection={applying ? selection : chosen} />

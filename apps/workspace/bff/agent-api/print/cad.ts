@@ -266,11 +266,22 @@ function takenOutFacts(takenOut: unknown): string[] {
   return [`the person took these out when an earlier change would have done the same to them: ${said.join('; ')}${more > 0 ? ` and ${more} more` : ''}`]
 }
 
-function findingFacts({ findings }: Row): string[] {
+function leftBehindFacts(leftBehind: unknown, changes: readonly Row[]): string[] {
+  const names = new Map(changes.map(({ guid, elementId }) => [String(guid).toLowerCase(), String(elementId ?? guid)]))
+  return recordsIn(leftBehind).map(({ property, has, guids, othersHave, othersWithIt, others, nowLike }) => {
+    const own = (Array.isArray(guids) ? guids : []).map((guid) => names.get(String(guid).toLowerCase()) ?? String(guid))
+    return `${shortNames(own)} keep ${String(property)} ${quotedWord(String(has))}; ${String(othersWithIt)} of the ${String(others)} others with ${quotedWord(String(nowLike))} have ${quotedWord(String(othersHave))}`
+  })
+}
+
+const shortNames = (names: readonly string[]): string => `${names.slice(0, UNLIKE_NAMED).join(', ')}${names.length > UNLIKE_NAMED ? ` and ${names.length - UNLIKE_NAMED} more` : ''}`
+
+function findingFacts({ findings, changes }: Row): string[] {
   if (!isRecord(findings)) return []
-  const { alreadySo, notReached, doubled, takenOutBefore, notCompared } = findings
+  const { alreadySo, notReached, doubled, takenOutBefore, leftBehind, notCompared } = findings
   return [
     ...(typeof alreadySo === 'number' ? [`already so in the model, and therefore not in the change: ${alreadySo} value(s)`] : []),
+    ...leftBehindFacts(leftBehind, recordsIn(changes)),
     ...notReachedFacts(notReached),
     ...doubledFacts(doubled),
     ...takenOutFacts(takenOutBefore),

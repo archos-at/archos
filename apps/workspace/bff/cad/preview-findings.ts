@@ -1,5 +1,6 @@
 import { UnprocessableError } from '@/lib/api/errors'
 import { guidKey, guidSet, namesOf } from './change-selection'
+import { readLeftBehind, type CadLeftBehind } from './left-behind'
 import { everyMatch, type MatchedRows, type ReadRows } from './matches'
 import { CAD_LIMITS, type CadChangeInput, type CadChangeProposal, type CadChangeRow } from './wire'
 
@@ -37,6 +38,7 @@ export interface CadPreviewFindings {
   notReached?: CadNotReached[]
   doubled?: CadDoubledNumber[]
   takenOutBefore?: CadTakenOutBefore[]
+  leftBehind?: CadLeftBehind[]
   notCompared?: 'too_many' | 'no_answer'
 }
 
@@ -155,11 +157,12 @@ interface Previewed {
   alreadySo: number
   takenOutEarlier: readonly (readonly CadChangeRow[])[]
   readRows: ReadRows
+  readProperties: () => Promise<unknown>
   signal?: AbortSignal
 }
 
 /** A comparison that fails costs its findings and never the preview. */
-export async function previewFindings({ given, values, changes, alreadySo, takenOutEarlier, readRows, signal }: Previewed): Promise<CadPreviewFindings> {
+export async function previewFindings({ given, values, changes, alreadySo, takenOutEarlier, readRows, readProperties, signal }: Previewed): Promise<CadPreviewFindings> {
   const before = takenOutBefore(foundBySearch(given, changes), takenOutEarlier)
   const findings: CadPreviewFindings = { ...(alreadySo > 0 ? { alreadySo } : {}), ...(before.length > 0 ? { takenOutBefore: before } : {}) }
   if (changes.length === 0) return findings
@@ -174,6 +177,8 @@ export async function previewFindings({ given, values, changes, alreadySo, taken
     const doubled: CadDoubledNumber[] = []
     for (const property of new Set(given.numbering.map((one) => one.property))) doubled.push(...(await doubledIn(property, values, changes, readRows)))
     if (doubled.length > 0) findings.doubled = doubled.slice(0, MOST_DOUBLED)
+    const behind = await readLeftBehind(changes, readProperties, readRows)
+    if (behind.length > 0) findings.leftBehind = behind
   } catch (error) {
     if (signal?.aborted) throw error
     findings.notCompared = error instanceof UnprocessableError ? 'too_many' : 'no_answer'

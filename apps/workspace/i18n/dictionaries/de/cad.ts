@@ -284,6 +284,10 @@ export const cad: typeof en.cad = {
     followedHead: 'Mitgegangen',
     computed: 'Archicad rechnet dazu: {fields}',
     computedHead: 'Was Archicad dazu errechnet',
+    leftBehind: '{names}: {field} bleibt „{has}“. Bei {with} von {others} anderen mit „{like}“ steht „{othersHave}“.',
+    leftBehindTake: '{count, plural, one {Wert mitändern} other {Werte mitändern}}',
+    leftBehindAsk: 'Nimm das in diese Änderung mit auf: {what}.',
+    leftBehindAskOne: '{field} „{value}“ bei {names}',
     doorOneRoom: 'Bitte prüfen: {door} hätte danach auf beiden Seiten denselben Raumnamen, „{room}“.',
     identitiesHead: 'Was die Elemente in Archicad sind',
     valuesRead:

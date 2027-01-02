@@ -49,7 +49,7 @@ import {
 import { noteCadStep, type CadJourney, type CadStep } from './journey'
 import { tellPerson, type CadOwner } from './live'
 import { elementSearch } from './older-connector'
-import { pictureOf } from './picture'
+import { pictureOf, withLeftBehind } from './picture'
 import { previewFindings, type CadPreviewFindings } from './preview-findings'
 import { endEarlierHighlight } from './show-service'
 import { releaseCalls } from './sweep'
@@ -162,6 +162,7 @@ export async function previewChange(
     alreadySo: unchanged,
     takenOutEarlier: await takenOutOfEachChange(owner, projectId, model.instance.projectKey),
     readRows: (asked) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: COMPARE_MS }, compared),
+    readProperties: () => ask(owner, model, { kind: 'properties', input: { limit: 200 }, timeoutMs: COMPARE_MS }, compared),
     signal,
   })
   const found = { ...missed(), ...(Object.keys(findings).length > 0 ? { findings } : {}) }
@@ -176,7 +177,7 @@ export async function previewChange(
     input,
     basis,
     changes,
-    picture,
+    picture: withLeftBehind(picture, findings.leftBehind),
     rehearsed,
     unrehearsed,
     takeBack,

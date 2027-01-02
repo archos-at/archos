@@ -228,14 +228,16 @@ export function Cautions({
   )
 }
 
-function LeaveOutNamed({
+export function LeaveOutNamed({
   named,
   rows,
   selection,
+  className = 'ml-4 px-2',
 }: {
   named: readonly string[]
   rows: readonly CadChangeRow[]
   selection: ChangeSelection
+  className?: string
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
@@ -250,7 +252,7 @@ function LeaveOutNamed({
       type="button"
       variant="ghost"
       size="sm"
-      className={cn(WRAPPING_LABEL.sm, 'ml-4 px-2')}
+      className={cn(WRAPPING_LABEL.sm, className)}
       onClick={() => selection.set(these, out)}
       data-attr={out ? 'cad-change-take-in-named' : 'cad-change-leave-out-named'}
     >

@@ -41,6 +41,7 @@ import { deviationsOf, takenOf } from '../lib/deviations'
 import { keptTogether } from '../lib/values'
 import { ChangeKinds } from './change-kinds'
 import { ChangePicture, hasPicture, TakeAllIn } from './change-picture'
+import { LeftBehind } from './change-left-behind'
 import { LeftOutList } from './change-reasons'
 import { AppliedReport, Cautions, ConflictList, ConflictNames, Measured, WhatItWrites, WhatToWeigh } from './change-report'
 import { StepsThatRan } from './change-steps'
@@ -92,7 +93,7 @@ export interface ChangeBodyProps {
 export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyProps): JSX.Element {
   return (
     <ChangeFrame change={change}>
-      <Lead change={change} selection={selection} />
+      <Lead change={change} selection={selection} onAsk={onAsk} />
       {(change.status === 'applying' || change.status === 'applied') && !change.revertedBy && <StepsThatRan change={change} />}
       <Outcome change={change} onChanged={onChanged} onAsk={onAsk} />
       {change.status !== 'applied' && <NextStep change={change} onAsk={onAsk} />}
@@ -101,10 +102,10 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   )
 }
 
-export function ChangeLead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element {
+export function ChangeLead({ change, selection, onAsk }: Pick<ChangeBodyProps, 'change' | 'selection' | 'onAsk'>): JSX.Element {
   return (
     <ChangeFrame change={change}>
-      <Lead change={change} selection={selection} />
+      <Lead change={change} selection={selection} onAsk={onAsk} />
     </ChangeFrame>
   )
 }
@@ -140,7 +141,7 @@ function ChangeFrame({ change, children }: { change: ChangeOnCard; children: Rea
   )
 }
 
-function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element {
+function Lead({ change, selection, onAsk }: Pick<ChangeBodyProps, 'change' | 'selection' | 'onAsk'>): JSX.Element {
   const t = useTranslations(cadCopy)
   const { status, changes } = change
   const rows = selection?.kept ?? changes
@@ -155,6 +156,7 @@ function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection
       {status === 'previewed' && (
         <div className="flex flex-col gap-1.5 empty:hidden">
           {!isDrawn(change, selection) && <WhatItWrites change={change} rows={rows} />}
+          <LeftBehind change={change} rows={rows} selection={selection} onAsk={onAsk} />
           <WhatToWeigh change={change} rows={rows} selection={selection} />
         </div>
       )}
