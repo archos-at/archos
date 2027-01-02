@@ -1,0 +1,12 @@
+---
+# area: answers
+# date: 2026-12-30
+fixes:
+  - >
+    A chat you return to after a pause goes on where it stopped: ARCHOS again
+    knows what was asked and answered in it, even weeks later.
+incident:
+  - >
+    Deleting a project left the agent's working copy of its chats in place for
+    up to 14 days, and deleting a single chat did the same. Both now remove it
+    at once.

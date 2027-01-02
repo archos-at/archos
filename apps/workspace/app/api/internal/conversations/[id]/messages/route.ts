@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { BadRequestError } from '@/lib/api/errors'
-import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
+import { internalApiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
 import { FINISHED_ANSWER_CONTEXT_MAX_AGE_MS, requireVerifiedContext } from '@/lib/api/internal-envelope'
 import { withSystemReader } from '@/lib/db/tenant-context'
+import { earlierMessages } from '@/lib/conversations/earlier-messages'
 import { requireAskerMayStillSave } from '@/lib/conversations/savable-conversation'
 import { persistInternalConversationMessages } from '@/lib/conversations/service'
 import { endRunAnsweredIn } from '@/lib/tasks/waiting-run'
@@ -19,6 +20,21 @@ const internalMessageSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().optional(),
 })
+
+const earlierMessagesQuerySchema = z.object({ before: z.string().min(1).max(128).optional() })
+
+export const GET = internalApiRoute<Params>(
+  'Internal Earlier Conversation Messages',
+  async ({ request, params }) => {
+    const context = requireVerifiedContext(request)
+    if (context.conversationId && context.conversationId !== params.id) {
+      throw new BadRequestError('The conversation does not match the request context envelope')
+    }
+    const { before } = parseQuery(request, earlierMessagesQuerySchema)
+    return earlierMessages(context, params.id, before)
+  },
+  { tenancy: { fromPayload: 'the verified X-Request-Context envelope' } }
+)
 
 export const POST = internalApiRoute<Params>(
   'Internal Conversation Messages',

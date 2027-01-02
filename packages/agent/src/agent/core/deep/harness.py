@@ -5,6 +5,8 @@ import contextlib
 import dataclasses
 import logging
 from collections.abc import AsyncIterator
+from collections.abc import Awaitable
+from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -38,6 +40,7 @@ from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE
 from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE_EN
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Passage
+from agent.common.deep_thread import deep_thread_id
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.licensed_recall import open_grounding_capture
 from agent.common.message_utils import content_to_text
@@ -72,6 +75,7 @@ from agent.tools.bim.measurement_sources import begin_measurement_capture
 from agent.tools.bim.measurement_sources import end_measurement_capture
 from agent.tools.documents.tools import turn_drafts
 from agent.turn.answer_stream import MessagesAnswerRelay
+from agent.turn.earlier_messages import EarlierMessages
 
 from .backend import DRAFTS_KEY
 from .build import DeepChat
@@ -92,6 +96,8 @@ from .middleware.prompt import prepare_turn
 from .middleware.steering import ASKER_NAME
 from .middleware.turn import TURN_LLM_PROVIDER
 from .middleware.turn import turn_llm_provider
+from .restore_thread import has_answer
+from .restore_thread import restore_thread
 from .resume import awaiting_input
 from .resume import turn_input
 from .summarization import TURN_CONTEXT_WINDOW
@@ -100,7 +106,6 @@ from .summarization import turn_context_window
 
 logger = logging.getLogger(__name__)
 
-DEEP_THREAD_SUFFIX = ":deep"
 ANSWER_RESULT_KEY = "answer_result"
 STATE_KEYS = ("research_truncated",)
 ANSWER_LIFTS: tuple[tuple[str, str], ...] = (
@@ -123,9 +128,7 @@ ANSWER_LIFTS: tuple[tuple[str, str], ...] = (
 STREAM_MODES = ["custom", "messages"]
 RECURSION_LIMIT = 9_999
 
-
-def deep_thread_id(thread_id: str) -> str:
-    return thread_id if thread_id.endswith(DEEP_THREAD_SUFFIX) else f"{thread_id}{DEEP_THREAD_SUFFIX}"
+LoadEarlier = Callable[[str], Awaitable[EarlierMessages]]
 
 
 def thread_config(thread_id: str) -> RunnableConfig:
@@ -224,9 +227,12 @@ def assembled_state(
 
 
 class DeepChatHarness:
-    def __init__(self, chat: DeepChat, *, raises_failures: bool = False) -> None:
+    def __init__(
+        self, chat: DeepChat, *, raises_failures: bool = False, load_earlier: LoadEarlier | None = None
+    ) -> None:
         self.chat = chat
         self._raises_failures = raises_failures
+        self._load_earlier = load_earlier
         self._lines = ColleagueLines(self._write_lines)
         self.graph = chat.graph
         self.tool_names = tuple(sorted(chat.graph.nodes["tools"].bound.tools_by_name))
@@ -296,7 +302,7 @@ class DeepChatHarness:
     ) -> AsyncIterator[EventBody | ConversationState]:
         with profiled_span("shallow_research"), _turn_captures(), contextlib.ExitStack() as prefix:
             context = await self._context(state, conversation_id, thread)
-            history = await self._history_or_imported(thread, legacy_thread)
+            history = await self._history_or_restored(thread, legacy_thread, conversation_id)
             _number_after(history)
             seen = await self.seen(context, thread, history)
             question = turn_question(state.messages) or HumanMessage(content="")
@@ -306,12 +312,18 @@ class DeepChatHarness:
             async for item in self._answered(state, context, history, opening):
                 yield item
 
-    async def _history_or_imported(self, thread: str, legacy_thread: str) -> list[BaseMessage]:
+    async def _history_or_restored(self, thread: str, legacy_thread: str, conversation_id: str) -> list[BaseMessage]:
         history = await self.history(thread)
-        if history or not legacy_thread:
+        if has_answer(history) or not legacy_thread:
             return history
-        await import_legacy_thread(self.graph, legacy_thread, thread_config(thread))
-        return await self.history(thread)
+        config = thread_config(thread)
+        if not history and await import_legacy_thread(self.graph, legacy_thread, config):
+            return await self.history(thread)
+        if self._load_earlier is None:
+            return history
+        restored = await restore_thread(self.graph, config, await self._load_earlier(conversation_id))
+        record_trace_metadata(thread_restored=restored or None)
+        return await self.history(thread) if restored else history
 
     async def _answered(
         self,

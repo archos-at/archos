@@ -73,6 +73,7 @@ from agent.turn.context import settle_restriction
 from agent.turn.context import thread_id_for_turn
 from agent.turn.context import turn_identity
 from agent.turn.context import user_info_for
+from agent.turn.earlier_messages import load_earlier_messages
 from agent.turn.inventory import Inventory
 from agent.turn.inventory import in_flight_names
 from agent.turn.inventory import load_inventory
@@ -143,7 +144,7 @@ async def _stage_llm(builder: Builder, ref: LLMRef | None, stage: str):
 
 
 async def _build_agent(config: ChatDeepResearcherConfig, builder: Builder) -> AnsweringAgent:
-    return DeepChatHarness(await build_deep_chat(config, builder))
+    return DeepChatHarness(await build_deep_chat(config, builder), load_earlier=load_earlier_messages)
 
 
 def _turn_state(

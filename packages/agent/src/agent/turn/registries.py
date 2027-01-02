@@ -13,7 +13,8 @@ from agent.cards.registry import get_or_create_card_registry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.citations.registry import SourceRegistry
-from agent.citations.session import get_or_create_session_registry
+from agent.citations.session import adopt_session_registry
+from agent.citations.session import held_session_registry
 from agent.citations.session import persist_session_registry
 from agent.citations.session import reset_session_registry
 from agent.citations.session import set_session_registry
@@ -35,6 +36,11 @@ from agent.memory.shown_notes import load_shown_notes
 from agent.memory.shown_notes import merged
 from agent.memory.shown_notes import schedule_shown_notes_persist
 from agent.memory.shown_notes import unbind_shown_notes
+from agent.project_context import get_conversation_id_from_context
+from agent.tools.execute.tool_data import is_erased
+from agent.turn.conversation_erasure import erase_conversation
+from agent.turn.kept_registry import keep_registry
+from agent.turn.kept_registry import kept_registry
 
 logger = logging.getLogger(__name__)
 
@@ -51,8 +57,13 @@ class TurnRegistries:
 
 
 async def load_session_registry(conversation_id: str | None) -> SourceRegistry:
+    if conversation_id is None:
+        return SourceRegistry()
     try:
-        return await asyncio.to_thread(get_or_create_session_registry, conversation_id)
+        held = await asyncio.to_thread(held_session_registry, conversation_id)
+        if held is not None:
+            return held
+        return await asyncio.to_thread(adopt_session_registry, conversation_id, await kept_registry(conversation_id))
     except Exception:  # noqa: BLE001 - a cold cache must not cost the turn its answer
         logger.warning("Session registry hydration failed; using a fresh registry", exc_info=True)
         return SourceRegistry()
@@ -126,7 +137,13 @@ _persist_tasks: set[asyncio.Task] = set()
 
 async def _persist(conversation_id: str) -> None:
     try:
-        await asyncio.to_thread(persist_session_registry, conversation_id)
+        stored = conversation_id == get_conversation_id_from_context()
+        if stored and await is_erased(conversation_id):
+            await erase_conversation(conversation_id)
+            return
+        entries = await asyncio.to_thread(persist_session_registry, conversation_id)
+        if stored and entries:
+            await keep_registry(conversation_id, entries)
     except Exception:  # noqa: BLE001 - a background write; there is nobody left to raise to
         logger.warning("Citation registry persistence failed for %s", conversation_id, exc_info=True)
 

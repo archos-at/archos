@@ -8,8 +8,7 @@ from fastapi import HTTPException
 from fastapi import Request
 from pydantic import BaseModel
 
-from agent.tools.documents.draft_store import delete_conversation_drafts
-from agent.tools.execute.tool_data import delete_conversation_tool_data
+from agent.turn.conversation_erasure import erase_conversation
 
 from .internal_auth import _DEV_APP_ENVS  # noqa: F401 - re-export for backwards compatibility
 from .internal_auth import _DEV_DEFAULT_TOKEN  # noqa: F401 - re-export for backwards compatibility
@@ -50,26 +49,6 @@ async def _purge_jobs(collection_name: str) -> int:
     return len(job_ids)
 
 
-async def _purge_checkpoints(conversation_ids: list[str]) -> None:
-    dsn = os.environ.get("CHECKPOINT_DB")
-    if not dsn or not conversation_ids:
-        return
-    async with await psycopg.AsyncConnection.connect(dsn) as conn:
-        async with conn.cursor() as cur:
-            for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
-                await cur.execute(
-                    f"DELETE FROM {table} WHERE thread_id = ANY(%s)",  # nosec B608 - fixed table names
-                    (conversation_ids,),
-                )
-        await conn.commit()
-
-
-async def _purge_working_directories(conversation_ids: list[str]) -> None:
-    for conversation_id in conversation_ids:
-        await delete_conversation_tool_data(conversation_id)
-        await delete_conversation_drafts(conversation_id)
-
-
 def add_maintenance_routes(router: APIRouter) -> None:
 
     @router.post(
@@ -105,8 +84,8 @@ def add_maintenance_routes(router: APIRouter) -> None:
             await asyncio.to_thread(clear_collection_summaries, body.collection_name)
             jobs_deleted = await _purge_jobs(body.collection_name)
 
-        await _purge_checkpoints(body.conversation_ids)
-        await _purge_working_directories(body.conversation_ids)
+        for conversation_id in body.conversation_ids:
+            await erase_conversation(conversation_id)
 
         return {
             "status": "failed" if collection_status == "failed" else "ok",

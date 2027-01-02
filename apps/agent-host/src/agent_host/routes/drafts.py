@@ -23,7 +23,6 @@ from agent.tools.documents.draft_store import FILED_VERSION_KEY
 from agent.tools.documents.draft_store import MAX_DRAFT_BYTES
 from agent.tools.documents.draft_store import VERSION_KEY
 from agent.tools.documents.draft_store import DraftBackend
-from agent.tools.documents.draft_store import delete_conversation_drafts
 from agent.tools.documents.draft_store import derived_from_value
 from agent.tools.documents.draft_store import draft_bytes
 from agent.tools.documents.draft_store import draft_namespace
@@ -33,7 +32,7 @@ from agent.tools.documents.draft_store import modernize_draft_path
 from agent.tools.documents.draft_store import path_refusal
 from agent.tools.documents.draft_store import stored_bytes
 from agent.tools.documents.draft_store import stored_size
-from agent.tools.execute.tool_data import delete_conversation_tool_data
+from agent.turn.conversation_erasure import erase_conversation
 
 from .internal_auth import _require_internal_token
 
@@ -199,15 +198,14 @@ def add_draft_routes(router: APIRouter) -> None:
         status_code=204,
         response_class=Response,
         tags=["drafts"],
-        summary="Drop one conversation's working directory (internal)",
+        summary="Erase what the agent keeps of one conversation: drafts, results, sources and thread (internal)",
     )
     async def delete_drafts(conversation_id: str, request: Request) -> Response:
         conversation_id = _internal_conversation(request, conversation_id)
         try:
-            await delete_conversation_tool_data(conversation_id)
-            await delete_conversation_drafts(conversation_id)
+            await erase_conversation(conversation_id)
         except Exception:
-            logger.exception("Failed to drop the working directory of conversation %s", conversation_id)
+            logger.exception("Failed to erase what the agent keeps of conversation %s", conversation_id)
             raise HTTPException(status_code=500, detail="Failed to delete drafts")
         return Response(status_code=204)
 

@@ -11,15 +11,18 @@ vi.mock('@/lib/conversations/service', () => ({
   persistInternalConversationMessages: vi.fn(),
 }))
 
+vi.mock('@/lib/conversations/earlier-messages', () => ({ earlierMessages: vi.fn() }))
+
 vi.mock('@/lib/conversations/savable-conversation', () => ({ requireAskerMayStillSave: vi.fn() }))
 
 import { ConversationDeletedError, ConversationNotCreatedError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { FINISHED_ANSWER_CONTEXT_MAX_AGE_MS } from '@/lib/api/internal-envelope'
+import { earlierMessages } from '@/lib/conversations/earlier-messages'
 import { requireAskerMayStillSave } from '@/lib/conversations/savable-conversation'
 import { buildRequestContextEnvelopeHeaders, REQUEST_CONTEXT_MAX_AGE_MS, type RequestContextInput } from '@/lib/request-context'
 import { persistInternalConversationMessages } from '@/lib/conversations/service'
 import { getTenantContext } from '@/lib/db/tenant-context'
-import { POST } from './route'
+import { GET, POST } from './route'
 
 const DEV_DEFAULT_TOKEN = 'grid-internal-dev-token'
 const REAL_TOKEN = 'a-real-secret-token'
@@ -172,5 +175,42 @@ describe('POST /api/internal/conversations/[id]/messages', () => {
 
     expect(response.status).toBe(400)
     expect(persistInternalConversationMessages).not.toHaveBeenCalled()
+  })
+})
+
+describe('GET /api/internal/conversations/[id]/messages', () => {
+  const read = (envelope: Record<string, string>) =>
+    GET(
+      new Request(`https://example.test/api/internal/conversations/${CONVERSATION_ID}/messages?before=q-1`, {
+        headers: { 'x-internal-token': REAL_TOKEN, ...envelope },
+      }),
+      routeContext,
+    )
+  const signed = (overrides: RequestContextInput = {}) =>
+    buildRequestContextEnvelopeHeaders(
+      { organizationId: 'org-1', userId: 'user-1', conversationId: CONVERSATION_ID, issuedAt: Date.now(), contextTransport: 'bff', ...overrides },
+      REAL_TOKEN,
+    )
+
+  beforeEach(() => {
+    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+    vi.mocked(earlierMessages).mockResolvedValue({ messages: [], more: false })
+  })
+
+  it('answers what was said before the question, as the person who asks', async () => {
+    const response = await read(signed())
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ messages: [], more: false })
+    expect(earlierMessages).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
+      CONVERSATION_ID,
+      'q-1',
+    )
+  })
+
+  it('reads nothing without a signed turn, or for another conversation than the turn’s', async () => {
+    expect((await read({})).status).toBe(401)
+    expect((await read(signed({ conversationId: 'conv-2' }))).status).toBe(400)
+    expect(earlierMessages).not.toHaveBeenCalled()
   })
 })

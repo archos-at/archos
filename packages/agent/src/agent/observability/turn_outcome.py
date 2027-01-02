@@ -80,9 +80,14 @@ def turn_tagged(tag: str) -> bool:
     return bool(box) and tag in (box.get(_TAGS) or [])
 
 
+def answer_failed(result: Any) -> bool:
+    return getattr(result, "routing_decision", None) == "error"
+
+
 def record_turn_finished(body: Any) -> None:
     try:
-        _fill(outcome_attributes(outcome=body.outcome, result=body.result))
+        outcome = "error" if answer_failed(body.result) else body.outcome
+        _fill(outcome_attributes(outcome=outcome, result=body.result))
     except Exception:
         logger.debug("Failed to record the turn outcome for its trace", exc_info=True)
 
@@ -115,7 +120,7 @@ def _answer_kind(meta: Any) -> str | None:
 
 
 def _level_for(outcome: str) -> str:
-    return "WARNING" if outcome == "cancelled" else "DEFAULT"
+    return {"cancelled": "WARNING", "error": "ERROR"}.get(outcome, "DEFAULT")
 
 
 def _work_counts(meta: Any) -> dict[str, int | None]:
