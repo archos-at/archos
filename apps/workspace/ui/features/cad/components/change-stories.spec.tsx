@@ -66,7 +66,7 @@ describe('the turn to another story', () => {
 describe('a change over several stories', () => {
   it('opens with all stories together, and has one tab for each it reaches, from the lowest up, drawn or not', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'tabs' }))
-    expect(said()).toEqual(['Alle Geschosse, 38 Elemente', '1. OG, 10 Elemente', '2. OG, 15 Elemente, etwas fällt auf', '3. OG, 8 Elemente', 'Dachgeschoss, 5 Elemente, nicht gezeichnet'])
+    expect(said()).toEqual(['Alle Geschosse, 38 Elemente', '1. OG, 10 Elemente', '2. OG, 15 Elemente', '3. OG, 8 Elemente', 'Dachgeschoss, 5 Elemente, nicht gezeichnet'])
     expect(shownTab()).toBe('Alle38')
     expect(screen.getByTestId('cad-story-space').getAttribute('aria-label')).toBe('Alle Geschosse')
   })
@@ -124,7 +124,7 @@ describe('a change over several stories', () => {
 
   it('names them from the rows where an older connector sent the one plan it knew', () => {
     show(drawn({ ...STORIES_SCENE, picture: WALL_SCENE.picture }, 'previewed', { id: 'older' }))
-    expect(said()).toEqual(['Geschoss 1, 10 Elemente, nicht gezeichnet', '2. OG, 15 Elemente, etwas fällt auf', 'Geschoss 3, 8 Elemente, nicht gezeichnet', 'Geschoss 4, 5 Elemente, nicht gezeichnet'])
+    expect(said()).toEqual(['Geschoss 1, 10 Elemente, nicht gezeichnet', '2. OG, 15 Elemente', 'Geschoss 3, 8 Elemente, nicht gezeichnet', 'Geschoss 4, 5 Elemente, nicht gezeichnet'])
   })
 
   it('counts what stays in the change, and speaks of no story the person left out whole', () => {

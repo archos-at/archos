@@ -34,6 +34,7 @@ import { AppliedZones, ZonesLine } from './change-zones'
 import { WrittenValues } from './written-values'
 
 const NAMED_CONFLICTS = 4
+const NAMED_TO_LEAVE_OUT = 2
 const REVEAL = 'revealDepthFromSide'
 
 /** What needs a look after the change, and the way back. */
@@ -230,9 +231,12 @@ function LeaveOutNamed({
   selection: ChangeSelection
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
   const keys = guidSet(named)
   const these = rows.filter((row) => canTakeOut(row) && keys.has(guidKey(row.guid)))
   if (these.length === 0) return null
+  const names = [...new Map(these.map(({ guid, elementId }) => [guid, elementId])).values()]
+  const isNamed = names.length <= NAMED_TO_LEAVE_OUT && names.every(Boolean)
   const out = these.every(({ guid }) => guid !== null && selection.without.has(guid))
   return (
     <Button
@@ -243,7 +247,9 @@ function LeaveOutNamed({
       onClick={() => selection.set(these, out)}
       data-attr={out ? 'cad-change-take-in-named' : 'cad-change-leave-out-named'}
     >
-      {t(out ? 'plan.takeIn' : 'plan.leaveOut')}
+      {isNamed
+        ? t(out ? 'plan.takeInNamed' : 'plan.leaveOutNamed', { names: new Intl.ListFormat(locale).format(names.flatMap((name) => name ?? [])) })
+        : t(out ? 'plan.takeIn' : 'plan.leaveOut', { count: names.length })}
     </Button>
   )
 }
@@ -281,7 +287,8 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const keys = modifier === '⌘' ? '⌘Z' : `${modifier}+Z`
   const { following, updated } = decisionOf(change).zones
   const words = following.length + updated.length > 0 ? 'change.undoWithZones' : 'change.undo'
-  return change.outcome?.undoName && change.takeBack !== 'not' ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
+  if (!change.outcome || change.takeBack === 'not') return null
+  return <FactLine icon={Undo2} testId="cad-undo-step">{change.outcome.undoName ? t(words, { keys }) : t('change.undoInSteps')}</FactLine>
 }
 
 function TakeBackButton({

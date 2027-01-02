@@ -252,6 +252,8 @@ function ChangeHeadline({
         ? t('change.donePart', { elements: words.countedPart(named, taken, total) })
         : outcome?.missed?.length
           ? t('change.donePartly')
+          : (outcome?.unverified ?? 0) > 0
+            ? t('change.doneUnconfirmed')
           : total === 0
             ? t('change.doneAll')
             : t('change.done', { elements: words.counted(named, total) })

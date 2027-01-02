@@ -40,15 +40,23 @@ export interface ElementWords {
 type Pair = { before: string; after: string }
 type Step = Pair & { elements: number }
 
+interface WrittenStep {
+  said: Pair
+  shown: string | null
+}
+
 export interface WrittenField {
   name: string
   some: { part: string; shown: string } | null
   becomes: string | null
-  steps: readonly { said: Pair; shown: string | null }[]
+  steps: readonly WrittenStep[]
   more: string | null
+  targets: readonly { after: string; had: readonly WrittenStep[]; others: string | null }[]
+  moreTargets: string | null
 }
 
 export const STEPS_SHOWN = 4
+const BEFORES_SHOWN = 3
 export const KINDS_NAMED = 4
 
 export function stepsOf(pairs: readonly Pair[]): Step[] {
@@ -106,12 +114,21 @@ export function useElementWords(): ElementWords {
       const each = steps.every(({ elements }) => elements === 1)
       const elements = sum(steps)
       const rest = sum(steps.slice(STEPS_SHOWN))
+      const told = (step: Step): WrittenStep => ({ said: step, shown: each ? null : count(step.elements) })
+      const targets = [...Map.groupBy(steps, ({ after }) => after)].sort(([, a], [, b]) => sum(b) - sum(a))
+        .map(([after, had]) => [after, had.toSorted((a, b) => b.elements - a.elements || a.before.localeCompare(b.before, locale))] as const)
+      const restOfTargets = targets.slice(STEPS_SHOWN).reduce((all, [, had]) => all + sum(had), 0)
       return {
         name,
         some: total !== undefined && elements > 0 && elements < total ? { part: count(elements), shown: count(total) } : null,
         becomes: steps.length > 0 && steps.every(({ after }) => after === steps[0].after) ? steps[0].after : null,
-        steps: steps.slice(0, STEPS_SHOWN).map((step) => ({ said: step, shown: each ? null : count(step.elements) })),
+        steps: steps.slice(0, STEPS_SHOWN).map(told),
         more: rest > 0 ? t('change.otherValues', { shown: count(rest) }) : null,
+        targets: targets.slice(0, STEPS_SHOWN).map(([after, had]) => {
+          const others = sum(had.slice(BEFORES_SHOWN))
+          return { after, had: had.slice(0, BEFORES_SHOWN).map(told), others: others > 0 ? t('change.otherBefore', { shown: count(others) }) : null }
+        }),
+        moreTargets: restOfTargets > 0 ? t('change.otherValues', { shown: count(restOfTargets) }) : null,
       }
     })
   }
