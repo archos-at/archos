@@ -923,6 +923,16 @@
         "sha256": "hex"
       },
       "note": "Exports IFC to a temporary file, posts its bytes to the call's `file` endpoint, deletes it, then answers. The workspace files it as a revision or checks it and keeps nothing, as the call was made for; the connector does not know which."
+    },
+    "reveal": {
+      "writes": false,
+      "input": {
+        "path": "C:\\Projekte\\Haus\\Ansicht.png"
+      },
+      "result": {
+        "revealed": true
+      },
+      "note": "Opens the folder of a file an applied change wrote, with the file selected, in the file manager of the connector's computer. The workspace names only paths that change announced; the connector takes only whole paths of the kinds of file Archicad writes, and never opens the file."
     }
   },
   "updates": {

@@ -39,6 +39,7 @@ export interface CadClient {
   shown(projectId: string, answerId: string, signal?: AbortSignal): Promise<CadShownView>
   change(projectId: string, changeId: string, signal?: AbortSignal): Promise<ChangeOnCard>
   revert(projectId: string, changeId: string): Promise<ChangeOnCard>
+  reveal(projectId: string, changeId: string, path: string): Promise<void>
   work(projectId: string, callId: string, signal?: AbortSignal): Promise<CadWorkView>
 }
 
@@ -132,6 +133,9 @@ export const HTTP_CAD_CLIENT: CadClient = {
     cadJson(`${cadPathOf(projectId)}/changes/${encodeURIComponent(changeId)}`, { signal }),
   revert: (projectId, changeId) =>
     cadJson(`${cadPathOf(projectId)}/changes/${encodeURIComponent(changeId)}/revert`, { method: 'POST' }),
+  reveal: async (projectId, changeId, path) => {
+    await cadRequest(`${cadPathOf(projectId)}/changes/${encodeURIComponent(changeId)}/reveal`, { method: 'POST', body: { what: path } })
+  },
   work: (projectId, callId, signal) =>
     cadJson(`${cadPathOf(projectId)}/read`, { method: 'POST', body: { view: 'work', callId }, signal }),
 }
