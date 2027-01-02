@@ -12,6 +12,7 @@ from cad_connector import (
     change_run,
     command_reads,
     element_reads,
+    file_in_folder,
     model_overview,
     model_publish,
     model_show,
@@ -91,6 +92,7 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
         wire.PublishInput,
         lambda at, wanted: model_publish.publish(at.instance, wanted, at.remaining(), at.send_file),
     ),
+    "reveal": (wire.RevealInput, lambda _, wanted: file_in_folder.reveal(wanted)),
 }
 
 

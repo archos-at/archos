@@ -1425,6 +1425,9 @@
     "  story?: number | null;",
     "}"
   ],
+  "cad-change-reveal": [
+    "{ revealed: boolean }"
+  ],
   "cad-change-revert": [
     "{",
     "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",

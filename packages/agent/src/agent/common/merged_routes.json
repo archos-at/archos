@@ -105,6 +105,7 @@
         "apply": "cad-change-apply",
         "revert": "cad-change-revert",
         "withdraw": "cad-change-withdraw",
+        "reveal": "cad-change-reveal",
         "check": "cad-check",
         "show": "cad-show",
         "publish": "cad-publish",
@@ -4063,6 +4064,15 @@
         "projectId": "params.id"
       }
     },
+    "cad-change-reveal": {
+      "params": [
+        "changeId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
     "cad-change-revert": {
       "params": [
         "changeId"
@@ -5028,6 +5038,7 @@
     "bim-model-source-get",
     "bin-entry-run-get",
     "cad-change-preview",
+    "cad-change-reveal",
     "cad-change-withdraw",
     "cad-check",
     "cad-read",

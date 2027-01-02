@@ -86,6 +86,19 @@ const SHOWN: (DecidedChange & { name: string })[] = [
     decided: 'proposed',
   },
   {
+    name: 'exported',
+    change: change('applied', {
+      id: 'exported',
+      title: 'Den neuen Stand als IFC für die Statik ablegen',
+      changes: REACHING_ROWS.slice(-1),
+      rehearsed: false,
+      unrehearsed: REACHING_STEPS.slice(-1),
+      takeBack: 'not',
+      outcome: { verified: 0, unverified: 0, undoName: '', answered: 1 },
+    }),
+    decided: 'applied',
+  },
+  {
     name: 'unrehearsed-applied',
     change: change('applied', {
       id: 'unrehearsed-done',

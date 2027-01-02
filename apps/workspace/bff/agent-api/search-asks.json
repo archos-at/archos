@@ -298,6 +298,14 @@
         "Vorschlag für Archicad zurückziehen"
       ]
     },
+    "cad-change#reveal": {
+      "en": [
+        "open the folder of the file Archicad exported"
+      ],
+      "de": [
+        "Export aus Archicad im Explorer zeigen"
+      ]
+    },
     "cad-change#check": {
       "en": [
         "check the open Archicad model"

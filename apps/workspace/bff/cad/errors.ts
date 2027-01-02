@@ -109,6 +109,9 @@ export const tiedTogether = (names: string, elements: CadConflict[]): ApiError =
     { reason: 'inseparable', changed: 'none', elements }
   )
 
+export const notWrittenByChange = (): ApiError =>
+  new UnprocessableError('This change wrote no such file. Name one as an applied change gives it in `touches`.', { reason: 'not_written', changed: 'none' })
+
 export const notRevertible = (why: NotRevertible): ApiError =>
   new UnprocessableError(`${NOT_REVERTIBLE[why]} Use the undo of the CAD program instead.`, { reason: 'not_revertible', why, changed: 'none' })
 
