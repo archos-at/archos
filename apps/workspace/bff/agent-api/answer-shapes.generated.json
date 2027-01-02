@@ -1207,8 +1207,8 @@
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
     "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
-    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
-    "  valuesRead?: { elements: number; of: number };",
+    "  identities?: Record<string, Record<string, string>>; leftBehind?: LeftBehind {…}[]; plan: Plan {…} | null;",
+    "  unlike?: string[]; valuesRead?: { elements: number; of: number };",
     "}",
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
@@ -1264,6 +1264,12 @@
     "  storyName: string | null;",
     "}"
   ],
+  "cad-change-apply#LeftBehind": [
+    "LeftBehind = {",
+    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
+    "  property: string;",
+    "}"
+  ],
   "cad-change-apply#Missed": [
     "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
   ],
@@ -1303,26 +1309,26 @@
   "cad-change-preview": [
     "{",
     "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
-    "  findings?: CadPreviewFindings; finishedAt: string | null;",
-    "  leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
-    "  missedWithoutValue?: string[]; outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[];",
-    "  picture: CadPicture | null; projectId: string; reason: string | null; rehearsed: boolean;",
-    "  revertOf: string | null; revertedBy: string | null; revertible: boolean;",
+    "  finishedAt: string | null; leftBehind?: LeftBehind[]; leftOut: { guid?: string; what: string; why: string }[];",
+    "  leftOutByPerson: string[]; missedWithoutValue?: string[]; outcome: CadChangeOutcome | null;",
+    "  outdatedZones: OutdatedZone[]; picture: CadPicture | null; projectId: string; reason: string | null;",
+    "  rehearsed: boolean; revertOf: string | null; revertedBy: string | null; revertible: boolean;",
     "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
-    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
-    "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\";",
+    "  takenOutBefore?: CadTakenOutBefore[]; title: string; unrehearsed: Unrehearsed[];",
+    "  waiting: \"away\" | \"drawing\" | \"question\" | null;",
     "}",
     "Caution = { elements: string[]; text: string }",
     "Change = {",
     "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
-    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
     "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}",
-    "CadPreviewFindings = {",
-    "  alreadySo?: number; doubled?: CadDoubledNumber {…}[]; notCompared?: \"no_answer\" | \"too_many\";",
-    "  notReached?: CadNotReached {…}[]; takenOutBefore?: CadTakenOutBefore {…}[];",
+    "LeftBehind = {",
+    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
+    "  property: string;",
     "}",
     "CadChangeOutcome = {",
     "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
@@ -1337,13 +1343,11 @@
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
     "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
-    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
-    "  valuesRead?: { elements: number; of: number };",
+    "  identities?: Record<string, Record<string, string>>; leftBehind?: LeftBehind[]; plan: Plan {…} | null;",
+    "  unlike?: string[]; valuesRead?: { elements: number; of: number };",
     "}",
-    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
-    "MeasuredFrom = {",
-    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
-    "}"
+    "CadTakenOutBefore = { elementId: string | null; guid: string; times: number; wanted: unknown }",
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }"
   ],
   "cad-change-preview#After": [
     "After = { innerFace?: number; outerFace?: number; thickness: number }"
@@ -1353,7 +1357,7 @@
     "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
-    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
     "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}"
   ],
@@ -1371,17 +1375,6 @@
     "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
     "  type: string | null;",
     "}"
-  ],
-  "cad-change-preview#CadDoubledNumber": [
-    "CadDoubledNumber = { names: string; property: string; value: string }"
-  ],
-  "cad-change-preview#CadNotReached": [
-    "CadNotReached = {",
-    "  by: string[]; others: Other {…}[]; reached: number; stories: number[] | null; total: number; types: string[];",
-    "}"
-  ],
-  "cad-change-preview#CadTakenOutBefore": [
-    "CadTakenOutBefore = { elementId: string | null; guid: string; times: number; wanted: unknown }"
   ],
   "cad-change-preview#Composite": [
     "Composite = {",
@@ -1404,6 +1397,11 @@
     "  storyName: string | null;",
     "}"
   ],
+  "cad-change-preview#MeasuredFrom": [
+    "MeasuredFrom = {",
+    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
+    "}"
+  ],
   "cad-change-preview#Missed": [
     "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
   ],
@@ -1412,12 +1410,9 @@
     "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
-    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom;",
+    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…};",
     "  part?: string; section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}"
-  ],
-  "cad-change-preview#Other": [
-    "Other = { count: number; has: (string | null)[]; names?: string }"
   ],
   "cad-change-preview#Plan": [
     "Plan = {",
@@ -1481,8 +1476,8 @@
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
     "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
-    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
-    "  valuesRead?: { elements: number; of: number };",
+    "  identities?: Record<string, Record<string, string>>; leftBehind?: LeftBehind {…}[]; plan: Plan {…} | null;",
+    "  unlike?: string[]; valuesRead?: { elements: number; of: number };",
     "}",
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
@@ -1536,6 +1531,12 @@
     "FurtherPlan = {",
     "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
     "  storyName: string | null;",
+    "}"
+  ],
+  "cad-change-revert#LeftBehind": [
+    "LeftBehind = {",
+    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
+    "  property: string;",
     "}"
   ],
   "cad-change-revert#Missed": [
@@ -1606,8 +1607,8 @@
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
     "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
-    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
-    "  valuesRead?: { elements: number; of: number };",
+    "  identities?: Record<string, Record<string, string>>; leftBehind?: LeftBehind {…}[]; plan: Plan {…} | null;",
+    "  unlike?: string[]; valuesRead?: { elements: number; of: number };",
     "}",
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
@@ -1661,6 +1662,12 @@
     "FurtherPlan = {",
     "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
     "  storyName: string | null;",
+    "}"
+  ],
+  "cad-change-withdraw#LeftBehind": [
+    "LeftBehind = {",
+    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
+    "  property: string;",
     "}"
   ],
   "cad-change-withdraw#Missed": [
@@ -1931,8 +1938,8 @@
     "CadPicture = {",
     "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
     "  fields?: Record<string, Field {…}>; furtherPlans?: FurtherPlan {…}[];",
-    "  identities?: Record<string, Record<string, string>>; plan: Plan {…} | null; unlike?: string[];",
-    "  valuesRead?: { elements: number; of: number };",
+    "  identities?: Record<string, Record<string, string>>; leftBehind?: LeftBehind {…}[]; plan: Plan {…} | null;",
+    "  unlike?: string[]; valuesRead?: { elements: number; of: number };",
     "}"
   ],
   "cad-read#After": [
@@ -2029,6 +2036,12 @@
     "FurtherPlan = {",
     "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
     "  storyName: string | null;",
+    "}"
+  ],
+  "cad-read#LeftBehind": [
+    "LeftBehind = {",
+    "  guids: string[]; has: string; nowLike: string; others: number; othersHave: string; othersWithIt: number;",
+    "  property: string;",
     "}"
   ],
   "cad-read#MeasuredFrom": [

@@ -233,46 +233,15 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     })
   })
 
-  describe('what the preview finds beyond its own elements', () => {
-    const OUTSIDE = { property: 'Category_Position', operator: 'eq' as const, value: 'Exterior' }
-    const exterior = (value: string, over: Partial<CadChangeProposal> = {}) =>
-      fire([], value, { sets: [{ property: FIRE, value, types: ['Wall'], where: [OUTSIDE] }], ...over })
-    const placed = (guid: string, position: string | null) => Object.assign(program.elements.get(guid)?.properties ?? {}, { Category_Position: position })
-
-    it('names the walls a search by condition missed, until the change or its exclusions account for them', async () => {
-      await open()
-      placed(W1, 'Exterior')
-      placed(W2, 'Interior')
-      placed(W3, null)
-      const { view } = await ask(exterior('EI 90'))
-      expect(view).toMatchObject({
-        changes: [{ guid: W1 }],
-        findings: { notReached: [{ reached: 1, total: 3, others: [{ has: [null], count: 1, names: 'W-3' }, { has: ['Interior'], count: 1 }] }] },
-      })
-      const leftOut = [W2, W3].map((guid) => ({ guid, what: 'Wand', why: 'innen' }))
-      expect((await ask(exterior('EI 90', { leftOut }))).view).not.toHaveProperty('findings')
-    })
-
-    it('remembers what the person took out of an earlier change that did the same', async () => {
-      await open()
-      const first = await ask(fire([W1, W2]))
-      expect(await click(first.proposal.id, [W2])).toMatchObject({ status: 'applied' })
-      for (const wall of [W2, W3]) placed(wall, 'Exterior')
-      expect((await ask(exterior('EI 90'))).view).toMatchObject({ changes: [{ guid: W2 }, { guid: W3 }], findings: { takenOutBefore: [{ guid: W2, elementId: 'W-2', wanted: 'EI 90', times: 1 }] } })
-      expect((await ask(exterior('EI 30'))).view).not.toHaveProperty('findings.takenOutBefore')
-      expect((await ask(fire([W2, W3]))).view).not.toHaveProperty('findings')
-    })
-
-    it('hands the preview over within seconds when the program stops answering the comparison', { timeout: 20_000 }, async () => {
-      await open()
-      placed(W1, 'Exterior')
-      let searches = 0
-      holdBack = (kind) => (kind === 'elements' && (searches += 1) > 1 ? new Promise(() => undefined) : null)
-      const { view, proposal } = await ask(exterior('EI 90'))
-      expect(searches).toBe(2)
-      expect(view).toMatchObject({ status: 'previewed', changes: [{ guid: W1 }], findings: { notCompared: 'no_answer' } })
-      expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
-    })
+  it('remembers what the person took out of an earlier change that did the same', async () => {
+    await open()
+    const first = await ask(fire([W1, W2]))
+    expect(await click(first.proposal.id, [W2])).toMatchObject({ status: 'applied' })
+    for (const wall of [W2, W3]) Object.assign(program.elements.get(wall)?.properties ?? {}, { Category_Position: 'Exterior' })
+    const search = (value: string) => fire([], value, { sets: [{ property: FIRE, value, types: ['Wall'], where: [{ property: 'Category_Position', operator: 'eq', value: 'Exterior' }] }] })
+    expect((await ask(search('EI 90'))).view).toMatchObject({ takenOutBefore: [{ guid: W2, elementId: 'W-2', wanted: 'EI 90', times: 1 }] })
+    expect((await ask(search('EI 30'))).view).not.toHaveProperty('takenOutBefore')
+    expect((await ask(fire([W2, W3]))).view).not.toHaveProperty('takenOutBefore')
   })
 
   describe('clicking more than once', () => {

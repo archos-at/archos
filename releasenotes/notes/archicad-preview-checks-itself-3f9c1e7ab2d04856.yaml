@@ -2,9 +2,5 @@
 # date: 2027-01-02
 improvements:
   - >
-    Before the agent hands you an Archicad change, it now compares it with the rest of the model: which walls or
-    doors its search did not reach, for example because their position was never filled in, and which door numbers
-    would exist twice. It also notices when it found an element again that you took out of an earlier change like this one.
-  - >
-    After a change, the agent can name each value that reads otherwise than asked, and everything that changed
-    besides.
+    When the agent's search for an Archicad change finds an element again that you took out of an earlier change like
+    this one, the agent now knows and can point it out before you accept.
