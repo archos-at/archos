@@ -371,7 +371,7 @@ def _followed(
                 creations.append(_creation(step, at, item, details, made, drafts))
             elif step.action == "delete" and guid:
                 continue
-            elif guid not in drafts or not step.is_drafted or (step.title in EDITS and holds_reference(item)):
+            elif guid not in drafts or not _is_told_by(step, item):
                 untold.append(Untold(step, at, guid))
             elif item.get("copy") is True:
                 copy = drafts[guid].copied()
@@ -396,6 +396,14 @@ def _creation(
     left = from_tool_settings(item, step.fields)
     there = item.get("name") in step.replaces
     return Creation(step.number, at, created_type(step.title), item, host, from_tool=left, replaces=there)
+
+
+def _is_told_by(step: PlannedStep, item: dict) -> bool:
+    """Whether the item itself says what becomes of its element. Some commands name the elements and, beside them, one
+    value for all."""
+    if not step.is_drafted or (step.title in EDITS and holds_reference(item)):
+        return False
+    return len(item) > 1
 
 
 def _set_fields(draft: ElementDraft, item: dict) -> None:

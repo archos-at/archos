@@ -138,6 +138,34 @@ export function drawn(
   })
 }
 
+const plain = (over: Partial<CadChangeRow>): CadChangeRow => ({ guid: null, type: null, elementId: null, story: null, action: 'modify', field: null, before: null, after: null, ...over })
+
+export const GONE_ROWS = [
+  plain({ type: 'Story', elementId: 'Dachgeschoss', action: 'delete', before: { elements: 34 } }),
+  plain({ action: 'delete', field: 'Die Klassifizierung „ÖNORM B 1801 alt“ wird mit ihren 12 Einträgen gelöscht.' }),
+]
+
+export const PLAN_ROWS = [
+  plain({ type: 'Section', elementId: 'C-C', action: 'create' }),
+  plain({ type: 'Layout', elementId: '204 Schnitte', action: 'create' }),
+  plain({ type: 'Drawing', elementId: 'Schnitt C-C 1:50', action: 'create' }),
+]
+
+export const PLAN_STEPS = [
+  'Schnitt C-C durch das Stiegenhaus anlegen',
+  'Layout 204 im Format A1 anlegen',
+  'Schnitt C-C im Maßstab 1:50 auf Layout 204 setzen',
+].map((note, step) => ({ step, command: 'any', note, reason: '' }))
+
+export const STAIR_ROWS = [
+  ['flightWidth', 1.1, 1.2],
+  ['stepNum', 17, 18],
+  ['riserHeight', 0.176, 0.167],
+  ['treadDepth', 0.27, 0.29],
+  ['fixPoint', 1, 2],
+  ['numberingType', 1, 3],
+].map(([field, before, after]) => plain({ guid: 'B0000000-0000-4000-8000-000000000077', type: 'Stair', elementId: 'ST-01', story: 0, field: String(field), before, after }))
+
 export const change = (
   status: CadChangeState,
   over: Partial<ChangeOnCard> = {}

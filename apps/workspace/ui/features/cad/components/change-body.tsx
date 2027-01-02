@@ -149,7 +149,7 @@ function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection
       <ChangeHeadline change={change} selection={selection} />
       {status !== 'previewed' && <WhatItWas change={change} />}
       {status === 'applied' && !change.revertedBy && <ChangeDeviations change={change} />}
-      {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={rows} />}
+      {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={rows} isDrawn={isDrawn(change, selection)} />}
       <WaitingForPerson change={change} />
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
       {status === 'previewed' && (
@@ -254,7 +254,7 @@ function ChangeHeadline({
           ? t('change.donePartly')
           : (outcome?.unverified ?? 0) > 0
             ? t('change.doneUnconfirmed')
-          : total === 0
+          : total === 0 || !words.countable(named)
             ? t('change.doneAll')
             : t('change.done', { elements: words.counted(named, total) })
       : t(`change.states.${status}`)

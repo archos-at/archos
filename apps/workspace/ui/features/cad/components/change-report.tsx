@@ -26,10 +26,10 @@ import {
 } from '../lib/change-decision'
 import { elementsIn, guidKey, guidSet } from '@/lib/cad/change-selection'
 import type { ChangeSelection } from '../hooks/use-change-selection'
-import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
+import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, saysNothing, writtenFields, writtenRows } from '../lib/change-table'
 import { isToldByCuts, layerChange } from '../lib/composites'
 import { keptTogether } from '../lib/values'
-import { namedNotes, StepNotes, UnrehearsedSteps } from './change-steps'
+import { namedNotes, StepNotes, TriedSteps, UnrehearsedSteps } from './change-steps'
 import { AppliedZones, ZonesLine } from './change-zones'
 import { WrittenValues } from './written-values'
 
@@ -52,13 +52,14 @@ export function AppliedReport({
   const { revertible, revertedBy, stays, takeBack } = decisionOf(change)
   const { followed, moreOfTheChangedElements: own } = alsoChangedOf(change)
   const followedWords = useFollowedWords(followed)
+  const answered = change.outcome?.answered ?? 0
   const takingBack = useTakingBack(change)
   if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays.map(words.field)} /> : null
   return (
     <div className="flex flex-col items-start gap-2 empty:hidden" data-card-part="report">
-      {(change.outcome?.answered ?? 0) > 0 && (
+      {answered > 0 && (
         <FactLine icon={EyeOff} testId="cad-answered">
-          {t('change.answered', { count: change.outcome?.answered ?? 0 })}
+          {t(answered >= (change.outcome?.verified ?? 0) + (change.outcome?.unverified ?? 0) ? 'change.answered' : 'change.answeredPart')}
         </FactLine>
       )}
       {followed.length > 0 && (
@@ -115,7 +116,8 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const asked = askedRows(rows)
   const computed = computedRows(rows)
   const total = elementsIn(rows)
-  const written = writtenRows(readable(asked))
+  const toldAsSteps = new Set(change.unrehearsed.map(({ note }) => note))
+  const written = writtenRows(readable(asked)).filter((row) => !(saysNothing(row) && toldAsSteps.has(row.field)))
   const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
   const carried = change.picture?.carried ?? []
   const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
@@ -185,6 +187,7 @@ export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
           })}
         </FactLine>
       )}
+      <TriedSteps change={change} />
       <UnrehearsedSteps change={change} />
       {staysToo.length > 0 && (
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : staysToo} />

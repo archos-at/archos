@@ -2,6 +2,7 @@ import { cadHighlight } from './cad-highlight'
 import { cadInstall } from './cad-install'
 import type { en } from '../en'
 import { cadFields } from './cad-fields'
+import { things } from './cad-things'
 
 const problems = {
   no_model:
@@ -54,6 +55,7 @@ export const cad: typeof en.cad = {
   },
   fields: cadFields,
   types: {
+    ...things.types,
     Label: 'Etikett',
     Dimension: 'Bemaßung',
     Wall: 'Wand',
@@ -80,6 +82,7 @@ export const cad: typeof en.cad = {
     HotlinkNode: 'Hotlink-Modul',
   },
   counts: {
+    ...things.counts,
     Label: '{count, plural, one {# Etikett} other {{shown} Etiketten}}',
     Dimension: '{count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
     Wall: '{count, plural, one {# Wand} other {{shown} Wände}}',
@@ -106,6 +109,7 @@ export const cad: typeof en.cad = {
     HotlinkNode: '{count, plural, one {# Hotlink-Modul} other {{shown} Hotlink-Module}}',
   },
   parts: {
+    ...things.parts,
     Label: '{part} von {count, plural, one {# Etikett} other {{shown} Etiketten}}',
     Dimension: '{part} von {count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
     Wall: '{part} von {count, plural, one {# Wand} other {{shown} Wänden}}',
@@ -143,6 +147,8 @@ export const cad: typeof en.cad = {
     kinds: 'Betrifft: {kinds}',
     removes: 'Wird gelöscht: {which}',
     adds: 'Kommt neu dazu: {which}',
+    storyWithElements: '{count, plural, one {{story} mit # Element} other {{story} mit {shown} Elementen}}',
+    emptyStory: '{story} ohne Elemente',
     otherKinds: '{count, plural, one {# weiteres Element} other {{shown} weitere Elemente}}',
     carried: '{count, plural, one {{elements} geht mit} other {{elements} gehen mit}}',
     paints: '{fields}: neu {surface}',
@@ -195,8 +201,8 @@ export const cad: typeof en.cad = {
     staysSome: 'Bleibt, auch wenn Sie die Änderung zurücknehmen:',
     staysStep: 'Bleibt auch nach dem Zurücknehmen.',
     stayed: 'Geblieben ist:',
-    answered:
-      '{count, plural, one {# Schritt hat Archicad bestätigt, nachmessen lässt er sich nicht.} other {# Schritte hat Archicad bestätigt, nachmessen lassen sie sich nicht.}}',
+    answered: 'Archicad hat das bestätigt, nachmessen lässt es sich nicht.',
+    answeredPart: 'Einen Teil davon hat Archicad nur bestätigt, nachmessen lässt er sich nicht.',
     times: '{count} ×',
     was: 'bisher',
     states: {
@@ -262,6 +268,7 @@ export const cad: typeof en.cad = {
     notDoneHead: 'Nicht ausgeführt:',
     readsHead: 'In Archicad steht etwas anderes:',
     reads: '{which}, {field}: {found} statt {after}',
+    readsWhole: '{which}: {found} statt {after}',
     notConfirmedHead: 'Bitte in Archicad ansehen:',
     unannounced: {
       head: 'Unangekündigt geändert:',

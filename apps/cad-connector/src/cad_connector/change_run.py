@@ -6,7 +6,7 @@ from typing import Any
 from cad_connector.change_check import Baseline, Measured, forget, left_something, measure, take_baseline
 from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
 from cad_connector.change_plan import Plan, element_label, make_plan
-from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in
+from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in, refuse_unsaid_steps
 from cad_connector.change_stages import SPARE_SECONDS, Ran, Remaining, Tried, rehearse_steps, run_steps
 from cad_connector.change_stories import refuse_hidden_stories, show_changing_story
 from cad_connector.columns_in_place import put_columns_back
@@ -72,7 +72,9 @@ async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining
         with phase("plan"):
             plan = await make_plan(instance, wanted, new)
             await refuse_hidden_stories(instance, plan)
-        return await _previewed(instance, plan, wanted.title, remaining)
+        rehearsal = await _previewed(instance, plan, wanted.title, remaining)
+        refuse_unsaid_steps(plan, rehearsal.rows)
+        return rehearsal
 
 
 async def _previewed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:

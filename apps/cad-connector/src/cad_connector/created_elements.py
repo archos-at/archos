@@ -17,6 +17,11 @@ TYPES = {
     "Polylines": "PolyLine",
     "LineElements": "Line",
     "AssociativeDimensions": "Dimension",
+    "AssociativeDimensionsOnSection": "Dimension",
+    "RailingsFromPolyline": "Railing",
+    "FavoritesFromElements": "Favorite",
+    "ViewsInViewMap": "View",
+    "ZoneCategories": "ZoneCategory",
 }
 OPENINGS = {"CreateDoors": "door", "CreateWindows": "window"}
 OWNER_WALL = "ownerWallId"
