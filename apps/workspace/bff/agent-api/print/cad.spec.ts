@@ -102,6 +102,32 @@ describe('the change print', () => {
     expect(said(cadChange({ ...change, status: 'applied', outcome }))).toContain('not done: This was not carried out.')
   })
 
+  it('says what a search did not reach, which numbers come twice and what the person took out before', () => {
+    const findings = {
+      alreadySo: 2,
+      notReached: [{ property: 'Construction_CompositeName', types: ['Wall'], stories: [2], reached: 14, total: 17, others: [{ has: { Category_Position: null }, count: 3, names: 'W-07, W-12, W-19' }], moreElements: 0 }],
+      doubled: [{ property: 'General_ElementID', value: 'T-201', names: 'Door T-1 on story 2, Door T-201 on story 3' }],
+      takenOutBefore: [{ guid: GUID, elementId: 'W-12', type: 'Wall', field: 'Construction_CompositeName', wanted: 'AW03', times: 2 }],
+    }
+    const text = said(cadChange({ ...base, status: 'previewed', findings }))
+    expect(text).toContain('already so in the model, and therefore not in the change: 2 value(s)')
+    expect(text).toContain('reaches 14 of 17 Wall on story 2. Not reached: 3 with Category_Position no value (W-07, W-12, W-19).')
+    expect(text).toContain('"T-201" on Door T-1 on story 2, Door T-201 on story 3')
+    expect(text).toContain('W-12, Construction_CompositeName "AW03", 2 times')
+    expect(said(cadChange({ ...base, status: 'previewed' }))).not.toMatch(/Not reached|more than one element|earlier change/)
+  })
+
+  it('names after a change what reads otherwise, what changed besides and what the person left out', () => {
+    const wall = { guid: GUID, type: 'Wall', elementId: 'W-01', story: 2, action: 'set', field: 'Fire', before: 'EI 30', after: 'EI 90' }
+    const outcome = { verified: 0, unverified: 2, notConfirmed: [{ ...wall, found: 'EI 60' }, { ...wall, elementId: 'W-02', found: null }], alsoChanged: [{ ...wall, type: 'Slab', elementId: 'D-01', action: 'modify', field: 'level', before: 0, after: 0.1 }] }
+    const change = { ...base, changes: [wall], outcome, leftOutByPerson: [GUID] }
+    const text = said(cadChange({ ...change, status: 'applied' }))
+    expect(text).toContain('NOT as asked when read back: W-01 Fire, asked "EI 90", found "EI 60"; W-02 Fire, asked "EI 90", could not be confirmed')
+    expect(text).toContain('changed besides what was asked: D-01 (Slab) modify level "0" → "0.1"')
+    expect(text).toContain(`left out by the person and NOT changed (1): ${GUID}`)
+    expect(said(cadChange({ ...change, status: 'previewed' }))).not.toContain('besides what was asked')
+  })
+
   it('keeps what Archicad works out along with a change out of what was asked, and never leaves it out by itself', () => {
     const sill = { guid: GUID, type: 'Window', elementId: 'F-1', story: 1, action: 'set', field: 'WindowDoor_SillHeightFromAnchor', before: 0.6, after: 0.9 }
     const head = { ...sill, action: 'modify', field: 'WindowDoor_HeadHeightFromAnchor', before: '2,10', after: '2,40', follows: true }

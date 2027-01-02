@@ -1,0 +1,10 @@
+# area: bim
+# date: 2027-01-02
+improvements:
+  - >
+    Before the agent hands you an Archicad change, it now compares it with the rest of the model: which walls or
+    doors its search did not reach, for example because their position was never filled in, and which door numbers
+    would exist twice. It also sees which elements you took out of earlier changes.
+  - >
+    After a change, the agent can name each value that reads otherwise than asked, and everything that changed
+    besides.

@@ -236,6 +236,70 @@ function buildUpFacts(rows: readonly Row[], picture: unknown): string[] {
   })
 }
 
+const saidValue = (value: unknown): string => (isEmpty(value) ? 'no value' : quotedWord(String(valueOf(value))))
+
+function notReachedFacts(fields: Row, notReached: unknown): string[] {
+  return recordsIn(notReached).map(({ property, types, stories, reached, total, others, moreElements }) => {
+    const where = Array.isArray(stories) ? ` on story ${stories.join(', ')}` : ''
+    const groups = recordsIn(others).map(({ has, count, names }) => {
+      const values = Object.entries(isRecord(has) ? has : {}).map(([key, value]) => `${namedIn(fields, key)} ${saidValue(value)}`)
+      return `${String(count)} with ${values.join(' and ')} (${oneLine(String(names))})`
+    })
+    const unsaid = recordsIn(others).some(({ has }) => isRecord(has) && Object.values(has).some(isEmpty))
+    const kind = Array.isArray(types) ? types.join(', ') : 'element'
+    return `the search for ${String(property)} reaches ${String(reached)} of ${String(total)} ${kind}${where}. Not reached: ${groups.join('; ')}${Number(moreElements) > 0 ? ` and ${String(moreElements)} more` : ''}${unsaid ? '. An element without a value may belong to them all the same' : ''}`
+  })
+}
+
+function doubledFacts(doubled: unknown): string[] {
+  const twice = recordsIn(doubled)
+  if (twice.length === 0) return []
+  return [`numbers that more than one element would have afterwards: ${twice.map(({ value, names }) => `${quotedWord(String(value))} on ${oneLine(String(names))}`).join('; ')}`]
+}
+
+function takenOutFacts(takenOut: unknown): string[] {
+  const before = recordsIn(takenOut)
+  if (before.length === 0) return []
+  const said = before.slice(0, UNLIKE_NAMED).map(({ guid, elementId, field, wanted, times }) => {
+    const what = isEmpty(field) ? '' : `, ${String(field)} ${saidValue(wanted)}`
+    return `${String(elementId ?? guid)}${what}${Number(times) > 1 ? `, ${String(times)} times` : ''}`
+  })
+  const more = before.length - said.length
+  const habit = before.some(({ times }) => Number(times) > 1) ? '. Taken out more than once it may be a rule: ask whether to remember it' : ''
+  return [`the person took these out of an earlier change of the same kind, and they are in this one again: ${said.join('; ')}${more > 0 ? ` and ${more} more` : ''}${habit}`]
+}
+
+function findingFacts({ findings, picture }: Row): string[] {
+  if (!isRecord(findings)) return []
+  const { alreadySo, notReached, doubled, takenOutBefore, notCompared } = findings
+  return [
+    ...(typeof alreadySo === 'number' ? [`already so in the model, and therefore not in the change: ${alreadySo} value(s)`] : []),
+    ...notReachedFacts(fieldsOf(picture), notReached),
+    ...doubledFacts(doubled),
+    ...takenOutFacts(takenOutBefore),
+    ...(typeof notCompared === 'string' ? [`NOT compared with the rest of the model: ${oneLine(notCompared)}`] : []),
+  ]
+}
+
+const elementOf = ({ elementId, type, guid }: Row): string => String(elementId ?? type ?? guid ?? 'an element')
+
+function shortList(rows: readonly Row[], said: (row: Row) => string): string {
+  const more = rows.length - UNLIKE_NAMED
+  return `${rows.slice(0, UNLIKE_NAMED).map(said).join('; ')}${more > 0 ? ` and ${more} more` : ''}`
+}
+
+function deviationFacts(outcome: Row, { leftOutByPerson }: Row): string[] {
+  const different = recordsIn(outcome.notConfirmed)
+  const besides = recordsIn(outcome.alsoChanged)
+  const without = Array.isArray(leftOutByPerson) ? leftOutByPerson.map((guid) => ({ guid })) : []
+  const field = ({ field: name }: Row): string => (isEmpty(name) ? '' : ` ${String(name)}`)
+  return [
+    ...(different.length > 0 ? [`NOT as asked when read back: ${shortList(different, (row) => `${elementOf(row)}${field(row)}, asked ${saidValue(row.after)}, ${isEmpty(row.found) ? 'could not be confirmed' : `found ${saidValue(row.found)}`}`)}`] : []),
+    ...(besides.length > 0 ? [`changed besides what was asked: ${shortList(besides, (row) => `${elementOf(row)} (${String(row.type)}) ${String(row.action)}${field(row)}${isEmpty(row.field) ? '' : ` ${saidValue(row.before)} → ${saidValue(row.after)}`}`)}`] : []),
+    ...(without.length > 0 ? [`left out by the person and NOT changed (${without.length}): ${shortList(without, ({ guid }) => String(guid))}`] : []),
+  ]
+}
+
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
 
 const WAITING: Record<string, string> = {
@@ -299,6 +363,7 @@ const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...thicknessFacts(rows),
   ...buildUpFacts(rows, body.picture),
   ...unlikeFacts(rows, body.picture),
+  ...findingFacts(body),
   ...carriedFacts(body.picture),
   ...wayBackFacts(body),
 ]
@@ -327,6 +392,7 @@ export function cadChange(body: Row): Layout | null {
       ...(body.status === 'previewed' ? previewFacts(asked, body) : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...(Number(outcome.answered ?? 0) > 0 ? [`carried out by Archicad's own word, which cannot be read back: ${String(outcome.answered)} step(s)`] : []),
+      ...(body.status === 'applied' ? deviationFacts(outcome, body) : []),
       ...recordsIn(outcome.missed).slice(0, UNLIKE_NAMED).map(({ message }) => `not done: ${oneLine(String(message))}`),
       ...zoneFacts(body, outcome),
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),

@@ -233,6 +233,35 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     })
   })
 
+  describe('what the preview finds beyond its own elements', () => {
+    const OUTSIDE = { property: 'Category_Position', operator: 'eq' as const, value: 'Exterior' }
+    const exterior = (value: string, over: Partial<CadChangeProposal> = {}) =>
+      fire([], value, { sets: [{ property: FIRE, value, types: ['Wall'], where: [OUTSIDE] }], ...over })
+    const placed = (guid: string, position: string | null) => Object.assign(program.elements.get(guid)?.properties ?? {}, { Category_Position: position })
+
+    it('names the walls a search by condition missed, until the change or its exclusions account for them', async () => {
+      await open()
+      placed(W1, 'Exterior')
+      placed(W2, 'Interior')
+      placed(W3, null)
+      const { view } = await ask(exterior('EI 90'))
+      expect(view).toMatchObject({
+        changes: [{ guid: W1 }],
+        findings: { notReached: [{ reached: 1, total: 3, others: [{ has: { Category_Position: null }, names: 'W-3' }, { has: { Category_Position: 'Interior' }, names: 'W-2' }] }] },
+      })
+      const leftOut = [W2, W3].map((guid) => ({ guid, what: 'Wand', why: 'innen' }))
+      expect((await ask(exterior('EI 90', { leftOut }))).view).not.toHaveProperty('findings')
+    })
+
+    it('remembers what the person took out of an earlier change of the same property', async () => {
+      await open()
+      const first = await ask(fire([W1, W2]))
+      expect(await click(first.proposal.id, [W2])).toMatchObject({ status: 'applied' })
+      expect((await ask(fire([W2, W3], 'EI 30'))).view).toMatchObject({ findings: { takenOutBefore: [{ guid: W2, elementId: 'W-2', wanted: 'EI 90', times: 1 }] } })
+      expect((await ask(fire([W3], 'EI 30'))).view).not.toHaveProperty('findings')
+    })
+  })
+
   describe('clicking more than once', () => {
     it('writes once for two clicks at the same moment, whatever each card says', async () => {
       await open()

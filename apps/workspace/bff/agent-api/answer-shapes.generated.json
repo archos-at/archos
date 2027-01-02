@@ -1302,7 +1302,8 @@
   "cad-change-preview": [
     "{",
     "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
-    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  findings?: CadPreviewFindings; finishedAt: string | null;",
+    "  leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
     "  missedWithoutValue?: string[]; outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[];",
     "  picture: CadPicture | null; projectId: string; reason: string | null; rehearsed: boolean;",
     "  revertOf: string | null; revertedBy: string | null; revertible: boolean;",
@@ -1316,7 +1317,11 @@
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
     "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
-    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}",
+    "CadPreviewFindings = {",
+    "  alreadySo?: number; doubled?: CadDoubledNumber {…}[]; notCompared?: string; notReached?: CadNotReached {…}[];",
+    "  takenOutBefore?: CadTakenOutBefore {…}[];",
     "}",
     "CadChangeOutcome = {",
     "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
@@ -1337,8 +1342,7 @@
     "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
     "MeasuredFrom = {",
     "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
-    "}",
-    "Section = { after?: After {…}; before?: Before {…} }"
+    "}"
   ],
   "cad-change-preview#After": [
     "After = { innerFace?: number; outerFace?: number; thickness: number }"
@@ -1349,7 +1353,7 @@
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
     "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
-    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}"
   ],
   "cad-change-preview#Area": [
@@ -1365,6 +1369,21 @@
     "CadConflict = {",
     "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
     "  type: string | null;",
+    "}"
+  ],
+  "cad-change-preview#CadDoubledNumber": [
+    "CadDoubledNumber = { names: string; property: string; value: string }"
+  ],
+  "cad-change-preview#CadNotReached": [
+    "CadNotReached = {",
+    "  moreElements: number; others: Other {…}[]; property: string; reached: number; stories: number[] | null;",
+    "  total: number; types: string[];",
+    "}"
+  ],
+  "cad-change-preview#CadTakenOutBefore": [
+    "CadTakenOutBefore = {",
+    "  elementId: string | null; field: string | null; guid: string; times: number; type: string | null;",
+    "  wanted: unknown;",
     "}"
   ],
   "cad-change-preview#Composite": [
@@ -1397,14 +1416,20 @@
     "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
     "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
     "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom;",
-    "  part?: string; section?: Section; story: number | null; type: string | null; unit?: string;",
+    "  part?: string; section?: Section {…}; story: number | null; type: string | null; unit?: string;",
     "}"
+  ],
+  "cad-change-preview#Other": [
+    "Other = { count: number; has: Record<string, unknown>; names: string }"
   ],
   "cad-change-preview#Plan": [
     "Plan = {",
     "  below?: Below {…}[]; elevation?: number; height?: number; shapes: Shape {…}[]; story: number | null;",
     "  storyName: string | null;",
     "}"
+  ],
+  "cad-change-preview#Section": [
+    "Section = { after?: After {…}; before?: Before {…} }"
   ],
   "cad-change-preview#Shape": [
     "Shape = {",

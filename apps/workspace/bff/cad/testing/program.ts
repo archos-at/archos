@@ -36,6 +36,7 @@ export class FakeProgram {
   answer(kind: CadCallKind, input: Fields): CadResult {
     this.asked.push({ kind, input })
     if (kind === 'call') return { outcome: 'completed', result: { answer: this.describe(input), nextPageToken: null } }
+    if (kind === 'elements') return { outcome: 'completed', result: this.search(input) }
     if (kind === 'show') return { outcome: 'completed', result: { shown: 1, notFound: [], window: 'plan' } }
     if (kind === 'undo') return { outcome: 'completed', result: this.undo(input.trail as CadTrail) }
     if (kind !== 'rehearse' && kind !== 'apply') return { outcome: 'completed', result: {} }
@@ -78,6 +79,14 @@ export class FakeProgram {
     this.elements.clear()
     for (const [guid, element] of JSON.parse(former)) this.elements.set(guid, element)
     return this.staysOtherwise.length > 0 ? { takenBack: false, why: 'differs', elements: this.staysOtherwise } : { takenBack: true, why: null, elements: [] }
+  }
+
+  private search({ types, where = [], offset = 0, limit = 100 }: Fields): Fields {
+    const conditions = where as { property: string; value: unknown }[]
+    const rows = [...this.elements]
+      .filter(([, { type, properties }]) => (types as string[]).includes(type) && conditions.every(({ property, value }) => properties[property] === value))
+      .map(([guid, { type, elementId, properties }]) => ({ guid, type, elementId, story: 0, values: { ...properties } }))
+    return { rows: rows.slice(Number(offset), Number(offset) + Number(limit)), total: rows.length, neIncludesEmpty: true }
   }
 
   private describe(input: Fields): Fields {
