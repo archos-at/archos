@@ -141,6 +141,8 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
       return { detail: { max_turns: step.max_turns } }
     case 'todos':
       return { todos: step.todos.map(({ text, status }) => ({ text, status })) }
+    case 'subagent':
+      return { detail: { name: step.title, status: step.status, ...some('description', step.finding) } }
     case 'look': {
       const [x, y, w, h] = step.region ?? []
       return {
@@ -229,8 +231,9 @@ const foldStep = (view: TurnView, event: Extract<WireEvent, { type: 'STEP_STARTE
     userMessageId: view.turnId,
     timestamp: startedAt(event, previous),
     isComplete: event.type === 'STEP_FINISHED',
-    kind: step.kind,
+    kind: step.kind === 'subagent' ? 'status' : step.kind,
     ...(step.scope === 'deep' ? { scope: 'deep' } : {}),
+    ...some('subagentRunId', step.subagent_run_id),
     ...storedFields(step, previous),
   }
   return {

@@ -28,7 +28,26 @@ def emit(body: EventBody) -> None:
     writer(body)
 
 
+_subagent: ContextVar[str | None] = ContextVar("subagent", default=None)
+
+SUBAGENT_STEP_KINDS = frozenset({"action", "look", "sources"})
+
+
+@contextmanager
+def subagent_scope(run_id: str) -> Iterator[None]:
+    token = _subagent.set(run_id)
+    try:
+        yield
+    finally:
+        _subagent.reset(token)
+
+
 def emit_step(step: Step, *, started: bool = False) -> None:
+    run_id = _subagent.get()
+    if run_id is not None:
+        if step.kind not in SUBAGENT_STEP_KINDS:
+            return
+        step = step.model_copy(update={"subagent_run_id": run_id})
     emit(StepStartedBody(step=step) if started else StepFinishedBody(step=step))
 
 

@@ -2225,8 +2225,10 @@ export const chat: typeof en.chat = {
       status: { pending: 'offen', in_progress: 'in Arbeit', completed: 'erledigt' },
     },
     subagents: {
-      heading: 'Teilagenten',
-      steps: '{count, plural, one {# Schritt} other {# Schritte}}',
+      heading: 'Teilaufgaben',
+      atWork: 'Arbeitet an mehreren Teilen …',
+      starting: 'Fängt an …',
+      noResult: 'Ohne Ergebnis beendet',
       status: {
         running: 'arbeitet',
         ok: 'fertig',

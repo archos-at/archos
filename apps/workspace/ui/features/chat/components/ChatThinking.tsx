@@ -30,6 +30,7 @@ import { deriveTraceLanes } from '../lib/trace-lanes'
 import { buildCitationModel } from '../lib/citations'
 import { liveLine, runningConnectorCall } from '../lib/turn-events'
 import { isSteerStep } from '../lib/steer-notes'
+import { ownSteps, subagentsOf } from '../lib/subagents'
 import { deriveExecutedSteps } from '../lib/executed-steps'
 import { fileWork } from '../lib/file-work'
 import { useConnectionRestoring } from '../connection-restoring'
@@ -39,7 +40,7 @@ import { useElapsedSeconds, formatElapsed, type ElapsedSince } from '../hooks/us
 import { useThrottled, useThrottledText } from '../hooks/use-throttled-text'
 import { ReasoningFlow } from './reasoning/ReasoningFlow'
 import { StepIcon } from './reasoning/StepIcon'
-import { SubagentGroups } from './reasoning/SubagentGroups'
+import { SubagentList } from './reasoning/SubagentList'
 import { TodoList } from './reasoning/TodoList'
 import { derivationOverview } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
@@ -194,13 +195,17 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
 
+  const own = useMemo(() => ownSteps(steps), [steps])
+  const subagents = useMemo(() => subagentsOf(steps), [steps])
+  const subagentsPinned = subagents.length > 0 && (isThinking || isWaiting)
+
   const workSteps = useMemo(() => steps.filter((step) => !isSteerStep(step)), [steps])
   const liveActivity = liveLine(workSteps, t, userQuestion || null)
   const restoring = useConnectionRestoring(useChatStore((s) => s.currentConversation?.id)) && isThinking
   const activity = useThrottled(
     {
       text: (restoring ? t('connection.restoring') : liveActivity) ?? t('thinking.working'),
-      connectorCall: restoring ? null : runningConnectorCall(steps),
+      connectorCall: restoring ? null : runningConnectorCall(own),
     },
     ACTIVITY_MIN_HOLD_MS,
     activityKey
@@ -223,13 +228,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const spokenPhase = useThrottledText(phaseNote, PHASE_NOTE_MIN_GAP_MS)
 
   const executedSteps = useMemo(() => {
-    const rowsDrawn = hasActions(steps)
-    const derivedSteps = deriveExecutedSteps(steps, t).filter((s) => !rowsDrawn || s.skill)
+    const rowsDrawn = hasActions(own)
+    const derivedSteps = deriveExecutedSteps(own, t).filter((s) => !rowsDrawn || s.skill)
     if (isThinking) return derivedSteps
     return derivedSteps.filter((s) => !s.skill)
-  }, [steps, t, isThinking])
+  }, [own, t, isThinking])
 
-  const works = useMemo(() => fileWork(steps, isThinking), [steps, isThinking])
+  const works = useMemo(() => fileWork(own, isThinking), [own, isThinking])
   const todos = useMemo(() => latestTodos(steps), [steps])
   const todosPinned = todos.length > 0 && (isThinking || isWaiting || hasOpenTodo(todos))
   const filesMade = works.filter((work) => work.file && work.outcome === 'made').length
@@ -512,7 +517,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   {worst && <ContradictedStatements findings={worst.findings} />}
                   <div className="border-base border-t px-2 pb-3 pt-3 sm:px-4">
                     <ReasoningFlow
-                      steps={steps}
+                      steps={own}
                       userQuestion={userQuestion}
                       citations={citations}
                       escalationReason={escalationReason}
@@ -523,8 +528,9 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     />
                   </div>
 
-                  {/* The subagents a stored turn ran, nested; nothing without one. */}
-                  <SubagentGroups steps={steps} className="border-base border-t px-4 pb-3 pt-3" />
+                  {subagents.length > 0 && !subagentsPinned && (
+                    <SubagentList agents={subagents} headed className="border-base border-t px-4 pb-3 pt-3" />
+                  )}
 
                   {/* Executed steps — what actually ran, as compact chips, under
                       the graph; a running one breathes. */}
@@ -573,6 +579,14 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
         {todosPinned && (
           <HeightArrival key="todos" testId="thinking-todos">
             <TodoList todos={todos} live={isThinking} className="px-4 pb-3 pt-1.5" />
+          </HeightArrival>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence initial={false}>
+        {subagentsPinned && (
+          <HeightArrival key="subagents" testId="thinking-subagents">
+            <SubagentList agents={subagents} className="px-4 pb-2 pt-0.5" />
           </HeightArrival>
         )}
       </AnimatePresence>

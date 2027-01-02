@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 
 from deepagents.backends.protocol import BackendProtocol
 from deepagents.middleware.filesystem import FilesystemPermission
@@ -138,11 +139,13 @@ _OWN_FILES_DESCRIPTIONS = {
 }
 
 
-def chat_filesystem(backend: BackendProtocol, *, evict_tokens: int) -> DocumentFilesystem:
+def chat_filesystem(
+    backend: BackendProtocol, *, evict_tokens: int, tools: Sequence[str] = CHAT_FILESYSTEM_TOOLS
+) -> DocumentFilesystem:
     return DocumentFilesystem(
         backend=backend,
-        custom_tool_descriptions=dict(_OWN_FILES_DESCRIPTIONS),
+        custom_tool_descriptions={name: text for name, text in _OWN_FILES_DESCRIPTIONS.items() if name in tools},
         permissions=list(_CHAT_PERMISSIONS),
-        tools=list(CHAT_FILESYSTEM_TOOLS),
+        tools=list(tools),
         tool_token_limit_before_evict=evict_tokens,
     )

@@ -41,6 +41,9 @@ class TraceLane(_Model):
 class _StepBase(_Model):
     id: str = Field(min_length=1, max_length=200)
     scope: Scope = "chat"
+    subagent_run_id: str | None = Field(
+        default=None, max_length=64, description="The subagent whose work this is; absent on the chat's own."
+    )
 
 
 class StatusStep(_StepBase):
@@ -224,6 +227,13 @@ class TodosStep(_StepBase):
     todos: list[TodoItem] = Field(max_length=30, description="The agent's whole list; each step replaces the last.")
 
 
+class SubagentStep(_StepBase):
+    kind: Literal["subagent"] = "subagent"
+    title: str = Field(min_length=1, max_length=80, description="The part it looks into, the model's words.")
+    status: Literal["running", "ok", "error"] = "running"
+    finding: str | None = Field(default=None, max_length=160, description="Its result in one sentence, once it ended.")
+
+
 Step = Annotated[
     StatusStep
     | RetrievalStep
@@ -233,6 +243,7 @@ Step = Annotated[
     | ClarificationStep
     | LookStep
     | ActionStep
-    | TodosStep,
+    | TodosStep
+    | SubagentStep,
     Field(discriminator="kind"),
 ]

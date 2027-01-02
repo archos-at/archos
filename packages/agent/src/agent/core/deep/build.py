@@ -33,10 +33,12 @@ from agent.tools.execute.turn_scope import bind_to_code
 
 from .backend import chat_backend
 from .context import ChatTurnContext
+from .middleware.delegate import DelegateMiddleware
 from .middleware.prompt import sentinel_system_message
 from .middleware.todos import TodosMiddleware
 from .stack import BuildContext
 from .stack import our_middleware
+from .subagents import compose_subagent
 from .summarization import ChatSummarization
 
 GRAPH_NAME = "shallow_research"
@@ -114,6 +116,7 @@ def compose_deep_chat(
             ChatSummarization(model, backend),
             *our_middleware(build),
             TodosMiddleware(),
+            DelegateMiddleware(compose_subagent(build, model, store, evict_tokens=EVICT_TOOL_TOKENS)),
         ],
         skills=None,
         memory=None,

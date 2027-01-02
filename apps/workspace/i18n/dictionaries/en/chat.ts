@@ -2216,8 +2216,10 @@ export const chat = {
       status: { pending: 'open', in_progress: 'in progress', completed: 'done' },
     },
     subagents: {
-      heading: 'Subagents',
-      steps: '{count, plural, one {# step} other {# steps}}',
+      heading: 'Subtasks',
+      atWork: 'Working on several parts …',
+      starting: 'Starting …',
+      noResult: 'Ended without a result',
       status: {
         running: 'working',
         ok: 'done',

@@ -55,6 +55,25 @@
     ]
   },
   {
+    "name": "delegate",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "not_a_source": "hands work to subagents; what they read is captured where they read it"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "not_callable",
+    "restricted": {
+      "kind": "reports",
+      "proof": "packages/agent/tests/core/deep/test_subagents.py::test_what_a_subagent_read_is_evidence_of_the_answer"
+    },
+    "members": []
+  },
+  {
     "name": "edit_file",
     "nat_type": null,
     "chat": true,

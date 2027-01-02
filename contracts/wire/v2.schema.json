@@ -397,6 +397,20 @@
           "title": "Status",
           "type": "string"
         },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
+        },
         "target": {
           "anyOf": [
             {
@@ -842,6 +856,20 @@
           ],
           "title": "Scope",
           "type": "string"
+        },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
         }
       },
       "required": [
@@ -1710,6 +1738,20 @@
           "title": "Shelf",
           "type": "string"
         },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
+        },
         "where": {
           "anyOf": [
             {
@@ -2292,6 +2334,20 @@
           "title": "Scope",
           "type": "string"
         },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
+        },
         "tools": {
           "description": "Tool basenames this round called.",
           "items": {
@@ -2612,6 +2668,20 @@
           "description": "Absent on the per-turn `offered` record.",
           "title": "Skill"
         },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
+        },
         "title": {
           "anyOf": [
             {
@@ -2690,6 +2760,20 @@
           ],
           "title": "Scope",
           "type": "string"
+        },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
         },
         "tool": {
           "minLength": 1,
@@ -2936,6 +3020,20 @@
           "minLength": 1,
           "title": "Slot",
           "type": "string"
+        },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
         },
         "values": {
           "additionalProperties": {
@@ -3274,6 +3372,7 @@
               "skill": "#/$defs/SkillStep",
               "sources": "#/$defs/SourcesStep",
               "status": "#/$defs/StatusStep",
+              "subagent": "#/$defs/SubagentStep",
               "todos": "#/$defs/TodosStep",
               "tool": "#/$defs/ToolStep"
             },
@@ -3306,6 +3405,9 @@
             },
             {
               "$ref": "#/$defs/TodosStep"
+            },
+            {
+              "$ref": "#/$defs/SubagentStep"
             }
           ],
           "title": "Step"
@@ -3368,6 +3470,7 @@
               "skill": "#/$defs/SkillStep",
               "sources": "#/$defs/SourcesStep",
               "status": "#/$defs/StatusStep",
+              "subagent": "#/$defs/SubagentStep",
               "todos": "#/$defs/TodosStep",
               "tool": "#/$defs/ToolStep"
             },
@@ -3400,6 +3503,9 @@
             },
             {
               "$ref": "#/$defs/TodosStep"
+            },
+            {
+              "$ref": "#/$defs/SubagentStep"
             }
           ],
           "title": "Step"
@@ -3437,6 +3543,84 @@
         "v"
       ],
       "title": "StepStarted",
+      "type": "object"
+    },
+    "SubagentStep": {
+      "additionalProperties": false,
+      "properties": {
+        "finding": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its result in one sentence, once it ended.",
+          "title": "Finding"
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "subagent",
+          "default": "subagent",
+          "title": "Kind",
+          "type": "string"
+        },
+        "scope": {
+          "default": "chat",
+          "enum": [
+            "chat",
+            "deep"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "status": {
+          "default": "running",
+          "enum": [
+            "running",
+            "ok",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
+        },
+        "title": {
+          "description": "The part it looks into, the model's words.",
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind"
+      ],
+      "title": "SubagentStep",
       "type": "object"
     },
     "TextAnswer": {
@@ -3669,6 +3853,20 @@
           "title": "Scope",
           "type": "string"
         },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
+        },
         "todos": {
           "description": "The agent's whole list; each step replaces the last.",
           "items": {
@@ -3748,6 +3946,20 @@
           ],
           "title": "Status",
           "type": "string"
+        },
+        "subagent_run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The subagent whose work this is; absent on the chat's own.",
+          "title": "Subagent Run Id"
         },
         "tool": {
           "minLength": 1,
