@@ -4692,6 +4692,10 @@
     "de": "Bevor Sie eine Änderung am geöffneten Archicad-Modell übernehmen, zeigt die Karte jetzt, was Archicad dabei berechnet, etwa eine mit der Fensterbank steigende Sturzhöhe, und benennt die Elemente nach ihrem Bibliotheksteil. Die Nummer auf der Karte, in ihrem Titel und in Archicads Rückgängig-Liste ist identisch und zählt nur die Elemente, die die Änderung umfasst."
   },
   {
+    "en": "Before you approve an Archicad change, the rooms whose areas change now stand right below its title, with the old and the new area. Until now they stood below the picture, where you could miss them.",
+    "de": "Bevor Sie eine Änderung in Archicad genehmigen, stehen die Räume, deren Flächen sich ändern, jetzt direkt unter dem Titel – jeweils mit alter und neuer Fläche. Bislang stehen sie unter dem Bild, wo Sie sie leicht übersehen können."
+  },
+  {
     "en": "Before you assign a server folder to a project, you can look at the files in it. You also see the names of everyone who will be able to look in, and that whoever asked for the folder gets a message.",
     "de": "Bevor Sie einem Projekt einen Serverordner zuweisen, können Sie die darin enthaltenen Dateien ansehen. Außerdem sehen Sie die Namen aller Personen, die darauf zugreifen können, und dass die Person, die den Ordner angefordert hat, eine Nachricht erhält."
   },
