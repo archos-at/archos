@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { guidKey } from './change-selection'
-import { everyMatch, type ReadRows } from './matches'
+import type { ReadRows } from './matches'
 import { CAD_LIMITS, type CadChangeRow } from './wire'
 
 type Values = Readonly<Record<string, unknown>>
@@ -120,6 +120,7 @@ export function firstOfKind(changing: Changing): CadFirstOfKind[] {
 const COLUMNS_A_READ = 29
 const MOST_COLUMNS = 87
 const SAMPLE = 40
+const MOST_VALUES = 3
 const MOST_KEYS = 3
 const LAYER = 'ModelView_LayerName'
 const TOLD_IN_WORDS = new Set(['string', 'singleEnum', 'multiEnum', 'boolean', 'stringList'])
@@ -161,11 +162,38 @@ interface Stays {
   firstOfKind: CadFirstOfKind[]
 }
 
-const spread = <T,>(all: readonly T[]): T[] => all.filter((_, at) => at % Math.ceil(all.length / SAMPLE) === 0)
+const spread = <T,>(all: readonly T[], most: number): T[] => all.filter((_, at) => at % Math.ceil(all.length / most) === 0)
 
 const both = (changing: Changing): Stays => ({ leftBehind: leftBehind(changing), firstOfKind: firstOfKind(changing) })
 
-const namedIn = ({ leftBehind: behind, firstOfKind: first }: Stays): string[] => [...behind, ...first.flatMap(({ kept }) => kept)].map(({ property }) => property)
+const namedIn = ({ leftBehind: behind, firstOfKind: first }: Stays): string[] => [
+  ...new Set([...behind, ...first.flatMap(({ kept }) => kept)].map(({ property }) => property)),
+]
+
+const distinct = (values: readonly unknown[]): string[] => [...new Set(values)].filter((one): one is string => typeof one === 'string' && one !== '').slice(0, MOST_VALUES)
+
+const elementsFound = z.object({ rows: z.array(z.object({ guid: z.string(), values: z.record(z.string(), z.unknown()) })) })
+
+async function readElements(readRows: ReadRows, chosen: Record<string, unknown>, limit: number): Promise<ModelElement[]> {
+  const { rows } = elementsFound.parse(await readRows({ ...chosen, limit, offset: 0 }))
+  return rows.map(({ guid, values }) => ({ guid: guidKey(guid), values }))
+}
+
+interface Shared extends Reached {
+  rows: readonly CadChangeRow[]
+}
+
+async function comparable({ type, key, rows }: Shared, columns: readonly string[], most: number, readRows: ReadRows, everyMoved = false): Promise<ModelElement[]> {
+  const like = [...distinct(rows.map(({ after }) => after)), ...distinct(rows.map(({ before }) => before))]
+  const asked = { types: [type], columns: [key, ...columns] }
+  const moved = (everyMoved ? rows : spread(rows, most)).flatMap(({ guid }) => guid ?? [])
+  const parts = Array.from({ length: Math.ceil(moved.length / most) }, (_, at) => moved.slice(at * most, (at + 1) * most))
+  const found = await Promise.all([
+    ...parts.map((guids) => readElements(readRows, { ...asked, guids }, most)),
+    ...[...new Set(like)].map((value) => readElements(readRows, { ...asked, where: [{ property: key, operator: 'eq', value }] }, most)),
+  ])
+  return [...new Map(found.flat().map((one) => [one.guid, one])).values()]
+}
 
 export async function readLeftBehind(changes: readonly CadChangeRow[], readProperties: () => Promise<unknown>, readRows: ReadRows): Promise<Stays> {
   const reached = sharedValues(changes)
@@ -180,23 +208,15 @@ export async function readLeftBehind(changes: readonly CadChangeRow[], readPrope
     for (const guid of guids) said.add(`${guid} ${one.property}`)
     return guids.length > 0 ? [{ ...one, guids }] : []
   }
-  const read = async (type: string, columns: readonly string[], among?: readonly ModelElement[]): Promise<ModelElement[]> => {
-    const rows = await everyMatch(readRows, { types: [type], columns, ...(among ? { guids: among.map(({ guid }) => guid) } : {}) }, CAD_LIMITS.propertyValues)
-    return rows.map(({ guid, values }) => ({ guid: guidKey(guid), values }))
-  }
   for (const { type, key } of reached) {
-    const groups = movedIn({ key, elements: await read(type, [key]), written })
-    const all = groups.flatMap(({ moved, others, mates }) => (others.length < LEAST_OTHERS ? [moved, others] : [moved, others, mates]))
-    const some = [...new Set(all.flatMap(spread))]
-    if (some.length === 0) continue
-    const values = new Map<string, Values>()
+    const shared = { type, key, rows: changes.filter((row) => row.type === type && row.field === key && row.guid && !row.follows) }
+    const named: string[] = []
     for (let at = 0; at < Math.min(entered.length, MOST_COLUMNS); at += COLUMNS_A_READ) {
-      for (const one of await read(type, [key, ...entered.slice(at, at + COLUMNS_A_READ)], some)) values.set(one.guid, { ...values.get(one.guid), ...one.values })
+      const columns = entered.slice(at, at + COLUMNS_A_READ)
+      named.push(...namedIn(both({ key, elements: await comparable(shared, columns, SAMPLE, readRows), written })))
     }
-    const sampled = both({ key, elements: [...values].map(([guid, own]) => ({ guid, values: own })), written })
-    const named = [...new Set(namedIn(sampled))]
-    const everybody = [...new Set(all.flat())]
-    const exact = named.length === 0 || everybody.length === some.length ? sampled : both({ key, elements: await read(type, [key, ...named], everybody), written })
+    if (named.length === 0) continue
+    const exact = both({ key, elements: await comparable(shared, named, CAD_LIMITS.rows, readRows, true), written })
     found.leftBehind.push(...exact.leftBehind.flatMap(unsaid))
     found.firstOfKind.push(...exact.firstOfKind)
   }

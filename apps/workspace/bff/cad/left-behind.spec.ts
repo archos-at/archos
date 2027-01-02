@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { firstOfKind, leftBehind, readLeftBehind } from './left-behind'
-import { guidKey } from './change-selection'
 import type { CadChangeRow } from './wire'
 
 const BUILD = 'Construction_CompositeName'
@@ -11,6 +10,14 @@ const walls = (from: number, count: number, build: string, fire: string | null, 
   Array.from({ length: count }, (_, at) => ({ guid: guidAt(from + at), values: { [BUILD]: build, [FIRE]: fire, ...more } }))
 const gets = (build: string, ...at: number[]) => new Map(at.map((one) => [guidAt(one), { [BUILD]: build }]))
 const MODEL = [...walls(0, 10, 'IW 25', 'REI 90'), ...walls(100, 20, 'IW 12', 'EI 30')]
+
+const reading =
+  (model: ReturnType<typeof walls>) =>
+  async ({ guids, where, limit }: Record<string, unknown>) => {
+    const [wanted] = (where ?? []) as { property: string; value: string }[]
+    const found = model.filter(({ guid, values }) => (wanted ? (values as Record<string, unknown>)[wanted.property] === wanted.value : (guids as string[]).includes(guid)))
+    return { rows: found.slice(0, Number(limit)), total: found.length }
+  }
 
 describe('what a change leaves behind', () => {
   it('names a value that went with the former build-up and that the others with the new one do not have', () => {
@@ -60,29 +67,22 @@ describe('what a change leaves behind', () => {
       { key: 'Büro/Kennung', type: 'string', editable: true, calculated: true },
     ]
     const readProperties = vi.fn(async () => ({ properties }))
-    const readRows = vi.fn(async (_asked: Record<string, unknown>) => ({ rows: MODEL.map((one) => ({ ...one, type: 'Wall', elementId: null, story: 0 })), total: MODEL.length }))
+    const readRows = vi.fn(reading(MODEL))
     expect(await readLeftBehind([row(0, 'IW 12'), row(1, 'IW 12')], readProperties, readRows)).toMatchObject({ leftBehind: [{ property: FIRE }], firstOfKind: [] })
-    expect(readRows.mock.calls.map(([asked]) => asked.columns)).toEqual([[BUILD], [BUILD, FIRE]])
+    expect(readRows.mock.calls.map(([asked]) => asked.columns)).toEqual(Array(6).fill([BUILD, FIRE]))
     readProperties.mockClear()
     expect(await readLeftBehind([row(0, 'W-1', 'General_ElementID'), row(1, 'W-2', 'General_ElementID')], readProperties, readRows)).toEqual({ leftBehind: [], firstOfKind: [] })
     expect(readProperties).not.toHaveBeenCalled()
   })
 
-  it('reads every property of a few elements only, and counts all of them for what it names', async () => {
-    const model = [...walls(0, 300, 'IW 25', 'REI 90', { [STORY_TEXT]: 'OG' }), ...walls(500, 600, 'IW 12', 'EI 30', { [STORY_TEXT]: 'OG' })]
+  it('asks for a few elements first, and for the values it names of every changed one, however large the model', async () => {
+    const model = [...walls(0, 3000, 'IW 25', 'REI 90', { [STORY_TEXT]: 'OG' }), ...walls(5000, 6000, 'IW 12', 'EI 30', { [STORY_TEXT]: 'OG' })]
     const row = (at: number): CadChangeRow => ({ guid: guidAt(at), type: 'Wall', elementId: `W-${at}`, story: 2, action: 'set', field: BUILD, before: 'IW 25', after: 'IW 12' })
     const readProperties = async () => ({ properties: [FIRE, STORY_TEXT].map((key) => ({ key, type: 'string', editable: true, calculated: false })) })
-    const asked: [string[], number][] = []
-    const readRows = async ({ guids, columns, offset }: Record<string, unknown>) => {
-      const wanted = model.filter(({ guid }) => !Array.isArray(guids) || guids.includes(guidKey(guid)))
-      const rows = wanted.slice(Number(offset), Number(offset) + 500).map((one) => ({ ...one, type: 'Wall', elementId: null, story: 0 }))
-      if (offset === 0) asked.push([(columns as string[]).slice(1), wanted.length])
-      return { rows, total: wanted.length }
-    }
-    const { leftBehind: behind } = await readLeftBehind(Array.from({ length: 200 }, (_, at) => row(at)), readProperties, readRows)
-    expect(behind).toMatchObject([{ property: FIRE, others: 600, othersWithIt: 600 }])
-    expect(behind[0].guids).toHaveLength(200)
-    expect(asked).toEqual([[[], 900], [[FIRE, STORY_TEXT], expect.any(Number)], [[FIRE], 900]])
-    expect(asked[1][1]).toBeLessThan(121)
+    const readRows = vi.fn(reading(model))
+    const { leftBehind: behind } = await readLeftBehind(Array.from({ length: 1200 }, (_, at) => row(at)), readProperties, readRows)
+    expect(behind).toMatchObject([{ property: FIRE, others: 500, othersWithIt: 500 }])
+    expect(behind[0].guids).toHaveLength(1200)
+    expect(readRows.mock.calls.map(([{ columns, limit }]) => [(columns as string[]).slice(1), limit])).toEqual([...Array(3).fill([[FIRE, STORY_TEXT], 40]), ...Array(5).fill([[FIRE], 500])])
   })
 })
