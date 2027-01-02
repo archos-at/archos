@@ -19,6 +19,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { onboardingCopy } from '@/i18n/namespaces/onboarding'
 import type { JSX } from 'react'
 import { HOME_COUNTRIES, homeCountryInTimeZone, type HomeCountry } from '@/lib/organizations/home-country'
+import eveningHouse from '../assets/evening-house.webp'
 
 const isHomeCountry = (value: string): value is HomeCountry => (HOME_COUNTRIES as readonly string[]).includes(value)
 
@@ -85,7 +86,7 @@ export function OrganizationSetup({
       </div>
 
       <aside className="bg-desk sticky top-0 hidden h-dvh min-w-0 flex-[1.15] lg:block">
-        <Image src="/evening-house.webp" alt="" fill priority sizes="54vw" className="object-cover" />
+        <Image src={eveningHouse} alt="" fill priority sizes="54vw" className="object-cover" />
       </aside>
     </main>
   )

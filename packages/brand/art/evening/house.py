@@ -15,7 +15,7 @@ from rooms import ROOMS
 
 REPO = Path(__file__).resolve().parents[4]
 INSTALLER = REPO / "apps/archicad-addon/installer/windows/art/evening"
-ONBOARDING = REPO / "apps/workspace/public"
+ONBOARDING = REPO / "apps/workspace/ui/features/onboarding/assets"
 WIDTH, HEIGHT, MOMENTS = 840, 1160, 48
 ONBOARDING_WIDTH, ONBOARDING_PERCENT = 1276, 150
 HOUSE = {"left": 114, "right": 726, "top": 43, "bottom": 1000}
