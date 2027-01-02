@@ -412,6 +412,10 @@
     "de": "Ein Chat lässt sich neben dem Nachrichtenfeld auf temporär umstellen. Der Assistent merkt sich daraus nichts, und der Chat weist darauf hin, solange die Einstellung aktiviert ist."
   },
   {
+    "en": "A chat in a project no longer begins by saying that it checks what is open in the project. The line above an answer now names only what is done for your question.",
+    "de": "Ein Chat in einem Projekt beginnt nicht mehr mit dem Hinweis, dass geprüft wird, was im Projekt offen ist. Die Zeile über einer Antwort nennt jetzt nur noch, was für Ihre Frage getan wird."
+  },
+  {
     "en": "A chat in which ARCHOS asked something back before its first answer now gets a name too, and names are short enough to fit the list.",
     "de": "Auch ein Chat, in dem ARCHOS vor der ersten Antwort zurückgefragt hat, bekommt jetzt einen Namen. Die Namen sind so kurz, dass sie in die Liste passen."
   },
@@ -12382,6 +12386,10 @@
   {
     "en": "Under an answer, ARCHOS now also suggests one thing it can do next with it, such as filing the answer as a note for the record or handing it to a colleague.",
     "de": "Nach einer Antwort schlägt ARCHOS jetzt auch vor, was als Nächstes damit geschehen kann, etwa die Antwort als Aktennotiz abzulegen oder an einen Kollegen weiterzugeben."
+  },
+  {
+    "en": "Under an answer, the details now come first: on a phone they open with one tap instead of through the menu.",
+    "de": "Die Details unter einer Antwort stehen jetzt im Vordergrund: Auf dem Smartphone öffnen Sie sie mit einem Tippen statt über das Menü."
   },
   {
     "en": "Under „Belegt durch“, each source now appears exactly once, with its reference. Before, the same source could appear twice, once as a chip that led nowhere.",
