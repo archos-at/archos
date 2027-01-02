@@ -163,7 +163,7 @@ def test_a_script_may_call_every_bound_tool_but_these() -> None:
     from agent.common.tool_declaration import after_the_run
     from agent.common.tool_declaration import not_script_callable
 
-    assert not_script_callable() == {"execute", "ask_user", "write_todos"}
+    assert not_script_callable() == {"execute", "ask_user", "write_todos", "delegate"}
     assert after_the_run() == {"present_draft"}
 
 

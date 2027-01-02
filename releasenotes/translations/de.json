@@ -3456,6 +3456,10 @@
     "de": "Nachdem Sie eine Frage des Agenten beantwortet haben, zeigte der Chat bis zur Antwort nur „Thinking …“ an. Jetzt sehen Sie jeden Schritt wieder, auch nach einem Reload oder in einem zweiten Tab."
   },
   {
+    "en": "After you apply a change to the Archicad model, ARCHOS looks at what came of it and goes on by itself: it says what did not work and prepares what is still missing as the next card. Nothing changes in the model without your click.",
+    "de": "Wenn Sie eine Änderung am Archicad-Modell vornehmen, prüft ARCHOS das Ergebnis und fährt selbstständig fort: Es sagt Ihnen, was nicht funktioniert hat, und bereitet das noch Fehlende als nächste Karte vor. Am Modell ändert sich nichts ohne Ihren Klick."
+  },
+  {
     "en": "After you approve a change, the text below folds together with the card, so the card no longer jumps.",
     "de": "Wenn Sie eine Änderung genehmigen, wird der Text darunter zusammen mit der Karte eingeklappt, sodass die Karte nicht mehr springt."
   },
@@ -12616,6 +12620,10 @@
     "de": "Wenn ARCHOS Ihren Zugriff kurzzeitig nicht überprüfen kann, wird eine Antwort, die ARCHOS gerade für einen externen Agenten erstellt, nicht mehr unterbrochen."
   },
   {
+    "en": "When ARCHOS changes something in Archicad, labels and dimensions typed by hand that would show the old value change on the same card. Before, the card only named them and you had to correct them yourself.",
+    "de": "Wenn ARCHOS in Archicad etwas ändert, werden manuell eingegebene Beschriftungen und Maße, die sonst noch den alten Wert anzeigen würden, auf derselben Karte aktualisiert. Bisher wurden sie auf der Karte nur aufgelistet, und Sie mussten sie selbst korrigieren."
+  },
+  {
     "en": "When ARCHOS corrects something it remembers about you and the correction cannot be saved, the old note stays.",
     "de": "Wenn ARCHOS etwas korrigiert, das es sich über Sie gemerkt hat, die Korrektur aber nicht gespeichert werden kann, bleibt die alte Notiz bestehen."
   },
@@ -13392,6 +13400,10 @@
     "de": "Wenn das Skript des Agenten keinen verfügbaren Browser findet, beginnt es nicht mehr von vorn und erstellt dieselben Aufgaben oder Vorschläge erneut. Es überschreibt auch keinen Entwurf mehr, den Sie während des Starts geändert haben, und kürzt keine langen Aufgabenbeschreibungen mehr, ohne darauf hinzuweisen."
   },
   {
+    "en": "When the agent's search for an Archicad change finds an element again that you took out of an earlier change like this one, the agent now knows and can point it out before you accept.",
+    "de": "Wenn der Agent bei der Suche nach einer Archicad-Änderung ein Element erneut findet, das Sie wie dieses aus einer früheren Änderung entfernt haben, kann er Sie jetzt darauf hinweisen, bevor Sie zustimmen."
+  },
+  {
     "en": "When the answer to which edition binds is the table by Land, the passages below it are listed by place only, without text that has nothing to do with the question.",
     "de": "Wenn die Frage, welche Ausgabe gilt, mit der Tabelle nach Bundesland beantwortet wird, werden die darunter angeführten Passagen nur nach Ort aufgelistet und enthalten keine für die Frage irrelevanten Texte."
   },
@@ -13614,6 +13626,10 @@
   {
     "en": "When you add files after the setup, ARCHOS can again propose a further building it finds in them, and a reading you asked for while another one was stuck now starts.",
     "de": "Wenn Sie nach der Einrichtung Dateien hinzufügen, kann ARCHOS wieder ein weiteres darin erkanntes Gebäude vorschlagen. Außerdem startet jetzt eine von Ihnen angeforderte Auswertung, auch wenn eine andere gerade festhängt."
+  },
+  {
+    "en": "When you apply or undo an Archicad change while ARCHOS is still reading the model, your click now goes first. Before, it waited until everything asked earlier was answered, and with a lot of reading that could take most of a minute.",
+    "de": "Wenn Sie eine Archicad-Änderung anwenden oder rückgängig machen, während ARCHOS das Modell noch einliest, wird Ihr Klick jetzt zuerst ausgeführt. Bisher musste er warten, bis alle vorherigen Anfragen abgearbeitet waren – bei umfangreichem Einlesen konnte das fast eine Minute dauern."
   },
   {
     "en": "When you are already signed in, the website's header offers \"App öffnen\" (\"Open app\") instead of \"Login\" and takes you straight into the application, without passing the sign-in page again.",

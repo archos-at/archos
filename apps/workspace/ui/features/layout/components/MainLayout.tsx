@@ -14,6 +14,7 @@ import { RightsLostPanel } from './RightsLostPanel'
 import { WithheldFromHere } from './WithheldFromHere'
 import { useChatStore } from '@/features/chat/store'
 import { NoSourcesBanner, ChatUsageNotice, useCatchUpOnReturn } from '@/features/chat'
+import { SubagentStage } from '@/features/chat/subagent-stage'
 import { ConversationPrivacyLine } from '@/features/chat/conversation-privacy'
 import { NewChatMailLine } from './new-chat-mail-line'
 import { OpenModelNotice } from '@/features/cad'
@@ -160,6 +161,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
             ...toolbarVars,
           }}
         >
+          <SubagentStage>
           {/* The soft lower edge of the thread header: solid down to the header's
               bottom (`--chat-toolbar-clear` less its 8px breath), so nothing of the
               thread reads behind the header, then fading over 1rem. */}
@@ -264,6 +266,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
               )}
             </>
           )}
+          </SubagentStage>
         </ChatDropZone>
       </div>
 

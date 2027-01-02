@@ -40,6 +40,7 @@ import { useServerProposal } from '../hooks/use-server-proposal'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { usePartsGlide } from '../hooks/use-parts-glide'
 import { usePressedUntilRead } from '../hooks/use-pressed-until-read'
+import { useTurnAfterApply } from '../hooks/use-turn-after-apply'
 import { useStateInView } from '../hooks/use-state-in-view'
 import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
 import type { OperationReceiptProps } from './operation-receipts'
@@ -80,6 +81,11 @@ function ChangeProposal({
   const inChat = useHtmlViewAsk() !== null
   const sendInChat = useChatStore((state) => state.sendOrPrefill)
   const status = server.proposal?.status ?? 'proposed'
+  useTurnAfterApply(changeId, {
+    isPressed: inChat && server.busy?.action === 'apply',
+    isApplied: change?.status === 'applied',
+    text: t('change.appliedTurn', { title: change?.title ?? '' }),
+  })
   const decided = status !== 'proposed' && status !== 'dismissed'
 
   const refused = server.problem ? problemOf(server.failure) : null

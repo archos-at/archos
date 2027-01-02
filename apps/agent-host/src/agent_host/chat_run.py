@@ -16,6 +16,8 @@ from agent.common.office_key_failure import office_key_failure
 from agent.common.office_key_failure import office_key_message
 from agent.common.steering import bind_steer_inbox
 from agent.common.steering import unbind_steer_inbox
+from agent.common.subagent_runs import bind_subagent_runs
+from agent.common.subagent_runs import unbind_subagent_runs
 from agent.common.wire_v2 import EventBody
 from agent.common.wire_v2 import HeartbeatBody
 from agent.common.wire_v2 import HeartbeatValue
@@ -133,6 +135,7 @@ async def _drive(
     )
     record_turn_trigger(request.trigger)
     steering = bind_steer_inbox(turn.inbox)
+    subagents = bind_subagent_runs(turn.subagents)
     thread = bind_thread_reply(turn.thread_reply)
     answering = bind_reply(turn.reply)
     try:
@@ -145,6 +148,7 @@ async def _drive(
     finally:
         reset_reply(answering)
         reset_thread_reply(thread)
+        unbind_subagent_runs(subagents)
         unbind_steer_inbox(steering)
         end_trace_contributions(contributions)
         end_turn_outcome(outcome)

@@ -19,4 +19,14 @@ describe('what the person took out of an earlier change', () => {
   it('is recalled only where a search found the element again, not where the request names it', () => {
     for (const line of [{ guids: [guidAt(1)] }, { selected: true }]) expect(takenOutBefore(asked(line), [row(1)], [[row(1)]])).toEqual([])
   })
+
+  it('is not recalled for an element that a step of the change names', () => {
+    const deleted = row(1, { action: 'delete', field: null, after: null })
+    const steps = cadChangeProposalSchema.parse({ title: 'x', steps: [{ command: 'elements_delete_elements', params: {} }] })
+    expect(takenOutBefore(steps, [deleted], [[deleted]])).toEqual([])
+  })
+
+  it('names the element as it is called now', () => {
+    expect(takenOutBefore(search, [row(1, { elementId: 'W-99' })], [[row(1)]])).toMatchObject([{ elementId: 'W-99' }])
+  })
 })

@@ -295,6 +295,7 @@ export const cad = {
     conflict: '{field} was {seen}, is now {now}',
     moreConflicts: '{count, plural, one {and # more} other {and # more}}',
     accepting: 'Applying',
+    appliedTurn: 'Applied: {title}',
     runningSteps: 'Running',
     publishing: 'Publishing',
     dismissed: 'Dismissed. The model stays as it is.',

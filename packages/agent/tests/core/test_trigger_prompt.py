@@ -57,6 +57,14 @@ def test_without_the_canvas_it_answers_in_the_reply_and_still_does_not_wait():
     assert "do not wait" in block
 
 
+def test_an_applied_change_is_told_as_an_event_nobody_wrote():
+    block = trigger_block(_state(trigger=TurnTrigger(kind="change_applied", event_id="c-1")), ["call_operation"])
+
+    assert "Anna Weber applied your model change `c-1`" in block
+    assert "Nobody wrote" in block
+    assert "issue-comment-change" not in block
+
+
 def test_the_wire_trigger_reaches_the_turn_inputs():
     message = UserMessage(conversation_id="c", message_id="m", text="?", trigger=MENTION)
 

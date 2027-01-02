@@ -7,6 +7,7 @@ import { sanitizeRetrievalLedger } from './message-retrieval-ledger'
 import { sanitizeQuoteStamps, type QuoteStamp } from './message-quote-stamps'
 import { sanitizeMeasure, type StoredMeasure } from './message-measure'
 import { sanitizeFilesNotRead, type FileNotRead } from './files-not-read'
+import { sanitizeSubagent, type StoredSubagent } from './message-subagent'
 import { sanitizeOpenModel, type StoredOpenModel } from './message-open-model'
 import { sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
 import { isChatEffort, type ChatEffort } from '@/lib/reasoning-settings/catalog'
@@ -135,6 +136,7 @@ export interface StoredThinkingStep {
   todos?: StoredTodo[]
   callId?: string
   subagentRunId?: string
+  subagent?: StoredSubagent
 }
 
 export type StepDetailValue = string | number | boolean | string[]
@@ -458,6 +460,8 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (callId) step.callId = callId
   const subagentRunId = cappedText(input.subagentRunId, MAX_SUBAGENT_RUN_ID_CHARS)
   if (subagentRunId) step.subagentRunId = subagentRunId
+  const subagent = sanitizeSubagent(input.subagent)
+  if (subagent) step.subagent = subagent
   return step
 }
 

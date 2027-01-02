@@ -16,6 +16,9 @@ def _is_const(annotation: Any) -> bool:
     return get_origin(annotation) is Literal and len(get_args(annotation)) == 1
 
 
+WIRE_VERSION: Literal[2] = 2
+
+
 class WireModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

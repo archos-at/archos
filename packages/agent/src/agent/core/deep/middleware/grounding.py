@@ -30,7 +30,9 @@ from agent.citations.session import set_session_registry
 from agent.common import content_to_text
 from agent.common import nested_calls
 from agent.common.data_sources import source_id_for_call
+from agent.common.door_operations import CALL_ARGUMENTS
 from agent.common.door_operations import handle_of
+from agent.common.door_operations import tool_calls_by_id
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import record_grounding_block
 from agent.common.nested_calls import Grounded
@@ -42,7 +44,6 @@ from agent.common.tool_facts import file_links_of
 from agent.common.tool_facts import links_of
 from agent.common.tool_facts import with_facts
 from agent.common.tool_facts import without_citations
-from agent.common.workspace_records import CALL_ARGUMENTS
 from agent.core.deep.stack import BuildContext
 from agent.knowledge.restricted_use import admit_tool_results
 
@@ -83,6 +84,27 @@ def with_result_replaced(message: ToolMessage) -> ToolMessage:
     if held is not None:
         held.full[message.tool_call_id] = message
     return _kept(message)
+
+
+def hold_delegated(messages: Sequence[Any]) -> list[ToolMessage]:
+    """What a subagent read, whole and each with the arguments it was asked with."""
+    calls = tool_calls_by_id(messages)
+    read = [message for message in with_full_results(messages) if isinstance(message, ToolMessage)]
+    return [_with_arguments(message, calls.get(message.tool_call_id)) for message in read]
+
+
+def _with_arguments(message: ToolMessage, call: Mapping[str, Any] | None) -> ToolMessage:
+    if call is None:
+        return message
+    return message.model_copy(
+        update={"additional_kwargs": {**message.additional_kwargs, CALL_ARGUMENTS: call.get("args") or {}}}
+    )
+
+
+def keep_delegated(call_id: str, read: Sequence[ToolMessage]) -> None:
+    held = _held.get()
+    if held is not None:
+        held.nested[call_id] = list(read)
 
 
 def is_measured(message: Any) -> bool:

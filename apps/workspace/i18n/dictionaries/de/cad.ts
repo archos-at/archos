@@ -308,6 +308,7 @@ export const cad: typeof en.cad = {
     conflict: '{field} war {seen}, ist jetzt {now}',
     moreConflicts: '{count, plural, one {und # weiteres} other {und # weitere}}',
     accepting: 'Übernimmt',
+    appliedTurn: 'Übernommen: {title}',
     runningSteps: 'Führt aus',
     publishing: 'Gibt aus',
     dismissed: 'Verworfen. Das Modell bleibt, wie es ist.',

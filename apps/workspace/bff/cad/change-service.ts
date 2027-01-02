@@ -3,7 +3,7 @@ import { requireOwnCard, requirePersonDecision } from '@/lib/agent-api/person-de
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { bestEffortInBackground } from '@/lib/best-effort'
+import { bestEffort, bestEffortInBackground } from '@/lib/best-effort'
 import type { CadChange } from '@/lib/db/schema/cad'
 import { withdrawOperationProposals } from '@/lib/proposals/service'
 import { ask, awaitCall, modelOf, personOf, place } from './ask'
@@ -51,6 +51,7 @@ import { noteCadStep, type CadJourney, type CadStep } from './journey'
 import { tellPerson, type CadOwner } from './live'
 import { elementSearch } from './older-connector'
 import { readLeftBehind, type CadFirstOfKind, type CadLeftBehind } from './left-behind'
+import { whilePersonWaits } from './person-waits'
 import { pictureOf, withLeftBehind } from './picture'
 import { endEarlierHighlight } from './show-service'
 import { releaseCalls } from './sweep'
@@ -169,7 +170,8 @@ export async function previewChange(
   const input = { ...planned, title: withWholeNames(title, changes) }
   const told = cautionsOnElementsToLeaveOut(cautions.map(cautionOf), changes)
   const { leftBehind: behind, firstOfKind } = await leftBehindIn(owner, model, changes, signal)
-  const before = takenOutBefore(given, changes, await takenOutOfEachChange(owner, projectId, model.instance.projectKey))
+  const recalled = async () => takenOutBefore(given, changes, await takenOutOfEachChange(owner, projectId, model.instance.projectKey))
+  const before = (await bestEffort('recalling what the person took out of earlier changes', recalled)) ?? []
   const found = { ...missed(), ...(before.length > 0 ? { takenOutBefore: before } : {}), ...(behind.length > 0 ? { leftBehind: behind } : {}), ...(firstOfKind.length > 0 ? { firstOfKind } : {}) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
@@ -340,6 +342,10 @@ export async function applyChange(
 ): Promise<CadChangeView> {
   requirePersonDecision('applying a change to the open model')
   await requireCadProject(session, projectId, 'project:edit')
+  return whilePersonWaits(() => applyDecided(session, projectId, changeId, without))
+}
+
+async function applyDecided(session: AuthorizedSession, projectId: string, changeId: string, without: readonly string[]): Promise<CadChangeView> {
   const owner = personOf(session)
   const endsAt = Date.now() + DECISION_WAIT_MS
   await releaseCalls(owner, new Date())
@@ -427,6 +433,10 @@ async function settleUndone(owner: CadOwner, change: CadChange, { takenBack, ele
 export async function revertChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
   requirePersonDecision('taking back a change in the open model')
   await requireCadProject(session, projectId, 'project:edit')
+  return whilePersonWaits(() => revertDecided(session, projectId, changeId))
+}
+
+async function revertDecided(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
   const owner = personOf(session)
   const endsAt = Date.now() + DECISION_WAIT_MS
   await releaseCalls(owner, new Date())

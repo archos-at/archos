@@ -17,7 +17,7 @@ import type {
 
 export type ChatSendFn = (
   content: string,
-  options?: { reasoningEffort?: ChatEffort; answerExcerpt?: AnswerExcerpt; replacesMessageId?: string }
+  options?: { reasoningEffort?: ChatEffort; answerExcerpt?: AnswerExcerpt; replacesMessageId?: string; appliedChange?: string }
 ) => void
 
 export type MessagesSlice = {
@@ -45,7 +45,7 @@ export type MessagesSlice = {
   failTurn: (turnId: string) => void
   stopStreaming: () => void
   keepStoppedAnswer: (turnId: string) => void
-  noteSteerSent: (turnId: string, steerId: string, text: string) => void
+  noteSteerSent: (turnId: string, steerId: string, text: string, subagentRunId?: string) => void
   deferSteer: (turnId: string, steerId: string) => void
   noteSteerWithdrawing: (turnId: string, steerId: string) => void
   respondToPrompt: (messageId: string, response: string) => void

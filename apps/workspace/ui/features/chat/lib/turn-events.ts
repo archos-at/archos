@@ -6,10 +6,12 @@ import {
 } from '@/lib/conversations/message-provenance'
 import { stepEventLiveText, type StepEventTranslator } from './turn-event-keys'
 import { openModelWeighing } from './open-model-words'
+import { ownSteps, subagentsAtWork } from './subagents'
 import { workParts } from './work-sentence'
 import { isConnectorStep } from './workspace-operations'
 
-type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope' | 'isComplete'>
+type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope' | 'isComplete' | 'subagentRunId'> &
+  Partial<Pick<StoredThinkingStep, 'id'>>
 
 const isAction = (step: LiveStep): boolean => step.kind === 'action' && Boolean(step.action) && step.scope !== 'deep'
 
@@ -33,7 +35,7 @@ export const runningConnectorCall = (steps: readonly LiveStep[]): StoredAction |
   return action && isConnectorStep(action) ? action : null
 }
 
-export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, question: string | null): string | null => {
+const lineOf = (steps: readonly LiveStep[], t: StepEventTranslator, question: string | null): string | null => {
   const running = runningStep(steps)
   const line = running && actionLine(running, t)
   if (line) return line
@@ -43,6 +45,18 @@ export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, que
     if (text) return text
   }
   return null
+}
+
+export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, question: string | null): string | null => {
+  if (subagentsAtWork(steps)) return t('thinking.subagents.atWork')
+  const own = ownSteps(steps)
+  return own.length > 0 && own.at(-1) !== steps.at(-1) ? t('thinking.evaluating') : lineOf(own, t, question)
+}
+
+/** The lookup one subagent is at. It stands until the next one begins, so that several lines do not all change twice per lookup. */
+export const subagentLine = (steps: readonly LiveStep[], t: StepEventTranslator): string | null => {
+  const latest = runningStep(steps) ?? steps.findLast(isAction)
+  return latest ? actionLine(latest, t) : null
 }
 
 type StatusRow = Pick<StoredThinkingStep, 'kind' | 'slot' | 'detail'>
