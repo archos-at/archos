@@ -3053,6 +3053,13 @@
       "when": 1798797600000,
       "tag": "0435_clicks_go_before_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 436,
+      "version": "7",
+      "when": 1798801200000,
+      "tag": "0436_open_model_skill_finishes",
+      "breakpoints": true
     }
   ]
 }
