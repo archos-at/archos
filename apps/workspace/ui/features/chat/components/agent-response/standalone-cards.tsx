@@ -53,9 +53,11 @@ const changeOf = (card: AnswerCard | null | undefined): string | null =>
 export function useTextBeforeDecision(cards: StandaloneCardsProps['cards'], hasText: boolean): TextBeforeDecision {
   const indices = leadingIndices(cards)
   const decided = useDecidedProposals(({ byId }) => byId)
-  const movedOn = useMovedOn(({ changes }) => changes)
-  const settled = (card: AnswerCard | null | undefined) =>
-    Boolean(decided[storedProposalOf(card) ?? ''] ?? movedOn[changeOf(card) ?? ''])
+  const { changes: movedOn, pressed } = useMovedOn()
+  const settled = (card: AnswerCard | null | undefined) => {
+    const change = changeOf(card) ?? ''
+    return !pressed[change] && Boolean(decided[storedProposalOf(card) ?? ''] ?? movedOn[change])
+  }
   const leadingSettled = indices.length > 0 && indices.every((index) => settled(cards?.[index]))
   const [open, setOpen] = useState(false)
   return { folds: hasText && leadingSettled, open, setOpen, id: useId() }

@@ -68,7 +68,7 @@ export function StoryPicture({
         )}
       </div>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-2">
-      <div className="min-w-0">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
+      <div className="min-w-0 grow basis-[8.5rem]">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
       {!onlyInSpace && <ToggleGroup
         type="single"
         segmented

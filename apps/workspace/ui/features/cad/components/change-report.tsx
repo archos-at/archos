@@ -29,8 +29,9 @@ import type { ChangeSelection } from '../hooks/use-change-selection'
 import { askedRows, computedRows, doorsWithOneRoomName, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
 import { isToldByCuts, layerChange } from '../lib/composites'
 import { keptTogether } from '../lib/values'
-import { StepNotes, UnrehearsedSteps } from './change-steps'
+import { namedNotes, StepNotes, UnrehearsedSteps } from './change-steps'
 import { AppliedZones, ZonesLine } from './change-zones'
+import { WrittenValues } from './written-values'
 
 const NAMED_CONFLICTS = 4
 const REVEAL = 'revealDepthFromSide'
@@ -124,13 +125,13 @@ export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const surface = words.surfaces(writtenFields(asked)) ? onlyAfter(asked) : null
   return (
     <>
-      {fields.length > 0 && !isDrawn && (
+      {fields.length > 0 && !isDrawn && (surface === null ? (
+        <WrittenValues rows={written} total={total} />
+      ) : (
         <FactLine icon={PencilLine} testId="cad-written-fields">
-          {surface === null
-            ? keptTogether(t('change.writes', { fields: words.adjusted(written, total) }))
-            : t('change.paints', { fields: fields.join(', '), surface })}
+          {t('change.paints', { fields: fields.join(', '), surface })}
         </FactLine>
-      )}
+      ))}
       {computed.length > 0 && (
         <FactLine icon={Calculator} testId="cad-computed">
           {t('change.computed', { fields: words.computed(computed, total) })}
@@ -159,6 +160,8 @@ export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const { takeBack, stays } = decisionOf(change)
+  const toldAbove = new Set(takeBack === 'partly' ? namedNotes(change) : [])
+  const staysToo = stays.filter((one) => !toldAbove.has(one))
   const valuesRead = change.picture?.valuesRead
   const formulas = askedRows(rows).filter(replacesFormula).length
   return (
@@ -183,8 +186,8 @@ export function WhatToWeigh({ change, rows, selection }: Before): JSX.Element {
         </FactLine>
       )}
       <UnrehearsedSteps change={change} />
-      {stays.length > 0 && (
-        <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
+      {staysToo.length > 0 && (
+        <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : staysToo} />
       )}
       <Cautions cautions={change.cautions} rows={change.changes} selection={selection} />
     </>

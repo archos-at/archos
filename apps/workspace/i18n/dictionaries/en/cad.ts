@@ -125,11 +125,12 @@ export const cad = {
     elements: '{part} of {count, plural, one {# element} other {{shown} elements}}',
   },
   change: {
-    writes: 'Changes: {fields}',
+    written: 'Changed values',
     shifted: 'moved by {by}',
     valueStep: '{shown} × {step}',
     otherValues: '{shown} more with other values',
     someOf: '{field} for {part} of {shown}',
+    ofAll: '({part} of {shown})',
     kinds: 'Affects: {kinds}',
     otherKinds: '{count, plural, one {# more element} other {{shown} more elements}}',
     carried: '{count, plural, one {{elements} moves along} other {{elements} move along}}',
@@ -180,6 +181,7 @@ export const cad = {
     cannotTakeBack: 'Cannot be taken back.',
     staysAll: 'Cannot be taken back afterwards.',
     staysSome: 'Stays even when you take the change back:',
+    staysStep: 'Stays even after you take the change back.',
     stayed: 'What stayed:',
     answered:
       '{count, plural, one {# step was confirmed by Archicad and cannot be measured.} other {# steps were confirmed by Archicad and cannot be measured.}}',

@@ -259,7 +259,7 @@ function ChangePlan({
         label={showsAll ? t('plan.allStories') : words.plan(plan)}
         toneOf={toneOf}
         words={revertedBy || status === 'refused' ? undefined : atElements}
-        confirmed={showsAll ? undefined : confirmed}
+        confirmed={showsAll || taken.not.size + unannounced.size === 0 ? undefined : confirmed}
         pointed={pointed}
         elements={elements}
         onToggle={(guid) =>

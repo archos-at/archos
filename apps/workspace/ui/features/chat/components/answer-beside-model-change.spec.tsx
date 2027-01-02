@@ -126,6 +126,15 @@ describe('the text beside what the person or the model has moved on from', () =>
     folded()
   })
 
+  test('folds in the moment the card turns, not while its button is still pressed', () => {
+    render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[prepared]} messageId="m-1" />)
+    act(() => useMovedOn.getState().press('change-1', true))
+    act(() => useDecidedProposals.getState().record({ id: ID, status: 'applied' } as ProposedChangeView))
+    expect(screen.queryByTestId('text-before-decision')).toBeNull()
+    act(() => useMovedOn.getState().press('change-1', false))
+    folded()
+  })
+
   test('leaves the text standing while the change still waits, and for another change moving on', () => {
     render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[prepared]} messageId="m-1" />)
     act(() => useMovedOn.getState().mark('change-other', true))
