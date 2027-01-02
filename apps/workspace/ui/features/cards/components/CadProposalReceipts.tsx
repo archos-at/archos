@@ -23,6 +23,7 @@ import {
   useChangeSelection,
   useElementWords,
   useHighlightEndsWithCard,
+  useMarkPressed,
   type ChangeOnCard,
 } from '@/features/cad'
 import { useChatStore } from '@/features/chat/store'
@@ -73,6 +74,7 @@ function ChangeProposal({
   const { change, problem, reload } = useCadChange(projectId, changeId)
   const live = useServerProposal(proposalId, 'operation', () => void reload())
   const server = usePressedUntilRead(live, change?.status !== 'previewed')
+  useMarkPressed(changeId, server.busy?.action === 'apply')
   const selection = useChangeSelection(changeId, change)
   const inChat = useHtmlViewAsk() !== null
   const sendInChat = useChatStore((state) => state.sendOrPrefill)

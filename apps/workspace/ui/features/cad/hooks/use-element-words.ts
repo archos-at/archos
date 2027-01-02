@@ -29,6 +29,7 @@ export interface ElementWords {
   /** Each field by name, with every group of equal values before and after, and of how many of `total` elements it speaks where that is fewer. */
   computed: (rows: readonly CadChangeRow[], total?: number) => string
   adjusted: (rows: readonly CadChangeRow[], total?: number) => string
+  written: (rows: readonly CadChangeRow[], total?: number) => WrittenField[]
   byKind: (rows: readonly CadChangeRow[]) => string
   /** Whether these are nothing but surfaces, whose colour the CAD program does not tell. */
   surfaces: (fields: readonly string[]) => boolean
@@ -38,6 +39,14 @@ export interface ElementWords {
 
 type Pair = { before: string; after: string }
 type Step = Pair & { elements: number }
+
+export interface WrittenField {
+  name: string
+  some: { part: string; shown: string } | null
+  becomes: string | null
+  steps: readonly { said: Pair; shown: string | null }[]
+  more: string | null
+}
 
 export const STEPS_SHOWN = 4
 export const KINDS_NAMED = 4
@@ -83,31 +92,40 @@ export function useElementWords(): ElementWords {
     typeof before === 'number' && typeof after === 'number' && isPlace(fieldWordOf(field ?? '', KNOWN_FIELDS))
       ? { before: '', after: t('change.shifted', { by: formatPair(null, Math.abs(after - before), locale, words, field).after }) }
       : formatPair(before, after, locale, words, field, largest.get(field ?? ''))
-  const whereItWent = (steps: readonly Step[]): string => {
-    const said = ({ before, after }: Pair): string => (before ? `${before} → ${after}` : after)
-    if (steps.length <= 1) return steps.length === 1 ? `(${said(steps[0])})` : ''
-    const each = steps.every(({ elements }) => elements === 1)
-    const shown = steps.slice(0, STEPS_SHOWN).map((step) => (each ? said(step) : t('change.valueStep', { shown: formatCount(step.elements, locale), step: said(step) })))
-    const rest = steps.slice(STEPS_SHOWN).reduce((sum, step) => sum + step.elements, 0)
-    return `(${[...shown, ...(rest > 0 ? [t('change.otherValues', { shown: formatCount(rest, locale) })] : [])].join('; ')})`
-  }
-  const fieldsWithSteps = (rows: readonly CadChangeRow[], total?: number): string => {
+  const written = (rows: readonly CadChangeRow[], total?: number): WrittenField[] => {
     const pairs = new Map<string, Pair[]>()
     for (const { field: name, before, after, measuredFrom } of rows) {
       const said = named(name, measuredFrom)
       const told = before != null || after != null
       pairs.set(said, [...(pairs.get(said) ?? []), told ? pair(before, after, name) : { before: '', after: '' }])
     }
-    return [...pairs]
-      .map(([name, own]) => {
-        const steps = stepsOf(own)
-        const elements = steps.reduce((sum, step) => sum + step.elements, 0)
-        const some = total !== undefined && elements > 0 && elements < total
-        const named = some ? t('change.someOf', { field: name, part: formatCount(elements, locale), shown: formatCount(total, locale) }) : name
-        return [named, whereItWent(steps)].filter(Boolean).join(' ')
+    return [...pairs].map(([name, own]) => {
+      const steps = stepsOf(own)
+      const sum = (some: readonly Step[]): number => some.reduce((all, { elements }) => all + elements, 0)
+      const count = (elements: number): string => formatCount(elements, locale)
+      const each = steps.every(({ elements }) => elements === 1)
+      const elements = sum(steps)
+      const rest = sum(steps.slice(STEPS_SHOWN))
+      return {
+        name,
+        some: total !== undefined && elements > 0 && elements < total ? { part: count(elements), shown: count(total) } : null,
+        becomes: steps.length > 0 && steps.every(({ after }) => after === steps[0].after) ? steps[0].after : null,
+        steps: steps.slice(0, STEPS_SHOWN).map((step) => ({ said: step, shown: each ? null : count(step.elements) })),
+        more: rest > 0 ? t('change.otherValues', { shown: count(rest) }) : null,
+      }
+    })
+  }
+  const fieldsWithSteps = (rows: readonly CadChangeRow[], total?: number): string =>
+    written(rows, total)
+      .map(({ name, some, steps, more }) => {
+        const went = steps.map(({ said: { before, after }, shown }) => {
+          const step = before ? `${before} → ${after}` : after
+          return shown && steps.length > 1 ? t('change.valueStep', { shown, step }) : step
+        })
+        const all = [...went, ...(more ? [more] : [])].join('; ')
+        return [some ? t('change.someOf', { field: name, ...some }) : name, all && `(${all})`].filter(Boolean).join(' ')
       })
       .join(', ')
-  }
   const adjusted = fieldsWithSteps
   const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
   const count: ElementWords['count'] = (type, count) =>
@@ -135,6 +153,7 @@ export function useElementWords(): ElementWords {
   return {
     pair,
     adjusted,
+    written,
     byKind,
     surfaces: (fields) => fields.length > 0 && fields.every((name) => isSurface(fieldWordOf(name, KNOWN_FIELDS))),
     place: (type, story) =>

@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { drawn } from '@/app/dev/_fixtures/cad'
-import { DOOR_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { DOOR_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import type { ChangeOnCard } from '../lib/change-decision'
@@ -51,6 +51,22 @@ describe('where an applied change went otherwise than agreed', () => {
     show({ unverified: 4, notConfirmed: [door(1, 'x')], missed: [{ guid: null, field: null, message: 'no', note: 'Ein Ordner.' }] })
     expect(plain(screen.getByTestId('cad-not-done').textContent)).toBe('Nicht ausgeführt:Ein Ordner.')
     expect(screen.getByText(/^2 Werte ließen sich nicht bestätigen/)).toBeTruthy()
+  })
+
+  it('marks the elements in the picture one by one only where one of them went otherwise', () => {
+    const ticks = (alsoChanged: CadChangeRow[]): number => {
+      const change = drawn(WALL_SCENE, 'applied', { outcome: { verified: 15, unverified: 0, undoName: '', alsoChanged } })
+      const { unmount } = render(
+        <I18nProvider initialLocale="de">
+          <ChangeBody change={change} />
+        </I18nProvider>
+      )
+      const found = screen.queryAllByTestId('cad-plan-tick').length
+      unmount()
+      return found
+    }
+    expect(ticks([])).toBe(0)
+    expect(ticks([other('modify', 'Wall', 'W-25', 'offset', 0, 0.1)])).toBeGreaterThan(0)
   })
 
   it('calls a door in the list what the plan calls it: by its number now', () => {

@@ -117,6 +117,14 @@ describe('the card of a change', () => {
     expect(told('applied', { takeBack: 'partly', stays: [folder], revertedBy: 'back' })).toBe(`Geblieben ist:${folder}`)
   })
 
+  it('names a step that stays only once, where the card already tells it', () => {
+    const [folder] = UNREHEARSED_STEPS.slice(-1).map(({ note }) => note)
+    draw(<ChangeBody change={change('previewed', { id: 'stays-once', changes: UNREHEARSED_ROWS, rehearsed: false, unrehearsed: UNREHEARSED_STEPS, takeBack: 'partly', stays: [folder, 'Ein Plan bleibt.'] })} />)
+    expect(screen.getAllByText((_, element) => element?.tagName === 'LI' && element.textContent?.includes(keptTogether(folder)) === true)).toHaveLength(1)
+    expect(screen.getByTestId('cad-step-stays').closest('li')?.textContent).toContain(keptTogether(folder))
+    expect(screen.getByTestId('cad-stays').textContent).toBe('Bleibt, auch wenn Sie die Änderung zurücknehmen:Ein Plan bleibt.')
+  })
+
   it('warns before the drawing of what the change runs into, and keeps it under Details once it is decided', () => {
     const said = [NARROWER, 'Zwei Beschriftungen nennen noch 45 cm.']
     const cautions = said.map((text) => ({ text, elements: [] }))

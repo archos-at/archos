@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type JSX } from 'react'
+import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatCount } from '@/lib/format'
@@ -53,6 +53,7 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
   const { plan } = data
   const elements = t('change.elements', { count: data.elements, shown: formatCount(data.elements, locale) })
   const unseen = data.paintedNothing && plan ? t('shown.where', { elements, plan: words.plan(plan) }) : elements
+  const isDrawn = plan !== null && plan !== undefined && plan.shapes.length > 0
   const toggleButton = (
     <HighlightButton
       problem={problem}
@@ -60,13 +61,13 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
       onShow={() => void showAgain()}
       dataAttr="cad-answer-show-again"
       state={standing ? 'shown' : 'rest'}
+      quiet={isDrawn}
     />
   )
-  if (!plan || plan.shapes.length === 0) return toggleButton
+  if (!plan || !isDrawn) return toggleButton
   return (
-    <div className="flex max-w-[26rem] min-w-0 flex-col gap-2">
-      <PressablePicture projectId={projectId} answerId={answerId} plan={plan} />
-      {toggleButton}
+    <div className="max-w-[26rem] min-w-0">
+      <PressablePicture projectId={projectId} answerId={answerId} plan={plan} action={toggleButton} />
     </div>
   )
 }
@@ -76,10 +77,12 @@ function PressablePicture({
   projectId,
   answerId,
   plan,
+  action,
 }: {
   projectId: string
   answerId: string
   plan: StoryPlan
+  action: ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
@@ -107,6 +110,7 @@ function PressablePicture({
     <StoryPicture
       belongsTo={answerId}
       plan={plan}
+      action={() => action}
       label={words.plan(plan)}
       toneOf={({ role }) => (role === 'context' ? null : 'changes')}
       elements={elements}

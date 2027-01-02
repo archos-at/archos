@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Check, EyeOff, Files } from 'lucide-react'
+import { Check, EyeOff, Files, Pin } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
@@ -13,9 +13,29 @@ import { keptTogether } from '../lib/values'
 const NAMED_STEPS = 3
 const TOLD_STEP_BY_STEP = 6
 
-export function StepNotes({ notes }: { notes: readonly string[] }): JSX.Element | null {
+const NOTHING: ReadonlySet<string> = new Set()
+const namedOf = (notes: readonly string[]): readonly string[] => (notes.length === NAMED_STEPS + 1 ? notes : notes.slice(0, NAMED_STEPS))
+
+const staysOf = (change: ChangeOnCard): ReadonlySet<string> => {
+  const { takeBack, stays } = decisionOf(change)
+  return takeBack === 'partly' ? new Set(stays) : NOTHING
+}
+
+export function namedNotes(change: ChangeOnCard): readonly string[] {
+  const { rehearsed, unrehearsed } = decisionOf(change)
+  const steps = stepsOf(unrehearsed)
+  if (isToldStepByStep(steps)) return notesOf(steps)
+  return rehearsed ? [] : namedOf(notesOf(steps))
+}
+
+function StaysNote(): JSX.Element {
   const t = useTranslations(cadCopy)
-  const named = notes.length === NAMED_STEPS + 1 ? notes : notes.slice(0, NAMED_STEPS)
+  return <FactLine icon={Pin} testId="cad-step-stays">{t('change.staysStep')}</FactLine>
+}
+
+export function StepNotes({ notes, staying = NOTHING }: { notes: readonly string[]; staying?: ReadonlySet<string> }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const named = namedOf(notes)
   const more = notes.length - named.length
   if (notes.length === 0) return null
   return (
@@ -23,6 +43,7 @@ export function StepNotes({ notes }: { notes: readonly string[] }): JSX.Element 
       {named.map((note) => (
         <li key={note} className="text-pretty [overflow-wrap:anywhere]">
           {keptTogether(note)}
+          {staying.has(note) && <StaysNote />}
         </li>
       ))}
       {more > 0 && <li className="text-muted-foreground">{t('change.moreSteps', { count: more })}</li>}
@@ -38,7 +59,7 @@ export function UnrehearsedSteps({ change }: { change: ChangeOnCard }): JSX.Elem
   if (isToldStepByStep(steps))
     return (
       <div className="flex flex-col gap-2.5">
-        <StepList steps={steps} />
+        <StepList steps={steps} staying={staysOf(change)} />
         {!rehearsed && <FactLine icon={EyeOff}>{t('change.notRehearsedAbove')}</FactLine>}
       </div>
     )
@@ -48,7 +69,7 @@ export function UnrehearsedSteps({ change }: { change: ChangeOnCard }): JSX.Elem
       {!rehearsed && (
         <div className="flex flex-col gap-1" data-testid="cad-unrehearsed">
           <FactLine icon={EyeOff}>{t(notes.length > 0 ? 'change.notRehearsedSteps' : 'change.notRehearsed')}</FactLine>
-          <StepNotes notes={notes} />
+          <StepNotes notes={notes} staying={staysOf(change)} />
         </div>
       )}
       <EveryPlaceReached steps={steps} />
@@ -94,7 +115,7 @@ function stepsOf(unrehearsed: readonly CadUnrehearsed[]): Step[] {
   return [...steps.values()]
 }
 
-function StepList({ steps, ran = false }: { steps: readonly Step[]; ran?: boolean }): JSX.Element {
+function StepList({ steps, ran = false, staying = NOTHING }: { steps: readonly Step[]; ran?: boolean; staying?: ReadonlySet<string> }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
     <ul className="flex flex-col gap-2.5 text-sm" data-card-part="steps" data-testid="cad-steps">
@@ -112,6 +133,7 @@ function StepList({ steps, ran = false }: { steps: readonly Step[]; ran?: boolea
               <Place className="text-foreground block">{what}</Place>
             </span>
           ))}
+          {note && staying.has(note) && <StaysNote />}
         </li>
       ))}
     </ul>

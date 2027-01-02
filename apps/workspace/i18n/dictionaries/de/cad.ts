@@ -133,11 +133,12 @@ export const cad: typeof en.cad = {
     elements: '{part} von {count, plural, one {# Element} other {{shown} Elementen}}',
   },
   change: {
-    writes: 'Ändert: {fields}',
+    written: 'Geänderte Werte',
     shifted: 'um {by} verschoben',
     valueStep: '{shown} × {step}',
     otherValues: '{shown} weitere mit anderen Werten',
     someOf: '{field} bei {part} der {shown}',
+    ofAll: '({part} von {shown})',
     kinds: 'Betrifft: {kinds}',
     otherKinds: '{count, plural, one {# weiteres Element} other {{shown} weitere Elemente}}',
     carried: '{count, plural, one {{elements} geht mit} other {{elements} gehen mit}}',
@@ -189,6 +190,7 @@ export const cad: typeof en.cad = {
     cannotTakeBack: 'Lässt sich nicht zurücknehmen.',
     staysAll: 'Lässt sich danach nicht zurücknehmen.',
     staysSome: 'Bleibt, auch wenn Sie die Änderung zurücknehmen:',
+    staysStep: 'Bleibt auch nach dem Zurücknehmen.',
     stayed: 'Geblieben ist:',
     answered:
       '{count, plural, one {# Schritt hat Archicad bestätigt, nachmessen lässt er sich nicht.} other {# Schritte hat Archicad bestätigt, nachmessen lassen sie sich nicht.}}',
