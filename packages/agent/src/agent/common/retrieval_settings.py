@@ -16,10 +16,12 @@ _BOUNDS: dict[str, tuple[int, int]] = {
     "web.max_results": (1, 10),
     "lessons.holdout_pct": (0, 50),
     "chat.answer_streaming": (0, 1),
+    "chat.subagents": (0, 1),
 }
 
 _ALLOWED_VALUES: dict[str, frozenset[int]] = {
     "chat.answer_streaming": frozenset({0, 1}),
+    "chat.subagents": frozenset({0, 1}),
 }
 
 

@@ -22,6 +22,16 @@ export const RETRIEVAL_SETTINGS: readonly RetrievalSettingDefinition[] = [
       'An: die Antwort erscheint Wort für Wort, während das Modell sie schreibt. Aus: sie erscheint vollständig, sobald sie fertig ist; die Herleitung läuft in beiden Fällen live. Gilt ab der nächsten Frage, spätestens nach einer Minute.',
   },
   {
+    key: 'chat.subagents',
+    defaultValue: 0,
+    min: 0,
+    max: 1,
+    allowedValues: SWITCH_VALUES,
+    label: 'Chat: Teilaufgaben gleichzeitig bearbeiten',
+    description:
+      'An: zerfällt eine Anfrage in unabhängige Teile, gehen ihnen zwei bis vier Agenten gleichzeitig nach. Jeder kostet etwa so viel wie eine eigene Antwort; die Obergrenze je Frage bleibt dieselbe. Aus: der Chat-Agent arbeitet alles selbst ab. Gilt ab der nächsten Frage, spätestens nach einer Minute.',
+  },
+  {
     key: 'lessons.holdout_pct',
     defaultValue: 0,
     min: 0,

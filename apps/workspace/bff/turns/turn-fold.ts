@@ -25,6 +25,7 @@ export interface SteerView {
   round?: number
   /** The running turn will not read it any more: it is asked as the next question. */
   later?: true
+  subagentRunId?: string
   /** Its writer wants it back: it is theirs again once the server says that the turn did not read it. */
   withdrawing?: true
 }
@@ -141,6 +142,11 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
       return { detail: { max_turns: step.max_turns } }
     case 'todos':
       return { todos: step.todos.map(({ text, status }) => ({ text, status })) }
+    case 'subagent':
+      return {
+        detail: { name: step.title, status: step.status, ...some('description', step.finding) },
+        subagent: { ...some('brief', step.brief), ...some('report', step.report) },
+      }
     case 'look': {
       const [x, y, w, h] = step.region ?? []
       return {
@@ -229,8 +235,9 @@ const foldStep = (view: TurnView, event: Extract<WireEvent, { type: 'STEP_STARTE
     userMessageId: view.turnId,
     timestamp: startedAt(event, previous),
     isComplete: event.type === 'STEP_FINISHED',
-    kind: step.kind,
+    kind: step.kind === 'subagent' ? 'status' : step.kind,
     ...(step.scope === 'deep' ? { scope: 'deep' } : {}),
+    ...some('subagentRunId', step.subagent_run_id),
     ...storedFields(step, previous),
   }
   return {
@@ -393,12 +400,13 @@ const applyCustom = (view: TurnView, event: Extract<WireEvent, { type: 'CUSTOM' 
     case 'rejected':
       return view
     case 'steer_received': {
-      const { steer_id: steerId, text } = event.value
-      return foldSteer(view, steerId, { text, ...some('withdrawing', view.steers?.[steerId]?.withdrawing) }, event.ts)
+      const { steer_id: steerId, text, subagent_run_id: subagentRunId } = event.value
+      const withdrawing = view.steers?.[steerId]?.withdrawing
+      return foldSteer(view, steerId, { text, ...some('subagentRunId', subagentRunId), ...some('withdrawing', withdrawing) }, event.ts)
     }
     case 'steer_applied': {
       const known = view.steers?.[event.value.steer_id]
-      return foldSteer(view, event.value.steer_id, { text: known?.text ?? '', round: event.value.round }, event.ts)
+      return foldSteer(view, event.value.steer_id, { text: known?.text ?? '', ...some('subagentRunId', known?.subagentRunId), round: event.value.round }, event.ts)
     }
     case 'steer_withdrawn':
       return withoutSteer(view, event.value.steer_id)
@@ -423,6 +431,7 @@ const foldSteer = (view: TurnView, steerId: string, steer: SteerView, ts: number
     isComplete: applied,
     kind: 'status',
     slot: 'steer',
+    ...some('subagentRunId', steer.subagentRunId),
     turnEvent: {
       key: applied ? 'status.steer.applied' : 'status.steer.received',
       values: { text: steer.text, ...(applied ? { round: String(steer.round) } : {}) },
@@ -444,8 +453,8 @@ const withoutSteer = (view: TurnView, steerId: string): TurnView => {
 }
 
 /** A note on its way: it stands in the view before the server has said that it arrived. */
-export const withSentSteer = (view: TurnView, steerId: string, text: string): TurnView =>
-  view.steers?.[steerId] ? view : { ...view, steers: { ...view.steers, [steerId]: { text } } }
+export const withSentSteer = (view: TurnView, steerId: string, text: string, subagentRunId?: string): TurnView =>
+  view.steers?.[steerId] ? view : { ...view, steers: { ...view.steers, [steerId]: { text, ...some('subagentRunId', subagentRunId) } } }
 
 export const withSteerForLater = (view: TurnView, steerId: string): TurnView => {
   const steer = view.steers?.[steerId]

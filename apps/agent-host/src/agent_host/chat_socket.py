@@ -78,7 +78,10 @@ BUSY_REFUSAL = "The conversation is running another turn; ask again once it has 
 
 
 def _relayable(message: CancelTurn | Steer | WithdrawSteer) -> dict[str, Any]:
-    return message.model_dump(mode="json", exclude={"shown"} if isinstance(message, CancelTurn) else None)
+    relayed = message.model_dump(mode="json", exclude={"shown"} if isinstance(message, CancelTurn) else None)
+    if relayed.get("subagent_run_id") is None:
+        relayed.pop("subagent_run_id", None)  # an owner deployed before the field refuses a message that names it
+    return relayed
 
 
 def reply_turn(message: InteractionResponse) -> tuple[UserMessage, Reply]:
@@ -297,7 +300,7 @@ class ChatSocket:
         if turn is None:
             await self._to_owner(CANCEL, message)
             return
-        refusal = turn.cancel(subject=self.subject, internal=self.internal, shown=message.shown)
+        refusal = turn.take_cancel(message, subject=self.subject, internal=self.internal, shown=message.shown)
         if refusal is not None:
             await self._reject(
                 message.model_dump(), "cancel_turn", refusal, "Only the person who asked can stop this turn."

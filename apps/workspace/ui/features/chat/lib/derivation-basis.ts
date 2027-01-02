@@ -13,6 +13,7 @@ import { bindAbbreviations, documentEdition, documentShortName, nameForPerson } 
 import { isReadingOperation } from './reading-operations'
 import { joinedSteps, type FailedSteps } from './failed-steps'
 import { retrievalRounds } from './retrieval-rounds'
+import { ownSteps, subagentRounds } from './subagents'
 import { OPEN_WORK_STATUS } from './turn-event-keys'
 import {
   allRows,
@@ -440,22 +441,25 @@ export interface DerivationOverview {
 const ASK_USER_TOOL = 'ask_user'
 
 export function derivationOverview(
-  steps: readonly StoredThinkingStep[],
+  all: readonly StoredThinkingStep[],
   cards: readonly CitedDocument[]
 ): DerivationOverview {
+  const steps = ownSteps(all)
+  const delegated = subagentRounds(all)
   const work = workRounds(steps)
   const prefetch = prefetchRounds(steps)
   const rounds = withActionRounds(retrievalRounds(steps), steps).filter(
     (round) => !prefetch.has(round.index)
   )
-  const rows = work.flatMap(allRows)
+  const rows = [...work, ...delegated].flatMap(allRows)
   const settled = rows.filter((row) => !row.running && !row.recovered)
   const only = rows.length === 1 && !rows[0].fold ? rows[0] : null
   const gists = new Map(work.map((round) => [round.round, roundGist(round)]))
   const drawn = rounds.map((round) => gists.get(round.index))
+  const delegatedCalls = delegated.reduce((total, round) => total + roundGist(round).calls, 0)
   const cited = cards.filter(isCited).length
   return {
-    steps: drawn.reduce((total, gist) => total + (gist?.calls ?? 1), 0),
+    steps: drawn.reduce((total, gist) => total + (gist?.calls ?? 1), delegatedCalls),
     cited,
     failed: drawn.reduce((total, gist) => total + (gist?.failed ?? 0), 0),
     failedBy: joinedSteps(drawn.map((gist) => gist?.failedBy)),
@@ -466,7 +470,7 @@ export function derivationOverview(
       cards.length > 0 ||
       rounds.length > 0 ||
       prefetch.size > 0 ||
-      steps.some((step) => step.kind === 'look' || step.kind === 'sources' || (step.kind === 'tool' && step.tool !== ASK_USER_TOOL)),
+      all.some((step) => step.kind === 'look' || step.kind === 'sources' || (step.kind === 'tool' && step.tool !== ASK_USER_TOOL)),
     readOpenWork: steps.some((step) => step.kind === 'status' && step.turnEvent?.key === OPEN_WORK_STATUS),
     single:
       only &&

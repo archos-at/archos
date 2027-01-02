@@ -16,9 +16,9 @@ from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import SourceRegistry
+from agent.common.wire_turn_control import ShownAnswer
 from agent.common.wire_v2 import WIRE_EVENT
 from agent.common.wire_v2 import RunStartedBody
-from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import stamp
 from agent.common.wire_v2 import to_frame
 from agent.core.live_answer import LiveAnswer

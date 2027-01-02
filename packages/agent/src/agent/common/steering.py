@@ -73,10 +73,16 @@ class SteerNote:
     author: str | None = None
     focus_region: FocusRegion | None = None
     received_at: float = field(default_factory=time.monotonic)
+    subagent_run_id: str | None = None
 
 
 Offered = Literal["received", "duplicate", "limit"]
 Withdrawn = Literal["withdrawn", "duplicate", "read"]
+
+
+def _read_by(note: SteerNote, subagent: str | None) -> bool:
+    """A subagent reads what was written to it; the chat's own agent, which waits for them, reads what they left."""
+    return subagent is None or note.subagent_run_id == subagent
 
 
 class SteerInbox:
@@ -106,11 +112,12 @@ class SteerInbox:
         self._withdrawn.add(steer_id)
         return "withdrawn"
 
-    def has_pending(self) -> bool:
-        return bool(self._pending)
+    def has_pending(self, subagent: str | None = None) -> bool:
+        return any(_read_by(note, subagent) for note in self._pending)
 
-    def take(self) -> list[SteerNote]:
-        taken, self._pending = self._pending, []
+    def take(self, subagent: str | None = None) -> list[SteerNote]:
+        taken = [note for note in self._pending if _read_by(note, subagent)]
+        self._pending = [note for note in self._pending if note not in taken]
         self.applied.extend(taken)
         return taken
 

@@ -5,6 +5,7 @@ from dataclasses import field
 from typing import Any
 
 from agent.cards.registry import awaits_decision
+from agent.common.wire_turn_control import ShownAnswer
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import CardBody
 from agent.common.wire_v2 import CardRefusedBody
@@ -12,7 +13,6 @@ from agent.common.wire_v2 import EventBody
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import MastheadBody
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import WireSource

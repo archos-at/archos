@@ -8,6 +8,7 @@ from typing import Literal
 
 from langchain_core.messages import ToolMessage
 
+from agent.common.door_operations import CALL_ARGUMENTS
 from agent.common.door_operations import handle_of
 from agent.common.door_operations import is_workspace_call
 from agent.common.door_operations import tool_calls_by_id
@@ -17,7 +18,6 @@ from agent.common.wire_action import ActionFailure
 
 RecordOutcome = Literal["read", "proposed"]
 
-CALL_ARGUMENTS = "call_arguments"
 ASKED_MAX_CHARS = 300
 FAILED = "it failed"
 FAILURE_SAID: dict[ActionFailure, str] = {
