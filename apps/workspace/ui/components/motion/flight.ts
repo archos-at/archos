@@ -14,11 +14,11 @@ const textStart = (element: Element): { x: number; y: number } => {
 const inView = ({ top, bottom }: DOMRect, above: number): boolean => top >= 0 && bottom <= above
 
 /** What a person wrote in one place and finds again in another is carried there, over everything between the two. */
-export function useFlightFrom(targetRef: RefObject<HTMLElement | null>, origin: string): void {
+export function useFlightFrom(targetRef: RefObject<HTMLElement | null>, origin: string | null): void {
   const transition = useMotionToken(motionTravel)
   useLayoutEffect(() => {
     const target = targetRef.current
-    const from = document.querySelector(origin)
+    const from = origin === null ? null : document.querySelector(origin)
     if (!target || !from || transition === motionInstant || typeof target.animate !== 'function') return
     const landing = target.getBoundingClientRect()
     if (!inView(landing, from.getBoundingClientRect().top)) return

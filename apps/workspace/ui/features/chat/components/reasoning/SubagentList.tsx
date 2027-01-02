@@ -1,7 +1,9 @@
 'use client'
 
-import type { FC } from 'react'
+import { useContext, type FC, type Ref } from 'react'
+import { PresenceContext } from 'motion/react'
 import { ChevronRight } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations, type Translator } from '@/i18n'
@@ -23,31 +25,31 @@ const saidBy = (agent: Subagent, doing: string, t: Translator): string => {
 interface RowProps {
   agent: Subagent
   whole: boolean
+  ref?: Ref<HTMLLIElement>
   onEnter?: (runId: string) => void
 }
 
-const SubagentRow: FC<RowProps> = ({ agent, whole, onEnter }) => {
+const SubagentRow: FC<RowProps> = ({ agent, whole, onEnter, ref }) => {
   const t = useTranslations(chatCopy)
   const doing = useThrottledText(subagentLine(agent.steps, t) ?? t('thinking.subagents.starting'), ACTIVITY_MIN_HOLD_MS)
   const said = saidBy(agent, doing, t)
   const line = (
     <>
-      <span className="mt-0.5" data-subagent-mark>
+      <span className="mt-0.5">
         <SubagentGlyph status={agent.status} />
       </span>
       <span className="flex min-w-0 flex-col gap-x-2 @md:flex-row">
         <span className={cn('text-foreground min-w-0 shrink-0 font-medium @md:max-w-[45%]', !whole && 'truncate')}>
-          <span data-subagent-name>{subagentName(agent, t)}</span>
+          {subagentName(agent, t)}
           <span className="sr-only">{`, ${t(`thinking.subagents.status.${agent.status}`)}`}</span>
         </span>
         {said && (
           <span
-            key={agent.status}
+            key={said}
             data-testid="subagent-said"
             className={cn(
-              'text-muted-foreground min-w-0 flex-1',
-              whole ? '[overflow-wrap:anywhere]' : 'truncate',
-              agent.status !== 'running' && 'animate-in fade-in-0 duration-quick motion-reduce:animate-none'
+              'text-muted-foreground animate-in fade-in-0 duration-quick min-w-0 flex-1 motion-reduce:animate-none',
+              whole ? '[overflow-wrap:anywhere]' : 'truncate'
             )}
           >
             {said}
@@ -59,7 +61,7 @@ const SubagentRow: FC<RowProps> = ({ agent, whole, onEnter }) => {
   const lineClass =
     '-mx-2 grid w-[calc(100%+1rem)] grid-cols-[20px_minmax(0,1fr)_16px] items-start gap-x-2 rounded-control px-2 py-1.5 text-left text-[13px] leading-[19px]'
   return (
-    <li data-testid="subagent" data-status={agent.status} className="flex min-w-0 flex-col">
+    <li ref={ref} data-testid="subagent" data-status={agent.status} className="flex min-w-0 flex-col">
       {!onEnter || !hasSession(agent) ? (
         <div className={lineClass}>{line}</div>
       ) : (
@@ -97,14 +99,17 @@ export const SubagentList: FC<{
   className?: string
 }> = ({ agents, headed = false, onEnter, className }) => {
   const t = useTranslations(chatCopy)
+  const comesWithTheChat = useContext(PresenceContext)?.initial === false
   const heading = t('thinking.subagents.heading')
   return (
     <div data-testid="subagent-list" className={cn('@container flex flex-col gap-1', className)}>
       {headed && <SectionLabel>{heading}</SectionLabel>}
       <ul aria-label={heading} className="flex flex-col">
-        {agents.map((agent) => (
-          <SubagentRow key={agent.runId} agent={agent} whole={headed} onEnter={onEnter} />
-        ))}
+        <PresentRows initial={!headed && !comesWithTheChat}>
+          {agents.map((agent) => (
+            <SubagentRow key={agent.runId} agent={agent} whole={headed} onEnter={onEnter} />
+          ))}
+        </PresentRows>
       </ul>
     </div>
   )

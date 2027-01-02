@@ -34,6 +34,18 @@ const People = ({ names }: { names: string[] }) => (
   </ul>
 )
 
+test('with `initial` the rows a list comes with open one by one too', () => {
+  render(
+    <ul>
+      <PresentRows initial>
+        <li key="anna">Anna</li>
+        <li key="ben">Ben</li>
+      </PresentRows>
+    </ul>
+  )
+  expect(played.map(({ text }) => text)).toEqual(['Anna', 'Ben'])
+})
+
 test('the rows a list comes with stand there at once', () => {
   render(<People names={['Anna', 'Ben']} />)
   expect(played).toEqual([])

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useId, useMemo, useRef, useState, type FC } from 'react'
+import { Fragment, useId, useMemo, useRef, useState, type FC, type Ref } from 'react'
 import {
   ChevronDown,
   Circle,
@@ -167,7 +167,10 @@ export const WorkRowView: FC<{
   compact?: boolean
   linking?: RowLinking
   eager?: boolean
-}> = ({ row, compact = false, linking, eager }) => {
+  ref?: Ref<HTMLLIElement>
+}> = ({ row, compact = false, linking, eager, ref }) => {
+  const line = useRef<HTMLDivElement>(null)
+  useHeightGlide(line, row.running)
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
   const { action } = row
@@ -246,94 +249,97 @@ export const WorkRowView: FC<{
 
   return (
     <li
+      ref={ref}
       data-testid="work-row"
       data-verb={action.verb}
       data-status={parts.tone === 'interrupted' ? 'interrupted' : row.running ? 'running' : action.status}
       data-incomplete={action.incomplete ? true : undefined}
-      className="flex min-w-0 flex-col"
+      className="min-w-0"
     >
-      {linkable && linking ? (
-        <button data-attr="work-row-link"
-          type="button"
-          data-testid="work-row-link"
-          aria-pressed={pressed}
-          aria-label={sentence}
-          onClick={() =>
-            linking.onSelect(
-              pressed && linking.selection?.key === row.id
-                ? null
-                : { key: row.id, callIds: row.callIds }
-            )
-          }
-          className={cn(interactive, pressed && 'bg-muted')}
-        >
-          {body}
-        </button>
-      ) : pageId ? (
-        <button data-attr="work-row-open"
-          type="button"
-          data-testid="work-row-open"
-          aria-label={t('thinking.work.open', { target: sentence })}
-          onClick={() => openPage(pageId)}
-          className={interactive}
-        >
-          {body}
-        </button>
-      ) : place ? (
-        <>
+      <div ref={line} className="flex min-w-0 flex-col">
+        {linkable && linking ? (
+          <button data-attr="work-row-link"
+            type="button"
+            data-testid="work-row-link"
+            aria-pressed={pressed}
+            aria-label={sentence}
+            onClick={() =>
+              linking.onSelect(
+                pressed && linking.selection?.key === row.id
+                  ? null
+                  : { key: row.id, callIds: row.callIds }
+              )
+            }
+            className={cn(interactive, pressed && 'bg-muted')}
+          >
+            {body}
+          </button>
+        ) : pageId ? (
           <button data-attr="work-row-open"
             type="button"
             data-testid="work-row-open"
             aria-label={t('thinking.work.open', { target: sentence })}
-            onClick={opening.open}
+            onClick={() => openPage(pageId)}
             className={interactive}
           >
             {body}
           </button>
-          <WhileOpen value={opening.dialogOpen}>
-            {(_, open) => (
-              <PagePlaceDialog
-                place={place}
-                open={open}
-                onOpenChange={opening.setDialogOpen}
-                zoomToRegion={Boolean(measured)}
-                overlay={
-                  measured ? (
-                    <MeasuredOnPage measured={measured} label={measuredValue(measured.shape, locale)} />
-                  ) : undefined
-                }
-              />
+        ) : place ? (
+          <>
+            <button data-attr="work-row-open"
+              type="button"
+              data-testid="work-row-open"
+              aria-label={t('thinking.work.open', { target: sentence })}
+              onClick={opening.open}
+              className={interactive}
+            >
+              {body}
+            </button>
+            <WhileOpen value={opening.dialogOpen}>
+              {(_, open) => (
+                <PagePlaceDialog
+                  place={place}
+                  open={open}
+                  onOpenChange={opening.setDialogOpen}
+                  zoomToRegion={Boolean(measured)}
+                  overlay={
+                    measured ? (
+                      <MeasuredOnPage measured={measured} label={measuredValue(measured.shape, locale)} />
+                    ) : undefined
+                  }
+                />
+              )}
+            </WhileOpen>
+          </>
+        ) : (
+          <p className={lineClass}>{body}</p>
+        )}
+        {group && !row.running && (
+          <div
+            className={cn(
+              'mb-2 ml-[26px] flex min-w-0 gap-2.5',
+              compact || group.document.shelf === 'draft' ? 'flex-col items-start gap-1' : 'items-end max-sm:flex-col max-sm:items-start'
             )}
-          </WhileOpen>
-        </>
-      ) : (
-        <p className={lineClass}>{body}</p>
-      )}
-      {group && !row.running && (
-        <div
-          className={cn(
-            'mb-2 ml-[26px] flex min-w-0 gap-2.5',
-            compact || group.document.shelf === 'draft' ? 'flex-col items-start gap-1' : 'items-end max-sm:flex-col max-sm:items-start'
-          )}
-        >
-          <LookStrip group={group} eager={eager} className="flex max-w-full min-w-0 gap-2 overflow-x-auto" />
-          {/* The row already says where; the caption says only what a crop is not. */}
-          <span className="text-muted-foreground pb-0.5 text-[13px] leading-[19px]">
-            {t(group.document.shelf === 'draft' ? 'thinking.work.currentDraft' : 'thinking.work.readOff')}
-          </span>
-        </div>
-      )}
-      {measured && !row.running && <MeasureStepRow measured={measured} eager={eager} />}
-      {(action.verb === 'look' || action.verb === 'measure') && row.running && (
-        <div className="mb-2 ml-[26px]">
-          <Skeleton
-            aria-hidden
-            data-testid="work-row-look-skeleton"
-            className="max-w-full"
-            style={{ width: STRIP_WIDTH, height: STRIP_MAX_HEIGHT }}
-          />
-        </div>
-      )}
+          >
+            <LookStrip group={group} eager={eager} className="flex max-w-full min-w-0 gap-2 overflow-x-auto" />
+            {/* The row already says where; the caption says only what a crop is not. */}
+            <span className="text-muted-foreground pb-0.5 text-[13px] leading-[19px]">
+              {t(group.document.shelf === 'draft' ? 'thinking.work.currentDraft' : 'thinking.work.readOff')}
+            </span>
+          </div>
+        )}
+        {measured && !row.running && <MeasureStepRow measured={measured} eager={eager} />}
+        {(action.verb === 'look' || action.verb === 'measure') && row.running && (
+          <div className="mb-2 ml-[26px]">
+            <Skeleton
+              aria-hidden
+              data-testid="work-row-look-skeleton"
+              className="max-w-full"
+              style={{ width: STRIP_WIDTH, height: STRIP_MAX_HEIGHT }}
+            />
+          </div>
+        )}
+      </div>
     </li>
   )
 }
