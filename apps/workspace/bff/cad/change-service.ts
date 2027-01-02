@@ -50,6 +50,7 @@ import {
 import { noteCadStep, type CadJourney, type CadStep } from './journey'
 import { tellPerson, type CadOwner } from './live'
 import { elementSearch } from './older-connector'
+import { whilePersonWaits } from './person-waits'
 import { pictureOf } from './picture'
 import { endEarlierHighlight } from './show-service'
 import { releaseCalls } from './sweep'
@@ -326,6 +327,10 @@ export async function applyChange(
 ): Promise<CadChangeView> {
   requirePersonDecision('applying a change to the open model')
   await requireCadProject(session, projectId, 'project:edit')
+  return whilePersonWaits(() => applyDecided(session, projectId, changeId, without))
+}
+
+async function applyDecided(session: AuthorizedSession, projectId: string, changeId: string, without: readonly string[]): Promise<CadChangeView> {
   const owner = personOf(session)
   const endsAt = Date.now() + DECISION_WAIT_MS
   await releaseCalls(owner, new Date())
@@ -413,6 +418,10 @@ async function settleUndone(owner: CadOwner, change: CadChange, { takenBack, ele
 export async function revertChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
   requirePersonDecision('taking back a change in the open model')
   await requireCadProject(session, projectId, 'project:edit')
+  return whilePersonWaits(() => revertDecided(session, projectId, changeId))
+}
+
+async function revertDecided(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
   const owner = personOf(session)
   const endsAt = Date.now() + DECISION_WAIT_MS
   await releaseCalls(owner, new Date())
