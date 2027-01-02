@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2027-01-02
+fixes:
+  - |
+    When an Archicad change deletes a story together with other elements, the card always says how many elements go with the story. Before, it said so only where no picture was shown.
